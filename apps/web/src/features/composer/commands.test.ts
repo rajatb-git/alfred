@@ -6,14 +6,14 @@ const ids = (list: { id: string }[]) => list.map((c) => c.id);
 
 describe("slashCommands", () => {
   it("offers only research, remember and new when nothing is connected", () => {
-    const list = slashCommands({ accounts: [], servers: [], hasMessages: false });
+    const list = slashCommands({ accounts: [], home: null, hasMessages: false });
     expect(ids(list)).toEqual(["research", "remember", "new"]);
   });
 
   it("adds mail and calendar commands once a Google account is connected", () => {
     const list = slashCommands({
       accounts: [{ email: "a@example.com", status: "ok" }],
-      servers: [],
+      home: null,
       hasMessages: true,
     });
     expect(ids(list)).toEqual([
@@ -32,26 +32,13 @@ describe("slashCommands", () => {
     });
   });
 
-  it("names each home when more than one Home Assistant is connected, and skips switched-off ones", () => {
-    const servers = [
-      { id: "mcp_a", name: "Flat", kind: "home-assistant" as const, enabled: true },
-      { id: "mcp_b", name: "Cabin", kind: "home-assistant" as const, enabled: true },
-      { id: "mcp_c", name: "Barn", kind: "home-assistant" as const, enabled: false },
-      { id: "mcp_d", name: "Notes", kind: "generic" as const, enabled: true },
-    ];
-    const list = slashCommands({ accounts: [], servers, hasMessages: false });
-    const homes = list.filter((c) => c.icon === "home");
-    expect(homes.map((c) => c.label)).toEqual(["/home Flat", "/home Cabin"]);
-    expect(homes[1]?.run).toMatchObject({ kind: "send", text: expect.stringContaining("Cabin") });
-  });
-
-  it("uses a plain /home for a single house", () => {
-    const list = slashCommands({
-      accounts: [],
-      servers: [{ id: "mcp_a", name: "Flat", kind: "home-assistant", enabled: true }],
-      hasMessages: false,
+  it("adds /home once Home Assistant is connected", () => {
+    const list = slashCommands({ accounts: [], home: { name: "Flat" }, hasMessages: false });
+    expect(list.find((c) => c.icon === "home")).toMatchObject({
+      id: "home",
+      label: "/home",
+      run: { kind: "send", text: expect.stringContaining("left on") },
     });
-    expect(list.find((c) => c.icon === "home")?.label).toBe("/home");
   });
 });
 
@@ -77,10 +64,11 @@ describe("mentions", () => {
       { id: "g1", email: "alex@work.example", label: "Work" },
       { id: "g2", email: "alex@home.example" },
     ],
+    { name: "Home Assistant" },
     [
-      { id: "mcp_a", name: "Home Assistant", kind: "home-assistant", enabled: true },
-      { id: "mcp_b", name: "Home Assistant upstairs", kind: "home-assistant", enabled: true },
-      { id: "mcp_c", name: "Off", kind: "generic", enabled: false },
+      { id: "mcp_a", name: "Notes", enabled: true },
+      { id: "mcp_b", name: "Notes upstairs", enabled: true },
+      { id: "mcp_c", name: "Off", enabled: false },
     ],
   );
 
@@ -89,19 +77,21 @@ describe("mentions", () => {
       ["account", "Work", "alex@work.example"],
       ["account", "alex@home.example", "Google account"],
       ["home", "Home Assistant", "Home Assistant"],
-      ["home", "Home Assistant upstairs", "Home Assistant"],
+      ["server", "Notes", "Connected server"],
+      ["server", "Notes upstairs", "Connected server"],
     ]);
   });
 
   it("writes a mention as @Label and reads it back, longest label first", () => {
     const f = mentionFormatter(items);
     expect(f.serialize(items[0] as (typeof items)[number])).toBe("@Work");
-    expect(f.parse("Check @Work and @Home Assistant upstairs, please")).toEqual([
+    expect(f.parse("Check @Work and @Notes upstairs, then @Home Assistant")).toEqual([
       { kind: "text", text: "Check " },
       { kind: "mention", type: "account", label: "Work", id: "g1" },
       { kind: "text", text: " and " },
-      { kind: "mention", type: "home", label: "Home Assistant upstairs", id: "mcp_b" },
-      { kind: "text", text: ", please" },
+      { kind: "mention", type: "server", label: "Notes upstairs", id: "mcp_b" },
+      { kind: "text", text: ", then " },
+      { kind: "mention", type: "home", label: "Home Assistant", id: "home" },
     ]);
   });
 
@@ -130,7 +120,7 @@ describe("model facts", () => {
 describe("filterCommands", () => {
   const list = slashCommands({
     accounts: [{ email: "a@example.com", status: "ok" }],
-    servers: [{ id: "mcp_a", name: "Flat", kind: "home-assistant", enabled: true }],
+    home: { name: "Flat" },
     hasMessages: true,
   });
 

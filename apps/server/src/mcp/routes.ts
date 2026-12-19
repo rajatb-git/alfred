@@ -16,15 +16,7 @@ const url = z.string().trim().min(1, "Add the address.").max(500);
 const token = z.string().trim().max(4096);
 const approval = z.enum(["ask-actions", "never", "always"]);
 
-const createSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("home-assistant"),
-    name: name.optional(),
-    baseUrl: url,
-    token: token.min(1, "Paste a long-lived access token from your Home Assistant profile."),
-  }),
-  z.object({ kind: z.literal("generic"), name, url, token: token.optional() }),
-]);
+const createSchema = z.object({ name, url, token: token.optional() });
 
 const patchSchema = z.object({
   name: name.optional(),
@@ -44,18 +36,9 @@ export const mcpRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/mcp/servers", async (c) => {
     const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: firstIssue(parsed.error) }, 400);
-    const input = parsed.data;
     let server: McpServerRecord;
     try {
-      server =
-        input.kind === "home-assistant"
-          ? await createServer(s.db, {
-              kind: input.kind,
-              name: input.name ?? "Home",
-              url: input.baseUrl,
-              token: input.token,
-            })
-          : await createServer(s.db, input);
+      server = await createServer(s.db, parsed.data);
     } catch (error) {
       if (error instanceof McpStoreError) return c.json({ error: error.message }, 400);
       throw error;

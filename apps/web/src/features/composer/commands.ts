@@ -1,4 +1,4 @@
-import type { GoogleAccountRecord, McpServerRecord } from "@alfred/shared";
+import type { GoogleAccountRecord, HomeAssistantRecord } from "@alfred/shared";
 
 /** What picking a command does: send a message, start one for the owner to finish, or open a new chat. */
 export type CommandRun =
@@ -17,7 +17,7 @@ export type SlashCommand = {
 
 export type CommandContext = {
   accounts: Pick<GoogleAccountRecord, "email" | "status">[];
-  servers: Pick<McpServerRecord, "id" | "name" | "kind" | "enabled">[];
+  home: Pick<HomeAssistantRecord, "name"> | null;
   /** Whether the open chat has messages to summarize. */
   hasMessages: boolean;
 };
@@ -25,7 +25,6 @@ export type CommandContext = {
 /** The `/` commands that make sense with what's connected right now, in menu order. */
 export function slashCommands(ctx: CommandContext): SlashCommand[] {
   const google = ctx.accounts.length > 0;
-  const homes = ctx.servers.filter((s) => s.enabled && s.kind === "home-assistant");
   const list: SlashCommand[] = [
     {
       id: "research",
@@ -66,19 +65,15 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
       },
     );
   }
-  for (const home of homes) {
-    const which = homes.length > 1 ? ` (${home.name})` : "";
+  if (ctx.home) {
     list.push({
-      id: homes.length > 1 ? `home-${home.id}` : "home",
-      label: homes.length > 1 ? `/home ${home.name}` : "/home",
-      description: `What's on, open or unlocked at home${which}`,
+      id: "home",
+      label: "/home",
+      description: "What's on, open or unlocked at home",
       icon: "home",
       run: {
         kind: "send",
-        text:
-          homes.length > 1
-            ? `How's ${home.name} right now? Anything left on, open or unlocked?`
-            : "How's the house right now? Anything left on, open or unlocked?",
+        text: "How's the house right now? Anything left on, open or unlocked?",
       },
     });
   }

@@ -7,9 +7,9 @@ import type {
   NewMcpServer,
 } from "@alfred/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { HouseIcon, LoaderIcon, MoreHorizontalIcon, PlugIcon, PlusIcon } from "lucide-react";
+import { LoaderIcon, MoreHorizontalIcon, PlugIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -30,7 +30,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -41,45 +40,36 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { serversKey, statusKey, useMcpServers, useMcpStatus } from "@/features/connections/queries";
-import { HOME_TOOL_NAMES, humanise } from "@/features/tools/mcp/home";
+import { humanise } from "@/features/tools/mcp/format";
 import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { HomeAssistantSettings } from "./HomeAssistantSettings";
+import { Field, FormButtons, PageHeading, Section } from "./parts";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-/** Home Assistant's address as people know it, without the /api/mcp Alfred adds. */
-export function shownAddress(server: Pick<McpServerRecord, "kind" | "url">): string {
+/** A server's address without the scheme: 192.168.1.30:8000/mcp. */
+function shownAddress(server: Pick<McpServerRecord, "url">): string {
   try {
     const url = new URL(server.url);
-    if (server.kind === "home-assistant") return url.host;
     return `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
   } catch {
     return server.url;
   }
 }
 
-const MODES: Record<McpApprovalMode, { label: string; home: string; generic: string }> = {
+const MODES: Record<McpApprovalMode, { label: string; about: string }> = {
   "ask-actions": {
     label: "When it matters",
-    home: "Lights, music, lists and timers just happen. Locks, doors, the alarm, heating and scripts wait for your OK.",
-    generic: "Tools that only look things up just run. Anything else waits for your OK.",
+    about: "Tools that only look things up just run. Anything else waits for your OK.",
   },
-  always: {
-    label: "Every time",
-    home: "Everything waits for your OK, even looking at the house.",
-    generic: "Everything waits for your OK, even looking things up.",
-  },
-  never: {
-    label: "Never",
-    home: "Nothing waits, not even unlocking the front door.",
-    generic: "Nothing waits for your OK.",
-  },
+  always: { label: "Every time", about: "Everything waits for your OK, even looking things up." },
+  never: { label: "Never", about: "Nothing waits for your OK." },
 };
 
 const RULE_WORDS: Record<McpToolInfo["rule"], string> = {
   auto: "runs",
   ask: "asks",
-  depends: "asks for locks and doors",
 };
 
 function useRefresh() {
@@ -90,103 +80,7 @@ function useRefresh() {
   };
 }
 
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-foreground/90 text-sm font-normal">
-        {label}
-      </Label>
-      {children(id)}
-      {hint && <p className="text-muted-foreground text-xs leading-relaxed">{hint}</p>}
-    </div>
-  );
-}
-
-/** Adding a Home Assistant: where to find each piece, then the two fields that matter. */
-function HomeAssistantForm({ onDone }: { onDone: () => void }) {
-  const [baseUrl, setBaseUrl] = useState("");
-  const [token, setToken] = useState("");
-  const [name, setName] = useState("");
-  const create = useCreate(onDone);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    create.mutate({
-      kind: "home-assistant",
-      baseUrl,
-      token,
-      ...(name.trim() ? { name: name.trim() } : {}),
-    });
-  };
-  return (
-    <form onSubmit={submit} className="border-border bg-background/30 mt-4 rounded-xl border p-4">
-      <p className="text-foreground text-sm font-medium">Connect Home Assistant</p>
-      <ol className="text-foreground/90 mt-3 list-decimal space-y-2 ps-5 text-sm leading-relaxed">
-        <li>
-          In Home Assistant, open Settings, Devices &amp; services, Add integration, and add Model
-          Context Protocol Server.
-        </li>
-        <li>
-          Choose what Alfred may see and control under Settings, Voice assistants, Expose. It sees
-          nothing else.
-        </li>
-        <li>Open your profile, then Security, and create a long-lived access token.</li>
-      </ol>
-      <div className="mt-4 space-y-3.5">
-        <Field label="Address" hint="The one you open Home Assistant at, with its port.">
-          {(id) => (
-            <Input
-              id={id}
-              required
-              autoFocus
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="http://homeassistant.local:8123"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          )}
-        </Field>
-        <Field label="Long-lived access token" hint="Alfred keeps it encrypted on this server.">
-          {(id) => (
-            <Input
-              id={id}
-              required
-              type="password"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          )}
-        </Field>
-        <Field label="Name" hint="What you call the place. Leave it empty for Home.">
-          {(id) => (
-            <Input
-              id={id}
-              value={name}
-              maxLength={40}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Home"
-            />
-          )}
-        </Field>
-      </div>
-      <FormButtons busy={create.isPending} label="Connect" onCancel={onDone} />
-    </form>
-  );
-}
-
-/** Adding any other MCP server reached over HTTP. */
+/** Adding an MCP server reached over HTTP. */
 function GenericForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -195,7 +89,6 @@ function GenericForm({ onDone }: { onDone: () => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     create.mutate({
-      kind: "generic",
       name: name.trim(),
       url,
       ...(token.trim() ? { token: token.trim() } : {}),
@@ -254,28 +147,6 @@ function GenericForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function FormButtons({
-  busy,
-  label,
-  onCancel,
-}: {
-  busy: boolean;
-  label: string;
-  onCancel: () => void;
-}) {
-  return (
-    <div className="mt-4 flex items-center gap-2">
-      <Button type="submit" disabled={busy}>
-        {busy && <LoaderIcon className="animate-spin motion-reduce:animate-none" />}
-        {busy ? "Connecting" : label}
-      </Button>
-      <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
-        Cancel
-      </Button>
-    </div>
-  );
-}
-
 function useCreate(onDone: () => void) {
   const client = useQueryClient();
   return useMutation({
@@ -299,9 +170,8 @@ function useCreate(onDone: () => void) {
 /** Changing the name, address or token of a saved server. */
 function EditForm({ server, onDone }: { server: McpServerRecord; onDone: () => void }) {
   const refresh = useRefresh();
-  const home = server.kind === "home-assistant";
   const [name, setName] = useState(server.name);
-  const [url, setUrl] = useState(home ? new URL(server.url).origin : server.url);
+  const [url, setUrl] = useState(server.url);
   const [token, setToken] = useState("");
   const save = useMutation({
     mutationFn: (patch: McpServerPatch) =>
@@ -346,7 +216,7 @@ function EditForm({ server, onDone }: { server: McpServerRecord; onDone: () => v
         )}
       </Field>
       <Field
-        label={home ? "New long-lived access token" : "New token"}
+        label="New token"
         hint={server.hasToken ? "Leave it empty to keep the saved one." : undefined}
       >
         {(id) => (
@@ -413,7 +283,7 @@ function StatusLine({
             className="text-foreground underline underline-offset-4"
             onClick={onFix}
           >
-            {server.kind === "home-assistant" ? "Change the address or token" : "Edit"}
+            Edit
           </button>
         </div>
       </div>
@@ -456,9 +326,7 @@ function ToolList({ server, tools }: { server: McpServerRecord; tools: McpToolIn
           <li key={tool.name} className="flex items-center gap-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-foreground truncate text-sm" title={tool.name}>
-                {(server.kind === "home-assistant" && HOME_TOOL_NAMES[tool.name]) ||
-                  tool.title ||
-                  humanise(tool.name)}
+                {tool.title || humanise(tool.name)}
               </p>
               {tool.description && (
                 <p className="text-muted-foreground truncate text-xs" title={tool.description}>
@@ -493,7 +361,6 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const home = server.kind === "home-assistant";
   const tools = status.data?.ok ? status.data.tools : [];
   const patch = useMutation({
     mutationFn: (body: McpServerPatch) =>
@@ -529,14 +396,12 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
             server.enabled ? "bg-brass/15 text-brass" : "bg-muted/50 text-muted-foreground",
           )}
         >
-          {home ? <HouseIcon /> : <PlugIcon />}
+          <PlugIcon />
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-baseline gap-2">
             <span className="text-foreground truncate font-medium">{server.name}</span>
-            <span className="text-muted-foreground shrink-0 text-xs">
-              {home ? "Home Assistant" : "MCP server"}
-            </span>
+            <span className="text-muted-foreground shrink-0 text-xs">MCP server</span>
           </p>
           <p className="text-muted-foreground truncate text-sm">{shownAddress(server)}</p>
           {editing ? (
@@ -609,7 +474,7 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
                 server.approval === "never" ? "text-rose" : "text-muted-foreground",
               )}
             >
-              {home ? mode.home : mode.generic}
+              {mode.about}
             </p>
           </div>
           {tools.length > 0 && (
@@ -664,78 +529,66 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
 export function ConnectionsSettings() {
   const servers = useMcpServers();
   const list = servers.data ?? [];
-  const [adding, setAdding] = useState<"home" | "generic" | null>(null);
-  const hasHome = list.some((s) => s.kind === "home-assistant");
+  const [adding, setAdding] = useState(false);
 
   return (
     <div>
-      <h2 className="font-display text-foreground text-[1.75rem] leading-tight font-medium">
-        Connections
-      </h2>
-      <p className="text-muted-foreground mt-1.5 max-w-prose text-sm leading-relaxed">
-        Let Alfred see and run your home through Home Assistant, and use tools from other MCP
-        servers. You choose what waits for your OK.
-      </p>
+      <PageHeading title="Connections">
+        Let Alfred run your home through Home Assistant, and use tools from MCP servers.
+      </PageHeading>
 
-      {servers.isError && (
-        <p className="text-rose mt-4 text-sm">Couldn't load connections: {servers.error.message}</p>
-      )}
+      <HomeAssistantSettings />
 
-      <section className="mt-7">
-        {!list.length && !servers.isPending && (
-          <h3 className="text-foreground text-sm font-semibold">Nothing connected yet</h3>
+      <Section title="MCP servers">
+        <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
+          Any server that speaks MCP over HTTP. Alfred lists its tools and asks before running ones
+          that change things; you can choose differently for each server and each tool.
+        </p>
+        {servers.isError && (
+          <p className="text-rose mt-3 text-sm">
+            Couldn't load the servers: {servers.error.message}
+          </p>
         )}
         {servers.isPending ? (
           <div className="bg-muted/40 mt-3 h-16 animate-pulse rounded-xl motion-reduce:animate-none" />
-        ) : list.length ? (
-          <ul className="mt-1">
-            <AnimatePresence initial={false}>
-              {list.map((server, i) => (
-                <ServerRow key={server.id} server={server} index={i} />
-              ))}
-            </AnimatePresence>
-          </ul>
         ) : (
-          <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-            With Home Assistant connected, you can ask Alfred whether the back door is shut, turn
-            the lamps on, or add milk to the shopping list.
-          </p>
+          list.length > 0 && (
+            <ul className="mt-1">
+              <AnimatePresence initial={false}>
+                {list.map((server, i) => (
+                  <ServerRow key={server.id} server={server} index={i} />
+                ))}
+              </AnimatePresence>
+            </ul>
+          )
         )}
 
         <AnimatePresence mode="wait" initial={false}>
           {adding ? (
             <motion.div
-              key={adding}
+              key="form"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.22, ease: EASE_OUT }}
             >
-              {adding === "home" ? (
-                <HomeAssistantForm onDone={() => setAdding(null)} />
-              ) : (
-                <GenericForm onDone={() => setAdding(null)} />
-              )}
+              <GenericForm onDone={() => setAdding(false)} />
             </motion.div>
           ) : (
             <motion.div
-              key="buttons"
+              key="button"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="mt-4 flex flex-wrap gap-2"
+              className="mt-4"
             >
-              <Button onClick={() => setAdding("home")} variant={hasHome ? "outline" : "default"}>
-                <HouseIcon />
-                {hasHome ? "Connect another Home Assistant" : "Connect Home Assistant"}
-              </Button>
-              <Button variant="ghost" onClick={() => setAdding("generic")}>
+              <Button variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
-                Another MCP server
+                Connect an MCP server
               </Button>
             </motion.div>
           )}
         </AnimatePresence>
-      </section>
+      </Section>
     </div>
   );
 }

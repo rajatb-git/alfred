@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
-import { useMcpServers } from "@/features/connections/queries";
+import { useHomeAssistant, useMcpServers } from "@/features/connections/queries";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
 import {
   type CommandIcon,
@@ -110,12 +110,13 @@ function ItemRow({
 export function ComposerPopovers() {
   const aui = useAui();
   const { data: accounts = [] } = useGoogleAccounts();
+  const { data: home = null } = useHomeAssistant();
   const { data: servers = [] } = useMcpServers();
   const hasMessages = useAuiState((s) => s.thread.messages.length > 0);
 
   const commands = useMemo(
-    () => slashCommands({ accounts, servers, hasMessages }),
-    [accounts, servers, hasMessages],
+    () => slashCommands({ accounts, home, hasMessages }),
+    [accounts, home, hasMessages],
   );
   const run = (command: SlashCommand) => {
     const { run } = command;
@@ -160,7 +161,7 @@ export function ComposerPopovers() {
     [commands],
   );
 
-  const mentions = useMemo(() => mentionItems(accounts, servers), [accounts, servers]);
+  const mentions = useMemo(() => mentionItems(accounts, home, servers), [accounts, home, servers]);
   const formatter = useMemo(() => mentionFormatter(mentions), [mentions]);
   const mention = unstable_useMentionAdapter({
     items: mentions,

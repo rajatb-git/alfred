@@ -103,6 +103,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
   if (document) {
     return { text: `I read "${document[1]}". It starts: ${document[2]!.slice(0, 80)}` };
   }
+  if (text.startsWith("This is a snapshot from the camera")) {
+    return { text: "A parcel is on the doorstep, and nobody is at the door." };
+  }
   if (lastUserHasImage(prompt)) return { text: "I can see the image you sent." };
   if (lower.startsWith("remember ")) {
     return {

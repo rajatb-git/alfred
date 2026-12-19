@@ -5,4 +5,5 @@ import "./uploads/tools";
 import "./google/gmail/tools";
 import "./google/calendar/tools";
 import "./google/tasks/tools";
+import "./home/tools";
 import "./mcp/tools";

@@ -16,7 +16,7 @@ import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
-import { isMcpToolName } from "@/features/tools/mcp/home";
+import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
 import { Welcome } from "@/features/welcome/Welcome";

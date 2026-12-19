@@ -94,6 +94,15 @@ export const MIGRATIONS: string[][] = [
   ],
   // When each signed-in browser was last used, for the list of signed-in devices.
   [`ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER`],
+  // Home Assistant moved from MCP to its own REST connection: carry its address and token over.
+  [
+    `INSERT OR IGNORE INTO settings (key, value)
+      SELECT 'home.assistant', json_object('name', name, 'url', replace(url, '/api/mcp', ''),
+        'token', token, 'connectedAt', created_at)
+      FROM mcp_servers WHERE kind = 'home-assistant' AND token IS NOT NULL
+      ORDER BY created_at LIMIT 1`,
+    `DELETE FROM mcp_servers WHERE kind = 'home-assistant'`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

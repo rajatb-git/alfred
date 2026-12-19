@@ -1,4 +1,4 @@
-import type { McpApprovalMode, McpServerKind, McpServerRecord } from "@alfred/shared";
+import type { McpApprovalMode, McpServerRecord } from "@alfred/shared";
 import { seal, unseal } from "../crypto/secret-box";
 import type { Db } from "../db/client";
 import { newId } from "../lib/ids";
@@ -23,7 +23,6 @@ export class McpStoreError extends Error {
 const toRecord = (row: Row): McpServerRecord => ({
   id: row.id,
   name: row.name,
-  kind: row.kind as McpServerKind,
   url: row.url,
   transport: row.transport === "sse" ? "sse" : "http",
   hasToken: Boolean(row.token),
@@ -49,24 +48,6 @@ export function checkServerUrl(raw: string): string {
   }
   url.hash = "";
   return url.href;
-}
-
-/**
- * Home Assistant serves MCP at `/api/mcp`. Accepts the address people copy from the browser,
- * with or without that path or a page path such as `/lovelace/0`.
- */
-export function homeAssistantUrl(base: string): string {
-  const url = new URL(checkServerUrl(base));
-  url.search = "";
-  url.pathname = "/api/mcp";
-  return url.href;
-}
-
-/** The address a person typed, for showing back to them: Home Assistant without `/api/mcp`. */
-export function homeAssistantBase(url: string): string {
-  const parsed = new URL(url);
-  parsed.pathname = "/";
-  return parsed.href.replace(/\/$/, "");
 }
 
 async function row(db: Db, id: string): Promise<Row | undefined> {
@@ -98,7 +79,6 @@ export async function signatureOf(db: Db, id: string): Promise<string | undefine
 
 export type NewServer = {
   name: string;
-  kind: McpServerKind;
   url: string;
   token?: string;
   transport?: "http" | "sse";
@@ -107,16 +87,14 @@ export type NewServer = {
 
 export async function createServer(db: Db, input: NewServer): Promise<McpServerRecord> {
   const id = newId("mcp", 8);
-  const url =
-    input.kind === "home-assistant" ? homeAssistantUrl(input.url) : checkServerUrl(input.url);
+  const url = checkServerUrl(input.url);
   const token = input.token?.trim();
   await db.execute({
     sql: `INSERT INTO mcp_servers (id, name, kind, url, transport, token, enabled, approval, tool_overrides, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, 1, ?, '{}', ?)`,
+          VALUES (?, ?, 'generic', ?, ?, ?, 1, ?, '{}', ?)`,
     args: [
       id,
       input.name.trim(),
-      input.kind,
       url,
       input.transport ?? "http",
       token ? seal(token) : null,
@@ -151,12 +129,7 @@ export async function updateServer(
     args.push(value);
   };
   if (patch.name !== undefined) set("name", patch.name.trim());
-  if (patch.url !== undefined) {
-    set(
-      "url",
-      current.kind === "home-assistant" ? homeAssistantUrl(patch.url) : checkServerUrl(patch.url),
-    );
-  }
+  if (patch.url !== undefined) set("url", checkServerUrl(patch.url));
   if (patch.token !== undefined) {
     const token = patch.token?.trim();
     set("token", token ? seal(token) : null);

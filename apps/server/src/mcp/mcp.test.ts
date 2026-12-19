@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { chatRoutes } from "../chat/route";
 import { setModelOverride } from "../models/registry";
-import { createFakeHomeAssistant, type FakeHomeAssistant } from "../testing/fake-home-assistant";
+import { createFakeMcpServer, type FakeMcpServer } from "../testing/fake-mcp-server";
 import { createHarness, json } from "../testing/harness";
 import {
   FAKE_MODEL_INFO,
@@ -17,14 +17,13 @@ import "../tools";
 import { setMcpFetch } from "./http";
 import { explainMcpError, mcpManager } from "./manager";
 import { mcpRoutes } from "./routes";
-import { homeAssistantUrl } from "./store";
 
-const TOKEN = "ha-long-lived-token";
-let home: FakeHomeAssistant;
+const TOKEN = "notebook-token";
+let notebook: FakeMcpServer;
 
 beforeEach(() => {
-  home = createFakeHomeAssistant({ token: TOKEN });
-  setMcpFetch(home.fetch);
+  notebook = createFakeMcpServer({ token: TOKEN });
+  setMcpFetch(notebook.fetch);
 });
 
 afterEach(async () => {
@@ -42,48 +41,31 @@ async function setup() {
 
 type Created = { server: McpServerRecord; status: McpServerStatus };
 
-async function addHome(h: Awaited<ReturnType<typeof setup>>, token = TOKEN) {
+async function addNotebook(h: Awaited<ReturnType<typeof setup>>, token = TOKEN) {
   const res = await h.request(
     "/api/mcp/servers",
-    json({ kind: "home-assistant", baseUrl: "http://homeassistant.local:8123/lovelace/0", token }),
+    json({ name: "Notebook", url: "http://notes.local:8000/mcp", token }),
   );
   expect(res.status).toBe(201);
   return (await res.json()) as Created;
 }
 
 describe("MCP servers", () => {
-  it("builds Home Assistant's MCP address from what people paste", () => {
-    expect(homeAssistantUrl("http://homeassistant.local:8123")).toBe(
-      "http://homeassistant.local:8123/api/mcp",
-    );
-    expect(homeAssistantUrl(" http://192.168.1.20:8123/lovelace/0?edit=1 ")).toBe(
-      "http://192.168.1.20:8123/api/mcp",
-    );
-    expect(homeAssistantUrl("https://ha.example.com/api/mcp")).toBe(
-      "https://ha.example.com/api/mcp",
-    );
-    expect(() => homeAssistantUrl("homeassistant.local")).toThrow(/web address/);
-    expect(() => homeAssistantUrl("ftp://ha.local")).toThrow(/http/);
-  });
-
-  it("saves Home Assistant with its token sealed, connects and lists its tools", async () => {
+  it("saves a server with its token sealed, connects and lists its tools", async () => {
     const h = await setup();
-    const { server, status } = await addHome(h);
+    const { server, status } = await addNotebook(h);
     expect(server).toMatchObject({
-      name: "Home",
-      kind: "home-assistant",
-      url: "http://homeassistant.local:8123/api/mcp",
+      name: "Notebook",
+      url: "http://notes.local:8000/mcp",
       hasToken: true,
       enabled: true,
       approval: "ask-actions",
     });
     expect(status.ok).toBe(true);
-    const names = status.tools.map((t) => t.name);
-    expect(names).toContain("GetLiveContext");
-    expect(names).toContain("HassTurnOn");
-    expect(status.tools.find((t) => t.name === "HassTurnOn")?.rule).toBe("depends");
-    expect(status.tools.find((t) => t.name === "HassSetPosition")?.rule).toBe("ask");
-    expect(status.tools.find((t) => t.name === "GetLiveContext")?.rule).toBe("auto");
+    expect(status.tools.map((t) => [t.name, t.rule])).toEqual([
+      ["add_note", "ask"],
+      ["list_notes", "auto"],
+    ]);
 
     const stored = await h.services.db.execute("SELECT token FROM mcp_servers");
     const sealed = String(stored.rows[0]?.token);
@@ -95,7 +77,7 @@ describe("MCP servers", () => {
 
   it("explains a refused token, then works once the token is replaced", async () => {
     const h = await setup();
-    const { server, status } = await addHome(h, "stale-token");
+    const { server, status } = await addNotebook(h, "stale-token");
     expect(status.ok).toBe(false);
     expect(status.error).toMatch(/turned the token down/);
 
@@ -110,32 +92,25 @@ describe("MCP servers", () => {
     expect(retest.ok).toBe(true);
   });
 
-  it("rejects a Home Assistant without a token or a bad address", async () => {
+  it("rejects a server without a name or with a bad address", async () => {
     const h = await setup();
-    const noToken = await h.request(
-      "/api/mcp/servers",
-      json({ kind: "home-assistant", baseUrl: "http://ha.local:8123", token: "" }),
-    );
-    expect(noToken.status).toBe(400);
-    expect((await noToken.json()).error).toMatch(/long-lived access token/);
-    const badUrl = await h.request(
-      "/api/mcp/servers",
-      json({ kind: "generic", name: "Tools", url: "not a url" }),
-    );
+    const noName = await h.request("/api/mcp/servers", json({ name: "", url: "http://x.local" }));
+    expect(noName.status).toBe(400);
+    const badUrl = await h.request("/api/mcp/servers", json({ name: "Tools", url: "not a url" }));
     expect(badUrl.status).toBe(400);
   });
 
   it("updates settings and removes a server", async () => {
     const h = await setup();
-    const { server } = await addHome(h);
+    const { server } = await addNotebook(h);
     const res = await h.request(`/api/mcp/servers/${server.id}`, {
-      ...json({ name: "Fernhill", approval: "always", toolOverrides: { GetLiveContext: "auto" } }),
+      ...json({ name: "Notes", approval: "always", toolOverrides: { list_notes: "auto" } }),
       method: "PATCH",
     });
     expect(await res.json()).toMatchObject({
-      name: "Fernhill",
+      name: "Notes",
       approval: "always",
-      toolOverrides: { GetLiveContext: "auto" },
+      toolOverrides: { list_notes: "auto" },
     });
     expect((await h.request(`/api/mcp/servers/${server.id}`, { method: "DELETE" })).status).toBe(
       204,
@@ -144,19 +119,19 @@ describe("MCP servers", () => {
   });
 
   it("turns reasons for failure into plain advice", () => {
-    const ha = { url: "http://homeassistant.local:8123/api/mcp", kind: "home-assistant" as const };
+    const server = { url: "http://notes.local:8000/mcp" };
     const refused = Object.assign(new Error("fetch failed"), {
       cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
     });
-    expect(explainMcpError(refused, ha)).toMatch(/couldn't reach homeassistant.local:8123/);
-    expect(explainMcpError(new Error("getaddrinfo ENOTFOUND x"), ha)).toMatch(/can't find/);
-    expect(explainMcpError(new Error("HTTP 404 Not Found"), ha)).toMatch(/Model Context Protocol/);
+    expect(explainMcpError(refused, server)).toMatch(/couldn't reach notes.local:8000/);
+    expect(explainMcpError(new Error("getaddrinfo ENOTFOUND x"), server)).toMatch(/can't find/);
+    expect(explainMcpError(new Error("HTTP 404 Not Found"), server)).toMatch(/Nothing answers MCP/);
   });
 });
 
 const chatWith = (serverId: string, messages: UIMessage[]) =>
   json({
-    id: "thread-ha",
+    id: "thread-mcp",
     messages,
     modelId: FAKE_MODEL_INFO.id,
     timezone: "Europe/London",
@@ -170,61 +145,48 @@ type ToolPart = {
   output?: unknown;
 };
 
-describe("Home Assistant in a chat", () => {
-  it("switches a light without asking", async () => {
+describe("MCP tools in a chat", () => {
+  it("runs a read straight away", async () => {
     const h = await setup();
-    const { server } = await addHome(h);
+    const { server } = await addNotebook(h);
     let system = "";
     setModelOverride(
       scriptedModel((prompt) => {
         system = systemText(prompt);
         return lastIsToolResult(prompt)
-          ? { text: "The lounge lamp is on." }
-          : {
-              toolCalls: [
-                {
-                  toolName: `${server.id}_HassTurnOn`,
-                  input: { name: "Lounge Lamp", domain: ["light"] },
-                },
-              ],
-            };
+          ? { text: "You have two notes." }
+          : { toolCalls: [{ toolName: `${server.id}_list_notes`, input: {} }] };
       }),
       [FAKE_MODEL_INFO],
     );
     const chunks = await readChunks(
-      await h.request("/api/chat", chatWith(server.id, [userMessage("lounge lamp on")])),
+      await h.request("/api/chat", chatWith(server.id, [userMessage("what notes do I have")])),
     );
     expect(chunks.some((c) => c.type === "tool-approval-request")).toBe(false);
-    expect(home.entity("light.lounge_lamp")?.state).toBe("on");
-    expect(system).toContain(`${server.id}_*: the owner's Home Assistant, "Home"`);
+    expect(system).toContain(`${server.id}_*: tools from the MCP server "Notebook"`);
     const message = await toAssistantMessage(chunks);
-    const part = message.parts.find((p) => p.type === `tool-${server.id}_HassTurnOn`) as ToolPart;
+    const part = message.parts.find((p) => p.type === `tool-${server.id}_list_notes`) as ToolPart;
     expect(part.state).toBe("output-available");
-    expect(JSON.stringify(part.output)).toContain("action_done");
+    expect(JSON.stringify(part.output)).toContain("Buy stamps");
   });
 
-  it("asks before unlocking the front door, and unlocks only once approved", async () => {
+  it("asks before an action, and runs it only once approved", async () => {
     const h = await setup();
-    const { server } = await addHome(h);
+    const { server } = await addNotebook(h);
     setModelOverride(
       scriptedModel((prompt) =>
         lastIsToolResult(prompt)
-          ? { text: "The front door is unlocked." }
+          ? { text: "Added." }
           : {
-              toolCalls: [
-                {
-                  toolName: `${server.id}_HassTurnOff`,
-                  input: { name: "Front Door", domain: ["lock"] },
-                },
-              ],
+              toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Book the MOT" } }],
             },
       ),
       [FAKE_MODEL_INFO],
     );
-    const user = userMessage("unlock the front door");
+    const user = userMessage("note down the MOT");
     const first = await readChunks(await h.request("/api/chat", chatWith(server.id, [user])));
     expect(first.some((c) => c.type === "tool-approval-request")).toBe(true);
-    expect(home.entity("lock.front_door")?.state).toBe("locked");
+    expect(notebook.notes).not.toContain("Book the MOT");
 
     const assistant = await toAssistantMessage(first);
     const approved: UIMessage = {
@@ -237,13 +199,13 @@ describe("Home Assistant in a chat", () => {
       }) as UIMessage["parts"],
     };
     await readChunks(await h.request("/api/chat", chatWith(server.id, [user, approved])));
-    expect(home.entity("lock.front_door")?.state).toBe("unlocked");
-    expect(home.calls.filter((c) => c.tool === "HassTurnOff")).toHaveLength(1);
+    expect(notebook.notes).toContain("Book the MOT");
+    expect(notebook.calls.filter((c) => c.tool === "add_note")).toHaveLength(1);
   });
 
-  it("tells Alfred when Home Assistant can't be reached, and still answers", async () => {
+  it("tells Alfred when a server can't be reached, and still answers", async () => {
     const h = await setup();
-    const { server } = await addHome(h);
+    const { server } = await addNotebook(h);
     setMcpFetch(() =>
       Promise.reject(Object.assign(new Error("fetch failed"), { code: "ECONNREFUSED" })),
     );
@@ -252,19 +214,19 @@ describe("Home Assistant in a chat", () => {
     setModelOverride(
       scriptedModel((prompt) => {
         system = systemText(prompt);
-        return { text: "Home Assistant isn't answering." };
+        return { text: "The notebook isn't answering." };
       }),
       [FAKE_MODEL_INFO],
     );
-    const res = await h.request("/api/chat", chatWith(server.id, [userMessage("is it warm?")]));
+    const res = await h.request("/api/chat", chatWith(server.id, [userMessage("my notes?")]));
     expect(res.status).toBe(200);
     await readChunks(res);
-    expect(system).toMatch(/Home is unreachable right now \(Alfred couldn't reach/);
+    expect(system).toMatch(/Notebook is unreachable right now \(Alfred couldn't reach/);
   });
 
   it("leaves out servers that are switched off or not asked for", async () => {
     const h = await setup();
-    const { server } = await addHome(h);
+    const { server } = await addNotebook(h);
     await h.request(`/api/mcp/servers/${server.id}`, {
       ...json({ enabled: false }),
       method: "PATCH",

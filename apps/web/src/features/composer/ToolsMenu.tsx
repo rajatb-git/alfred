@@ -14,7 +14,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useMcpServers } from "@/features/connections/queries";
+import { useHomeAssistant, useMcpServers } from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -71,13 +71,14 @@ function ToolRow({ row, disabled }: { row: Row; disabled: boolean }) {
   );
 }
 
-/** What Alfred may reach in this chat: the web, mail, calendar, memory and each connected server. */
+/** What Alfred may reach in this chat: the web, Google, the house, memory and each MCP server. */
 export function ToolsMenu() {
   const toolsets = useChatSettings((s) => s.toolsets);
   const toggleToolset = useChatSettings((s) => s.toggleToolset);
   const mcpOff = useChatSettings((s) => s.mcpOff);
   const toggleMcp = useChatSettings((s) => s.toggleMcp);
   const { data: accounts = [] } = useGoogleAccounts();
+  const { data: home } = useHomeAssistant();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -123,14 +124,23 @@ export function ToolsMenu() {
       `Your Google to-dos, ${accountCount}`,
       accounts.length ? undefined : connectGoogle,
     ),
+    builtin(
+      "home",
+      HouseIcon,
+      "Home",
+      home ? `Your Home Assistant, ${home.name}` : "",
+      home
+        ? undefined
+        : { label: "Connect Home Assistant", open: () => openSettings("connections") },
+    ),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
       .filter((s) => s.enabled)
       .map<Row>((s) => ({
         key: s.id,
-        Icon: s.kind === "home-assistant" ? HouseIcon : PlugIcon,
+        Icon: PlugIcon,
         name: s.name,
-        description: s.kind === "home-assistant" ? "Home Assistant" : "Connected server",
+        description: "Connected server",
         on: !mcpOff.includes(s.id),
         toggle: (on) => toggleMcp(s.id, on),
       })),
@@ -180,7 +190,7 @@ export function ToolsMenu() {
             onClick={() => openSettings("connections")}
           >
             <PlugIcon />
-            {servers.length ? "Manage connections" : "Connect Home Assistant or another server"}
+            Manage connections
           </Button>
         </div>
       </PopoverContent>

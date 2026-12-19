@@ -1,4 +1,4 @@
-import type { GoogleAccountRecord, McpServerRecord } from "@alfred/shared";
+import type { GoogleAccountRecord } from "@alfred/shared";
 
 export type SuggestionIcon = "calendar" | "mail" | "home" | "research" | "photo" | "memory";
 
@@ -12,7 +12,8 @@ export type WelcomeSuggestion = {
 
 export type SuggestionContext = {
   accounts: Pick<GoogleAccountRecord, "email">[];
-  servers: Pick<McpServerRecord, "kind" | "enabled">[];
+  /** Whether Home Assistant is connected. */
+  home: boolean;
   date?: Date;
 };
 
@@ -22,7 +23,6 @@ export function welcomeSuggestions(ctx: SuggestionContext): WelcomeSuggestion[] 
   const morning = hour >= 5 && hour < 12;
   const evening = hour >= 18 || hour < 5;
   const google = ctx.accounts.length > 0;
-  const home = ctx.servers.some((s) => s.enabled && s.kind === "home-assistant");
   const list: WelcomeSuggestion[] = [];
 
   if (google) {
@@ -49,7 +49,7 @@ export function welcomeSuggestions(ctx: SuggestionContext): WelcomeSuggestion[] 
       },
     );
   }
-  if (home) {
+  if (ctx.home) {
     list.push(
       evening
         ? {
@@ -80,7 +80,7 @@ export function welcomeSuggestions(ctx: SuggestionContext): WelcomeSuggestion[] 
       custom: { icon: "photo", fill: true },
     });
   }
-  if (!google && !home) {
+  if (!google && !ctx.home) {
     list.push({
       title: "Tell Alfred about yourself",
       label: "so it remembers",

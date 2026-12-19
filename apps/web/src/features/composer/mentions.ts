@@ -1,12 +1,13 @@
-import type { GoogleAccountRecord, McpServerRecord } from "@alfred/shared";
+import type { GoogleAccountRecord, HomeAssistantRecord, McpServerRecord } from "@alfred/shared";
 import type { DirectiveFormatter, DirectiveSegment, TriggerItem } from "@assistant-ui/react";
 
 export type MentionItem = TriggerItem & { type: "account" | "home" | "server" };
 
-/** Things the owner can point Alfred at with `@`: Google accounts and connected servers. */
+/** Things the owner can point Alfred at with `@`: Google accounts, Home Assistant and MCP servers. */
 export function mentionItems(
   accounts: Pick<GoogleAccountRecord, "id" | "email" | "label">[],
-  servers: Pick<McpServerRecord, "id" | "name" | "kind" | "enabled">[],
+  home: Pick<HomeAssistantRecord, "name"> | null,
+  servers: Pick<McpServerRecord, "id" | "name" | "enabled">[],
 ): MentionItem[] {
   const items: MentionItem[] = accounts.map((a) => ({
     id: a.id,
@@ -14,14 +15,11 @@ export function mentionItems(
     label: a.label?.trim() || a.email,
     description: a.label?.trim() ? a.email : "Google account",
   }));
+  if (home)
+    items.push({ id: "home", type: "home", label: home.name, description: "Home Assistant" });
   for (const s of servers) {
     if (!s.enabled) continue;
-    items.push({
-      id: s.id,
-      type: s.kind === "home-assistant" ? "home" : "server",
-      label: s.name,
-      description: s.kind === "home-assistant" ? "Home Assistant" : "Connected server",
-    });
+    items.push({ id: s.id, type: "server", label: s.name, description: "Connected server" });
   }
   return items;
 }
@@ -33,7 +31,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
  * its instructions already name each account and server the same way.
  */
 export function mentionFormatter(items: readonly MentionItem[]): DirectiveFormatter {
-  // Longest first, so "@Home Assistant upstairs" wins over "@Home Assistant".
+  // Longest first, so "@Notes upstairs" wins over "@Notes".
   const byLength = [...items].sort((a, b) => b.label.length - a.label.length);
   const pattern = byLength.length
     ? new RegExp(

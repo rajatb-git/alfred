@@ -38,9 +38,6 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
   return pending;
 }
 
-const HOME_ASSISTANT_HINTS =
-  "Call GetLiveContext before answering about the home's current state or acting on a condition. Name devices and areas as Home Assistant does. Locks, doors, covers, alarms and heating ask the owner first.";
-
 export function describeServer(entry: Gathered[number]): string {
   const { server, tools, error } = entry;
   const prefix = `${server.id}_*`;
@@ -49,9 +46,7 @@ export function describeServer(entry: Gathered[number]): string {
   }
   if (Object.keys(tools).length === 0)
     return `${prefix}: ${server.name} offers no tools right now.`;
-  return server.kind === "home-assistant"
-    ? `${prefix}: the owner's Home Assistant, "${server.name}". ${HOME_ASSISTANT_HINTS}`
-    : `${prefix}: tools from the MCP server "${server.name}". Some ask the owner before they run.`;
+  return `${prefix}: tools from the MCP server "${server.name}". Some ask the owner before they run.`;
 }
 
 registerToolset({

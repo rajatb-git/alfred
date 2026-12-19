@@ -28,4 +28,25 @@ describe("migrate", () => {
       expect(names).toContain(table);
     }
   });
+
+  it("moves a Home Assistant saved as an MCP server into its own setting", async () => {
+    const db = await openMemoryDatabase();
+    for (const statements of MIGRATIONS.slice(0, -1)) await db.batch(statements, "write");
+    await db.execute(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    await db.execute(
+      `INSERT INTO mcp_servers (id, name, kind, url, transport, token, enabled, approval, tool_overrides, created_at)
+       VALUES ('mcp_1', 'Fernhill', 'home-assistant', 'http://ha.local:8123/api/mcp', 'http', 'v1.sealed', 1, 'ask-actions', '{}', '2026-12-01T10:00:00.000Z'),
+              ('mcp_2', 'Notes', 'generic', 'http://notes.local/mcp', 'http', NULL, 1, 'ask-actions', '{}', '2026-12-02T10:00:00.000Z')`,
+    );
+    await migrate(db);
+    const saved = await db.execute("SELECT value FROM settings WHERE key = 'home.assistant'");
+    expect(JSON.parse(String(saved.rows[0]?.value))).toEqual({
+      name: "Fernhill",
+      url: "http://ha.local:8123",
+      token: "v1.sealed",
+      connectedAt: "2026-12-01T10:00:00.000Z",
+    });
+    const left = await db.execute("SELECT id FROM mcp_servers");
+    expect(left.rows.map((r) => r.id)).toEqual(["mcp_2"]);
+  });
 });

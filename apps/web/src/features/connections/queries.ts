@@ -1,4 +1,9 @@
-import type { McpServerRecord, McpServerStatus } from "@alfred/shared";
+import type {
+  HomeAssistantRecord,
+  HomeAssistantStatus,
+  McpServerRecord,
+  McpServerStatus,
+} from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryClient, queryKeys } from "@/lib/query";
@@ -34,4 +39,27 @@ export function useMcpServer(id: string | undefined): McpServerRecord | undefine
 export function enabledMcpToolsets(): `mcp:${string}`[] {
   const servers = queryClient.getQueryData<McpServerRecord[]>(serversKey) ?? [];
   return servers.filter((server) => server.enabled).map((server) => `mcp:${server.id}` as const);
+}
+
+export const homeKey = queryKeys.home;
+export const homeStatusKey = [...queryKeys.home, "status"] as const;
+
+/** The connected Home Assistant, or null. */
+export function useHomeAssistant() {
+  return useQuery({
+    queryKey: homeKey,
+    queryFn: async () => (await api<{ home: HomeAssistantRecord | null }>("/api/home")).home,
+    staleTime: 60_000,
+  });
+}
+
+/** Checks Home Assistant answers. Cached, since each check is a round trip. */
+export function useHomeStatus(connected: boolean) {
+  return useQuery({
+    queryKey: homeStatusKey,
+    queryFn: () => api<HomeAssistantStatus>("/api/home/test", { method: "POST" }),
+    enabled: connected,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 }

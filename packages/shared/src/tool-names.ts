@@ -24,6 +24,16 @@ export const TOOL = {
   tasksAdd: "tasks_add",
   tasksUpdate: "tasks_update",
   tasksDelete: "tasks_delete",
+  homeStates: "home_states",
+  homeCallService: "home_call_service",
+  homeListServices: "home_list_services",
+  homeHistory: "home_history",
+  homeLogbook: "home_logbook",
+  homeGetAutomation: "home_get_automation",
+  homeSaveAutomation: "home_save_automation",
+  homeDeleteAutomation: "home_delete_automation",
+  homeCameraSnapshot: "home_camera_snapshot",
+  homeNotify: "home_notify",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];

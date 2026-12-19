@@ -117,7 +117,8 @@ From the owner:
 - Not yet sure whether Alfred will be LAN/Tailscale-only or on a domain with
   HTTPS, so both must work.
 - Approach A; pnpm, Biome, React.
-- After the first build: connect to their Home Assistant server through MCP,
+- After the first build: connect to their Home Assistant server (first through
+  MCP, later replaced by its REST API at the owner's request),
   then have three AI testers use the app, report feedback, and keep building
   on it with full autonomy.
 
@@ -231,25 +232,31 @@ alfred/
   card first; rejecting can include a reason that goes back to Alfred. Google
   scopes are the least that cover these tools.
 
-### Home Assistant and other MCP servers
+### Home Assistant
 
-- Settings has a "Connections" section where the owner adds MCP servers
-  (streamable HTTP or SSE, with an optional bearer token). Their tools become
-  a toolset Alfred can use, with a toggle in the composer like Web, Gmail and
-  Calendar. Mastra's MCP client (`@mastra/mcp`) connects to them.
-- **Home Assistant preset.** The owner enters their Home Assistant address and
-  a long-lived access token. Alfred connects to Home Assistant's built-in MCP
-  server (`<address>/api/mcp`, from the "Model Context Protocol Server"
-  integration). Alfred can then read the state of the devices and areas the
-  owner has exposed to Assist, and control them ("turn off the living room
-  lights", "is the garage door open?").
-- **Approval rule for MCP [call].** Tools that only read (such as Home
-  Assistant's live context) run freely. Tools that act ask first, unless the
-  owner marks that server or that tool "run without asking". The default for
-  Home Assistant is to ask only for locks, covers (garage doors, blinds),
-  alarm panels and climate; lights, switches and media run without asking.
-- Tokens are encrypted at rest like Google tokens, and connection status
-  (connected, failing, number of tools) shows in Settings.
+- Settings, Connections has a Home Assistant section. The owner enters its
+  address and a long-lived access token (an administrator's, so Alfred can see
+  areas and automations). Alfred talks to Home Assistant's REST API directly.
+- **Full control.** Alfred can read every entity's state, call any service,
+  read history and the logbook, read, save and delete automations made in the
+  UI, take a camera snapshot (and look at it with a vision model), and send
+  notifications to a phone or to Home Assistant itself. "Home" is a toolset
+  with a toggle in the composer like Web, Gmail and Calendar.
+- **Approval rule [call].** Nothing asks first, except service calls that
+  touch a lock, the alarm or a garage door, and saving an automation whose
+  actions touch one of them.
+- The token is encrypted at rest like Google tokens, and connection status
+  (connected, failing, number of entities) shows in Settings. A Home Assistant
+  saved earlier as an MCP server moves over on upgrade.
+
+### Other MCP servers
+
+- Settings, Connections also adds MCP servers (streamable HTTP or SSE, with an
+  optional bearer token). Their tools become a toolset with a toggle in the
+  composer. Mastra's MCP client (`@mastra/mcp`) connects to them.
+- **Approval rule for MCP [call].** Tools that only read run freely. Tools
+  that act ask first, unless the owner marks that server or that tool "run
+  without asking".
 
 ### After the first build
 

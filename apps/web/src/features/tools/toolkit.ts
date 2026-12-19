@@ -14,6 +14,18 @@ import {
 import { EventListCard } from "./google/EventListCard";
 import { FreeTimeCard } from "./google/FreeTimeCard";
 import { TaskChangeCard, TaskDeleteCard, TaskListCard } from "./google/TaskCards";
+import {
+  AutomationDeleteCard,
+  AutomationReadCard,
+  AutomationSaveCard,
+  CameraSnapshotCard,
+  HomeHistoryCard,
+  HomeLogbookCard,
+  HomeNotifyCard,
+  HomeServiceCard,
+  HomeServicesCard,
+  HomeStatesCard,
+} from "./home/HomeCards";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -51,4 +63,19 @@ export const alfredToolkit: Toolkit = {
   [TOOL.tasksAdd]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksUpdate]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksDelete]: { type: "backend", display: "standalone", render: TaskDeleteCard },
+
+  [TOOL.homeStates]: { type: "backend", display: "standalone", render: HomeStatesCard },
+  [TOOL.homeCallService]: { type: "backend", display: "standalone", render: HomeServiceCard },
+  [TOOL.homeListServices]: { type: "backend", display: "standalone", render: HomeServicesCard },
+  [TOOL.homeHistory]: { type: "backend", display: "standalone", render: HomeHistoryCard },
+  [TOOL.homeLogbook]: { type: "backend", display: "standalone", render: HomeLogbookCard },
+  [TOOL.homeGetAutomation]: { type: "backend", display: "standalone", render: AutomationReadCard },
+  [TOOL.homeSaveAutomation]: { type: "backend", display: "standalone", render: AutomationSaveCard },
+  [TOOL.homeDeleteAutomation]: {
+    type: "backend",
+    display: "standalone",
+    render: AutomationDeleteCard,
+  },
+  [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
+  [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
 };

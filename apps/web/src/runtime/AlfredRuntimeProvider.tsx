@@ -10,7 +10,7 @@ import {
 } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
-import { useMcpServers } from "@/features/connections/queries";
+import { useHomeAssistant } from "@/features/connections/queries";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
 import { alfredToolkit } from "@/features/tools/toolkit";
 import { welcomeSuggestions } from "@/features/welcome/suggestions";
@@ -57,9 +57,9 @@ export function AlfredRuntimeProvider({ children }: { children: ReactNode }) {
     adapter: threadListAdapter,
   });
   const { data: accounts = [] } = useGoogleAccounts();
-  const { data: servers = [] } = useMcpServers();
+  const { data: home } = useHomeAssistant();
   // Recomputed on render, so a chat opened in the evening offers evening things.
-  const suggestions = welcomeSuggestions({ accounts, servers });
+  const suggestions = welcomeSuggestions({ accounts, home: Boolean(home) });
   const config = AuiConfig({
     tools: Tools({ toolkit: alfredToolkit }),
     suggestions: Suggestions(suggestions),

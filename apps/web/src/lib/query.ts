@@ -18,5 +18,6 @@ export const queryKeys = {
   memory: ["memory"] as const,
   google: ["google"] as const,
   mcp: ["mcp"] as const,
+  home: ["home"] as const,
   search: (q: string) => ["search", q] as const,
 };

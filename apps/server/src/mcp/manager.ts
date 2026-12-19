@@ -37,22 +37,17 @@ function chainOf(error: unknown): string {
 }
 
 /** What went wrong, in words the owner can act on. */
-export function explainMcpError(error: unknown, server: Pick<McpServerRecord, "url" | "kind">) {
+export function explainMcpError(error: unknown, server: Pick<McpServerRecord, "url">) {
   const chain = chainOf(error);
   const host = new URL(server.url).host;
-  const ha = server.kind === "home-assistant";
   if (/\b401\b|unauthori[sz]ed|invalid token|invalid_token/i.test(chain)) {
-    return ha
-      ? "Home Assistant turned the token down. Make a new long-lived access token in your Home Assistant profile and paste it here."
-      : `${host} turned the token down. Check the token and save it again.`;
+    return `${host} turned the token down. Check the token and save it again.`;
   }
   if (/\b403\b|forbidden/i.test(chain)) {
     return `${host} refused access. Check that the token is allowed to use MCP.`;
   }
   if (/\b404\b|not found/i.test(chain)) {
-    return ha
-      ? "Home Assistant answered, but not at /api/mcp. Add the Model Context Protocol Server integration in Home Assistant (Settings, Devices & services), then test again."
-      : `Nothing answers MCP at ${server.url}. Check the path.`;
+    return `Nothing answers MCP at ${server.url}. Check the path.`;
   }
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(chain)) {
     return `Alfred can't find ${host}. Check the address, or use the IP address instead of the name.`;
@@ -107,8 +102,8 @@ export class McpManager {
             if (token) headers.set("authorization", `Bearer ${token}`);
             return mcpFetch(url, { ...init, headers });
           },
-          requireToolApproval: ({ toolName, args, annotations }) =>
-            needsApproval(server, toolName, args, annotations),
+          requireToolApproval: ({ toolName, annotations }) =>
+            needsApproval(server, toolName, annotations),
         },
       },
     });

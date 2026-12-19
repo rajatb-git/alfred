@@ -40,11 +40,14 @@ export const useChatSettings = create<ChatSettingsState>()(
     }),
     {
       name: "alfred.chat-settings",
-      version: 2,
-      // Version 2 added Google Tasks and Keep: switch them on for settings saved before.
+      version: 3,
+      // Version 2 added Google Tasks; version 3 added Home Assistant and took Google Keep away.
       migrate: (saved, version) => {
         const state = saved as ChatSettingsState;
         if (version < 2) state.toolsets = [...state.toolsets, "tasks"];
+        if (version < 3) {
+          state.toolsets = [...state.toolsets.filter((t) => (t as string) !== "keep"), "home"];
+        }
         return state;
       },
     },

@@ -21,4 +21,5 @@ export const SETTING = {
   passwordHash: "auth.passwordHash",
   defaultModel: "models.default",
   googleDefaultAccount: "google.defaultAccount",
+  homeAssistant: "home.assistant",
 } as const;

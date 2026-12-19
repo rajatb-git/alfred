@@ -1,25 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 import { send, signIn } from "./helpers";
 
-// The fake server answers any Home Assistant address from a pretend house: lights, a lock, a
-// garage, a shopping list and a "good night" script. A token of "wrong-token" is refused.
+// The fake server answers any Home Assistant address from a pretend house, "Fernhill": lights,
+// a front door lock, a garage, an alarm, a camera and a few automations. A token of
+// "wrong-token" is refused.
 
 /** Connects the pretend Home Assistant, unless an earlier test already has. */
 async function withHome(page: Page) {
   await page.evaluate(async () => {
-    const servers: { kind: string }[] = await (await fetch("/api/mcp/servers")).json();
-    if (servers.some((s) => s.kind === "home-assistant")) return;
-    await fetch("/api/mcp/servers", {
-      method: "POST",
+    const { home } = await (await fetch("/api/home")).json();
+    if (home) return;
+    await fetch("/api/home", {
+      method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "home-assistant",
-        baseUrl: "http://homeassistant.local:8123",
-        token: "good-token",
-      }),
+      body: JSON.stringify({ url: "http://homeassistant.local:8123", token: "good-token" }),
     });
   });
-  // Chats only use servers the page knows about, so load the list afresh.
+  // The composer only offers the house once the page knows it's connected.
   await page.reload();
   await page.locator(".aui-composer-input").waitFor();
 }
@@ -35,65 +32,101 @@ test("connects Home Assistant, explains a bad token, and saves a good one", asyn
   await page.getByLabel("Long-lived access token").fill("wrong-token");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
 
-  const row = page.getByRole("listitem", { name: "Home" });
+  const row = page.getByRole("region", { name: "Home" });
   await expect(row.getByText("homeassistant.local:8123")).toBeVisible();
   await expect(row.getByText(/Home Assistant turned the token down/)).toBeVisible();
 
   await row.getByRole("button", { name: "Change the address or token" }).click();
-  await row.getByLabel("New long-lived access token").fill("good-token");
-  await row.getByRole("button", { name: "Save" }).click();
-  await expect(row.getByText(/Connected, \d+ tools/)).toBeVisible();
-
-  // Each tool says what it does unless told otherwise.
-  await row.getByRole("button", { name: /Choose tool by tool/ }).click();
-  await expect(row.getByRole("combobox", { name: "When HassTurnOff asks first" })).toHaveText(
-    /Usually asks for locks and doors/,
-  );
-
-  await row.getByRole("radio", { name: "Every time" }).click();
-  await expect(row.getByText("Everything waits for your OK, even looking")).toBeVisible();
-  await row.getByRole("radio", { name: "When it matters" }).click();
-  await expect(row.getByText(/Locks, doors, the alarm, heating and scripts wait/)).toBeVisible();
+  await expect(page.getByText("Leave it empty to keep the saved one.")).toBeVisible();
+  await page.getByLabel("Long-lived access token").fill("good-token");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(row.getByText(/Connected to Fernhill, \d+ entities/)).toBeVisible();
 });
 
-test("looks around the house and switches a lamp without asking", async ({ page }) => {
+test("looks around the house, and switches a lamp and runs a script without asking", async ({
+  page,
+}) => {
   await signIn(page);
   await withHome(page);
 
   await send(page, "What's on at home?");
-  const overview = page.getByRole("region", { name: "Home right now" });
+  const overview = page.getByRole("region", { name: "The house right now" });
   await expect(overview.getByText("Kitchen Light")).toBeVisible();
   await expect(overview.getByText("On, 80%")).toBeVisible();
+  // Four rooms at first, the rest on request.
+  await expect(overview.getByRole("heading", { name: "Garden" })).toBeHidden();
+  await overview.getByRole("button", { name: /^Show all \d+ rooms$/ }).click();
+  await expect(overview.getByRole("heading", { name: "Garden" })).toBeVisible();
 
   await send(page, "Turn on the lounge lamp");
   await expect(page.getByText("Turned on Lounge Lamp")).toBeVisible();
   await expect(page.getByText("Lounge Lamp is on.")).toBeVisible();
+
+  await send(page, "Good night");
+  await expect(page.getByText("Ran “Good night”")).toBeVisible();
+  await expect(page.getByText(/^Good night\. The downstairs lights are off/)).toBeVisible();
 });
 
-test("asks before unlocking the door, and runs a script only when approved", async ({ page }) => {
+test("asks before unlocking the door or opening the garage", async ({ page }) => {
   await signIn(page);
   await withHome(page);
 
   await send(page, "Unlock the front door");
-  const unlock = page.getByRole("region", { name: "Unlock Front Door" });
+  const unlock = page.getByRole("region", { name: /^Unlock Front door$/i });
   await expect(unlock.getByText("Locks always wait for your OK.")).toBeVisible();
-  await unlock.getByRole("button", { name: "Unlock" }).click();
+  await unlock.getByRole("button", { name: "Unlock", exact: true }).click();
   await expect(unlock.getByText("Unlocked Front Door")).toBeVisible();
   await expect(page.getByText("Front Door is unlocked.")).toBeVisible();
 
-  await send(page, "Good night");
-  const script = page.getByRole("region", { name: "Run “Good night”" });
-  await script.getByPlaceholder("Or tell Alfred what to change").fill("Leave the hall light on");
-  await script.getByRole("button", { name: "Ask for changes" }).click();
-  await expect(script.getByText("Left as it was")).toBeVisible();
-  await expect(script.getByText("“Leave the hall light on”")).toBeVisible();
+  await send(page, "Open the garage");
+  const garage = page.getByRole("region", { name: /^Open Garage door$/i });
+  await expect(garage.getByText("Garage doors always wait for your OK.")).toBeVisible();
+  await garage.getByPlaceholder("Or tell Alfred what to change").fill("Not while I'm out");
+  await garage.getByRole("button", { name: "Ask for changes" }).click();
+  await expect(garage.getByText("Left as it was")).toBeVisible();
+  await expect(garage.getByText("“Not while I'm out”")).toBeVisible();
 
-  // The door is still unlocked, because the script never ran.
+  // The unlocked door is pointed out, and its room comes first.
   await send(page, "What's on at home?");
+  const overview = page.getByRole("region", { name: "The house right now" }).last();
+  await expect(overview.getByText("Front Door is unlocked.")).toBeVisible();
+  await expect(overview.getByRole("heading").first()).toHaveText("Hallway");
+
+  await send(page, "Lock the front door");
+  await page
+    .getByRole("region", { name: /^Lock Front door$/i })
+    .getByRole("button", { name: "Lock", exact: true })
+    .click();
+  await expect(page.getByText("Front Door is locked.")).toBeVisible();
+});
+
+test("reads the history and logbook, looks through the camera, notifies and saves an automation", async ({
+  page,
+}) => {
+  await signIn(page);
+  await withHome(page);
+
+  await send(page, "How cold has it been today?");
+  await expect(page.getByText("Outdoor Temperature over the last day")).toBeVisible();
+  await expect(page.getByText(/^-?[\d.]+ to [\d.]+ °C$/)).toBeVisible();
+
+  await send(page, "What happened while I was out?");
+  await expect(page.getByText("was unlocked").first()).toBeVisible();
+
+  await send(page, "Who's at the door?");
+  const snapshot = page.getByRole("img", { name: "Snapshot from Front Door Camera" });
+  await expect(snapshot).toBeVisible();
+  await expect(snapshot).toHaveJSProperty("complete", true);
   await expect(
-    page
-      .getByRole("region", { name: "Home right now" })
-      .last()
-      .getByText("Front Door is unlocked."),
+    page.getByText("A parcel is on the doorstep, and nobody is at the door.").first(),
   ).toBeVisible();
+
+  await send(page, "Send me a notification when the washing is done");
+  await expect(page.getByText("Sent “Laundry” to Alex phone")).toBeVisible();
+
+  await send(page, "Make an automation that starts the coffee machine at seven");
+  const saved = page.getByRole("button", { name: "Saved the automation “Coffee at seven”" });
+  await saved.click();
+  await expect(page.getByText("time, at 07:00:00")).toBeVisible();
+  await expect(page.getByText("Saved “Coffee at seven”.")).toBeVisible();
 });

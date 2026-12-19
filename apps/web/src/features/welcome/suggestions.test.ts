@@ -6,7 +6,7 @@ const titles = (list: { title: string }[]) => list.map((s) => s.title);
 
 describe("welcomeSuggestions", () => {
   it("offers research, a photo and memory when nothing is connected", () => {
-    expect(titles(welcomeSuggestions({ accounts: [], servers: [], date: at(10) }))).toEqual([
+    expect(titles(welcomeSuggestions({ accounts: [], home: false, date: at(10) }))).toEqual([
       "Research a question",
       "Look at a photo",
       "Tell Alfred about yourself",
@@ -15,13 +15,13 @@ describe("welcomeSuggestions", () => {
 
   it("plans the day in the morning and looks at tomorrow in the evening", () => {
     const accounts = [{ email: "a@example.com" }];
-    expect(titles(welcomeSuggestions({ accounts, servers: [], date: at(8) }))[0]).toBe(
+    expect(titles(welcomeSuggestions({ accounts, home: false, date: at(8) }))[0]).toBe(
       "Plan my day",
     );
-    expect(titles(welcomeSuggestions({ accounts, servers: [], date: at(14) }))[0]).toBe(
+    expect(titles(welcomeSuggestions({ accounts, home: false, date: at(14) }))[0]).toBe(
       "Plan the rest of today",
     );
-    expect(titles(welcomeSuggestions({ accounts, servers: [], date: at(21) }))[0]).toBe(
+    expect(titles(welcomeSuggestions({ accounts, home: false, date: at(21) }))[0]).toBe(
       "Look at tomorrow",
     );
   });
@@ -29,7 +29,7 @@ describe("welcomeSuggestions", () => {
   it("adds the house when Home Assistant is on, and stops at four", () => {
     const list = welcomeSuggestions({
       accounts: [{ email: "a@example.com" }],
-      servers: [{ kind: "home-assistant", enabled: true }],
+      home: true,
       date: at(22),
     });
     expect(titles(list)).toEqual([
@@ -39,15 +39,6 @@ describe("welcomeSuggestions", () => {
       "Research a question",
     ]);
     expect(list[3]?.custom).toEqual({ icon: "research", fill: true });
-  });
-
-  it("ignores a switched-off house", () => {
-    const list = welcomeSuggestions({
-      accounts: [],
-      servers: [{ kind: "home-assistant", enabled: false }],
-      date: at(10),
-    });
-    expect(list.some((s) => s.custom.icon === "home")).toBe(false);
   });
 });
 
