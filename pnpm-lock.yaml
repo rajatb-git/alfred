@@ -83,6 +83,9 @@ importers:
       turndown:
         specifier: ^7.2.5
         version: 7.2.5
+      undici:
+        specifier: ^8.14.1
+        version: 8.14.1
       unpdf:
         specifier: ^3.1.0
         version: 3.1.0

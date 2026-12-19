@@ -161,7 +161,7 @@ export type AuthStatus = {
 };
 
 export type SearchProviderStatus = {
-  provider: "searxng" | "brave" | "tavily" | "none";
+  provider: "searxng" | "brave" | "tavily" | "wikipedia";
   configured: boolean;
   url?: string;
 };
