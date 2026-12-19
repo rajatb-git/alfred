@@ -1,4 +1,5 @@
 import { PanelLeftIcon } from "lucide-react";
+import { MotionConfig } from "motion/react";
 import { useState } from "react";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
-import { useApplyAppearance } from "@/stores/appearance";
+import { useAppearanceStore, useApplyAppearance } from "@/stores/appearance";
 import { Sidebar } from "./Sidebar";
 
 function Shell() {
@@ -49,12 +50,15 @@ function Shell() {
 
 export function App() {
   useApplyAppearance();
+  const reduceMotion = useAppearanceStore((s) => s.reduceMotion);
   return (
-    <TooltipProvider delayDuration={300}>
-      <AuthGate>
-        <Shell />
-      </AuthGate>
-      <Toaster position="top-center" />
-    </TooltipProvider>
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
+      <TooltipProvider delayDuration={300}>
+        <AuthGate>
+          <Shell />
+        </AuthGate>
+        <Toaster position="top-center" />
+      </TooltipProvider>
+    </MotionConfig>
   );
 }

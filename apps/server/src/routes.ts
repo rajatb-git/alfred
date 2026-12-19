@@ -5,6 +5,7 @@ import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
 import { threadRoutes } from "./threads/routes";
 import { uploadRoutes } from "./uploads/routes";
+import { webRoutes } from "./web/routes";
 
 /** Every protected route group, in registration order. Tasks add their groups here. */
 export const ROUTES: ProtectedRoutes[] = [
@@ -14,4 +15,5 @@ export const ROUTES: ProtectedRoutes[] = [
   memoryRoutes,
   feedbackRoutes,
   uploadRoutes,
+  webRoutes,
 ];

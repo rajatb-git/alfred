@@ -1,10 +1,18 @@
-import { DATA_PART, type ResearchProgress, TOOL } from "@alfred/shared";
+import {
+  DATA_PART,
+  type DeepResearchToolResult,
+  type ReadPageToolResult,
+  type ResearchProgress,
+  TOOL,
+  type WebSearchToolResult,
+} from "@alfred/shared";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { readContext } from "../agent/context";
 import { registerToolset } from "../agent/toolsets";
 import { services } from "../services";
 import { deepResearch } from "./deep-research";
+import { webOverride } from "./override";
 import { readPage } from "./read-page";
 import { pickProvider, webSearch } from "./search";
 
@@ -16,10 +24,11 @@ export const webSearchTool = createTool({
     query: z.string().min(2).describe("A search engine query"),
     count: z.number().int().min(1).max(15).optional().describe("How many results (default 8)"),
   }),
-  execute: async ({ query, count }, { abortSignal }) => {
+  execute: async ({ query, count }, { abortSignal }): Promise<WebSearchToolResult> => {
     const { config } = services();
     try {
-      const results = await webSearch(config, query, { count: count ?? 8, signal: abortSignal });
+      const search = webOverride().search ?? webSearch;
+      const results = await search(config, query, { count: count ?? 8, signal: abortSignal });
       const provider = pickProvider(config).id;
       return {
         query,
@@ -51,9 +60,10 @@ export const readPageTool = createTool({
     url: z.string().describe("The full http(s) address"),
     maxChars: z.number().int().min(1000).max(40_000).optional(),
   }),
-  execute: async ({ url, maxChars }, { abortSignal }) => {
+  execute: async ({ url, maxChars }, { abortSignal }): Promise<ReadPageToolResult> => {
     try {
-      const page = await readPage(url, { maxChars: maxChars ?? 12_000, signal: abortSignal });
+      const read = webOverride().read ?? readPage;
+      const page = await read(url, { maxChars: maxChars ?? 12_000, signal: abortSignal });
       return { ...page, sources: [{ url: page.url, title: page.title }] };
     } catch (error) {
       return { url, error: error instanceof Error ? error.message : String(error), sources: [] };
@@ -72,7 +82,10 @@ export const deepResearchTool = createTool({
       .optional()
       .describe("1 quick, 2 normal, 3 thorough"),
   }),
-  execute: async ({ question, depth }, { requestContext, abortSignal, writer, agent }) => {
+  execute: async (
+    { question, depth },
+    { requestContext, abortSignal, writer, agent },
+  ): Promise<DeepResearchToolResult> => {
     const ctx = readContext(requestContext);
     const id = agent?.toolCallId ?? `research-${Date.now()}`;
     const progress = (data: ResearchProgress) =>
@@ -87,6 +100,7 @@ export const deepResearchTool = createTool({
           signal: abortSignal,
           progress,
           now: ctx.now,
+          ...webOverride(),
         },
       );
       await progress({

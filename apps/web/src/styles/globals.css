@@ -209,6 +209,14 @@
       transform: scale(1.03);
     }
   }
+  @keyframes beacon {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--brass) 55%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 7px color-mix(in srgb, var(--brass) 0%, transparent);
+    }
+  }
   @keyframes orb-ripple {
     from {
       transform: scale(1);
@@ -304,6 +312,43 @@
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
+  }
+
+  /* The step a research run is on: a small brass light, breathing. */
+  .research-beacon {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brass) 55%, transparent);
+    animation: beacon 1.8s ease-out infinite;
+  }
+
+  /* A citation: the number Alfred wrote, set as a small brass token in the line. */
+  .citation-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.45em;
+    height: 1.45em;
+    margin-inline: 0.12em;
+    padding-inline: 0.34em;
+    border-radius: 9999px;
+    vertical-align: 0.12em;
+    font-size: 0.72em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-decoration: none;
+    color: var(--brass);
+    background: color-mix(in srgb, var(--brass) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--brass) 28%, transparent);
+    transition:
+      background-color 150ms,
+      color 150ms,
+      transform 150ms var(--ease-spring);
+  }
+  .citation-chip:hover,
+  .citation-chip[data-state="open"] {
+    color: var(--primary-foreground);
+    background: var(--brass);
+    transform: translateY(-1px);
   }
 
   /* The lamp-orb: Alfred's one bold element. data-state = idle | thinking | answering. */

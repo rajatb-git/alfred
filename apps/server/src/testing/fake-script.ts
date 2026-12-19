@@ -28,11 +28,35 @@ function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
   );
 }
 
-function lastToolName(prompt: LanguageModelV4Prompt): string | undefined {
+function lastToolResult(
+  prompt: LanguageModelV4Prompt,
+): { toolName: string; value: Record<string, unknown> } | undefined {
   const last = prompt.at(-1);
   if (last?.role !== "tool") return undefined;
   const part = last.content.find((p) => p.type === "tool-result");
-  return part?.type === "tool-result" ? part.toolName : undefined;
+  if (part?.type !== "tool-result") return undefined;
+  const value =
+    part.output.type === "json" && part.output.value && typeof part.output.value === "object"
+      ? (part.output.value as Record<string, unknown>)
+      : {};
+  return { toolName: part.toolName, value };
+}
+
+type Cited = { n?: number; url: string; title: string };
+
+/** An answer that cites the first sources of a web tool result as [n](url). */
+function citedAnswer(value: Record<string, unknown>): string {
+  if (typeof value.error === "string") return `The search didn't work: ${value.error}`;
+  const list = (Array.isArray(value.results) ? value.results : value.sources) as
+    | Cited[]
+    | undefined;
+  const sources = (list ?? []).slice(0, 2);
+  if (!sources.length) return "I couldn't find anything useful.";
+  const [first, second] = sources;
+  const cite = (s: Cited, i: number) => `[${s.n ?? i + 1}](${s.url})`;
+  return second
+    ? `A starter wants a daily feed at room temperature ${cite(first!, 0)}, and it slows right down below 20 °C ${cite(second, 1)}.`
+    : `Here's what I found: ${first!.title} ${cite(first!, 0)}.`;
 }
 
 /**
@@ -49,10 +73,20 @@ export const defaultFakeScript: Script = (prompt) => {
       .filter(Boolean);
     return { text: words.length ? `About ${words.slice(0, 3).join(" ")}` : "A quiet evening chat" };
   }
+  if (systemText(prompt).includes("You plan web searches")) {
+    return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
+  }
   if (lastIsToolResult(prompt)) {
-    const tool = lastToolName(prompt);
-    if (tool === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
-    if (tool === TOOL.forget) return { text: "Done. I've let that go." };
+    const result = lastToolResult(prompt);
+    if (result?.toolName === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
+    if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
+    if (
+      result?.toolName === TOOL.webSearch ||
+      result?.toolName === TOOL.deepResearch ||
+      result?.toolName === TOOL.readPage
+    ) {
+      return { text: citedAnswer(result.value) };
+    }
     return { text: "That's done." };
   }
   const text = lastUserText(prompt);
@@ -72,6 +106,16 @@ export const defaultFakeScript: Script = (prompt) => {
       ],
     };
   }
+  const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);
+  if (search) return { toolCalls: [{ toolName: TOOL.webSearch, input: { query: search[1] } }] };
+  const research = /^research (.+)/i.exec(text);
+  if (research) {
+    return {
+      toolCalls: [{ toolName: TOOL.deepResearch, input: { question: research[1], depth: 1 } }],
+    };
+  }
+  const link = /^read (https?:\/\/\S+)/i.exec(text);
+  if (link) return { toolCalls: [{ toolName: TOOL.readPage, input: { url: link[1] } }] };
   if (lower.includes("markdown")) return { text: MARKDOWN_SAMPLE };
   if (lower.includes("think")) {
     return {

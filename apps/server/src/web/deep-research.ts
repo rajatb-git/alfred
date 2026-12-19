@@ -1,4 +1,4 @@
-import type { ModelInfo, ResearchProgress } from "@alfred/shared";
+import type { ModelInfo, ResearchProgress, ResearchSource } from "@alfred/shared";
 import { generateText } from "ai";
 import type { Config } from "../config";
 import { createChatModel } from "../models/registry";
@@ -14,7 +14,7 @@ const PLAN: Record<Depth, { queries: number; pages: number; perQuery: number }> 
   3: { queries: 8, pages: 12, perQuery: 8 },
 };
 
-export type ResearchSource = { n: number; title: string; url: string; excerpt: string };
+export type { ResearchSource };
 
 export type ResearchNotes = {
   question: string;
@@ -245,6 +245,14 @@ export async function deepResearch(
         reason: error instanceof Error ? error.message : String(error),
       });
     }
+    await report({
+      stage: "reading",
+      message: `Read ${read} of ${Math.min(plan.pages, candidates.length)} pages`,
+      queries,
+      sources: sources.map(({ url, title }) => ({ url, title })),
+      done: read,
+      total: Math.min(plan.pages, candidates.length),
+    });
   });
   // Pages that couldn't be read still help a little through their search snippets.
   if (!sources.length) {

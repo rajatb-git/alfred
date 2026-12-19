@@ -1,12 +1,15 @@
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import {
   AssistantRuntimeProvider,
+  AuiConfig,
+  Tools,
   useRemoteThreadListRuntime,
   WebSpeechDictationAdapter,
   WebSpeechSynthesisAdapter,
 } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
+import { alfredToolkit } from "@/features/tools/toolkit";
 import { chatRequestExtras } from "@/stores/chat-settings";
 import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
@@ -49,5 +52,10 @@ export function AlfredRuntimeProvider({ children }: { children: ReactNode }) {
     runtimeHook: useAlfredChatRuntime,
     adapter: threadListAdapter,
   });
-  return <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>;
+  const config = AuiConfig({ tools: Tools({ toolkit: alfredToolkit }) });
+  return (
+    <AssistantRuntimeProvider runtime={runtime} config={config}>
+      {children}
+    </AssistantRuntimeProvider>
+  );
 }

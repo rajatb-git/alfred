@@ -8,13 +8,21 @@ const services = await bootstrap(createAgents);
 const { config } = services;
 if (config.fakeModel) {
   // Only for end-to-end tests and demos: answer from a script instead of Ollama.
-  const [{ setModelOverride }, { scriptedModel, FAKE_MODEL_INFO }, { defaultFakeScript }] =
-    await Promise.all([
-      import("./models/registry"),
-      import("./testing/mock-model"),
-      import("./testing/fake-script"),
-    ]);
+  const [
+    { setModelOverride },
+    { scriptedModel, FAKE_MODEL_INFO },
+    { defaultFakeScript },
+    { setWebOverride },
+    { fakeWeb },
+  ] = await Promise.all([
+    import("./models/registry"),
+    import("./testing/mock-model"),
+    import("./testing/fake-script"),
+    import("./web/override"),
+    import("./testing/fake-web"),
+  ]);
   setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+  setWebOverride(fakeWeb);
 }
 const app = await createApp(services, ROUTES);
 
