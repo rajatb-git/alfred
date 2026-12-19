@@ -1,5 +1,6 @@
 import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
+import { googleAnswer, googleStep } from "./fake-script-google";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
 const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
@@ -30,7 +31,7 @@ function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
 
 function lastToolResult(
   prompt: LanguageModelV4Prompt,
-): { toolName: string; value: Record<string, unknown> } | undefined {
+): { toolName: string; value: Record<string, unknown>; text?: string } | undefined {
   const last = prompt.at(-1);
   if (last?.role !== "tool") return undefined;
   const part = last.content.find((p) => p.type === "tool-result");
@@ -39,7 +40,8 @@ function lastToolResult(
     part.output.type === "json" && part.output.value && typeof part.output.value === "object"
       ? (part.output.value as Record<string, unknown>)
       : {};
-  return { toolName: part.toolName, value };
+  const text = part.output.type === "text" ? part.output.value : undefined;
+  return { toolName: part.toolName, value, ...(text !== undefined ? { text } : {}) };
 }
 
 type Cited = { n?: number; url: string; title: string };
@@ -79,6 +81,9 @@ export const defaultFakeScript: Script = (prompt) => {
   if (lastIsToolResult(prompt)) {
     const result = lastToolResult(prompt);
     if (result?.toolName === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
+    const declined = result?.text?.startsWith("The owner declined") ? result.text : undefined;
+    const google = result && googleAnswer(result.toolName, result.value, declined);
+    if (google) return { text: google };
     if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
     if (
       result?.toolName === TOOL.webSearch ||
@@ -106,6 +111,8 @@ export const defaultFakeScript: Script = (prompt) => {
       ],
     };
   }
+  const google = googleStep(text);
+  if (google) return google;
   const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);
   if (search) return { toolCalls: [{ toolName: TOOL.webSearch, input: { query: search[1] } }] };
   const research = /^research (.+)/i.exec(text);

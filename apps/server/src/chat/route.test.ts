@@ -126,6 +126,54 @@ describe("POST /api/chat", () => {
     expect(sendSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the model when the owner declines, with their reason, and doesn't run the tool", async () => {
+    const seen: string[] = [];
+    setModelOverride(
+      scriptedModel((prompt) => {
+        if (!lastIsToolResult(prompt)) {
+          return { toolCalls: [{ toolName: "test_send", input: { to: "sam@example.com" } }] };
+        }
+        seen.push(JSON.stringify(prompt.at(-1)));
+        return { text: "Understood, I won't send it." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const user = userMessage("send a note to sam");
+    const first = await readChunks(await h.request("/api/chat", chat([user])));
+    const assistant = await toAssistantMessage(first);
+    const declined: UIMessage = {
+      ...assistant,
+      parts: assistant.parts.map((p) =>
+        p.type === "tool-test_send"
+          ? {
+              ...p,
+              state: "approval-responded",
+              approval: {
+                ...(p as { approval: object }).approval,
+                approved: false,
+                reason: "Ask Kim instead",
+              },
+            }
+          : p,
+      ) as UIMessage["parts"],
+    };
+    const second = await readChunks(await h.request("/api/chat", chat([user, declined])));
+    const final = await toAssistantMessage(second, declined);
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(final.parts.map((p) => (p.type === "text" ? p.text : "")).join("")).toContain(
+      "won't send it",
+    );
+    expect(seen.join("\n")).toContain(
+      'The owner declined this, so it wasn\'t done. Their note: \\"Ask Kim instead\\"',
+    );
+    // The owner's own words stay as they wrote them in the thread.
+    expect(final.parts.find((p) => p.type === "tool-test_send")).toMatchObject({
+      state: "output-denied",
+      approval: { approved: false, reason: "Ask Kim instead" },
+    });
+  });
+
   it("answers 503 with advice when no model is available", async () => {
     setModelOverride(null, []);
     const h = await setup();

@@ -1,6 +1,7 @@
 import type { ProtectedRoutes } from "./app";
 import { chatRoutes } from "./chat/route";
 import { feedbackRoutes } from "./feedback/routes";
+import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
 import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
@@ -18,4 +19,5 @@ export const ROUTES: ProtectedRoutes[] = [
   uploadRoutes,
   webRoutes,
   googleRoutes,
+  googlePreviewRoutes,
 ];

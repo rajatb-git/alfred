@@ -5,6 +5,7 @@ import { ALFRED_AGENT_ID } from "../agent/alfred";
 import { makeRequestContext, safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
 import { findModel, ollamaProviderOptions, resolveDefaultModelId } from "../models/registry";
+import "./declines";
 import { prepareMessages } from "./prepare";
 
 export const MAX_STEPS = 12;

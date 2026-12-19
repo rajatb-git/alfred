@@ -4,6 +4,7 @@ import type { ProtectedRoutes } from "../app";
 import { randomToken } from "../lib/ids";
 import { getAccount, listAccounts, removeAccount, saveAccount, updateAccount } from "./accounts";
 import { clearAccessTokens } from "./client";
+import { consentOverride } from "./consent-override";
 import {
   buildAuthUrl,
   exchangeCode,
@@ -63,13 +64,15 @@ export const googleRoutes: ProtectedRoutes = (app, s) => {
       ],
       "write",
     );
-    const url = buildAuthUrl({
-      clientId: s.config.googleClientId,
-      redirectUri,
-      state,
-      codeChallenge: challenge,
-      loginHint: account?.email,
-    });
+    const url =
+      consentOverride()?.({ state, redirectUri, loginHint: account?.email }) ??
+      buildAuthUrl({
+        clientId: s.config.googleClientId,
+        redirectUri,
+        state,
+        codeChallenge: challenge,
+        loginHint: account?.email,
+      });
     return c.json({ url });
   });
 

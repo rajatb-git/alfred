@@ -14,15 +14,18 @@ if (config.fakeModel) {
     { defaultFakeScript },
     { setWebOverride },
     { fakeWeb },
+    { installFakeGoogle },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
     import("./testing/fake-script"),
     import("./web/override"),
     import("./testing/fake-web"),
+    import("./testing/fake-google-world"),
   ]);
   setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
   setWebOverride(fakeWeb);
+  installFakeGoogle(config);
 }
 const app = await createApp(services, ROUTES);
 

@@ -336,6 +336,7 @@ export async function findFreeTime(
     timeMax: iso(range.end),
     durationMinutes,
     accounts,
+    workingHours: hours,
     slots,
     ...(errors.length ? { errors } : {}),
   };

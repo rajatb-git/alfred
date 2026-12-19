@@ -139,6 +139,8 @@ export type FreeTimeResult = {
   timeMax: string;
   durationMinutes: number;
   accounts: string[];
+  /** The working hours the search kept to, or null when any time would do. */
+  workingHours?: { start: string; end: string; days: number[] } | null;
   slots: FreeSlot[];
   errors?: { account: string; error: string }[];
   error?: string;
