@@ -18,10 +18,23 @@ fi
 
 # This script installs nothing itself: it checks for what Alfred needs and says what's missing.
 missing=0
-if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
+# The service runs as the alfred user, who can't see into home folders, so a system-wide
+# Node.js is used over one from nvm in /root.
+NODE="$(command -v node || true)"
+for system_node in /usr/local/bin/node /usr/bin/node; do
+  if [ -x "$system_node" ]; then NODE="$system_node"; fi
+done
+if [ -z "$NODE" ] || [ "$("$NODE" -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
   echo "Alfred needs Node.js $NODE_MAJOR or newer: https://nodejs.org/en/download" >&2
   missing=1
 fi
+case "$NODE" in
+  /root/* | /home/*)
+    echo "Alfred needs Node.js installed for the whole system. The one at $NODE is in a home" >&2
+    echo "folder, which the alfred service can't use (nvm installs it there)." >&2
+    missing=1
+    ;;
+esac
 if ! command -v pnpm >/dev/null; then
   echo "Alfred needs pnpm: https://pnpm.io/installation" >&2
   missing=1
@@ -34,7 +47,6 @@ if [ "$missing" -eq 1 ]; then
   echo "Install what's missing, then run this script again. docs/setup.md shows how." >&2
   exit 1
 fi
-NODE="$(command -v node)"
 
 echo "==> Building Alfred in $APP_DIR"
 cd "$APP_DIR"
