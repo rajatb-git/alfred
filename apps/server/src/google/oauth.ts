@@ -31,7 +31,31 @@ export class GoogleOAuthError extends Error {
   override name = "GoogleOAuthError";
 }
 
-export const redirectUriFor = (config: Config) => `${config.publicUrl}/auth/google/callback`;
+const CALLBACK = "/auth/google/callback";
+
+/** The localhost address a browser used, as `localhost:4111`, or undefined for any other address. */
+export function loopbackHost(hostHeader: string | undefined): string | undefined {
+  if (!hostHeader) return undefined;
+  try {
+    const url = new URL(`http://${hostHeader}`);
+    return LOOPBACK.has(url.hostname.toLowerCase()) ? url.host : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Where Google should send the browser back to. PUBLIC_URL's callback when Google accepts it;
+ * when it won't (a LAN address) and the browser came in at localhost, as through an SSH
+ * tunnel, the localhost callback instead.
+ */
+export function redirectUriFor(config: Config, hostHeader?: string): string {
+  const tunnel = redirectProblem(config.publicUrl) ? loopbackHost(hostHeader) : undefined;
+  return tunnel ? `http://${tunnel}${CALLBACK}` : `${config.publicUrl}${CALLBACK}`;
+}
+
+export const tunnelRedirectUriFor = (config: Config) =>
+  `http://localhost:${config.port}${CALLBACK}`;
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const PRIVATE_SUFFIX = /\.(lan|local|home|internal|intranet|localdomain|home\.arpa)$/;

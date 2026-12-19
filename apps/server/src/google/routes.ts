@@ -10,11 +10,13 @@ import {
   exchangeCode,
   fetchProfile,
   GoogleOAuthError,
+  loopbackHost,
   pkcePair,
   redirectProblem,
   redirectUriFor,
   revokeToken,
   STATE_TTL_MS,
+  tunnelRedirectUriFor,
 } from "./oauth";
 
 const patchSchema = z.object({
@@ -28,9 +30,12 @@ const settingsUrl = (params: Record<string, string>) =>
 export const googleRoutes: ProtectedRoutes = (app, s) => {
   app.get("/api/google/status", (c) => {
     const problem = redirectProblem(s.config.publicUrl);
+    const host = c.req.header("host");
     const status: GoogleStatus = {
       configured: Boolean(s.config.googleClientId && s.config.googleClientSecret),
-      redirectUri: redirectUriFor(s.config),
+      redirectUri: redirectUriFor(s.config, host),
+      tunnelRedirectUri: tunnelRedirectUriFor(s.config),
+      viaTunnel: loopbackHost(host) !== undefined,
       lanWarning: problem !== null,
       redirectProblem: problem,
       publicUrl: s.config.publicUrl,
@@ -53,7 +58,7 @@ export const googleRoutes: ProtectedRoutes = (app, s) => {
     const account = reconnect ? await getAccount(s.db, reconnect) : undefined;
     const state = randomToken(24);
     const { verifier, challenge } = pkcePair();
-    const redirectUri = redirectUriFor(s.config);
+    const redirectUri = redirectUriFor(s.config, c.req.header("host"));
     await s.db.batch(
       [
         { sql: "DELETE FROM oauth_states WHERE created_at < ?", args: [Date.now() - STATE_TTL_MS] },

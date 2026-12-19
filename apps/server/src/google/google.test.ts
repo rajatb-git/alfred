@@ -56,6 +56,39 @@ describe("Google accounts", () => {
     });
   });
 
+  it("sends Google back to localhost when a LAN setup is reached through an SSH tunnel", async () => {
+    const h = await setup({ ...GOOGLE_ENV, PUBLIC_URL: "http://192.168.1.50:4111", PORT: "4111" });
+    const viaLan = (await (
+      await h.request("/api/google/status", { headers: { host: "192.168.1.50:4111" } })
+    ).json()) as GoogleStatus;
+    expect(viaLan).toMatchObject({
+      viaTunnel: false,
+      redirectUri: "http://192.168.1.50:4111/auth/google/callback",
+      tunnelRedirectUri: "http://localhost:4111/auth/google/callback",
+    });
+
+    const tunnel = { headers: { host: "localhost:4111" } };
+    const viaTunnel = (await (
+      await h.request("/api/google/status", tunnel)
+    ).json()) as GoogleStatus;
+    expect(viaTunnel).toMatchObject({
+      viaTunnel: true,
+      lanWarning: true,
+      redirectUri: "http://localhost:4111/auth/google/callback",
+    });
+    const { url } = await (await h.request("/api/google/connect", tunnel)).json();
+    expect(new URL(url).searchParams.get("redirect_uri")).toBe(
+      "http://localhost:4111/auth/google/callback",
+    );
+
+    // A domain Google accepts always wins, whatever address the browser used.
+    const domain = await setup();
+    const status = (await (
+      await domain.request("/api/google/status", tunnel)
+    ).json()) as GoogleStatus;
+    expect(status.redirectUri).toBe("https://alfred.example.com/auth/google/callback");
+  });
+
   it("refuses to start without a client ID", async () => {
     const h = await setup({});
     const res = await h.request("/api/google/connect");

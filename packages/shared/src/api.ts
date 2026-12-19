@@ -120,7 +120,12 @@ export type GoogleAccountRecord = {
 
 export type GoogleStatus = {
   configured: boolean;
+  /** Where Google sends this browser back to: PUBLIC_URL's callback, or localhost's through a tunnel. */
   redirectUri: string;
+  /** The localhost callback to register in Google Cloud for connecting over an SSH tunnel. */
+  tunnelRedirectUri: string;
+  /** True when this browser reached Alfred at localhost, as through an SSH tunnel. */
+  viaTunnel: boolean;
   /** True when Google won't redirect to PUBLIC_URL, so connecting needs an SSH tunnel to localhost. */
   lanWarning: boolean;
   /** Why: a bare IP address, plain HTTP on a domain, or a name only the LAN knows. */
