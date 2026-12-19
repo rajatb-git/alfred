@@ -1,9 +1,12 @@
+import { KEEP_SCOPE } from "@alfred/shared";
 import { simpleParser } from "mailparser";
 import type { Config } from "../config";
 import type { GcalAttendee, GcalCalendar, GcalEvent } from "../google/calendar/format";
 import { setConsentOverride } from "../google/consent-override";
 import type { GmailMessage, GmailPart } from "../google/gmail/format";
 import { setGoogleFetch } from "../google/http";
+import type { KeepNote } from "../google/keep/tools";
+import type { GoogleTask } from "../google/tasks/tools";
 import { addDays, isoDate, type LocalDate, localParts, zonedToUtc } from "../lib/zoned-time";
 import { createFakeGoogle } from "./fake-google";
 
@@ -524,6 +527,135 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
     return new Response(null, { status: 204 });
   });
 
+  // Tasks
+  const day = (days: number) => `${isoDate(addDays(today, days))}T00:00:00.000Z`;
+  const taskLists = new Map<string, { id: string; title: string; tasks: GoogleTask[] }[]>([
+    [
+      HOME,
+      [
+        {
+          id: "home-list",
+          title: "My Tasks",
+          tasks: [
+            { id: "ht1", title: "Book the boiler service", due: day(2), status: "needsAction" },
+            { id: "ht2", title: "Buy wrapping paper", status: "needsAction" },
+            { id: "ht3", title: "Renew the car insurance", due: day(9), status: "needsAction" },
+            { id: "ht4", title: "Post the Christmas cards", status: "completed" },
+          ],
+        },
+      ],
+    ],
+    [
+      WORK,
+      [
+        {
+          id: "work-list",
+          title: "My Tasks",
+          tasks: [
+            {
+              id: "wt1",
+              title: "Send the Q1 plan to Priya",
+              due: day(1),
+              status: "needsAction",
+            },
+            { id: "wt2", title: "Review the brand guidelines draft", status: "needsAction" },
+          ],
+        },
+        {
+          id: "studio-list",
+          title: "Studio",
+          tasks: [{ id: "wt3", title: "Order new sketchbooks", status: "needsAction" }],
+        },
+      ],
+    ],
+  ]);
+  const taskList = (url: URL, email?: string) =>
+    taskLists.get(email ?? "")?.find((l) => l.id === segment(url, 4));
+  google.on("GET", /\/tasks\/v1\/users\/@me\/lists$/, ({ email }) => ({
+    items: (taskLists.get(email ?? "") ?? []).map(({ id, title }) => ({ id, title })),
+  }));
+  google.on("GET", /\/tasks\/v1\/lists\/[^/]+\/tasks$/, ({ url, email }) => {
+    const list = taskList(url, email);
+    if (!list) return google.json(404, { error: { message: "Not found" } });
+    const showDone = url.searchParams.get("showCompleted") === "true";
+    return { items: list.tasks.filter((t) => showDone || t.status !== "completed") };
+  });
+  google.on("POST", /\/tasks\/v1\/lists\/[^/]+\/tasks$/, ({ url, json, email }) => {
+    const list = taskList(url, email);
+    if (!list) return google.json(404, { error: { message: "Not found" } });
+    const task: GoogleTask = {
+      ...(json() as GoogleTask),
+      id: nextId("task-"),
+      status: "needsAction",
+    };
+    list.tasks.push(task);
+    return task;
+  });
+  google.on("PATCH", /\/tasks\/v1\/lists\/[^/]+\/tasks\/[^/]+$/, ({ url, json, email }) => {
+    const task = taskList(url, email)?.tasks.find((t) => t.id === segment(url, 6));
+    if (!task) return google.json(404, { error: { message: "Not found" } });
+    Object.assign(task, json());
+    return task;
+  });
+  google.on("DELETE", /\/tasks\/v1\/lists\/[^/]+\/tasks\/[^/]+$/, ({ url, email }) => {
+    const list = taskList(url, email);
+    const index = list?.tasks.findIndex((t) => t.id === segment(url, 6)) ?? -1;
+    if (index < 0) return google.json(404, { error: { message: "Not found" } });
+    list!.tasks.splice(index, 1);
+    return new Response(null, { status: 204 });
+  });
+
+  // Keep. Google's Keep API works for Workspace accounts and may refuse personal ones,
+  // so here the work account has notes and the home account is refused.
+  const notes: KeepNote[] = [
+    {
+      name: "notes/pitch",
+      title: "Pitch thoughts",
+      updateTime: new Date(ago(60 * 26)).toISOString(),
+      body: { text: { text: "Lead with the harbour photos. Keep the deck under 12 slides." } },
+    },
+    {
+      name: "notes/offsite",
+      title: "Offsite packing",
+      updateTime: new Date(ago(60 * 3)).toISOString(),
+      body: {
+        list: {
+          listItems: [
+            { text: { text: "Laptop charger" }, checked: true },
+            { text: { text: "Sketchbook" }, checked: false },
+            { text: { text: "Rain jacket" }, checked: false },
+          ],
+        },
+      },
+    },
+  ];
+  const keepRefused = () =>
+    google.json(403, {
+      error: {
+        code: 403,
+        message: "The caller does not have permission",
+        status: "PERMISSION_DENIED",
+      },
+    });
+  google.on("GET", /^\/v1\/notes$/, ({ email }) => (email === WORK ? { notes } : keepRefused()));
+  google.on("POST", /^\/v1\/notes$/, ({ json, email }) => {
+    if (email !== WORK) return keepRefused();
+    const note: KeepNote = {
+      ...(json() as KeepNote),
+      name: `notes/${nextId("n")}`,
+      updateTime: new Date(now()).toISOString(),
+    };
+    notes.push(note);
+    return note;
+  });
+  google.on("DELETE", /^\/v1\/notes\/[^/]+$/, ({ url, email }) => {
+    if (email !== WORK) return keepRefused();
+    const index = notes.findIndex((n) => n.name === `notes/${segment(url, 3)}`);
+    if (index < 0) return google.json(404, { error: { message: "Not found" } });
+    notes.splice(index, 1);
+    return new Response(null, { status: 204 });
+  });
+
   let connected = 0;
   /** Who the next "Connect" signs in as: the account asked for, or the next pretend one. */
   const nextIdentity = (hint?: string) => {
@@ -548,8 +680,10 @@ export function installFakeGoogle(config: Config) {
   config.googleClientId ||= "fake-client.apps.googleusercontent.com";
   config.googleClientSecret ||= "fake-secret";
   setGoogleFetch(world.google.fetcher);
-  setConsentOverride(({ state, loginHint }) => {
+  const baseScope = world.google.signIn.scope;
+  setConsentOverride(({ state, loginHint, keep }) => {
     world.nextIdentity(loginHint);
+    world.google.signIn.scope = keep ? `${baseScope} ${KEEP_SCOPE}` : baseScope;
     return `/auth/google/callback?${new URLSearchParams({ code: "good-code", state })}`;
   });
   return world;

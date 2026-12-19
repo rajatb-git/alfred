@@ -18,6 +18,36 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
 /** What the fake model does when the owner asks about mail or the calendar. */
 export function googleStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
+
+  // Tasks and Keep
+  const addTask = /\badd (.+?) to my (?:tasks|to-?do list|to-?dos)\b/i.exec(text);
+  if (addTask) return call(TOOL.tasksAdd, { title: addTask[1], due: day(1) });
+  if (/\b(tick off|i've done|i have done)\b.*\bboiler\b/.test(lower)) {
+    return call(TOOL.tasksUpdate, {
+      taskId: "ht1",
+      listId: "home-list",
+      account: HOME,
+      done: true,
+    });
+  }
+  if (/\bdelete\b.*\bwrapping paper\b/.test(lower)) {
+    return call(TOOL.tasksDelete, {
+      taskId: "ht2",
+      listId: "home-list",
+      account: HOME,
+      title: "Buy wrapping paper",
+    });
+  }
+  if (/\b(to-?dos?|my tasks|task list)\b/.test(lower)) return call(TOOL.tasksList, {});
+  if (/\b(make|new|start) a (?:keep )?note\b/.test(lower)) {
+    return call(TOOL.keepCreateNote, {
+      title: "Shopping",
+      items: ["Oat milk", "Coffee beans", "Lemons"],
+      account: WORK,
+    });
+  }
+  if (/\b(in keep|google keep|my notes)\b/.test(lower)) return call(TOOL.keepListNotes, {});
+
   const mailSearch = /^(?:search|look through) my (?:mail|email|inbox) for (.+)/i.exec(text);
   if (mailSearch) return call(TOOL.gmailSearch, { query: mailSearch[1] });
   if (/\b(inbox|unread|new mail|my email)\b/.test(lower))
@@ -111,7 +141,8 @@ export function googleAnswer(
   value: Result,
   declined: string | undefined,
 ): string | undefined {
-  if (!toolName.startsWith("gmail_") && !toolName.startsWith("calendar_")) return undefined;
+  const google = ["gmail_", "calendar_", "tasks_", "keep_"].some((p) => toolName.startsWith(p));
+  if (!google) return undefined;
   if (declined) return "Understood. I've left it as it was.";
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   switch (toolName) {
@@ -143,6 +174,28 @@ export function googleAnswer(
       if (!slots.length) return "I couldn't find a free half hour in that time.";
       return `The first free half hour is ${slots[0]!.start}. You're free until ${slots[0]!.end.slice(-5)}.`;
     }
+    case TOOL.tasksList: {
+      const tasks = (value.tasks as { title: string }[]) ?? [];
+      if (!tasks.length) return "Your to-do list is clear.";
+      return `You have ${tasks.length} things to do. The most pressing is “${tasks[0]!.title}”.`;
+    }
+    case TOOL.tasksAdd:
+      return "Added to your tasks, due tomorrow.";
+    case TOOL.tasksUpdate:
+      return "Ticked off.";
+    case TOOL.tasksDelete:
+      return "Deleted.";
+    case TOOL.keepListNotes: {
+      const notes = (value.notes as { title: string }[]) ?? [];
+      const refused = (value.errors as { account: string }[] | undefined)?.length
+        ? " Google wouldn't open Keep for one of your accounts."
+        : "";
+      return `You have ${notes.length} notes in Keep.${refused}`;
+    }
+    case TOOL.keepCreateNote:
+      return "I've made the note in Keep.";
+    case TOOL.keepDeleteNote:
+      return "Deleted the note.";
     case TOOL.calendarCreateEvent:
       return "It's in your calendar, and Sam has an invitation.";
     case TOOL.calendarUpdateEvent:

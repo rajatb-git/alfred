@@ -2,7 +2,7 @@ import type { GoogleStatus } from "@alfred/shared";
 import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
 import { randomToken } from "../lib/ids";
-import { getAccount, listAccounts, removeAccount, saveAccount, updateAccount } from "./accounts";
+import { listAccounts, removeAccount, saveAccount, updateAccount } from "./accounts";
 import { clearAccessTokens } from "./client";
 import { consentOverride } from "./consent-override";
 import {
@@ -55,7 +55,10 @@ export const googleRoutes: ProtectedRoutes = (app, s) => {
       );
     }
     const reconnect = c.req.query("account");
-    const account = reconnect ? await getAccount(s.db, reconnect) : undefined;
+    // Settings names the account by its email; an id works too.
+    const account = reconnect
+      ? (await listAccounts(s.db)).find((a) => a.id === reconnect || a.email === reconnect)
+      : undefined;
     const state = randomToken(24);
     const { verifier, challenge } = pkcePair();
     const redirectUri = redirectUriFor(s.config, c.req.header("host"));
@@ -69,14 +72,16 @@ export const googleRoutes: ProtectedRoutes = (app, s) => {
       ],
       "write",
     );
+    const keep = c.req.query("keep") === "1";
     const url =
-      consentOverride()?.({ state, redirectUri, loginHint: account?.email }) ??
+      consentOverride()?.({ state, redirectUri, loginHint: account?.email, keep }) ??
       buildAuthUrl({
         clientId: s.config.googleClientId,
         redirectUri,
         state,
         codeChallenge: challenge,
         loginHint: account?.email,
+        keep,
       });
     return c.json({ url });
   });

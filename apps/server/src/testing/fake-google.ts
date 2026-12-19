@@ -26,7 +26,7 @@ export function createFakeGoogle() {
     email: "owner@example.com",
     name: "Owner",
     scope:
-      "openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly",
+      "openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks",
     refreshToken: true as boolean,
   };
 

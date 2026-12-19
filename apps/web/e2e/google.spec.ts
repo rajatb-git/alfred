@@ -103,3 +103,49 @@ test("adds to the calendar after approval, and books from free time", async ({ p
     .click();
   await expect(composer(page)).toHaveValue(/^Book .+ at \d\d:\d\d$/);
 });
+
+test("keeps the to-do list, and deletes a to-do only after approval", async ({ page }) => {
+  await signIn(page);
+  await withAccounts(page);
+
+  await send(page, "what's on my to-do list");
+  await expect(page.getByText(/You have \d+ things to do/)).toBeVisible();
+  await page.getByRole("button", { name: /Looked at your to-dos/ }).click();
+  await expect(page.getByText("Renew the car insurance")).toBeVisible();
+
+  await send(page, "add buy stamps to my tasks");
+  await expect(page.getByText("Added to My Tasks")).toBeVisible();
+  await expect(page.getByText("Added to your tasks, due tomorrow.")).toBeVisible();
+
+  await send(page, "tick off the boiler");
+  await expect(
+    page.getByRole("button", { name: /^Ticked off “Book the boiler service”/ }),
+  ).toBeVisible();
+
+  await send(page, "delete the wrapping paper");
+  const removal = page.getByRole("region", { name: "Delete to-do" });
+  await expect(removal.getByText("Buy wrapping paper")).toBeVisible();
+  await removal.getByRole("button", { name: "Keep it" }).click();
+  await expect(removal.getByText("Kept")).toBeVisible();
+});
+
+test("turns on Google Keep for one account, then makes a note", async ({ page }) => {
+  await signIn(page);
+  await withAccounts(page);
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Options for alex@lumen-studio.example" }).click();
+  await page.getByRole("menuitem", { name: "Turn on Google Keep" }).click();
+  const work = page.getByRole("listitem").filter({ hasText: "alex@lumen-studio.example" });
+  await expect(work.getByText("Keep on", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await send(page, "make a note");
+  const note = page.getByRole("region", { name: "New Keep note" });
+  await expect(note.getByText("Shopping")).toBeVisible();
+  await expect(note.getByText("Oat milk")).toBeVisible();
+  await expect(page.getByText("I've made the note in Keep.")).toBeVisible();
+
+  await send(page, "what's in my notes");
+  await expect(page.getByText(/You have \d+ notes in Keep\./)).toBeVisible();
+});

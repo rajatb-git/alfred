@@ -1,13 +1,15 @@
-import type { BuiltinToolsetId } from "@alfred/shared";
+import { type BuiltinToolsetId, KEEP_SCOPE } from "@alfred/shared";
 import {
   BookMarkedIcon,
   CalendarDaysIcon,
   GlobeIcon,
   HouseIcon,
+  ListChecksIcon,
   type LucideIcon,
   MailIcon,
   PlugIcon,
   SlidersHorizontalIcon,
+  StickyNoteIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -83,6 +85,7 @@ export function ToolsMenu() {
 
   const connectGoogle = { label: "Connect a Google account", open: () => openSettings("accounts") };
   const accountCount = accounts.length === 1 ? "1 account" : `${accounts.length} accounts`;
+  const keepOn = accounts.some((a) => a.scopes.includes(KEEP_SCOPE));
   const builtin = (
     id: BuiltinToolsetId,
     Icon: LucideIcon,
@@ -114,6 +117,22 @@ export function ToolsMenu() {
       "Calendar",
       `See and change events, ${accountCount}`,
       accounts.length ? undefined : connectGoogle,
+    ),
+    builtin(
+      "tasks",
+      ListChecksIcon,
+      "Tasks",
+      `Your Google to-dos, ${accountCount}`,
+      accounts.length ? undefined : connectGoogle,
+    ),
+    builtin(
+      "keep",
+      StickyNoteIcon,
+      "Keep",
+      "Your Google Keep notes",
+      keepOn
+        ? undefined
+        : { label: "Turn on Keep for an account", open: () => openSettings("accounts") },
     ),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
@@ -150,7 +169,12 @@ export function ToolsMenu() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={10} className="w-80 p-1.5">
+      <PopoverContent
+        align="start"
+        side="top"
+        sideOffset={10}
+        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto p-1.5"
+      >
         <p className="text-muted-foreground px-2 pt-1.5 pb-1 text-xs">
           {noTools && model
             ? `${modelLabel(model)} can't use tools. Pick a model with the wrench mark to search, read mail or run the house.`

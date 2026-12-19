@@ -13,6 +13,7 @@ import {
   spanText,
   splitPeople,
 } from "./format";
+import { dueLabel } from "./TaskCards";
 
 const now = new Date(2026, 11, 21, 15, 0); // Monday 21 December 2026, 15:00 local
 
@@ -95,5 +96,16 @@ describe("Google card formatting", () => {
 
     const late = spanFromArgs("2026-12-21T22:00", "2026-12-22T01:00", undefined)!;
     expect(spanText(late, now)).toBe("Today 22:00 to Tomorrow 01:00");
+  });
+});
+
+describe("To-do due dates", () => {
+  const now = new Date(2026, 11, 19, 15, 30);
+
+  it("names the nearby days and shows a date for the rest", () => {
+    expect(dueLabel("2026-12-19", now)).toBe("today");
+    expect(dueLabel("2026-12-20", now)).toBe("tomorrow");
+    expect(dueLabel("2026-12-18", now)).toBe("yesterday");
+    expect(dueLabel("2026-12-28", now)).toMatch(/28/);
   });
 });

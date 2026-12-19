@@ -38,7 +38,16 @@ export const useChatSettings = create<ChatSettingsState>()(
           return { mcpOff: enabled ? rest : [...rest, serverId] };
         }),
     }),
-    { name: "alfred.chat-settings", version: 1 },
+    {
+      name: "alfred.chat-settings",
+      version: 2,
+      // Version 2 added Google Tasks and Keep: switch them on for settings saved before.
+      migrate: (saved, version) => {
+        const state = saved as ChatSettingsState;
+        if (version < 2) state.toolsets = [...state.toolsets, "tasks", "keep"];
+        return state;
+      },
+    },
   ),
 );
 

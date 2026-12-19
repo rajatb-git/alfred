@@ -1,7 +1,15 @@
 import { z } from "zod";
 
 /** Toolsets the owner can switch on and off per chat. MCP servers add `mcp:<id>`. */
-export const BUILTIN_TOOLSETS = ["web", "gmail", "calendar", "files", "memory"] as const;
+export const BUILTIN_TOOLSETS = [
+  "web",
+  "gmail",
+  "calendar",
+  "tasks",
+  "keep",
+  "files",
+  "memory",
+] as const;
 export type BuiltinToolsetId = (typeof BUILTIN_TOOLSETS)[number];
 export type ToolsetId = BuiltinToolsetId | `mcp:${string}`;
 

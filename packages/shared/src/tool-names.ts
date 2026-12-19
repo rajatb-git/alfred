@@ -20,6 +20,13 @@ export const TOOL = {
   calendarUpdateEvent: "calendar_update_event",
   calendarDeleteEvent: "calendar_delete_event",
   calendarRespond: "calendar_respond",
+  tasksList: "tasks_list",
+  tasksAdd: "tasks_add",
+  tasksUpdate: "tasks_update",
+  tasksDelete: "tasks_delete",
+  keepListNotes: "keep_list_notes",
+  keepCreateNote: "keep_create_note",
+  keepDeleteNote: "keep_delete_note",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];

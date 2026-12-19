@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
+import { KEEP_SCOPE } from "@alfred/shared";
 import type { Config } from "../config";
 import { googleFetch } from "./http";
 
@@ -8,7 +9,7 @@ export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 export const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 
-/** The least that covers Alfred's Gmail and Calendar tools. */
+/** The least that covers Alfred's Gmail, Calendar and Tasks tools. */
 export const GOOGLE_SCOPES = [
   "openid",
   "email",
@@ -16,6 +17,7 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/gmail.modify",
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/tasks",
 ];
 
 export const STATE_TTL_MS = 10 * 60 * 1000;
@@ -86,13 +88,19 @@ export function buildAuthUrl(input: {
   state: string;
   codeChallenge: string;
   loginHint?: string;
+  /**
+   * Asks for Keep as well. Keep is asked for only when the owner turns it on for an account:
+   * Google's Keep API is meant for Workspace accounts and may refuse personal ones, and that
+   * mustn't stop Gmail connecting.
+   */
+  keep?: boolean;
 }): string {
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: [...GOOGLE_SCOPES, ...(input.keep ? [KEEP_SCOPE] : [])].join(" "),
     access_type: "offline",
     // Consent every time, so Google always sends a refresh token.
     prompt: "consent",

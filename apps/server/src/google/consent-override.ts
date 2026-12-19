@@ -3,6 +3,8 @@ export type ConsentOverride = (args: {
   state: string;
   redirectUri: string;
   loginHint?: string;
+  /** Keep was asked for as well. */
+  keep?: boolean;
 }) => string;
 
 let override: ConsentOverride | null = null;
