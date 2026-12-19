@@ -19,7 +19,8 @@ service, such as on a Proxmox LXC.
 
 ## Install
 
-See [docs/setup.md](docs/setup.md). On a Debian or Ubuntu container, in short:
+See [docs/setup.md](docs/setup.md). On a Debian or Ubuntu container with Node.js 22 and
+pnpm installed, in short:
 
 ```bash
 git clone https://github.com/rajatb-git/alfred.git /opt/alfred

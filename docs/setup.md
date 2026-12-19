@@ -7,7 +7,7 @@ one on your network.
 There are two ways to run it:
 
 - **On a Proxmox LXC (or any Debian or Ubuntu machine)** with `deploy/install.sh`, which
-  installs Node.js, builds Alfred and runs it as a systemd service.
+  builds Alfred and runs it as a systemd service. You install Node.js and pnpm first.
 - **With Docker Compose**, which runs Alfred and a SearXNG for web search.
 
 ## Before you start
@@ -28,11 +28,26 @@ There are two ways to run it:
 
 ## Install on a Proxmox LXC
 
-In the container, as root:
+In the container, as root, install what Alfred needs: git, curl, Node.js 22 or newer, and
+pnpm. Skip any the container already has. On Debian or Ubuntu:
 
 ```bash
-apt-get update && apt-get install -y git
+apt-get update && apt-get install -y git curl
 ```
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+```
+
+```bash
+apt-get install -y nodejs
+```
+
+```bash
+npm install -g pnpm
+```
+
+Then get Alfred:
 
 ```bash
 git clone https://github.com/rajatb-git/alfred.git /opt/alfred
@@ -47,7 +62,8 @@ cd /opt/alfred && ./deploy/install.sh
 
 The script:
 
-1. installs Node.js 22 if the container doesn't have it;
+1. checks for Node.js, pnpm and curl, and if one is missing, says so and stops without
+   changing anything;
 2. builds Alfred in `/opt/alfred`;
 3. makes an `alfred` user, the data folder `/var/lib/alfred` and the settings file
    `/etc/alfred/alfred.env`;
