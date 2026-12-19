@@ -348,8 +348,9 @@ terminal, file tree, and diff review don't fit what Alfred does yet.
 
 ### Install and run
 
-- `deploy/install.sh` on a fresh Debian 12/13 or Ubuntu 24.04 LXC: installs
-  Node and pnpm, creates an `alfred` system user and the data folder, builds
+- `deploy/install.sh` on a fresh Debian 12/13 or Ubuntu 24.04 LXC: checks
+  for Node 22+, pnpm and curl and asks the owner to install any that are
+  missing (it installs none itself), then creates an `alfred` system user and the data folder, builds
   the app, writes `/etc/alfred/alfred.env` from a template (Ollama URL, public
   URL, search provider, Google client ID and secret), asks for the owner
   password, and enables a systemd service.

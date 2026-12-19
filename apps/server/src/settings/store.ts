@@ -20,6 +20,8 @@ export async function deleteSetting(db: Db, key: string): Promise<void> {
 export const SETTING = {
   passwordHash: "auth.passwordHash",
   defaultModel: "models.default",
+  /** Set in Settings, Models; wins over OLLAMA_URL. */
+  ollamaUrl: "models.ollamaUrl",
   googleDefaultAccount: "google.defaultAccount",
   homeAssistant: "home.assistant",
 } as const;

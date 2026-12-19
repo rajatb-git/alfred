@@ -1,5 +1,11 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { ModelInfo } from "@alfred/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { bootstrap } from "../bootstrap";
+import { loadConfig } from "../config";
+import { SETTING, setSetting } from "../settings/store";
 import { createHarness } from "../testing/harness";
 import { prettyName, toModelInfo } from "./ollama";
 import { clearModelCache, listModels, pickDefaultModel } from "./registry";
@@ -114,5 +120,44 @@ describe("listModels", () => {
     expect(put.status).toBe(200);
     const second = await (await h.request("/api/models")).json();
     expect(second.defaultModelId).toBe("a:1b");
+  });
+});
+
+describe("the Ollama address", () => {
+  const put = (h: Awaited<ReturnType<typeof createHarness>>, url: string) =>
+    h.request("/api/settings/ollama-url", { method: "PUT", body: JSON.stringify({ url }) });
+
+  it("can be changed in the app, and Alfred asks Ollama there at once", async () => {
+    const h = await createHarness({ routes: [modelRoutes] });
+    const ollama = fakeOllama({
+      tags: { models: [{ name: "a:1b" }] },
+      show: { "a:1b": { capabilities: ["completion"] } },
+    });
+    vi.stubGlobal("fetch", ollama);
+    const res = await put(h, "192.168.1.20");
+    expect(await res.json()).toEqual({ ollamaUrl: "http://192.168.1.20:11434" });
+    const models = await (await h.request("/api/models?fresh=1")).json();
+    expect(models).toMatchObject({ reachable: true, ollamaUrl: "http://192.168.1.20:11434" });
+    expect(String(ollama.mock.calls[0]?.[0])).toBe("http://192.168.1.20:11434/api/tags");
+  });
+
+  it("tidies what was typed, and turns away what isn't an address", async () => {
+    const h = await createHarness({ routes: [modelRoutes] });
+    const saved = async (url: string) => (await (await put(h, url)).json()).ollamaUrl;
+    expect(await saved("ollama.lan:8080")).toBe("http://ollama.lan:8080");
+    expect(await saved("https://ollama.example.com/")).toBe("https://ollama.example.com");
+    expect(await saved(" http://10.0.0.5:11434/ ")).toBe("http://10.0.0.5:11434");
+    expect((await put(h, "ftp://ollama.lan")).status).toBe(400);
+    expect((await put(h, "")).status).toBe(400);
+  });
+
+  it("is kept across restarts, ahead of OLLAMA_URL", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "alfred-ollama-"));
+    const env = { NODE_ENV: "test", DATA_DIR: dataDir, OLLAMA_URL: "http://127.0.0.1:11434" };
+    const first = await bootstrap(undefined, loadConfig(env));
+    expect(first.config.ollamaUrl).toBe("http://127.0.0.1:11434");
+    await setSetting(first.db, SETTING.ollamaUrl, "http://192.168.1.20:11434");
+    const second = await bootstrap(undefined, loadConfig(env));
+    expect(second.config.ollamaUrl).toBe("http://192.168.1.20:11434");
   });
 });

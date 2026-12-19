@@ -1,14 +1,19 @@
 import type { ModelInfo } from "@alfred/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RotateCwIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CAPABILITIES, CapabilityMarks } from "@/features/composer/ModelPicker";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCheckOllamaAgain, useMakeDefaultModel, useModels } from "@/features/models/useModels";
+import { api, jsonBody } from "@/lib/api";
+import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { CopyField } from "./CopyField";
-import { PageHeading, Section } from "./parts";
+import { Field, FormButtons, PageHeading, Section } from "./parts";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -72,11 +77,55 @@ function ModelRow({
   );
 }
 
+/** Where Ollama is, for when it runs on another machine. Takes effect at once. */
+function OllamaAddressForm({ current, onDone }: { current: string; onDone: () => void }) {
+  const client = useQueryClient();
+  const [url, setUrl] = useState(current);
+  const save = useMutation({
+    mutationFn: () =>
+      api<{ ollamaUrl: string }>("/api/settings/ollama-url", jsonBody({ url }, "PUT")),
+    onSuccess: ({ ollamaUrl }) => {
+      toast.success(`Alfred now asks Ollama at ${ollamaUrl}`);
+      void client.invalidateQueries({ queryKey: queryKeys.models });
+      onDone();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+      className="mt-3 max-w-md space-y-3"
+    >
+      <Field
+        label="Ollama's address"
+        hint="Such as http://192.168.1.20:11434. On another machine, Ollama has to listen on the network: start it there with OLLAMA_HOST=0.0.0.0."
+      >
+        {(id) => (
+          <Input
+            id={id}
+            required
+            autoFocus
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            inputMode="url"
+            spellCheck={false}
+          />
+        )}
+      </Field>
+      <FormButtons busy={save.isPending} label="Save" onCancel={onDone} />
+    </form>
+  );
+}
+
 export function ModelsSettings() {
   const { data, isPending, isFetching } = useModels();
   const checkAgain = useCheckOllamaAgain();
   const models = data?.models ?? [];
   const reachable = data?.reachable !== false;
+  const [changingAddress, setChangingAddress] = useState(false);
 
   return (
     <div>
@@ -110,12 +159,25 @@ export function ModelsSettings() {
           <RotateCwIcon className={cn(isFetching && "animate-spin motion-reduce:animate-none")} />
           Check again
         </Button>
+        {data && !changingAddress && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-foreground h-7"
+            onClick={() => setChangingAddress(true)}
+          >
+            Change address
+          </Button>
+        )}
       </div>
-      {!reachable && data?.error && (
+      {!reachable && data?.error && !changingAddress && (
         <p className="text-muted-foreground mt-2 max-w-prose text-sm leading-relaxed">
-          The last try ended with “{data.error}”. Check that Ollama is running, and that OLLAMA_URL
-          in Alfred's settings file points at it.
+          The last try ended with “{data.error}”. Check that Ollama is running there, or change the
+          address if it runs on another machine.
         </p>
+      )}
+      {data && changingAddress && (
+        <OllamaAddressForm current={data.ollamaUrl} onDone={() => setChangingAddress(false)} />
       )}
 
       <Section title={models.length ? "Installed" : "No models yet"}>

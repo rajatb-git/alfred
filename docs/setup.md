@@ -7,7 +7,7 @@ one on your network.
 There are two ways to run it:
 
 - **On a Proxmox LXC (or any Debian or Ubuntu machine)** with `deploy/install.sh`, which
-  installs Node.js, builds Alfred and runs it as a systemd service.
+  builds Alfred and runs it as a systemd service. You install Node.js and pnpm first.
 - **With Docker Compose**, which runs Alfred and a SearXNG for web search.
 
 ## Before you start
@@ -16,7 +16,9 @@ There are two ways to run it:
   2 GB of memory and 8 GB of disk is plenty for Alfred itself. Ollama and its models need
   far more, and a GPU helps; many people run Ollama in its own LXC or VM.
 - **Ollama, reachable from Alfred.** If it runs on another machine, start it there with
-  `OLLAMA_HOST=0.0.0.0` so it listens on the network, and point `OLLAMA_URL` at it.
+  `OLLAMA_HOST=0.0.0.0` so it listens on the network. Once Alfred is running, give it
+  Ollama's address in Settings, Models, under **Change address**, such as
+  `http://192.168.1.50:11434`. It takes effect at once and is kept.
 - **At least one model that can use tools.** Research, mail, the calendar and the house
   all work through tools. In the app, the model picker marks which models can use tools,
   see pictures and think. For example, `qwen3` uses tools and thinks, and
@@ -28,11 +30,26 @@ There are two ways to run it:
 
 ## Install on a Proxmox LXC
 
-In the container, as root:
+In the container, as root, install what Alfred needs: git, curl, Node.js 22 or newer, and
+pnpm. Skip any the container already has. On Debian or Ubuntu:
 
 ```bash
-apt-get update && apt-get install -y git
+apt-get update && apt-get install -y git curl
 ```
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+```
+
+```bash
+apt-get install -y nodejs
+```
+
+```bash
+npm install -g pnpm
+```
+
+Then get Alfred:
 
 ```bash
 git clone https://github.com/rajatb-git/alfred.git /opt/alfred
@@ -47,7 +64,8 @@ cd /opt/alfred && ./deploy/install.sh
 
 The script:
 
-1. installs Node.js 22 if the container doesn't have it;
+1. checks for Node.js, pnpm and curl, and if one is missing, says so and stops without
+   changing anything;
 2. builds Alfred in `/opt/alfred`;
 3. makes an `alfred` user, the data folder `/var/lib/alfred` and the settings file
    `/etc/alfred/alfred.env`;
@@ -95,7 +113,7 @@ explains each line; these are the ones to look at first.
 | Setting                                            | What it's for                                                                                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_URL`                                       | The address you open Alfred at. `install.sh` fills in the container's own. Use the `https://` address if you put Alfred behind HTTPS. |
-| `OLLAMA_URL`                                       | Where Ollama is, such as `http://192.168.1.50:11434`.                                                                                 |
+| `OLLAMA_URL`                                       | Where Ollama is, such as `http://192.168.1.50:11434`. An address set in Settings, Models wins over this one.                          |
 | `DEFAULT_MODEL`                                    | The model new chats start with. You can also pick it in the app.                                                                      |
 | `SEARXNG_URL`, `BRAVE_API_KEY` or `TAVILY_API_KEY` | Web search. One is enough.                                                                                                            |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar and Tasks. Settings, Accounts walks you through making them.                                                          |
@@ -252,7 +270,8 @@ systemctl stop alfred && tar czf alfred-backup.tgz -C /var/lib alfred /etc/alfre
 
 - **Alfred doesn't start:** `journalctl -u alfred -n 50` shows why. A mistake in
   `alfred.env` is named there.
-- **No models in the picker:** Alfred can't reach Ollama at `OLLAMA_URL`. From the
-  container, `curl <OLLAMA_URL>/api/tags` should list them.
+- **No models in the picker:** Alfred can't reach Ollama at the address shown in
+  Settings, Models. Change it there if Ollama is on another machine. From the container,
+  `curl <that address>/api/tags` should list the models.
 - **Searches only find Wikipedia:** set one of the search settings above.
 - **Forgot the password:** `alfred set-password`.

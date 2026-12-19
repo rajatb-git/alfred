@@ -16,21 +16,29 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-echo "==> Installing the system packages Alfred needs"
-apt-get update -qq
-apt-get install -y -qq ca-certificates curl git gnupg >/dev/null
-
+# This script installs nothing itself: it checks for what Alfred needs and says what's missing.
+missing=0
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
-  echo "==> Installing Node.js $NODE_MAJOR"
-  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | bash - >/dev/null
-  apt-get install -y -qq nodejs >/dev/null
+  echo "Alfred needs Node.js $NODE_MAJOR or newer: https://nodejs.org/en/download" >&2
+  missing=1
+fi
+if ! command -v pnpm >/dev/null; then
+  echo "Alfred needs pnpm: https://pnpm.io/installation" >&2
+  missing=1
+fi
+if ! command -v curl >/dev/null; then
+  echo "Alfred needs curl: apt-get install -y curl" >&2
+  missing=1
+fi
+if [ "$missing" -eq 1 ]; then
+  echo "Install what's missing, then run this script again. docs/setup.md shows how." >&2
+  exit 1
 fi
 NODE="$(command -v node)"
 
 echo "==> Building Alfred in $APP_DIR"
-corepack enable
 cd "$APP_DIR"
-COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm build
 
 echo "==> Setting up the alfred user, settings and data folder"

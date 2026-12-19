@@ -4,6 +4,7 @@ import { openDatabase } from "./db/client";
 import { migrate } from "./db/migrations";
 import { createMastra } from "./mastra";
 import { type Services, setServices } from "./services";
+import { getSetting, SETTING } from "./settings/store";
 
 // Mastra and its CLI send anonymous usage data unless told not to. Alfred is private.
 process.env.MASTRA_TELEMETRY_DISABLED ??= "1";
@@ -15,6 +16,8 @@ export async function bootstrap(
 ): Promise<Services> {
   const db = await openDatabase(config.dataDir);
   await migrate(db);
+  // The Ollama address set in the app wins over OLLAMA_URL in the settings file.
+  config.ollamaUrl = (await getSetting<string>(db, SETTING.ollamaUrl)) ?? config.ollamaUrl;
   const mastra = createMastra(config, agents(config));
   const services: Services = { config, db, mastra };
   setServices(services);
