@@ -49,3 +49,55 @@ test("settings pages: models, memory, appearance, sign-in and about", async ({ p
   await expect(page.getByText("Version")).toBeVisible();
   await expect(page.getByText("Search chats and commands")).toBeVisible();
 });
+
+test("an MCP server that signs people in: sign in on its page and come back", async ({ page }) => {
+  // Alfred's MCP API stands in for a server like Robinhood's. Its sign-in page is played by a
+  // link straight back to Settings, the way the server sends the browser home.
+  const server = {
+    id: "mcp_broker",
+    name: "Robinhood",
+    url: "https://agent.robinhood.com/mcp/trading",
+    transport: "http",
+    hasToken: false,
+    enabled: true,
+    approval: "never",
+    toolOverrides: {},
+    createdAt: "2026-12-19T10:00:00.000Z",
+  };
+  let signedIn = false;
+  await page.route("**/api/mcp/servers", (route) => route.fulfill({ json: [server] }));
+  await page.route("**/api/mcp/servers/mcp_broker/test", (route) =>
+    route.fulfill({
+      json: signedIn
+        ? {
+            id: server.id,
+            ok: true,
+            tools: [{ name: "place_order", rule: "ask" }],
+            checkedAt: new Date().toISOString(),
+          }
+        : {
+            id: server.id,
+            ok: false,
+            tools: [],
+            error: "agent.robinhood.com wants you to sign in first.",
+            needsSignIn: true,
+            checkedAt: new Date().toISOString(),
+          },
+    }),
+  );
+  await page.route("**/api/mcp/servers/mcp_broker/sign-in", (route) => {
+    signedIn = true;
+    return route.fulfill({ json: { url: "/settings/connections?signedIn=Robinhood" } });
+  });
+
+  await signIn(page);
+  await page.goto("/settings/connections");
+  const row = page.getByRole("listitem", { name: "Robinhood" });
+  await expect(row.getByText("Robinhood asks you to sign in on its own page.")).toBeVisible();
+  await row.getByRole("button", { name: "Sign in to Robinhood" }).click();
+
+  await expect(page.getByText("Signed in to Robinhood")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/connections$/);
+  await expect(row.getByRole("button", { name: "Sign in to Robinhood" })).toBeHidden();
+  await expect(row.getByText("Nothing waits for your OK.")).toBeVisible();
+});

@@ -4,12 +4,15 @@ import type {
   LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
 import type { ModelInfo } from "@alfred/shared";
-import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 
 export type ScriptStep = {
   reasoning?: string;
   text?: string;
   toolCalls?: { toolName: string; input: unknown }[];
+  /** A pause between streamed parts, for replies that should take a while. */
+  pauseMs?: number;
 };
 
 export type Script = (
@@ -65,7 +68,9 @@ export function scriptedModel(script: Script, modelId = "fake-model:latest"): Mo
         },
         usage: usage(42, step.text ? chunkWords(step.text).length : 4),
       });
-      return { stream: convertArrayToReadableStream(parts) };
+      return {
+        stream: simulateReadableStream({ chunks: parts, chunkDelayInMs: step.pauseMs ?? 0 }),
+      };
     },
     doGenerate: async (options) => {
       const step = script(options.prompt, options);

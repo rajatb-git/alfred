@@ -175,6 +175,8 @@ export type McpServerStatus = {
   ok: boolean;
   tools: McpToolInfo[];
   error?: string;
+  /** The server wants the owner to sign in (OAuth) before Alfred can use it. */
+  needsSignIn?: boolean;
   checkedAt: string;
 };
 

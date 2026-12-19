@@ -6,7 +6,12 @@ import { services } from "../services";
 import { mcpManager } from "./manager";
 import { listServers } from "./store";
 
-type Gathered = { server: McpServerRecord; tools: ToolMap; error?: string }[];
+type Gathered = {
+  server: McpServerRecord;
+  tools: ToolMap;
+  instructions?: string;
+  error?: string;
+}[];
 
 // Instructions and tools are built from the same request context; connect once for both.
 const gathered = new WeakMap<AlfredContext, Promise<Gathered>>();
@@ -27,7 +32,8 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
       const servers = serversFor(ctx, await listServers(db));
       return mapLimit(servers, 4, async (server) => {
         try {
-          return { server, tools: (await mcpManager().tools(db, server)).tools };
+          const { tools, instructions } = await mcpManager().tools(db, server);
+          return { server, tools, instructions };
         } catch (error) {
           return { server, tools: {}, error: (error as Error).message };
         }
@@ -39,14 +45,17 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
 }
 
 export function describeServer(entry: Gathered[number]): string {
-  const { server, tools, error } = entry;
+  const { server, tools, instructions, error } = entry;
   const prefix = `${server.id}_*`;
   if (error) {
     return `${prefix}: ${server.name} is unreachable right now (${error}). If the owner asks for it, say so and suggest Settings, Connections.`;
   }
   if (Object.keys(tools).length === 0)
     return `${prefix}: ${server.name} offers no tools right now.`;
-  return `${prefix}: tools from the MCP server "${server.name}". Some ask the owner before they run.`;
+  const line = `${prefix}: tools from the MCP server "${server.name}". Some ask the owner before they run.`;
+  if (!instructions) return line;
+  const indented = instructions.replace(/\n/g, "\n  ");
+  return `${line} The server's own notes on using them:\n  ${indented}`;
 }
 
 registerToolset({

@@ -12,11 +12,13 @@ import {
   groupPartByType,
   type ImageMessagePartComponent,
   MessagePrimitive,
+  QueueItemPrimitive,
   SuggestionPrimitive,
   type TextMessagePartComponent,
   ThreadPrimitive,
   type ToolCallMessagePartComponent,
   unstable_useComposerInputHistory,
+  useAui,
   useAuiState,
 } from "@assistant-ui/react";
 import {
@@ -26,6 +28,7 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   CopyIcon,
   DownloadIcon,
   Loader2Icon,
@@ -40,6 +43,7 @@ import {
   ThumbsUpIcon,
   TriangleAlertIcon,
   Volume2Icon,
+  XIcon,
 } from "lucide-react";
 import {
   type ComponentType,
@@ -76,6 +80,7 @@ import {
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useComposerDraft } from "@/features/composer/drafts";
 import { VisionWarning } from "@/features/composer/VisionWarning";
 import { MessageSources } from "@/features/tools/web/MessageSources";
 import { cn } from "@/lib/utils";
@@ -542,6 +547,7 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const { ComposerPopovers, composerPlaceholder } = useContext(ThreadComponentsContext);
   const history = unstable_useComposerInputHistory();
+  const saveDraft = useComposerDraft();
   return (
     <ComposerPrimitive.TriggerPopoverRoot>
       <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
@@ -552,6 +558,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
             data-slot="aui_composer-shell"
             className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
           >
+            <ComposerQueue />
             <ComposerAttachments />
             <ComposerPrimitive.Input
               placeholder={composerPlaceholder ?? "Send a message..."}
@@ -560,6 +567,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
               autoFocus={autoFocus}
               enterKeyHint="send"
               aria-label="Message input"
+              onChange={(e) => saveDraft(e.target.value)}
               {...history}
             />
             <ComposerAction />
@@ -567,6 +575,50 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
         </ComposerPrimitive.AttachmentDropzone>
       </ComposerPrimitive.Root>
     </ComposerPrimitive.TriggerPopoverRoot>
+  );
+};
+
+/**
+ * Messages sent while Alfred is answering. Each goes when the answer before it ends; after a
+ * stop they wait for the next message. Taking one back puts it in the box to change.
+ */
+const ComposerQueue: FC = () => {
+  const aui = useAui();
+  const putBack = (text: string) => {
+    if (aui.composer.getState().isEmpty) aui.composer.setText(text);
+  };
+  return (
+    <AuiIf condition={(s) => s.composer.queue.length > 0}>
+      <ul aria-label="Waiting to send" className="flex flex-col gap-1">
+        <ComposerPrimitive.Queue>
+          {({ queueItem }) => (
+            <li className="animate-in fade-in slide-in-from-bottom-1 border-border/60 bg-background/60 flex items-center gap-2 rounded-lg border py-1 pr-1 pl-2.5 text-sm duration-200 motion-reduce:animate-none">
+              <ClockIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+              <QueueItemPrimitive.Text className="text-muted-foreground min-w-0 flex-1 truncate" />
+              <QueueItemPrimitive.Remove asChild>
+                <TooltipIconButton
+                  tooltip="Take it back"
+                  side="top"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-foreground size-6 rounded-full"
+                  aria-label="Take it back"
+                  onClick={() => putBack(queueItem.prompt)}
+                >
+                  <XIcon className="size-3.5" />
+                </TooltipIconButton>
+              </QueueItemPrimitive.Remove>
+            </li>
+          )}
+        </ComposerPrimitive.Queue>
+      </ul>
+      <AuiIf condition={(s) => !s.thread.isRunning}>
+        {/* Fades in late, so it doesn't flash between one waiting message and the next. */}
+        <p className="animate-in fade-in fill-mode-both text-muted-foreground px-1 text-xs [animation-delay:400ms] motion-reduce:animate-none">
+          You stopped the answer, so these wait. They go with your next message.
+        </p>
+      </AuiIf>
+    </AuiIf>
   );
 };
 
@@ -624,7 +676,9 @@ const ComposerAction: FC = () => {
         <AuiIf
           condition={(s) =>
             (!s.composer.canCancel ||
-              (s.thread.voice !== undefined && s.composer.submission === undefined)) &&
+              (s.thread.voice !== undefined && s.composer.submission === undefined) ||
+              // While Alfred answers, typing a message brings Send back, to queue it.
+              (s.thread.capabilities.queue && !s.composer.isEmpty)) &&
             !shouldShowComposerResume(s)
           }
         >

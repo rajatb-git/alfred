@@ -64,3 +64,33 @@ test("the up arrow brings back the last message sent", async ({ page }) => {
   await box.press("ArrowUp");
   await expect(box).toHaveValue("Hello again Alfred");
 });
+
+test("an unsent message stays with its chat, through switching chats and a reload", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "Sketch the garden shed");
+  await expect(page.getByText("You said: Sketch the garden shed.")).toBeVisible();
+  const chat = page.getByRole("button", { name: "About Sketch the garden" });
+  await expect(chat).toBeVisible();
+  await composer(page).fill("Half a thought about paint");
+
+  await page.keyboard.press("Control+Shift+O");
+  await expect(composer(page)).toHaveValue("");
+  await composer(page).fill("An idea for a new chat");
+  await chat.click();
+  await expect(composer(page)).toHaveValue("Half a thought about paint");
+
+  await page.reload();
+  await expect(composer(page)).toHaveValue("An idea for a new chat");
+  await page.getByRole("button", { name: "About Sketch the garden" }).click();
+  await expect(composer(page)).toHaveValue("Half a thought about paint");
+
+  // Once sent, it's gone from the box for good.
+  await composer(page).press("Enter");
+  await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "About Sketch the garden" }).click();
+  await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
+  await expect(composer(page)).toHaveValue("");
+});

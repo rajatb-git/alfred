@@ -190,7 +190,50 @@ All of this happens in the app, under Settings:
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
   your OK; everything else happens straight away.
-- **Connections, MCP servers:** any server that speaks MCP over HTTP.
+- **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
+  read run straight away; anything else waits for your OK. To change that for one tool,
+  open **Choose tool by tool** under the server.
+
+### Portfolio Dashboard
+
+Portfolio Dashboard's MCP server lets Alfred answer from your holdings, accounts, gains,
+taxes and alerts, and record trades, notes and alerts when you ask.
+
+1. In Portfolio Dashboard, open Settings, AI Agent, Agent Access (MCP). Make an access
+   key, copy it (it's shown once), and turn the server on.
+2. In Alfred, open Settings, Connections, and add an MCP server:
+   - **Address:** `http://<dashboard-host>:3001/mcp` for the backend, or
+     `http://<dashboard-host>:3000/api/mcp` through the web app.
+   - **Token:** the access key.
+3. That's all: it's on in every chat. Switch it off for a while from the tools menu in the
+   composer.
+
+Questions such as "what is my portfolio worth?" run without asking. Recording a buy, sell
+or cash movement, and changing alerts, notes, rebalance targets or the IPO watch list, wait
+for your OK. So do `call_api` and `simulate_trade`; if you'd rather they didn't, set them
+to **Never asks** under **Choose tool by tool**.
+
+### Robinhood
+
+Robinhood's agentic trading lets Alfred trade for you in an account of its own. Robinhood
+keeps that account apart from your others: Alfred's orders only go there, so the money you
+put in it is all Alfred can trade with.
+
+1. In the Robinhood app, set up the account for agentic trading and put in the amount you
+   want Alfred to have.
+2. In Alfred, open Settings, Connections, and add an MCP server:
+   - **Name:** Robinhood
+   - **Address:** `https://agent.robinhood.com/mcp/trading`
+   - **Token:** leave it empty.
+3. Press **Sign in to Robinhood**. Robinhood's own page opens; sign in there and allow
+   Alfred. You come back to Settings, signed in. Alfred keeps the sign-in encrypted and
+   renews it itself, so you only do this again if Robinhood signs Alfred out.
+4. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
+   OK. Choose **When it matters** instead if you'd like to approve each order.
+
+Like Google, Robinhood sends you back to Alfred's own address, so it may only do that at an
+`https://` address or at `localhost`. If it turns a plain network address down, open
+Alfred through the SSH tunnel that Settings, Accounts shows, and sign in from there.
 
 ## Backups
 

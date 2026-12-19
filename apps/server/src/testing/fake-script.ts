@@ -20,6 +20,8 @@ const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
 const greet = (name: string) => \`Good evening, \${name}.\`;
 \`\`\`
 
+A formula: \\( a^2 + b^2 = c^2 \\)
+
 > A quotation, set apart.`;
 
 function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
@@ -140,7 +142,7 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   if (lower.includes("slow")) {
-    return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" ") };
+    return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" "), pauseMs: 40 };
   }
   return {
     text: text
