@@ -32,6 +32,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   ALFRED_PASSWORD_HASH: optionalString,
+  ALFRED_SETUP_CODE: optionalString,
+  TRUST_PROXY: flag,
   UPLOAD_MAX_MB: z.preprocess(emptyToUndefined, z.coerce.number().positive().default(50)),
   ALFRED_FAKE_MODEL: flag,
   LOG_LEVEL: z.preprocess(
@@ -58,6 +60,10 @@ export type Config = {
   googleClientId?: string;
   googleClientSecret?: string;
   passwordHash?: string;
+  /** The code that first-time setup asks for; random, and printed at startup, unless set. */
+  setupCode?: string;
+  /** Behind a reverse proxy (Caddy, nginx): read the client's address from X-Forwarded-For. */
+  trustProxy: boolean;
   uploadMaxBytes: number;
   fakeModel: boolean;
   logLevel: "debug" | "info" | "warn" | "error";
@@ -103,6 +109,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleClientId: e.GOOGLE_CLIENT_ID,
     googleClientSecret: e.GOOGLE_CLIENT_SECRET,
     passwordHash: e.ALFRED_PASSWORD_HASH,
+    setupCode: e.ALFRED_SETUP_CODE,
+    trustProxy: e.TRUST_PROXY,
     uploadMaxBytes: Math.round(e.UPLOAD_MAX_MB * 1024 * 1024),
     fakeModel: e.ALFRED_FAKE_MODEL,
     logLevel: e.LOG_LEVEL,

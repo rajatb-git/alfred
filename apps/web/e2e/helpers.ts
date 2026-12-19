@@ -9,6 +9,7 @@ export async function signIn(page: Page): Promise<void> {
   const signInButton = page.getByRole("button", { name: "Sign in" });
   await expect(setup.or(signInButton)).toBeVisible();
   if (await setup.isVisible()) {
+    await page.getByLabel("Setup code").fill("E2E-SETUP-CODE");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("Confirm password").fill(PASSWORD);
     await setup.click();

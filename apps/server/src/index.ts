@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createAgents } from "./agents";
 import { createApp, VERSION } from "./app";
+import { currentSetupCode } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
 import { ROUTES } from "./routes";
 
@@ -28,6 +29,7 @@ if (config.fakeModel) {
   installFakeGoogle(config);
 }
 const app = await createApp(services, ROUTES);
+const setupCode = await currentSetupCode(services);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);
@@ -36,6 +38,9 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
   console.log(
     `[alfred] Ollama at ${config.ollamaUrl}${config.fakeModel ? " (fake model on)" : ""}`,
   );
+  if (setupCode) {
+    console.log(`[alfred] First-time setup: open Alfred and enter the setup code ${setupCode}`);
+  }
 });
 
 const shutdown = (signal: string) => {

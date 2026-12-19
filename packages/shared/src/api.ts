@@ -168,6 +168,8 @@ export type MemoryFact = {
 export type AuthStatus = {
   authenticated: boolean;
   passwordSet: boolean;
+  /** Before first-time setup: where the setup code is kept, to say where to find it. */
+  setupCodeFile?: string;
 };
 
 export type SearchProviderStatus = {

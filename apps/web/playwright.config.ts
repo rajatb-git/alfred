@@ -4,6 +4,8 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 4199);
+/** The e2e server's fixed first-time setup code; the sign-in helper types it. */
+const SETUP_CODE = "E2E-SETUP-CODE";
 // A fresh data folder per run, so each run starts at the first-time password screen.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "alfred-e2e-"));
 const serverDir = path.resolve(import.meta.dirname, "../server");
@@ -32,6 +34,7 @@ export default defineConfig({
       DATA_DIR: dataDir,
       WEB_DIST: path.resolve(import.meta.dirname, "dist"),
       ALFRED_FAKE_MODEL: "1",
+      ALFRED_SETUP_CODE: SETUP_CODE,
       MASTRA_TELEMETRY_DISABLED: "1",
     },
   },

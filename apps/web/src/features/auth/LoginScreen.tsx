@@ -12,10 +12,19 @@ import { queryKeys } from "@/lib/query";
 
 const MIN_LENGTH = 8;
 
-export function LoginScreen({ mode }: { mode: "setup" | "login" }) {
+export function LoginScreen({
+  mode,
+  setupCodeFile,
+}: {
+  mode: "setup" | "login";
+  setupCodeFile?: string;
+}) {
   const client = useQueryClient();
   const passwordId = useId();
   const confirmId = useId();
+  const codeId = useId();
+  const codeHintId = useId();
+  const [setupCode, setSetupCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +44,7 @@ export function LoginScreen({ mode }: { mode: "setup" | "login" }) {
     }
     setBusy(true);
     try {
-      if (setup) await api("/api/auth/setup", jsonBody({ password }));
+      if (setup) await api("/api/auth/setup", jsonBody({ password, setupCode }));
       await api("/api/auth/login", jsonBody({ password }));
       client.setQueryData<AuthStatus>(queryKeys.auth, { authenticated: true, passwordSet: true });
       await client.invalidateQueries();
@@ -80,13 +89,41 @@ export function LoginScreen({ mode }: { mode: "setup" | "login" }) {
         </p>
 
         <div className="mt-10 space-y-4">
+          {setup && (
+            <div className="space-y-2">
+              <Label htmlFor={codeId}>Setup code</Label>
+              <Input
+                id={codeId}
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                autoFocus
+                value={setupCode}
+                onChange={(e) => setSetupCode(e.target.value)}
+                aria-describedby={codeHintId}
+                placeholder="XXXX-XXXX-XXXX"
+                className="h-11 font-mono tracking-wider"
+                required
+              />
+              <p id={codeHintId} className="text-muted-foreground text-xs leading-relaxed">
+                Alfred printed it in its log when it started
+                {setupCodeFile ? (
+                  <>
+                    , and keeps it in{" "}
+                    <code className="font-mono text-foreground/80">{setupCodeFile}</code>
+                  </>
+                ) : null}
+                . It proves the person choosing the password can reach the machine Alfred runs on.
+              </p>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor={passwordId}>Password</Label>
             <Input
               id={passwordId}
               type="password"
               autoComplete={setup ? "new-password" : "current-password"}
-              autoFocus
+              autoFocus={!setup}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="h-11"

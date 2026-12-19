@@ -1,3 +1,4 @@
+import type { AuthStatus } from "@alfred/shared";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -14,6 +15,7 @@ import {
   SESSION_TTL_MS,
   validateSession,
 } from "./sessions";
+import { currentSetupCode, finishSetup, setupCodeMatches, setupCodePath } from "./setup-code";
 
 const passwordBody = z.object({ password: z.string().min(1).max(1024) });
 const newPasswordBody = z.object({
@@ -27,8 +29,14 @@ const changePasswordBody = z.object({
 export const LOGIN_MAX_FAILURES = 5;
 export const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 
-function clientKey(c: Context): string {
-  const forwarded = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+/**
+ * Who is trying to sign in, for counting failures. X-Forwarded-For is only believed behind a
+ * proxy the owner says they run; otherwise anyone could send a new one with each guess.
+ */
+function clientKey(c: Context, trustProxy: boolean): string {
+  const forwarded = trustProxy
+    ? c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim()
+    : undefined;
   if (forwarded) return forwarded;
   try {
     return getConnInfo(c).remote.address ?? "unknown";
@@ -57,22 +65,49 @@ export function authRoutes(s: Services) {
       validateSession(s.db, getCookie(c, SESSION_COOKIE)),
       getPasswordHash(s),
     ]);
-    return c.json({ authenticated, passwordSet: Boolean(hash) });
+    // Makes sure the code exists before saying where it is.
+    if (!hash) await currentSetupCode(s);
+    const status: AuthStatus = {
+      authenticated,
+      passwordSet: Boolean(hash),
+      ...(!hash && !s.config.setupCode ? { setupCodeFile: setupCodePath(s.config.dataDir) } : {}),
+    };
+    return c.json(status);
   });
 
   app.post("/setup", async (c) => {
     if (await getPasswordHash(s)) return c.json({ error: "A password is already set" }, 409);
-    const body = newPasswordBody.safeParse(await c.req.json().catch(() => null));
+    const key = clientKey(c, s.config.trustProxy);
+    const gate = limiter.check(key);
+    if (!gate.allowed) {
+      c.header("Retry-After", String(Math.ceil(gate.retryAfterMs / 1000)));
+      return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+    }
+    const raw = (await c.req.json().catch(() => null)) as { setupCode?: unknown } | null;
+    const code = typeof raw?.setupCode === "string" ? raw.setupCode : undefined;
+    if (!(await setupCodeMatches(s, code))) {
+      limiter.fail(key);
+      return c.json(
+        {
+          error:
+            "That setup code isn't right. Alfred printed it in its log when it started, and keeps it in the setup-code file in its data folder.",
+        },
+        403,
+      );
+    }
+    const body = newPasswordBody.safeParse(raw);
     if (!body.success) {
       return c.json({ error: `Use at least ${MIN_PASSWORD_LENGTH} characters` }, 400);
     }
+    limiter.reset(key);
     await setPassword(s, body.data.password);
+    await finishSetup(s);
     await startSession(c);
     return c.json({ ok: true });
   });
 
   app.post("/login", async (c) => {
-    const key = clientKey(c);
+    const key = clientKey(c, s.config.trustProxy);
     const gate = limiter.check(key);
     if (!gate.allowed) {
       c.header("Retry-After", String(Math.ceil(gate.retryAfterMs / 1000)));

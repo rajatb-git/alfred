@@ -28,7 +28,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!status.data.passwordSet) return <LoginScreen mode="setup" />;
+  if (!status.data.passwordSet)
+    return <LoginScreen mode="setup" setupCodeFile={status.data.setupCodeFile} />;
   if (!status.data.authenticated) return <LoginScreen mode="login" />;
   return <>{children}</>;
 }

@@ -30,6 +30,8 @@ export async function createHarness(
     agents?: Record<string, Agent>;
     routes?: ProtectedRoutes[];
     configure?: (config: Config) => void;
+    /** A first visit: no password set and nobody signed in. */
+    fresh?: boolean;
   } = {},
 ): Promise<Harness> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "alfred-test-"));
@@ -45,15 +47,17 @@ export async function createHarness(
   const mastra = createMastra(config, options.agents ?? {});
   const services: Services = { config, db, mastra };
   setServices(services);
-  await setPassword(services, TEST_PASSWORD);
+  if (!options.fresh) await setPassword(services, TEST_PASSWORD);
   const app = await createApp(services, options.routes ?? []);
 
-  const login = await app.request("/api/auth/login", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password: TEST_PASSWORD }),
-  });
-  const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  const login = options.fresh
+    ? undefined
+    : await app.request("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password: TEST_PASSWORD }),
+      });
+  const cookie = (login?.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
   const withCookie = (init: RequestInit = {}, extra?: string) => {
     const headers = new Headers(init.headers);
