@@ -6,8 +6,12 @@ test("a finished reply shows its model and pace, with the counts on hover", asyn
   await send(page, "Time this reply please");
   const timing = page.getByRole("button", { name: /^Fake Model, \d+(\.\d)?s/ });
   await expect(timing).toBeVisible();
-  await timing.hover();
-  await expect(page.getByText("Wrote")).toBeVisible();
+  // Follow-up suggestions can arrive and scroll the chat just as the pointer lands, moving
+  // the button out from under it, so hover again until the card shows.
+  await expect(async () => {
+    await timing.hover();
+    await expect(page.getByText("Wrote")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await expect(page.getByText(/\d+ tokens/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Read aloud" })).toBeVisible();
 });
@@ -63,4 +67,56 @@ test("after a stop, waiting messages hold until the next one is sent", async ({ 
   await expect(page.getByText("You said: And the news.")).toBeVisible();
   // The slow answer stopped part way.
   await expect(page.getByText("word119")).toHaveCount(0);
+});
+
+test("editing a message makes a second version, and both stay after a reload", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Plan the picnic for Saturday");
+  await expect(page.getByText("You said: Plan the picnic for Saturday.")).toBeVisible();
+
+  await page.getByText("Plan the picnic for Saturday", { exact: true }).hover();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.locator(".aui-edit-composer-input").fill("Plan the picnic for Sunday");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(page.getByText("You said: Plan the picnic for Sunday.")).toBeVisible();
+  await expect(page.getByText("You said: Plan the picnic for Saturday.")).toBeHidden();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(page.getByText("You said: Plan the picnic for Saturday.")).toBeVisible();
+  await expect(page.getByText("1 / 2")).toBeVisible();
+
+  // After a reload the chat opens on the newest version, with the other still there.
+  await page.reload();
+  await page.getByRole("button", { name: "About Plan the picnic" }).click();
+  await expect(page.getByText("You said: Plan the picnic for Sunday.")).toBeVisible();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(page.getByText("You said: Plan the picnic for Saturday.")).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("chats fit the screen, and the chat list opens from the corner", async ({ page }) => {
+    await signIn(page);
+    await send(page, "Remind me what a phone screen looks like");
+    await expect(
+      page.getByText("You said: Remind me what a phone screen looks like."),
+    ).toBeVisible();
+    // Nothing runs off the side of the screen.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    await page.getByRole("button", { name: "Open chats" }).click();
+    const list = page.getByRole("dialog", { name: "Chats" });
+    await list.getByRole("button", { name: "About Remind me what" }).click();
+    await expect(list).toBeHidden();
+    await expect(
+      page.getByText("You said: Remind me what a phone screen looks like."),
+    ).toBeVisible();
+    await expect(composer(page)).toBeVisible();
+  });
 });
