@@ -20,6 +20,14 @@ const greet = (name: string) => \`Good evening, \${name}.\`;
 
 > A quotation, set apart.`;
 
+function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
+  const last = [...prompt].reverse().find((message) => message.role === "user");
+  return (
+    last?.role === "user" &&
+    last.content.some((part) => part.type === "file" && part.mediaType.startsWith("image/"))
+  );
+}
+
 function lastToolName(prompt: LanguageModelV4Prompt): string | undefined {
   const last = prompt.at(-1);
   if (last?.role !== "tool") return undefined;
@@ -32,7 +40,15 @@ function lastToolName(prompt: LanguageModelV4Prompt): string | undefined {
  * without Ollama. Keywords in the user's message pick the behaviour.
  */
 export const defaultFakeScript: Script = (prompt) => {
-  if (systemText(prompt).includes("short titles")) return { text: "A quiet evening chat" };
+  if (systemText(prompt).includes("short titles")) {
+    // "About" and the first three words the owner wrote, so each chat gets its own title.
+    const first = /user: ([^\n]*)/.exec(lastUserText(prompt))?.[1] ?? "";
+    const words = first
+      .replace(/[^\p{L}\p{N}\s]/gu, "")
+      .split(/\s+/)
+      .filter(Boolean);
+    return { text: words.length ? `About ${words.slice(0, 3).join(" ")}` : "A quiet evening chat" };
+  }
   if (lastIsToolResult(prompt)) {
     const tool = lastToolName(prompt);
     if (tool === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
@@ -41,6 +57,11 @@ export const defaultFakeScript: Script = (prompt) => {
   }
   const text = lastUserText(prompt);
   const lower = text.toLowerCase();
+  const document = /<document id="[^"]+" name="([^"]+)"[^>]*>\n([^\n]*)/.exec(text);
+  if (document) {
+    return { text: `I read "${document[1]}". It starts: ${document[2]!.slice(0, 80)}` };
+  }
+  if (lastUserHasImage(prompt)) return { text: "I can see the image you sent." };
   if (lower.startsWith("remember ")) {
     return {
       toolCalls: [

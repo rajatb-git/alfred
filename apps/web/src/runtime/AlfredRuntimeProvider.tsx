@@ -8,6 +8,7 @@ import {
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
 import { chatRequestExtras } from "@/stores/chat-settings";
+import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
 import { threadListAdapter } from "./thread-list-adapter";
 
@@ -29,6 +30,7 @@ function useAlfredChatRuntime() {
   );
   const adapters = useMemo(
     () => ({
+      attachments: new AlfredAttachmentAdapter(),
       speech: supportsSpeech() ? new WebSpeechSynthesisAdapter() : undefined,
       dictation: supportsDictation() ? new WebSpeechDictationAdapter() : undefined,
       feedback: createFeedbackAdapter(() => undefined),

@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
 import { useApplyAppearance } from "@/stores/appearance";
 import { Sidebar } from "./Sidebar";
@@ -15,6 +16,7 @@ function Shell() {
   return (
     <AlfredRuntimeProvider>
       <div className="study-backdrop" />
+      <WindowDropZone />
       <div className="flex h-dvh overflow-hidden">
         <aside className="glass hidden w-72 shrink-0 border-y-0 border-l-0 md:block">
           <Sidebar />

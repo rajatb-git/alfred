@@ -33,7 +33,12 @@ export const useAttachmentSrc = () => {
     useShallow((s): { file?: File; src?: string } => {
       if (s.attachment.type !== "image") return {};
       if (s.attachment.file) return { file: s.attachment.file };
-      const src = s.attachment.content?.filter((c) => c.type === "image")[0]?.image;
+      const content = s.attachment.content ?? [];
+      const image = content.find((c) => c.type === "image");
+      // Alfred's uploads arrive as file parts with an image type and a same-origin URL.
+      const file = content.find((c) => c.type === "file" && c.mimeType.startsWith("image/"));
+      const src =
+        image?.type === "image" ? image.image : file?.type === "file" ? file.data : undefined;
       if (!src) return {};
       return { src };
     }),
