@@ -101,3 +101,22 @@ test("an MCP server that signs people in: sign in on its page and come back", as
   await expect(row.getByRole("button", { name: "Sign in to Robinhood" })).toBeHidden();
   await expect(row.getByText("Nothing waits for your OK.")).toBeVisible();
 });
+
+test("the Ollama address can be changed in Settings, Models", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/models");
+  const status = page.getByText(/^Ollama is answering at /);
+  const original = ((await status.textContent()) ?? "").replace("Ollama is answering at ", "");
+
+  await page.getByRole("button", { name: "Change address" }).click();
+  await page.getByLabel("Ollama's address").fill("192.168.1.20");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Alfred now asks Ollama at http://192.168.1.20:11434")).toBeVisible();
+  await expect(page.getByText("Ollama is answering at http://192.168.1.20:11434")).toBeVisible();
+
+  // Put it back for the other tests, which share this server.
+  await page.getByRole("button", { name: "Change address" }).click();
+  await page.getByLabel("Ollama's address").fill(original);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`Ollama is answering at ${original}`)).toBeVisible();
+});
