@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   dayLabel,
   duration,
+  eventSpan,
   mailDate,
+  movedSpan,
   namesList,
   parsePerson,
   parseWhen,
+  spanFromArgs,
+  spanLength,
+  spanText,
   splitPeople,
 } from "./format";
 
@@ -63,5 +68,32 @@ describe("Google card formatting", () => {
     expect(namesList(["Sam"])).toBe("Sam");
     expect(namesList(["Sam", "Kim"])).toBe("Sam and Kim");
     expect(namesList(["Sam", "Kim", "Jo", "Ana"])).toBe("Sam, Kim and 2 others");
+  });
+
+  it("previews event times the way the server will set them", () => {
+    const meeting = spanFromArgs("2026-12-22T10:00", undefined, 45)!;
+    expect(spanText(meeting, now)).toBe("Tomorrow, 10:00 to 10:45");
+    expect(spanLength(meeting)).toBe("45 min");
+
+    const trip = spanFromArgs("2026-12-23", "2026-12-25", undefined)!;
+    expect(spanText(trip, now)).toBe("Wed 23 Dec to Fri 25 Dec");
+    expect(spanLength(trip)).toBe("3 days");
+    expect(spanText(spanFromArgs("2026-12-21", undefined, undefined)!, now)).toBe("Today, all day");
+
+    // Google's all-day end date is the day after; people mean the last day.
+    const bins = eventSpan({ startIso: "2026-12-24", endIso: "2026-12-25", allDay: true });
+    expect(spanText(bins, now)).toBe("Thu 24 Dec, all day");
+
+    // Moving only the start keeps the length, as the server does.
+    const review = spanFromArgs("2026-12-22T14:00", "2026-12-22T15:30", undefined)!;
+    expect(spanText(movedSpan(review, "2026-12-23T09:00"), now)).toBe("Wed 23 Dec, 09:00 to 10:30");
+    expect(spanText(movedSpan(trip, "2026-12-28"), now)).toBe("Mon 28 Dec to Wed 30 Dec");
+    expect(spanText(movedSpan(review, undefined, "2026-12-22T16:00"), now)).toBe(
+      "Tomorrow, 14:00 to 16:00",
+    );
+    expect(movedSpan(review)).toBe(review);
+
+    const late = spanFromArgs("2026-12-21T22:00", "2026-12-22T01:00", undefined)!;
+    expect(spanText(late, now)).toBe("Today 22:00 to Tomorrow 01:00");
   });
 });

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
+import { parsePerson } from "./format";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -24,10 +25,23 @@ export function useGoogleAccounts() {
 /** Each account keeps one colour everywhere, in the order they were connected. */
 const TONES = ["var(--brass)", "var(--verdigris)", "#8e7cc3", "var(--rose)"];
 
+/** The address an account argument means: an email, a label, or the default when left out. */
+export function useAccountEmail(account: string | undefined): string | undefined {
+  const { data: accounts = [] } = useGoogleAccounts();
+  const wanted = account?.trim().toLowerCase();
+  const match = wanted
+    ? accounts.find((a) => a.email.toLowerCase() === wanted || a.label?.toLowerCase() === wanted)
+    : (accounts.find((a) => a.isDefault) ?? accounts[0]);
+  return match?.email ?? account;
+}
+
 export function useAccountTone() {
   const { data: accounts = [] } = useGoogleAccounts();
   return (email: string | undefined) => {
-    const index = accounts.findIndex((a) => a.email.toLowerCase() === email?.toLowerCase());
+    const wanted = email?.trim().toLowerCase();
+    const index = accounts.findIndex(
+      (a) => a.email.toLowerCase() === wanted || (!!a.label && a.label.toLowerCase() === wanted),
+    );
     const account = accounts[index];
     return {
       label: account?.label || email || "",
@@ -67,6 +81,34 @@ export function AccountTag({
   );
 }
 
+/** Just the account's colour, beside an address that's already written out. */
+export function AccountDot({ account }: { account?: string }) {
+  const tone = useAccountTone()(account);
+  if (!account || !tone.shown) return null;
+  return (
+    <span
+      aria-hidden
+      title={tone.label}
+      className="size-1.5 shrink-0 rounded-full"
+      style={{ background: tone.color }}
+    />
+  );
+}
+
+/** Accounts that couldn't be read, said once under the list. */
+export function AccountErrors({ errors }: { errors?: { account: string; error: string }[] }) {
+  if (!errors?.length) return null;
+  return (
+    <ul className="text-rose mt-1 space-y-0.5 text-xs">
+      {errors.map((e) => (
+        <li key={e.account}>
+          Couldn't reach {e.account}: {e.error}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** An email's body, written by Alfred in Markdown. Raw HTML in it is shown as text. */
 export function Prose({ markdown, className }: { markdown: string; className?: string }) {
   return (
@@ -88,6 +130,22 @@ type ApprovalProps = Pick<
 
 export type Decision = "pending" | "approved" | "declined" | "none";
 
+/** Where an action card stands: its approval, then how the action went. */
+export type CardState = Decision | "done" | "failed" | "skipped";
+
+/** What assistant-ui records when the owner sends a new message instead of answering. */
+const MOVED_ON = "User cancelled tool call by sending a new message.";
+
+/** The record line when the owner moved on without answering. */
+export function Skipped() {
+  return (
+    <p className="text-muted-foreground mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-sm">
+      <XCircleIcon className="size-3.5" />
+      Not answered, so nothing was done
+    </p>
+  );
+}
+
 /** Where an approval gate stands: waiting on the owner, said yes, said no, or never asked. */
 export function decisionOf({
   approval,
@@ -97,6 +155,19 @@ export function decisionOf({
   if (approval.approved === true) return "approved";
   if (approval.approved === false || approval.resolution) return "declined";
   return status.type === "requires-action" ? "pending" : "none";
+}
+
+/** Where a card stands, counting the tool's own answer once it has one. */
+export function stateOf(
+  props: Pick<ApprovalProps, "approval" | "status">,
+  result: { error?: string } | undefined,
+): CardState {
+  const decision = decisionOf(props);
+  // A declined call still gets a result: the owner's note, passed on to Alfred.
+  if (decision === "declined") return decision;
+  if (result?.error === MOVED_ON) return "skipped";
+  if (result) return result.error ? "failed" : "done";
+  return decision;
 }
 
 /**
@@ -264,7 +335,7 @@ export function ActionCard({
   label: string;
   icon: ReactNode;
   heading: ReactNode;
-  state: Decision | "done" | "failed";
+  state: CardState;
   children: ReactNode;
 }) {
   const waiting = state === "pending";
@@ -273,7 +344,7 @@ export function ActionCard({
       aria-label={label}
       data-state={state}
       initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: state === "declined" ? 0.72 : 1, y: 0 }}
+      animate={{ opacity: state === "declined" || state === "skipped" ? 0.72 : 1, y: 0 }}
       transition={{ duration: 0.32, ease: EASE_OUT }}
       className={cn(
         "glass-strong relative my-2 overflow-hidden rounded-2xl border px-4 pt-3.5 pb-3.5 sm:px-5",
@@ -295,6 +366,44 @@ export function ActionCard({
       </p>
       {children}
     </motion.section>
+  );
+}
+
+/** The record line when an action was tried and failed. */
+export function Failed({ children }: { children: ReactNode }) {
+  return (
+    <motion.p
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="text-rose mt-4 flex items-start gap-2 border-t border-border/70 pt-3 text-sm"
+    >
+      <XCircleIcon className="mt-0.5 size-3.5 shrink-0" />
+      <span>{children}</span>
+    </motion.p>
+  );
+}
+
+/** Addresses as names, with the address beside each name for checking. */
+export function People({ list }: { list: string[] }) {
+  if (!list.length) return <span className="text-muted-foreground">Nobody yet</span>;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+      {list.map((entry) => {
+        const person = parsePerson(entry);
+        return (
+          <span key={entry} className="min-w-0 [overflow-wrap:anywhere]">
+            {person.name ? (
+              <>
+                <span className="text-foreground">{person.name}</span>{" "}
+                <span className="text-muted-foreground text-xs">{person.email}</span>
+              </>
+            ) : (
+              <span className="text-foreground">{person.email}</span>
+            )}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

@@ -63,6 +63,9 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
 
 export const timeOf = (date: Date) => timeFormat.format(date);
 
+/** "Wed". */
+export const weekdayOf = (date: Date) => weekdayFormat.format(date);
+
 /** A mail date the way an inbox shows it: the time today, the weekday this week, else the date. */
 export function mailDate(iso: string, now = new Date()): string {
   const date = new Date(iso);
@@ -157,4 +160,79 @@ export function namesList(names: string[]): string {
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
   return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+}
+
+/** A day count away from a local date, keeping local midnight across clock changes. */
+export const addLocalDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+/** When an event runs. For all-day events `end` is the last day, as people say it. */
+export type Span = { start: Date; end: Date; allDay: boolean };
+
+export function eventSpan(event: { startIso: string; endIso: string; allDay: boolean }): Span {
+  if (!event.allDay)
+    return { start: new Date(event.startIso), end: new Date(event.endIso), allDay: false };
+  const start = localDate(event.startIso);
+  // Google's end date is the day after the last day.
+  const last = addLocalDays(localDate(event.endIso), -1);
+  return { start, end: new Date(Math.max(last.getTime(), start.getTime())), allDay: true };
+}
+
+/** A new event's times from what Alfred asked for, read the way the server reads them. */
+export function spanFromArgs(
+  start: string | undefined,
+  end: string | undefined,
+  durationMinutes: number | undefined,
+): Span | undefined {
+  const from = parseWhen(start);
+  if (!from) return undefined;
+  if (from.allDay) {
+    const last = end ? parseWhen(end)?.date : from.date;
+    return { start: from.date, end: last ?? from.date, allDay: true };
+  }
+  const to = end
+    ? parseWhen(end)?.date
+    : new Date(from.date.getTime() + (durationMinutes ?? 60) * 60_000);
+  return { start: from.date, end: to ?? from.date, allDay: false };
+}
+
+/** Where an event lands when it moves. Moving only the start keeps its length, as on the server. */
+export function movedSpan(before: Span, start?: string, end?: string): Span {
+  if (!start && !end) return before;
+  if (start && !end) {
+    const moved = parseWhen(start);
+    if (!moved) return before;
+    const extraDays = before.allDay
+      ? daysFromToday(before.end, before.start)
+      : Math.max(0, Math.round((before.end.getTime() - before.start.getTime()) / DAY) - 1);
+    if (moved.allDay)
+      return { start: moved.date, end: addLocalDays(moved.date, extraDays), allDay: true };
+    const length = before.allDay
+      ? (extraDays + 1) * DAY
+      : before.end.getTime() - before.start.getTime();
+    return { start: moved.date, end: new Date(moved.date.getTime() + length), allDay: false };
+  }
+  const kept = before.allDay
+    ? `${before.start.getFullYear()}-${String(before.start.getMonth() + 1).padStart(2, "0")}-${String(before.start.getDate()).padStart(2, "0")}`
+    : before.start.toISOString();
+  return spanFromArgs(start ?? kept, end, undefined) ?? before;
+}
+
+/** "Tue 22 Dec, 10:00 to 11:00", "Today, all day", "Mon 21 Dec to Wed 23 Dec". */
+export function spanText(span: Span, now = new Date()): string {
+  const first = dayLabel(span.start, now);
+  if (span.allDay) {
+    return daysFromToday(span.end, span.start) > 0
+      ? `${first} to ${dayLabel(span.end, now)}`
+      : `${first}, all day`;
+  }
+  if (daysFromToday(span.end, span.start) === 0 || span.end.getTime() === span.start.getTime())
+    return `${first}, ${timeOf(span.start)} to ${timeOf(span.end)}`;
+  return `${first} ${timeOf(span.start)} to ${dayLabel(span.end, now)} ${timeOf(span.end)}`;
+}
+
+/** How long a span lasts, in words. */
+export function spanLength(span: Span): string {
+  if (span.allDay) return duration((daysFromToday(span.end, span.start) + 1) * 24 * 60);
+  return duration(Math.round((span.end.getTime() - span.start.getTime()) / 60_000));
 }

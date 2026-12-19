@@ -115,6 +115,8 @@ export type CalendarEventView = {
   organizer?: string;
   htmlLink?: string;
   recurring?: boolean;
+  /** The whole series rather than one of its dates, so a change touches every date. */
+  series?: boolean;
   color?: string;
 };
 

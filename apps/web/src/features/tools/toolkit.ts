@@ -1,5 +1,18 @@
 import { TOOL } from "@alfred/shared";
 import type { Toolkit } from "@assistant-ui/react";
+import { CalendarListCard } from "./google/CalendarListCard";
+import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
+import { EmailListCard } from "./google/EmailListCard";
+import { EmailModifyCard } from "./google/EmailModifyCard";
+import { AttachmentCard, EmailThreadCard } from "./google/EmailThreadCard";
+import {
+  EventCreateCard,
+  EventDeleteCard,
+  EventRespondCard,
+  EventUpdateCard,
+} from "./google/EventChangeCard";
+import { EventListCard } from "./google/EventListCard";
+import { FreeTimeCard } from "./google/FreeTimeCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -13,4 +26,24 @@ export const alfredToolkit: Toolkit = {
   [TOOL.webSearch]: { type: "backend", display: "standalone", render: WebSearchCard },
   [TOOL.readPage]: { type: "backend", display: "standalone", render: ReadPageCard },
   [TOOL.deepResearch]: { type: "backend", display: "standalone", render: ResearchCard },
+
+  [TOOL.gmailSearch]: { type: "backend", display: "standalone", render: EmailListCard },
+  [TOOL.gmailReadThread]: { type: "backend", display: "standalone", render: EmailThreadCard },
+  [TOOL.gmailGetAttachment]: { type: "backend", display: "standalone", render: AttachmentCard },
+  [TOOL.gmailCreateDraft]: { type: "backend", display: "standalone", render: EmailDraftCard },
+  [TOOL.gmailSend]: { type: "backend", display: "standalone", render: EmailSendCard },
+  [TOOL.gmailReply]: { type: "backend", display: "standalone", render: EmailReplyCard },
+  [TOOL.gmailModify]: { type: "backend", display: "standalone", render: EmailModifyCard },
+
+  [TOOL.calendarListCalendars]: {
+    type: "backend",
+    display: "standalone",
+    render: CalendarListCard,
+  },
+  [TOOL.calendarListEvents]: { type: "backend", display: "standalone", render: EventListCard },
+  [TOOL.calendarFindFreeTime]: { type: "backend", display: "standalone", render: FreeTimeCard },
+  [TOOL.calendarCreateEvent]: { type: "backend", display: "standalone", render: EventCreateCard },
+  [TOOL.calendarUpdateEvent]: { type: "backend", display: "standalone", render: EventUpdateCard },
+  [TOOL.calendarDeleteEvent]: { type: "backend", display: "standalone", render: EventDeleteCard },
+  [TOOL.calendarRespond]: { type: "backend", display: "standalone", render: EventRespondCard },
 };

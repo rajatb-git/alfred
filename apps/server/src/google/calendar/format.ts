@@ -128,6 +128,7 @@ export function eventView(
     ...(organizer ? { organizer } : {}),
     ...(event.htmlLink ? { htmlLink: event.htmlLink } : {}),
     ...(event.recurringEventId || event.recurrence ? { recurring: true } : {}),
+    ...(event.recurrence?.length ? { series: true } : {}),
     ...(calendar.color ? { color: calendar.color } : {}),
   };
 }

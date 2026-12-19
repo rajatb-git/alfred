@@ -255,6 +255,10 @@
   html.dark {
     color-scheme: dark;
   }
+  /* Cormorant's old-style figures make "19" read as "I9", so the display face uses lining ones. */
+  .font-display {
+    font-variant-numeric: lining-nums;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: "ss01", "cv11";
