@@ -1,6 +1,7 @@
 import { BUILTIN_TOOLSETS, type ToolsetId } from "@alfred/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { enabledMcpToolsets } from "@/features/connections/queries";
 
 type ChatSettingsState = {
   /** null means the server's default model. */
@@ -42,5 +43,7 @@ export const browserTimezone = (): string => {
 /** Extra fields the server reads from each /api/chat request. */
 export function chatRequestExtras() {
   const { modelId, toolsets, think } = useChatSettings.getState();
-  return { modelId: modelId ?? undefined, toolsets, think, timezone: browserTimezone() };
+  // Connected servers are on in every chat; Settings, Connections switches them off.
+  const all = [...toolsets.filter((id) => !id.startsWith("mcp:")), ...enabledMcpToolsets()];
+  return { modelId: modelId ?? undefined, toolsets: all, think, timezone: browserTimezone() };
 }

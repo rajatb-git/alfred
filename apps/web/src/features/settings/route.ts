@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** The pages of the settings sheet. More arrive with later sections. */
-export const SETTINGS_SECTIONS = ["accounts"] as const;
+/** The pages of the settings sheet, in the order the sheet lists them. */
+export const SETTINGS_SECTIONS = ["accounts", "connections"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 const CHANGED = "alfred:settings-route";

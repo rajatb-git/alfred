@@ -4,3 +4,4 @@ import "./memory/tools";
 import "./uploads/tools";
 import "./google/gmail/tools";
 import "./google/calendar/tools";
+import "./mcp/tools";

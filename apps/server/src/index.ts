@@ -3,6 +3,7 @@ import { createAgents } from "./agents";
 import { createApp, VERSION } from "./app";
 import { currentSetupCode } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
+import { mcpManager } from "./mcp/manager";
 import { ROUTES } from "./routes";
 
 const services = await bootstrap(createAgents);
@@ -16,6 +17,7 @@ if (config.fakeModel) {
     { setWebOverride },
     { fakeWeb },
     { installFakeGoogle },
+    { installFakeHomeAssistant },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -23,10 +25,12 @@ if (config.fakeModel) {
     import("./web/override"),
     import("./testing/fake-web"),
     import("./testing/fake-google-world"),
+    import("./testing/fake-home-assistant"),
   ]);
   setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
   setWebOverride(fakeWeb);
   installFakeGoogle(config);
+  installFakeHomeAssistant();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);
@@ -45,6 +49,7 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
 
 const shutdown = (signal: string) => {
   console.log(`[alfred] ${signal} received, shutting down`);
+  void mcpManager().closeAll();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 };

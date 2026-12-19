@@ -8,13 +8,20 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
+import { useMcpServers } from "@/features/connections/queries";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
+import { isMcpToolName } from "@/features/tools/mcp/home";
+import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
 import { useAppearanceStore, useApplyAppearance } from "@/stores/appearance";
 import { Sidebar } from "./Sidebar";
 
+const THREAD_COMPONENTS = { ToolFallback: AlfredToolFallback, standaloneTool: isMcpToolName };
+
 function Shell() {
   const [open, setOpen] = useState(false);
+  // Loaded up front: each chat request says which connected servers Alfred may use.
+  useMcpServers();
   return (
     <AlfredRuntimeProvider>
       <div className="study-backdrop" />
@@ -42,7 +49,7 @@ function Shell() {
             </Button>
           </header>
           <div className="min-h-0 flex-1">
-            <Thread />
+            <Thread components={THREAD_COMPONENTS} />
           </div>
         </main>
       </div>

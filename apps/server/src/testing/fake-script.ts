@@ -1,6 +1,7 @@
 import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
+import { homeAnswer, homeStep } from "./fake-script-home";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
 const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
@@ -65,7 +66,7 @@ function citedAnswer(value: Record<string, unknown>): string {
  * The script the fake model follows when ALFRED_FAKE_MODEL=1, so the app can be driven end to end
  * without Ollama. Keywords in the user's message pick the behaviour.
  */
-export const defaultFakeScript: Script = (prompt) => {
+export const defaultFakeScript: Script = (prompt, options) => {
   if (systemText(prompt).includes("short titles")) {
     // "About" and the first three words the owner wrote, so each chat gets its own title.
     const first = /user: ([^\n]*)/.exec(lastUserText(prompt))?.[1] ?? "";
@@ -84,6 +85,8 @@ export const defaultFakeScript: Script = (prompt) => {
     const declined = result?.text?.startsWith("The owner declined") ? result.text : undefined;
     const google = result && googleAnswer(result.toolName, result.value, declined);
     if (google) return { text: google };
+    const home = result && homeAnswer(result.toolName, result.value, declined);
+    if (home) return { text: home };
     if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
     if (
       result?.toolName === TOOL.webSearch ||
@@ -111,6 +114,9 @@ export const defaultFakeScript: Script = (prompt) => {
       ],
     };
   }
+  const toolNames = (options.tools ?? []).map((tool) => tool.name);
+  const home = homeStep(text, toolNames);
+  if (home) return home;
   const google = googleStep(text);
   if (google) return google;
   const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);

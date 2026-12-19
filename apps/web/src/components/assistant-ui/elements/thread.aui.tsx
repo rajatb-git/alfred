@@ -115,7 +115,8 @@ const reasoningDuration = (timing: ThreadGroupPart["timing"]) =>
  * conversation and have no registered UI render through it instead of the
  * tool group; without it they render like any other tool call.
  * `ComposerExtra` renders in the composer's action row beside the attach
- * button.
+ * button. `standaloneTool` picks tool calls without a registered UI that
+ * should still sit in the message rather than the folded tool group.
  */
 export type ThreadComponents = {
   AssistantMessage?: ComponentType | undefined;
@@ -126,6 +127,7 @@ export type ThreadComponents = {
   ReasoningGroup?: ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined;
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined;
   ComposerExtra?: ComponentType | undefined;
+  standaloneTool?: ((toolName: string) => boolean) | undefined;
 };
 
 const messageGroupBy = groupPartByType({
@@ -137,6 +139,32 @@ const messageGroupBy = groupPartByType({
 type ThreadGroupKey = "group-chainOfThought" | "group-reasoning" | "group-tool" | "group-task";
 
 const TASK_GROUP_PATH: readonly ThreadGroupKey[] = ["group-chainOfThought", "group-task"];
+
+type GroupBy = typeof taskAwareGroupBy;
+const MEMO_KEY = Symbol.for("@assistant-ui/groupBy.memoKey");
+const standaloneGroupBys = new WeakMap<GroupBy, WeakMap<(name: string) => boolean, GroupBy>>();
+
+/** `groupBy` with the chosen tool calls lifted out of their groups. One per pair, so it memoizes. */
+function withStandalone(groupBy: GroupBy, standalone?: (toolName: string) => boolean): GroupBy {
+  if (!standalone) return groupBy;
+  let byPick = standaloneGroupBys.get(groupBy);
+  if (!byPick) standaloneGroupBys.set(groupBy, (byPick = new WeakMap()));
+  let fn = byPick.get(standalone);
+  if (!fn) {
+    fn = ((part, context) =>
+      part.type === "tool-call" &&
+      !context?.toolUIs?.[part.toolName]?.length &&
+      standalone(part.toolName)
+        ? []
+        : groupBy(part, context)) as GroupBy;
+    const key = (groupBy as unknown as Record<symbol, string | undefined>)[MEMO_KEY];
+    if (key) {
+      (fn as unknown as Record<symbol, string>)[MEMO_KEY] = `${key}:standalone`;
+    }
+    byPick.set(standalone, fn);
+  }
+  return fn;
+}
 
 const taskAwareGroupBy = (
   part: Parameters<typeof messageGroupBy>[0],
@@ -702,8 +730,12 @@ const AssistantMessage: FC = () => {
     ToolGroup,
     ReasoningGroup,
     TaskGroup: TaskGroupComponent,
+    standaloneTool,
   } = useContext(ThreadComponentsContext);
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
+  const groupBy = withStandalone(
+    TaskGroupComponent ? taskAwareGroupBy : messageGroupBy,
+    standaloneTool,
+  );
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.

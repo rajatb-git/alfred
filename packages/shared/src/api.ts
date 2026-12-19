@@ -151,11 +151,37 @@ export type McpServerRecord = {
   createdAt: string;
 };
 
+/** Whether a tool runs straight away, asks first, or decides per call (Home Assistant switches). */
+export type McpToolRule = "auto" | "ask" | "depends";
+
+export type McpToolInfo = {
+  name: string;
+  title?: string;
+  description?: string;
+  /** What happens with no per-tool choice. */
+  rule: McpToolRule;
+};
+
 export type McpServerStatus = {
   id: string;
   ok: boolean;
-  tools: string[];
+  tools: McpToolInfo[];
   error?: string;
+  checkedAt: string;
+};
+
+export type NewMcpServer =
+  | { kind: "home-assistant"; name?: string; baseUrl: string; token: string }
+  | { kind: "generic"; name: string; url: string; token?: string };
+
+export type McpServerPatch = {
+  name?: string;
+  url?: string;
+  /** A new token; null removes it. */
+  token?: string | null;
+  enabled?: boolean;
+  approval?: McpApprovalMode;
+  toolOverrides?: Record<string, "ask" | "auto">;
 };
 
 export type MemoryFact = {
