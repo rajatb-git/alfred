@@ -1,0 +1,13 @@
+# The SearXNG that docker-compose.yml runs next to Alfred. Alfred reads its JSON results.
+use_default_settings: true
+
+server:
+  # docker-compose.yml overrides this with SEARXNG_SECRET.
+  secret_key: "change-this-to-something-random"
+  limiter: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json

@@ -3,6 +3,7 @@ import { Writable } from "node:stream";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "./auth/password";
 import { setPassword } from "./auth/password-store";
 import { deleteAllSessions } from "./auth/sessions";
+import { finishSetup } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
 
 async function promptHidden(question: string): Promise<string> {
@@ -56,6 +57,7 @@ async function main() {
       const password = await readNewPassword(argument);
       const services = await bootstrap();
       await setPassword(services, password);
+      await finishSetup(services);
       await deleteAllSessions(services.db);
       console.log("Password saved. Existing sessions were signed out.");
       break;

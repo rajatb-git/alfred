@@ -1,0 +1,24 @@
+[Unit]
+Description=Alfred, a personal assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=alfred
+Group=alfred
+EnvironmentFile=/etc/alfred/alfred.env
+WorkingDirectory=@APP_DIR@/apps/server
+ExecStart=@NODE@ dist/index.js
+Restart=on-failure
+RestartSec=5
+
+# Alfred only writes to its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/alfred
+
+[Install]
+WantedBy=multi-user.target

@@ -12,3 +12,5 @@ playwright-report/
 .DS_Store
 *.tsbuildinfo
 .vite/
+deploy/alfred.env
+deploy/Caddyfile
