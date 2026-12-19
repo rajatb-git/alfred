@@ -1,5 +1,4 @@
 import type { ModelInfo } from "@alfred/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -9,7 +8,6 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -21,13 +19,16 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { modelFacts, modelLabel } from "@/features/models/format";
-import { useCurrentModel, useModels } from "@/features/models/useModels";
-import { api, jsonBody } from "@/lib/api";
-import { queryKeys } from "@/lib/query";
+import {
+  useCheckOllamaAgain,
+  useCurrentModel,
+  useMakeDefaultModel,
+  useModels,
+} from "@/features/models/useModels";
 import { cn } from "@/lib/utils";
 import { useChatSettings } from "@/stores/chat-settings";
 
-const CAPABILITIES = [
+export const CAPABILITIES = [
   { key: "vision", Icon: EyeIcon, label: "Sees images" },
   { key: "tools", Icon: WrenchIcon, label: "Uses tools" },
   { key: "thinking", Icon: LightbulbIcon, label: "Thinks before answering" },
@@ -51,10 +52,9 @@ export function CapabilityMarks({ model, className }: { model: ModelInfo; classN
 /** The composer's model choice: which Ollama model the next message goes to. */
 export function ModelPicker() {
   const [open, setOpen] = useState(false);
-  const { data, isPending, refetch, isFetching } = useModels();
+  const { data, isPending, isFetching } = useModels();
   const current = useCurrentModel();
   const setModelId = useChatSettings((s) => s.setModelId);
-  const client = useQueryClient();
 
   const unreachable = data?.reachable === false;
   const label = isPending
@@ -70,22 +70,8 @@ export function ModelPicker() {
     setOpen(false);
   };
 
-  const makeDefault = async (model: ModelInfo) => {
-    try {
-      await api("/api/settings/default-model", jsonBody({ modelId: model.id }, "PUT"));
-      setModelId(null);
-      await client.invalidateQueries({ queryKey: queryKeys.models });
-      toast.success(`New chats use ${modelLabel(model)}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't change the default model.");
-    }
-  };
-
-  const retry = async () => {
-    // Ask the server to look again rather than answer from its cache.
-    await api("/api/models?fresh=1").catch(() => undefined);
-    void refetch();
-  };
+  const makeDefault = useMakeDefaultModel();
+  const retry = useCheckOllamaAgain();
 
   const models = data?.models ?? [];
 

@@ -1,10 +1,14 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
+  BookmarkIcon,
   CheckIcon,
   CpuIcon,
+  InfoIcon,
+  KeyRoundIcon,
   LogOutIcon,
   MessageSquareIcon,
   MoonIcon,
+  PaletteIcon,
   PanelLeftIcon,
   PlugIcon,
   SquareIcon,
@@ -188,11 +192,46 @@ export function CommandPalette() {
                 Connections
               </CommandItem>
               <CommandItem
+                value="models ollama default model settings"
+                onSelect={() => run(() => openSettings("models"))}
+              >
+                <CpuIcon />
+                Models
+              </CommandItem>
+              <CommandItem
+                value="memory facts remember forget settings"
+                onSelect={() => run(() => openSettings("memory"))}
+              >
+                <BookmarkIcon />
+                Memory
+              </CommandItem>
+              <CommandItem
                 value="theme light dark appearance"
                 onSelect={() => run(() => setTheme(resolved === "dark" ? "light" : "dark"))}
               >
                 {resolved === "dark" ? <SunIcon /> : <MoonIcon />}
                 {resolved === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
+              </CommandItem>
+              <CommandItem
+                value="appearance theme motion animations settings"
+                onSelect={() => run(() => openSettings("appearance"))}
+              >
+                <PaletteIcon />
+                Appearance
+              </CommandItem>
+              <CommandItem
+                value="sign-in password browsers devices settings"
+                onSelect={() => run(() => openSettings("sign-in"))}
+              >
+                <KeyRoundIcon />
+                Password and signed-in browsers
+              </CommandItem>
+              <CommandItem
+                value="about version keyboard shortcuts data backup"
+                onSelect={() => run(() => openSettings("about"))}
+              >
+                <InfoIcon />
+                About and shortcuts
               </CommandItem>
               <CommandItem value="sign out log out" onSelect={() => run(signOut)}>
                 <LogOutIcon />

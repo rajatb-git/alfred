@@ -1,12 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  BookmarkIcon,
+  CpuIcon,
+  InfoIcon,
+  KeyRoundIcon,
+  type LucideIcon,
+  PaletteIcon,
+  PlugIcon,
+  UserRoundIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect } from "react";
+import { type ComponentType, useEffect } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
+import { AboutSettings } from "./AboutSettings";
 import { AccountsSettings } from "./AccountsSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
+import { MemorySettings } from "./MemorySettings";
+import { ModelsSettings } from "./ModelsSettings";
 import {
   closeSettings,
   openSettings,
@@ -14,10 +28,17 @@ import {
   type SettingsSection,
   useSettingsRoute,
 } from "./route";
+import { SignInSettings } from "./SignInSettings";
 
-const SECTION_NAMES: Record<SettingsSection, string> = {
-  accounts: "Google accounts",
-  connections: "Connections",
+/** Each settings page: its name in the menu, its icon and what it shows. */
+const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
+  accounts: { name: "Google accounts", Icon: UserRoundIcon, Page: AccountsSettings },
+  connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
+  models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
+  memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
+  appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },
+  "sign-in": { name: "Sign-in", Icon: KeyRoundIcon, Page: SignInSettings },
+  about: { name: "About", Icon: InfoIcon, Page: AboutSettings },
 };
 
 /**
@@ -40,53 +61,68 @@ function useConnectResult() {
 
 export function SettingsSheet() {
   const section = useSettingsRoute();
+  const Page = section ? PAGES[section].Page : null;
   useConnectResult();
   return (
     <Sheet open={section !== null} onOpenChange={(open) => !open && closeSettings()}>
       <SheetContent
         side="right"
-        className="glass-strong w-full gap-0 border-glass-border p-0 outline-none sm:max-w-xl"
+        className="glass-strong w-full gap-0 border-glass-border p-0 outline-none sm:max-w-xl md:max-w-3xl"
         // Focus the panel, not its close button, so opening doesn't ring the corner.
+        // Clicking a toast, such as its Undo, shouldn't close settings.
+        onInteractOutside={(event) => {
+          if ((event.target as Element | null)?.closest("[data-sonner-toaster]")) {
+            event.preventDefault();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();
         }}
       >
-        <div className="border-border/70 border-b px-6 pt-5">
+        <div className="border-border/70 border-b px-6 py-4">
           <SheetTitle className="text-muted-foreground text-sm font-medium">Settings</SheetTitle>
           <SheetDescription className="sr-only">
             Connect accounts and change how Alfred works.
           </SheetDescription>
-          <nav aria-label="Settings pages" className="-mb-px mt-3 flex gap-5">
-            {SETTINGS_SECTIONS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={section === id ? "page" : undefined}
-                onClick={() => openSettings(id)}
-                className={cn(
-                  "relative pb-3 text-sm transition-colors",
-                  section === id
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {SECTION_NAMES[id]}
-                {section === id && (
-                  <motion.span
-                    layoutId="settings-tab"
-                    aria-hidden
-                    className="bg-brass absolute inset-x-0 bottom-0 h-px"
-                    transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  />
-                )}
-              </button>
-            ))}
-          </nav>
         </div>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-10">
-          {section === "accounts" && <AccountsSettings />}
-          {section === "connections" && <ConnectionsSettings />}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* A row that scrolls sideways on phones, a column down the side on wider screens. */}
+          <nav
+            aria-label="Settings pages"
+            className="border-border/70 flex [scrollbar-width:none] shrink-0 gap-1 overflow-x-auto border-b px-4 py-2 md:w-52 md:flex-col md:overflow-visible md:border-e md:border-b-0 md:px-3 md:py-4"
+          >
+            {SETTINGS_SECTIONS.map((id) => {
+              const { name, Icon } = PAGES[id];
+              const active = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => openSettings(id)}
+                  className={cn(
+                    "focus-visible:ring-ring relative flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap outline-none transition-colors focus-visible:ring-2",
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="settings-page"
+                      aria-hidden
+                      className="bg-accent absolute inset-0 rounded-md"
+                      transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                    />
+                  )}
+                  <Icon aria-hidden className={cn("relative size-4", active && "text-brass")} />
+                  <span className="relative">{name}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-10">
+            {Page && <Page />}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

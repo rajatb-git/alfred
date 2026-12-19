@@ -200,6 +200,32 @@ export type AuthStatus = {
   setupCodeFile?: string;
 };
 
+/** A browser that is signed in to Alfred. */
+export type SignedInDevice = {
+  /** A short id for signing this browser out; not the session token. */
+  id: string;
+  /** Such as "Firefox on Mac". */
+  device: string;
+  signedInAt: string;
+  lastSeenAt: string;
+  /** The browser asking. */
+  current: boolean;
+};
+
+/** What the About page shows. */
+export type AboutInfo = {
+  version: string;
+  node: string;
+  startedAt: string;
+  /** Where Alfred keeps its database, uploads and keys. */
+  dataDir: string;
+  publicUrl: string;
+  ollamaUrl: string;
+  search: SearchProviderStatus;
+  /** The password comes from ALFRED_PASSWORD_HASH, so it can't be changed from the app. */
+  passwordInSettingsFile: boolean;
+};
+
 export type SearchProviderStatus = {
   provider: "searxng" | "brave" | "tavily" | "wikipedia";
   configured: boolean;

@@ -27,6 +27,7 @@ import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { CopyField } from "./CopyField";
+import { PageHeading, Section } from "./parts";
 
 const SCOPES = {
   mail: "https://www.googleapis.com/auth/gmail.modify",
@@ -51,15 +52,6 @@ async function connect(email?: string) {
   } catch (error) {
     toast.error(error instanceof Error ? error.message : "Couldn't start connecting.");
   }
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-7">
-      <h3 className="text-foreground text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
 }
 
 const PROBLEMS: Record<NonNullable<GoogleStatus["redirectProblem"]>, (url: URL) => string> = {
@@ -357,13 +349,10 @@ export function AccountsSettings() {
 
   return (
     <div>
-      <h2 className="font-display text-foreground text-[1.75rem] leading-tight font-medium">
-        Google accounts
-      </h2>
-      <p className="text-muted-foreground mt-1.5 max-w-prose text-sm leading-relaxed">
+      <PageHeading title="Google accounts">
         Alfred searches and reads mail and calendars in these accounts. Sending, replying and
         changing anything always waits for your OK first.
-      </p>
+      </PageHeading>
 
       {status.isError && (
         <p className="text-rose mt-4 text-sm">

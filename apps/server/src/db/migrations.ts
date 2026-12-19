@@ -92,6 +92,8 @@ export const MIGRATIONS: string[][] = [
       created_at TEXT NOT NULL
     )`,
   ],
+  // When each signed-in browser was last used, for the list of signed-in devices.
+  [`ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER`],
 ];
 
 export async function migrate(db: Db): Promise<number> {
