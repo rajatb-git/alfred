@@ -35,6 +35,8 @@ export async function createApp(
     secureHeaders({
       contentSecurityPolicy: undefined,
       crossOriginEmbedderPolicy: false,
+      // Browsers only honour this on https or localhost and log an error elsewhere, as on a LAN.
+      crossOriginOpenerPolicy: s.config.publicUrl.startsWith("https:") ? "same-origin" : false,
       crossOriginResourcePolicy: "same-origin",
       referrerPolicy: "strict-origin-when-cross-origin",
     }),

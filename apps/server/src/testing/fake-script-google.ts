@@ -66,7 +66,8 @@ export function googleStep(text: string): ScriptStep | undefined {
   if (/\b(free|find time|when can)\b/.test(lower)) {
     return call(TOOL.calendarFindFreeTime, {
       timeMin: day(0),
-      timeMax: day(2),
+      // Five days always hold working time, whatever day and hour the test runs.
+      timeMax: day(4),
       durationMinutes: 30,
     });
   }

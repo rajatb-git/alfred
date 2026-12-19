@@ -23,6 +23,17 @@ describe("app", () => {
     expect(await res.text()).toContain("alfred");
   });
 
+  it("asks for a separate browsing context only where browsers honour it", async () => {
+    const lan = await createHarness({ env: { PUBLIC_URL: "http://192.168.1.20:3000" } });
+    const plain = await lan.anonymous("/api/health");
+    expect(plain.headers.get("cross-origin-opener-policy")).toBeNull();
+    expect(plain.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const site = await createHarness({ env: { PUBLIC_URL: "https://alfred.example.com" } });
+    const secure = await site.anonymous("/api/health");
+    expect(secure.headers.get("cross-origin-opener-policy")).toBe("same-origin");
+  });
+
   it("returns JSON 404 for unknown API routes", async () => {
     const h = await createHarness();
     const res = await h.request("/api/does-not-exist");
