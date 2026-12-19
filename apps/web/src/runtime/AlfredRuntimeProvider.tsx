@@ -48,6 +48,8 @@ function useAlfredChatRuntime() {
     transport,
     adapters,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    // A message sent while Alfred is answering waits, then goes when the answer ends.
+    unstable_enableMessageQueue: true,
   });
 }
 

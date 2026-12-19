@@ -142,7 +142,7 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   if (lower.includes("slow")) {
-    return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" ") };
+    return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" "), pauseMs: 40 };
   }
   return {
     text: text
