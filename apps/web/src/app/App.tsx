@@ -11,6 +11,7 @@ import { ComposerControls } from "@/features/composer/ComposerControls";
 import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
+import { MessageTiming } from "@/features/messages/MessageTiming";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { isMcpToolName } from "@/features/tools/mcp/home";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
@@ -27,6 +28,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   ComposerPopovers,
   Welcome,
   SuggestionIcon,
+  MessageFooterExtra: MessageTiming,
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
 

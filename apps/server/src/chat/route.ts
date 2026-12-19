@@ -41,6 +41,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
 
     const started = Date.now();
     let firstTokenAt: number | undefined;
+    let contextTokens: number | undefined;
     const stream = await handleChatStream({
       mastra: s.mastra,
       agentId: ALFRED_AGENT_ID,
@@ -59,6 +60,12 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
         if (!firstTokenAt && (part.type === "text-delta" || part.type === "reasoning-delta")) {
           firstTokenAt = Date.now();
         }
+        // Each step resends the whole conversation, so the last step's prompt and answer are what
+        // the context holds; the run's totals count earlier prompts again.
+        if (part.type === "finish-step") {
+          const { inputTokens = 0, outputTokens = 0 } = part.usage ?? {};
+          if (inputTokens + outputTokens > 0) contextTokens = inputTokens + outputTokens;
+        }
         if (part.type === "start") {
           return { modelId, createdAt: started, contextLength: model?.contextLength };
         }
@@ -69,6 +76,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
             durationMs: Date.now() - started,
             firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
             contextLength: model?.contextLength,
+            contextTokens,
             usage: {
               inputTokens: usage?.inputTokens,
               outputTokens: usage?.outputTokens,

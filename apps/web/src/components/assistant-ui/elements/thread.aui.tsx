@@ -39,6 +39,7 @@ import {
   ThumbsDownIcon,
   ThumbsUpIcon,
   TriangleAlertIcon,
+  Volume2Icon,
 } from "lucide-react";
 import {
   type ComponentType,
@@ -130,6 +131,8 @@ export type ThreadComponents = {
   ComposerExtra?: ComponentType | undefined;
   /** Rendered inside the composer's trigger root: `/` and `@` popovers. */
   ComposerPopovers?: ComponentType | undefined;
+  /** Rendered at the end of a finished reply's action bar, such as its timing. */
+  MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
   SuggestionIcon?: ComponentType<{ name: string | undefined }> | undefined;
   /** The message box's placeholder. */
@@ -857,6 +860,7 @@ const AssistantMessage: FC = () => {
 };
 
 const AssistantActionBar: FC = () => {
+  const { MessageFooterExtra } = useContext(ThreadComponentsContext);
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
@@ -891,8 +895,24 @@ const AssistantActionBar: FC = () => {
           </TooltipIconButton>
         </ActionBarPrimitive.FeedbackNegative>
       </AuiIf>
+      <AuiIf condition={(s) => s.thread.capabilities.speech}>
+        <AuiIf condition={(s) => s.message.speech == null}>
+          <ActionBarPrimitive.Speak asChild>
+            <TooltipIconButton tooltip="Read aloud">
+              <Volume2Icon />
+            </TooltipIconButton>
+          </ActionBarPrimitive.Speak>
+        </AuiIf>
+        <AuiIf condition={(s) => s.message.speech != null}>
+          <ActionBarPrimitive.StopSpeaking asChild>
+            <TooltipIconButton tooltip="Stop reading" className="text-brass">
+              <SquareIcon className="size-3.5 animate-pulse fill-current motion-reduce:animate-none" />
+            </TooltipIconButton>
+          </ActionBarPrimitive.StopSpeaking>
+        </AuiIf>
+      </AuiIf>
       <ActionBarPrimitive.Reload asChild>
-        <TooltipIconButton tooltip="Refresh">
+        <TooltipIconButton tooltip="Try again">
           <RefreshCwIcon />
         </TooltipIconButton>
       </ActionBarPrimitive.Reload>
@@ -916,6 +936,7 @@ const AssistantActionBar: FC = () => {
           </ActionBarPrimitive.ExportMarkdown>
         </ActionBarMorePrimitive.Content>
       </ActionBarMorePrimitive.Root>
+      {MessageFooterExtra && <MessageFooterExtra />}
     </ActionBarPrimitive.Root>
   );
 };

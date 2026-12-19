@@ -64,6 +64,8 @@ export type AlfredMessageMetadata = {
     reasoningTokens?: number;
   };
   contextLength?: number;
+  /** Tokens the conversation fills after this reply: the last step's prompt and answer. */
+  contextTokens?: number;
 };
 
 export type ThreadStatus = "regular" | "archived";

@@ -1,3 +1,4 @@
+import { type AlfredMessageMetadata, TOOL } from "@alfred/shared";
 import { createTool } from "@mastra/core/tools";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -64,6 +65,28 @@ describe("POST /api/chat", () => {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     expect(text).toBe("You said: hello there");
     expect(message.metadata).toMatchObject({ modelId: FAKE_MODEL_INFO.id });
+  });
+
+  it("reports timing, the run's usage, and the context the last step filled", async () => {
+    setModelOverride(
+      scriptedModel((prompt) =>
+        lastIsToolResult(prompt)
+          ? { text: "Noted, I will remember that." }
+          : { toolCalls: [{ toolName: TOOL.remember, input: { fact: "Likes tea" } }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const chunks = await readChunks(
+      await h.request("/api/chat", chat([userMessage("remember I like tea")])),
+    );
+    const { metadata } = await toAssistantMessage(chunks);
+    const meta = metadata as AlfredMessageMetadata;
+    expect(meta.durationMs).toBeGreaterThanOrEqual(0);
+    expect(meta.contextLength).toBe(FAKE_MODEL_INFO.contextLength);
+    // Two steps of 42 prompt tokens each; the context is the last prompt plus its answer.
+    expect(meta.usage?.inputTokens).toBe(84);
+    expect(meta.contextTokens).toBe(42 + 5);
   });
 
   it("tells the model the time zone and what it remembers", async () => {
