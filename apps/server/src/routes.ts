@@ -1,6 +1,15 @@
 import type { ProtectedRoutes } from "./app";
 import { chatRoutes } from "./chat/route";
+import { feedbackRoutes } from "./feedback/routes";
+import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
+import { threadRoutes } from "./threads/routes";
 
 /** Every protected route group, in registration order. Tasks add their groups here. */
-export const ROUTES: ProtectedRoutes[] = [modelRoutes, chatRoutes];
+export const ROUTES: ProtectedRoutes[] = [
+  modelRoutes,
+  chatRoutes,
+  threadRoutes,
+  memoryRoutes,
+  feedbackRoutes,
+];
