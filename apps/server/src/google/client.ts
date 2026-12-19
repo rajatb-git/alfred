@@ -95,24 +95,25 @@ async function failure(res: Response, account: GoogleAccountRecord): Promise<Goo
   return new GoogleApiError(message || `Google answered ${res.status}.`, res.status, reason);
 }
 
+export type RequestOptions = {
+  query?: Query;
+  /** Sent as JSON. */
+  body?: unknown;
+  /** Sent as it is, for uploads. */
+  raw?: { contentType: string; data: string };
+  signal?: AbortSignal;
+};
+
 export type GoogleClient = {
   account: GoogleAccountRecord;
   /** Calls a Google REST API as this account; JSON in, JSON out. */
-  request<T>(
-    method: string,
-    url: string,
-    options?: { query?: Query; body?: unknown; signal?: AbortSignal },
-  ): Promise<T>;
+  request<T>(method: string, url: string, options?: RequestOptions): Promise<T>;
 };
 
 export function clientFor(account: GoogleAccountRecord): GoogleClient {
   return {
     account,
-    async request<T>(
-      method: string,
-      url: string,
-      options: { query?: Query; body?: unknown; signal?: AbortSignal } = {},
-    ): Promise<T> {
+    async request<T>(method: string, url: string, options: RequestOptions = {}): Promise<T> {
       const target = withQuery(url, options.query);
       const send = async (token: string) =>
         googleFetch(target, {
@@ -121,9 +122,15 @@ export function clientFor(account: GoogleAccountRecord): GoogleClient {
           headers: {
             authorization: `Bearer ${token}`,
             accept: "application/json",
-            ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
+            ...(options.raw
+              ? { "content-type": options.raw.contentType }
+              : options.body !== undefined
+                ? { "content-type": "application/json" }
+                : {}),
           },
-          body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+          body:
+            options.raw?.data ??
+            (options.body !== undefined ? JSON.stringify(options.body) : undefined),
         });
       let res = await send(await accessToken(account));
       if (res.status === 401) res = await send(await accessToken(account, true));

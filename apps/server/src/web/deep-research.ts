@@ -1,6 +1,7 @@
 import type { ModelInfo, ResearchProgress, ResearchSource } from "@alfred/shared";
 import { generateText } from "ai";
 import type { Config } from "../config";
+import { mapLimit } from "../lib/map-limit";
 import { createChatModel } from "../models/registry";
 import { readPage } from "./read-page";
 import { canonicalUrl, webSearch } from "./search";
@@ -98,24 +99,6 @@ export function parseQueries(text: string, question: string, max: number): strin
   }
   const all = [question, ...queries].map((q) => q.trim()).filter(Boolean);
   return [...new Map(all.map((q) => [q.toLowerCase(), q])).values()].slice(0, max);
-}
-
-async function mapLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        results[i] = await fn(items[i]!);
-      }
-    }),
-  );
-  return results;
 }
 
 export async function deepResearch(

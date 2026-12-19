@@ -7,6 +7,7 @@ type Handler = (req: {
   json: () => unknown;
   email?: string;
 }) => Response | Promise<Response> | unknown;
+// A handler that returns undefined passes the request on to the next matching route.
 
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -84,7 +85,8 @@ export function createFakeGoogle() {
         json: () => JSON.parse(body),
         email,
       });
-      return result instanceof Response ? result : jsonResponse(200, result ?? {});
+      if (result === undefined) continue;
+      return result instanceof Response ? result : jsonResponse(200, result);
     }
     return jsonResponse(404, {
       error: { code: 404, message: `No fake for ${method} ${url.pathname}` },
