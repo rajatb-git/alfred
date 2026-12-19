@@ -16,25 +16,12 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-# This script installs nothing itself: it checks for what Alfred needs and says what's missing.
+# This script installs no packages: it checks for what Alfred needs and says what's missing.
 missing=0
-# The service runs as the alfred user, who can't see into home folders, so a system-wide
-# Node.js is used over one from nvm in /root.
-NODE="$(command -v node || true)"
-for system_node in /usr/local/bin/node /usr/bin/node; do
-  if [ -x "$system_node" ]; then NODE="$system_node"; fi
-done
-if [ -z "$NODE" ] || [ "$("$NODE" -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
+if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
   echo "Alfred needs Node.js $NODE_MAJOR or newer: https://nodejs.org/en/download" >&2
   missing=1
 fi
-case "$NODE" in
-  /root/* | /home/*)
-    echo "Alfred needs Node.js installed for the whole system. The one at $NODE is in a home" >&2
-    echo "folder, which the alfred service can't use (nvm installs it there)." >&2
-    missing=1
-    ;;
-esac
 if ! command -v pnpm >/dev/null; then
   echo "Alfred needs pnpm: https://pnpm.io/installation" >&2
   missing=1
@@ -52,6 +39,12 @@ echo "==> Building Alfred in $APP_DIR"
 cd "$APP_DIR"
 pnpm install --frozen-lockfile
 pnpm build
+
+# The service runs as the alfred user, who can't see into home folders, where nvm keeps
+# Node.js. So it runs a copy of the Node.js this script found, made afresh on every run.
+NODE=/usr/local/lib/alfred/node
+echo "==> Copying Node.js $(node -v) to $NODE for the service"
+install -D -m 755 "$(command -v node)" "$NODE"
 
 echo "==> Setting up the alfred user, settings and data folder"
 id alfred >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin alfred

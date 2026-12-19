@@ -31,9 +31,8 @@ There are two ways to run it:
 ## Install on a Proxmox LXC
 
 In the container, as root, install what Alfred needs: git, curl, Node.js 22 or newer, and
-pnpm. Skip any the container already has. Install Node.js for the whole system, as below,
-not with nvm: Alfred runs as its own `alfred` user, which can't use a Node.js in `/root`.
-On Debian or Ubuntu:
+pnpm. Skip any the container already has. Node.js from nvm is fine too. On Debian or
+Ubuntu, without nvm:
 
 ```bash
 apt-get update && apt-get install -y git curl
@@ -67,8 +66,11 @@ cd /opt/alfred && ./deploy/install.sh
 The script:
 
 1. checks for Node.js, pnpm and curl, and if one is missing, says so and stops without
-   changing anything. It uses a system-wide Node.js even if nvm's comes first;
-2. builds Alfred in `/opt/alfred`;
+   changing anything;
+2. builds Alfred in `/opt/alfred`, and copies the Node.js it used to
+   `/usr/local/lib/alfred/node`. The service runs as its own `alfred` user, which can't see
+   into `/root`, where nvm keeps Node.js. After switching Node.js versions with nvm, run
+   the script again to copy the new one;
 3. makes an `alfred` user, the data folder `/var/lib/alfred` and the settings file
    `/etc/alfred/alfred.env`;
 4. starts the `alfred` service, and turns it on at boot;
