@@ -80,6 +80,7 @@ import {
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useComposerDraft } from "@/features/composer/drafts";
 import { VisionWarning } from "@/features/composer/VisionWarning";
 import { MessageSources } from "@/features/tools/web/MessageSources";
 import { cn } from "@/lib/utils";
@@ -546,6 +547,7 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const { ComposerPopovers, composerPlaceholder } = useContext(ThreadComponentsContext);
   const history = unstable_useComposerInputHistory();
+  const saveDraft = useComposerDraft();
   return (
     <ComposerPrimitive.TriggerPopoverRoot>
       <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
@@ -565,6 +567,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
               autoFocus={autoFocus}
               enterKeyHint="send"
               aria-label="Message input"
+              onChange={(e) => saveDraft(e.target.value)}
               {...history}
             />
             <ComposerAction />

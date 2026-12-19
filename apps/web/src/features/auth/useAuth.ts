@@ -1,6 +1,7 @@
 import type { AuthStatus } from "@alfred/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useDrafts } from "@/features/composer/drafts";
 import { api, SESSION_ENDED_EVENT } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 
@@ -23,5 +24,7 @@ export function useAuthStatus() {
 
 export async function signOut(): Promise<void> {
   await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+  // Half-typed messages shouldn't outlast the session on a shared computer.
+  useDrafts.persist.clearStorage();
   window.location.assign("/");
 }
