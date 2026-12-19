@@ -16,7 +16,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-# This script installs nothing itself: it checks for what Alfred needs and says what's missing.
+# This script installs no packages: it checks for what Alfred needs and says what's missing.
 missing=0
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt "$NODE_MAJOR" ]; then
   echo "Alfred needs Node.js $NODE_MAJOR or newer: https://nodejs.org/en/download" >&2
@@ -34,12 +34,17 @@ if [ "$missing" -eq 1 ]; then
   echo "Install what's missing, then run this script again. docs/setup.md shows how." >&2
   exit 1
 fi
-NODE="$(command -v node)"
 
 echo "==> Building Alfred in $APP_DIR"
 cd "$APP_DIR"
 pnpm install --frozen-lockfile
 pnpm build
+
+# The service runs as the alfred user, who can't see into home folders, where nvm keeps
+# Node.js. So it runs a copy of the Node.js this script found, made afresh on every run.
+NODE=/usr/local/lib/alfred/node
+echo "==> Copying Node.js $(node -v) to $NODE for the service"
+install -D -m 755 "$(command -v node)" "$NODE"
 
 echo "==> Setting up the alfred user, settings and data folder"
 id alfred >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin alfred
