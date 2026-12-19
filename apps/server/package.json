@@ -16,8 +16,6 @@
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",
     "@alfred/shared": "workspace:*",
-    "@googleapis/calendar": "^20.2.0",
-    "@googleapis/gmail": "^22.2.0",
     "@hono/node-server": "^2.1.13",
     "@libsql/client": "^0.18.0",
     "@mastra/ai-sdk": "^1.12.4",
@@ -28,7 +26,6 @@
     "@mozilla/readability": "^0.6.0",
     "ai": "^7.1.15",
     "exceljs": "^4.4.0",
-    "google-auth-library": "^11.4.1",
     "hono": "^5.0.3",
     "linkedom": "^0.18.15",
     "mammoth": "^1.13.1",

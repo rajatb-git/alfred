@@ -15,7 +15,7 @@ import { registerToolset } from "../../agent/toolsets";
 import { mapLimit } from "../../lib/map-limit";
 import { services } from "../../services";
 import { getUpload, readUploadBytes, saveUpload } from "../../uploads/store";
-import { listAccounts } from "../accounts";
+import { describeAccounts, listAccounts } from "../accounts";
 import {
   allGoogleClients,
   type GoogleClient,
@@ -563,20 +563,10 @@ export const gmailModifyTool = createTool({
   },
 });
 
-async function accountLine(): Promise<string> {
-  const accounts = await listAccounts(services().db);
-  return accounts
-    .map(
-      (a) =>
-        `${a.email}${a.label ? ` (${a.label})` : ""}${a.isDefault ? " [default]" : ""}${a.status !== "ok" ? " [needs reconnecting]" : ""}`,
-    )
-    .join(", ");
-}
-
 registerToolset({
   id: "gmail",
   describe: async () => {
-    const accounts = await accountLine();
+    const accounts = await describeAccounts(services().db);
     return accounts
       ? `gmail_*: the owner's email in ${accounts}. Search before reading; drafts need no approval, sending, replying and changes are approved by the owner.`
       : null;

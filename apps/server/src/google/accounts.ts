@@ -194,3 +194,18 @@ export async function resolveAccount(db: Db, ref?: string): Promise<GoogleAccoun
   }
   return match;
 }
+
+/** One line naming the connected accounts, for Alfred's instructions. */
+export async function describeAccounts(db: Db): Promise<string> {
+  const accounts = await listAccounts(db);
+  return accounts
+    .map((a) => {
+      const notes = [
+        a.label,
+        a.isDefault && "default",
+        a.status !== "ok" && "needs reconnecting",
+      ].filter(Boolean);
+      return notes.length ? `${a.email} (${notes.join(", ")})` : a.email;
+    })
+    .join(", ");
+}

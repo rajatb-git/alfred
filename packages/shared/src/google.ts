@@ -151,3 +151,9 @@ export type CalendarChangeResult = {
   response?: string;
   error?: string;
 };
+
+export type CalendarListResult = {
+  calendars: CalendarInfo[];
+  errors?: { account: string; error: string }[];
+  error?: string;
+};

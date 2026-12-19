@@ -4,6 +4,7 @@ import type {
   EmailSummary,
   EmailThreadView,
 } from "@alfred/shared";
+import { localStamp } from "../../lib/zoned-time";
 import { htmlToMarkdown } from "../../uploads/extract";
 
 export type GmailHeader = { name: string; value: string };
@@ -35,22 +36,6 @@ export function header(message: GmailMessage, name: string): string {
 }
 
 /** The owner's local time, in a form that reads well aloud: "Sat 19 Dec 2026, 09:14". */
-export function localStamp(iso: string, timeZone: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  })
-    .format(date)
-    .replace(/^(\w{3}),/, "$1");
-}
 
 export function timestampOf(message: GmailMessage): string {
   const ms = Number(message.internalDate);
@@ -203,3 +188,5 @@ export function threadView(
     messages: views,
   };
 }
+
+export { localStamp };
