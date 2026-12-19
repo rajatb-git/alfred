@@ -64,8 +64,8 @@ export const ThreadListSearch = forwardRef<
         type="search"
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        aria-label="Search threads"
-        placeholder="Search threads"
+        aria-label="Search chats"
+        placeholder="Search chats"
         className={cn("h-8 ps-8 text-sm", className)}
         {...props}
       />
@@ -209,7 +209,7 @@ const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searchQuery = "" }
   if (query && filteredIndices.length === 0) {
     return (
       <div data-slot="aui_thread-list-empty" className="text-muted-foreground px-2.5 py-4 text-sm">
-        No threads found
+        No chats by that name
       </div>
     );
   }
@@ -266,7 +266,7 @@ export const ThreadListNew = forwardRef<
               data-slot="aui_thread-list-new-label"
               className={cn("whitespace-nowrap", labelClassName)}
             >
-              New Thread
+              New chat
             </span>
           </>
         )}
@@ -279,7 +279,7 @@ ThreadListNew.displayName = "ThreadListNew";
 
 const ThreadListSkeleton: FC = () => {
   return (
-    <div role="status" aria-label="Loading threads" className="flex flex-col gap-0.5">
+    <div role="status" aria-label="Loading chats" className="flex flex-col gap-0.5">
       {Array.from({ length: 5 }, (_, i) => (
         <div
           key={i}
@@ -388,7 +388,7 @@ const ThreadListItemRename: FC<{
     <Input
       autoFocus
       data-slot="aui_thread-list-item-rename"
-      aria-label="Rename thread"
+      aria-label="Rename chat"
       value={value}
       className="h-7 min-w-0 flex-1 ps-2.5 pe-9 text-sm"
       onChange={(event) => setValue(event.target.value)}

@@ -3,7 +3,7 @@ import { send, signIn } from "./helpers";
 
 test("a finished reply shows its model and pace, with the counts on hover", async ({ page }) => {
   await signIn(page);
-  await send(page, "Hello there Alfred");
+  await send(page, "Time this reply please");
   const timing = page.getByRole("button", { name: /^Fake Model, \d+(\.\d)?s/ });
   await expect(timing).toBeVisible();
   await timing.hover();

@@ -1,5 +1,5 @@
 import { PanelLeftIcon } from "lucide-react";
-import { MotionConfig } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { useState } from "react";
 import { Thread, type ThreadComponents } from "@/components/assistant-ui/elements/thread.aui";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,9 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { CommandPalette } from "@/features/command/CommandPalette";
+import { formatShortcut } from "@/features/command/shortcuts";
+import { useShortcuts } from "@/features/command/useShortcuts";
 import { ComposerControls } from "@/features/composer/ComposerControls";
 import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
@@ -19,6 +22,7 @@ import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
 import { Welcome } from "@/features/welcome/Welcome";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
 import { useAppearanceStore, useApplyAppearance } from "@/stores/appearance";
+import { useUi } from "@/stores/ui";
 import { Sidebar } from "./Sidebar";
 
 const THREAD_COMPONENTS: ThreadComponents = {
@@ -32,23 +36,34 @@ const THREAD_COMPONENTS: ThreadComponents = {
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
 
-function Shell() {
+function Layout() {
   const [open, setOpen] = useState(false);
-  // Loaded up front: each chat request says which connected servers Alfred may use.
-  useMcpServers();
+  const sidebarHidden = useUi((st) => st.sidebarHidden);
+  const toggleSidebar = useUi((st) => st.toggleSidebar);
+  useShortcuts();
   return (
-    <AlfredRuntimeProvider>
+    <>
       <div className="study-backdrop" />
       <WindowDropZone />
       <SettingsSheet />
+      <CommandPalette />
       <div className="flex h-dvh overflow-hidden">
-        <aside className="glass hidden w-72 shrink-0 border-y-0 border-l-0 md:block">
-          <Sidebar />
-        </aside>
+        <motion.aside
+          initial={false}
+          animate={{ width: sidebarHidden ? 0 : 288 }}
+          transition={{ type: "spring", stiffness: 420, damping: 40 }}
+          className="glass hidden shrink-0 overflow-hidden border-y-0 border-l-0 md:block"
+          aria-hidden={sidebarHidden || undefined}
+          inert={sidebarHidden}
+        >
+          <div className="h-full w-72">
+            <Sidebar onHide={toggleSidebar} />
+          </div>
+        </motion.aside>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="left" className="glass-strong w-72 p-0">
             <SheetTitle className="sr-only">Chats</SheetTitle>
-            <Sidebar />
+            <Sidebar onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
         <main className="relative flex min-w-0 flex-1 flex-col">
@@ -62,11 +77,33 @@ function Shell() {
               <PanelLeftIcon />
             </Button>
           </header>
+          {sidebarHidden && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Show chats"
+              title={`Show chats (${formatShortcut("sidebar")})`}
+              onClick={toggleSidebar}
+              className="text-muted-foreground absolute top-3 left-3 z-10 hidden md:inline-flex"
+            >
+              <PanelLeftIcon />
+            </Button>
+          )}
           <div className="min-h-0 flex-1">
             <Thread components={THREAD_COMPONENTS} />
           </div>
         </main>
       </div>
+    </>
+  );
+}
+
+function Shell() {
+  // Loaded up front: each chat request says which connected servers Alfred may use.
+  useMcpServers();
+  return (
+    <AlfredRuntimeProvider>
+      <Layout />
     </AlfredRuntimeProvider>
   );
 }

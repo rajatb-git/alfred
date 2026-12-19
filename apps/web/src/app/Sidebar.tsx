@@ -1,29 +1,63 @@
-import { LogOutIcon, SettingsIcon } from "lucide-react";
+import { useAuiEvent } from "@assistant-ui/react";
+import { LogOutIcon, PanelLeftCloseIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { LampOrb } from "@/components/alfred/LampOrb";
 import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
+import { formatShortcut } from "@/features/command/shortcuts";
 import { openSettings } from "@/features/settings/route";
+import { useUi } from "@/stores/ui";
 
-export function Sidebar() {
+export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigate?: () => void }) {
+  const openPalette = useUi((s) => s.setPaletteOpen);
+  // On phones the list is a sheet: picking a chat closes it.
+  useAuiEvent("threads.selectionChanged", () => onNavigate?.());
   return (
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex items-center gap-3 px-2 pt-1 pb-2">
         <LampOrb size={26} />
-        <span className="font-display text-2xl font-medium tracking-tight">Alfred</span>
+        <span className="font-display flex-1 text-2xl font-medium tracking-tight">Alfred</span>
+        {onHide && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground size-8"
+            aria-label="Hide chats"
+            title={`Hide chats (${formatShortcut("sidebar")})`}
+            onClick={onHide}
+          >
+            <PanelLeftCloseIcon />
+          </Button>
+        )}
       </div>
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
         <ThreadList />
       </div>
-      <div className="flex items-center justify-between border-t border-sidebar-border pt-3">
+      <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
         <Button
           variant="ghost"
           size="sm"
           className="text-muted-foreground"
-          onClick={() => openSettings()}
+          onClick={() => {
+            onNavigate?.();
+            openSettings();
+          }}
         >
           <SettingsIcon />
           Settings
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground ms-auto gap-1.5"
+          aria-label="Search chats and commands"
+          onClick={() => {
+            onNavigate?.();
+            openPalette(true);
+          }}
+        >
+          <SearchIcon />
+          <kbd className="font-sans text-xs">{formatShortcut("palette")}</kbd>
         </Button>
         <Button
           variant="ghost"
