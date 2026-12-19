@@ -162,9 +162,6 @@ export type CalendarListResult = {
   error?: string;
 };
 
-/** Google's permission for Keep, asked for only when the owner turns Keep on for an account. */
-export const KEEP_SCOPE = "https://www.googleapis.com/auth/keep";
-
 /** One to-do from Google Tasks. */
 export type TaskView = {
   id: string;
@@ -189,30 +186,6 @@ export type TasksResult = {
 export type TaskChangeResult = {
   account?: string;
   task?: TaskView;
-  deleted?: boolean;
-  error?: string;
-};
-
-/** One note from Google Keep: text, or a checklist. */
-export type KeepNoteView = {
-  /** Keep's name for it, as notes/abc123. */
-  id: string;
-  account: string;
-  title: string;
-  text?: string;
-  items?: { text: string; checked: boolean }[];
-  updatedAt?: string;
-};
-
-export type KeepNotesResult = {
-  notes: KeepNoteView[];
-  errors?: { account: string; error: string }[];
-  error?: string;
-};
-
-export type KeepChangeResult = {
-  account?: string;
-  note?: KeepNoteView;
   deleted?: boolean;
   error?: string;
 };

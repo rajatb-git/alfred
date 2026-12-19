@@ -72,16 +72,14 @@ export const googleRoutes: ProtectedRoutes = (app, s) => {
       ],
       "write",
     );
-    const keep = c.req.query("keep") === "1";
     const url =
-      consentOverride()?.({ state, redirectUri, loginHint: account?.email, keep }) ??
+      consentOverride()?.({ state, redirectUri, loginHint: account?.email }) ??
       buildAuthUrl({
         clientId: s.config.googleClientId,
         redirectUri,
         state,
         codeChallenge: challenge,
         loginHint: account?.email,
-        keep,
       });
     return c.json({ url });
   });

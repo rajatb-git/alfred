@@ -60,6 +60,19 @@ describe("fake mode's Google", () => {
     );
   });
 
+  it("reconnects an account named by its email, as Settings sends it", async () => {
+    const h = await connectedWorld();
+    const [home] = FAKE_IDENTITIES;
+    const query = new URLSearchParams({ account: home!.email });
+    const { url } = await (await h.request(`/api/google/connect?${query}`)).json();
+    const done = await h.request(url);
+    expect(done.headers.get("location")).toBe(
+      `/settings/accounts?connected=${encodeURIComponent(home!.email)}`,
+    );
+    const accounts = await (await h.request("/api/google/accounts")).json();
+    expect(accounts).toHaveLength(2);
+  });
+
   it("has unread mail in both accounts and a reply lands in its thread", async () => {
     const h = await connectedWorld();
     const unread = await run<GmailSearchResult>(gmailSearchTool, { query: "is:unread" });

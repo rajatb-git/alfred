@@ -1,9 +1,4 @@
-import type {
-  KeepChangeResult,
-  KeepNotesResult,
-  TaskChangeResult,
-  TasksResult,
-} from "@alfred/shared";
+import type { TaskChangeResult, TasksResult } from "@alfred/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeRequestContext } from "../agent/context";
 import { FAKE_IDENTITIES, installFakeGoogle } from "../testing/fake-google-world";
@@ -11,7 +6,6 @@ import { createHarness } from "../testing/harness";
 import { clearAccessTokens } from "./client";
 import { setConsentOverride } from "./consent-override";
 import { setGoogleFetch } from "./http";
-import { keepCreateNoteTool, keepDeleteNoteTool, keepListNotesTool } from "./keep/tools";
 import { googleRoutes } from "./routes";
 import { tasksAddTool, tasksDeleteTool, tasksListTool, tasksUpdateTool } from "./tasks/tools";
 
@@ -21,7 +15,7 @@ const ctx = makeRequestContext({
   threadId: "t",
   modelId: "fake",
   think: false,
-  toolsets: ["tasks", "keep"],
+  toolsets: ["tasks"],
   timezone: "Europe/London",
   now: new Date(),
 });
@@ -35,22 +29,15 @@ afterEach(() => {
 });
 
 /** Connects the home account, then the work account, the way Settings does. */
-async function connectedWorld(options: { keepForWork?: boolean } = {}) {
+async function connectedWorld() {
   const h = await createHarness({ routes: [googleRoutes] });
   installFakeGoogle(h.services.config);
   clearAccessTokens();
-  for (const query of ["", options.keepForWork ? "?keep=1" : ""]) {
-    const { url } = await (await h.request(`/api/google/connect${query}`)).json();
+  for (let i = 0; i < 2; i++) {
+    const { url } = await (await h.request("/api/google/connect")).json();
     await h.request(url);
   }
   return h;
-}
-
-/** Asks for Keep on an account that is already connected, as "Turn on Keep" does. */
-async function turnOnKeep(h: Awaited<ReturnType<typeof connectedWorld>>, email: string) {
-  const query = new URLSearchParams({ account: email, keep: "1" });
-  const { url } = await (await h.request(`/api/google/connect?${query}`)).json();
-  await h.request(url);
 }
 
 describe("Google Tasks", () => {
@@ -116,52 +103,5 @@ describe("Google Tasks", () => {
 
     const wrong = await run<TaskChangeResult>(tasksAddTool, { title: "x", list: "Garden" });
     expect(wrong.error).toContain('no task list called "Garden"');
-  });
-});
-
-describe("Google Keep", () => {
-  it("is off until the owner turns it on for an account", async () => {
-    await connectedWorld();
-    const result = await run<KeepNotesResult>(keepListNotesTool, {});
-    expect(result.error).toContain("Keep isn't turned on");
-  });
-
-  it("lists, searches, makes and deletes notes in an account that has it", async () => {
-    await connectedWorld({ keepForWork: true });
-    const all = await run<KeepNotesResult>(keepListNotesTool, {});
-    expect(all.notes.map((n) => n.title)).toEqual(["Offsite packing", "Pitch thoughts"]);
-    expect(all.notes[0]?.items?.[0]).toEqual({ text: "Laptop charger", checked: true });
-
-    const found = await run<KeepNotesResult>(keepListNotesTool, { search: "harbour deck" });
-    expect(found.notes.map((n) => n.title)).toEqual(["Pitch thoughts"]);
-
-    const made = await run<KeepChangeResult>(keepCreateNoteTool, {
-      title: "Shopping",
-      items: ["Oat milk", "Coffee"],
-    });
-    expect(made.account).toBe(WORK);
-    expect(made.note?.items).toEqual([
-      { text: "Oat milk", checked: false },
-      { text: "Coffee", checked: false },
-    ]);
-
-    const gone = await run<KeepChangeResult>(keepDeleteNoteTool, { noteId: made.note?.id });
-    expect(gone).toEqual({ account: WORK, deleted: true });
-  });
-
-  it("says plainly when Google refuses Keep for an account", async () => {
-    const h = await connectedWorld({ keepForWork: true });
-    await turnOnKeep(h, HOME);
-    const both = await run<KeepNotesResult>(keepListNotesTool, {});
-    expect(both.notes.length).toBe(2);
-    expect(both.errors?.[0]?.account).toBe(HOME);
-    expect(both.errors?.[0]?.error).toContain("Workspace accounts");
-
-    const refused = await run<KeepChangeResult>(keepCreateNoteTool, {
-      title: "Gift ideas",
-      text: "A scarf",
-      account: HOME,
-    });
-    expect(refused.error).toContain(`Google wouldn't open Keep for ${HOME}`);
   });
 });

@@ -13,7 +13,6 @@ import {
 } from "./google/EventChangeCard";
 import { EventListCard } from "./google/EventListCard";
 import { FreeTimeCard } from "./google/FreeTimeCard";
-import { KeepCreateCard, KeepDeleteCard, KeepNotesCard } from "./google/KeepCards";
 import { TaskChangeCard, TaskDeleteCard, TaskListCard } from "./google/TaskCards";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
@@ -52,7 +51,4 @@ export const alfredToolkit: Toolkit = {
   [TOOL.tasksAdd]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksUpdate]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksDelete]: { type: "backend", display: "standalone", render: TaskDeleteCard },
-  [TOOL.keepListNotes]: { type: "backend", display: "standalone", render: KeepNotesCard },
-  [TOOL.keepCreateNote]: { type: "backend", display: "standalone", render: KeepCreateCard },
-  [TOOL.keepDeleteNote]: { type: "backend", display: "standalone", render: KeepDeleteCard },
 };

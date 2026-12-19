@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import { KEEP_SCOPE } from "@alfred/shared";
 import type { Config } from "../config";
 import { googleFetch } from "./http";
 
@@ -88,19 +87,13 @@ export function buildAuthUrl(input: {
   state: string;
   codeChallenge: string;
   loginHint?: string;
-  /**
-   * Asks for Keep as well. Keep is asked for only when the owner turns it on for an account:
-   * Google's Keep API is meant for Workspace accounts and may refuse personal ones, and that
-   * mustn't stop Gmail connecting.
-   */
-  keep?: boolean;
 }): string {
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
-    scope: [...GOOGLE_SCOPES, ...(input.keep ? [KEEP_SCOPE] : [])].join(" "),
+    scope: GOOGLE_SCOPES.join(" "),
     access_type: "offline",
     // Consent every time, so Google always sends a refresh token.
     prompt: "consent",

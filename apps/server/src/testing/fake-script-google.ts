@@ -19,7 +19,7 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
 export function googleStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
 
-  // Tasks and Keep
+  // Tasks
   const addTask = /\badd (.+?) to my (?:tasks|to-?do list|to-?dos)\b/i.exec(text);
   if (addTask) return call(TOOL.tasksAdd, { title: addTask[1], due: day(1) });
   if (/\b(tick off|i've done|i have done)\b.*\bboiler\b/.test(lower)) {
@@ -39,14 +39,6 @@ export function googleStep(text: string): ScriptStep | undefined {
     });
   }
   if (/\b(to-?dos?|my tasks|task list)\b/.test(lower)) return call(TOOL.tasksList, {});
-  if (/\b(make|new|start) a (?:keep )?note\b/.test(lower)) {
-    return call(TOOL.keepCreateNote, {
-      title: "Shopping",
-      items: ["Oat milk", "Coffee beans", "Lemons"],
-      account: WORK,
-    });
-  }
-  if (/\b(in keep|google keep|my notes)\b/.test(lower)) return call(TOOL.keepListNotes, {});
 
   const mailSearch = /^(?:search|look through) my (?:mail|email|inbox) for (.+)/i.exec(text);
   if (mailSearch) return call(TOOL.gmailSearch, { query: mailSearch[1] });
@@ -141,7 +133,7 @@ export function googleAnswer(
   value: Result,
   declined: string | undefined,
 ): string | undefined {
-  const google = ["gmail_", "calendar_", "tasks_", "keep_"].some((p) => toolName.startsWith(p));
+  const google = ["gmail_", "calendar_", "tasks_"].some((p) => toolName.startsWith(p));
   if (!google) return undefined;
   if (declined) return "Understood. I've left it as it was.";
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
@@ -185,17 +177,6 @@ export function googleAnswer(
       return "Ticked off.";
     case TOOL.tasksDelete:
       return "Deleted.";
-    case TOOL.keepListNotes: {
-      const notes = (value.notes as { title: string }[]) ?? [];
-      const refused = (value.errors as { account: string }[] | undefined)?.length
-        ? " Google wouldn't open Keep for one of your accounts."
-        : "";
-      return `You have ${notes.length} notes in Keep.${refused}`;
-    }
-    case TOOL.keepCreateNote:
-      return "I've made the note in Keep.";
-    case TOOL.keepDeleteNote:
-      return "Deleted the note.";
     case TOOL.calendarCreateEvent:
       return "It's in your calendar, and Sam has an invitation.";
     case TOOL.calendarUpdateEvent:

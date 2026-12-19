@@ -1,4 +1,4 @@
-import { type BuiltinToolsetId, KEEP_SCOPE } from "@alfred/shared";
+import type { BuiltinToolsetId } from "@alfred/shared";
 import {
   BookMarkedIcon,
   CalendarDaysIcon,
@@ -9,7 +9,6 @@ import {
   MailIcon,
   PlugIcon,
   SlidersHorizontalIcon,
-  StickyNoteIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -85,7 +84,6 @@ export function ToolsMenu() {
 
   const connectGoogle = { label: "Connect a Google account", open: () => openSettings("accounts") };
   const accountCount = accounts.length === 1 ? "1 account" : `${accounts.length} accounts`;
-  const keepOn = accounts.some((a) => a.scopes.includes(KEEP_SCOPE));
   const builtin = (
     id: BuiltinToolsetId,
     Icon: LucideIcon,
@@ -124,15 +122,6 @@ export function ToolsMenu() {
       "Tasks",
       `Your Google to-dos, ${accountCount}`,
       accounts.length ? undefined : connectGoogle,
-    ),
-    builtin(
-      "keep",
-      StickyNoteIcon,
-      "Keep",
-      "Your Google Keep notes",
-      keepOn
-        ? undefined
-        : { label: "Turn on Keep for an account", open: () => openSettings("accounts") },
     ),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers

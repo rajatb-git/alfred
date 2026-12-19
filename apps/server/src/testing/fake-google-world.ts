@@ -1,11 +1,9 @@
-import { KEEP_SCOPE } from "@alfred/shared";
 import { simpleParser } from "mailparser";
 import type { Config } from "../config";
 import type { GcalAttendee, GcalCalendar, GcalEvent } from "../google/calendar/format";
 import { setConsentOverride } from "../google/consent-override";
 import type { GmailMessage, GmailPart } from "../google/gmail/format";
 import { setGoogleFetch } from "../google/http";
-import type { KeepNote } from "../google/keep/tools";
 import type { GoogleTask } from "../google/tasks/tools";
 import { addDays, isoDate, type LocalDate, localParts, zonedToUtc } from "../lib/zoned-time";
 import { createFakeGoogle } from "./fake-google";
@@ -605,57 +603,6 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
     return new Response(null, { status: 204 });
   });
 
-  // Keep. Google's Keep API works for Workspace accounts and may refuse personal ones,
-  // so here the work account has notes and the home account is refused.
-  const notes: KeepNote[] = [
-    {
-      name: "notes/pitch",
-      title: "Pitch thoughts",
-      updateTime: new Date(ago(60 * 26)).toISOString(),
-      body: { text: { text: "Lead with the harbour photos. Keep the deck under 12 slides." } },
-    },
-    {
-      name: "notes/offsite",
-      title: "Offsite packing",
-      updateTime: new Date(ago(60 * 3)).toISOString(),
-      body: {
-        list: {
-          listItems: [
-            { text: { text: "Laptop charger" }, checked: true },
-            { text: { text: "Sketchbook" }, checked: false },
-            { text: { text: "Rain jacket" }, checked: false },
-          ],
-        },
-      },
-    },
-  ];
-  const keepRefused = () =>
-    google.json(403, {
-      error: {
-        code: 403,
-        message: "The caller does not have permission",
-        status: "PERMISSION_DENIED",
-      },
-    });
-  google.on("GET", /^\/v1\/notes$/, ({ email }) => (email === WORK ? { notes } : keepRefused()));
-  google.on("POST", /^\/v1\/notes$/, ({ json, email }) => {
-    if (email !== WORK) return keepRefused();
-    const note: KeepNote = {
-      ...(json() as KeepNote),
-      name: `notes/${nextId("n")}`,
-      updateTime: new Date(now()).toISOString(),
-    };
-    notes.push(note);
-    return note;
-  });
-  google.on("DELETE", /^\/v1\/notes\/[^/]+$/, ({ url, email }) => {
-    if (email !== WORK) return keepRefused();
-    const index = notes.findIndex((n) => n.name === `notes/${segment(url, 3)}`);
-    if (index < 0) return google.json(404, { error: { message: "Not found" } });
-    notes.splice(index, 1);
-    return new Response(null, { status: 204 });
-  });
-
   let connected = 0;
   /** Who the next "Connect" signs in as: the account asked for, or the next pretend one. */
   const nextIdentity = (hint?: string) => {
@@ -680,10 +627,8 @@ export function installFakeGoogle(config: Config) {
   config.googleClientId ||= "fake-client.apps.googleusercontent.com";
   config.googleClientSecret ||= "fake-secret";
   setGoogleFetch(world.google.fetcher);
-  const baseScope = world.google.signIn.scope;
-  setConsentOverride(({ state, loginHint, keep }) => {
+  setConsentOverride(({ state, loginHint }) => {
     world.nextIdentity(loginHint);
-    world.google.signIn.scope = keep ? `${baseScope} ${KEEP_SCOPE}` : baseScope;
     return `/auth/google/callback?${new URLSearchParams({ code: "good-code", state })}`;
   });
   return world;

@@ -128,24 +128,3 @@ test("keeps the to-do list, and deletes a to-do only after approval", async ({ p
   await removal.getByRole("button", { name: "Keep it" }).click();
   await expect(removal.getByText("Kept")).toBeVisible();
 });
-
-test("turns on Google Keep for one account, then makes a note", async ({ page }) => {
-  await signIn(page);
-  await withAccounts(page);
-
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Options for alex@lumen-studio.example" }).click();
-  await page.getByRole("menuitem", { name: "Turn on Google Keep" }).click();
-  const work = page.getByRole("listitem").filter({ hasText: "alex@lumen-studio.example" });
-  await expect(work.getByText("Keep on", { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await send(page, "make a note");
-  const note = page.getByRole("region", { name: "New Keep note" });
-  await expect(note.getByText("Shopping")).toBeVisible();
-  await expect(note.getByText("Oat milk")).toBeVisible();
-  await expect(page.getByText("I've made the note in Keep.")).toBeVisible();
-
-  await send(page, "what's in my notes");
-  await expect(page.getByText(/You have \d+ notes in Keep\./)).toBeVisible();
-});

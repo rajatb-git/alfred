@@ -1,4 +1,4 @@
-import { type GoogleAccountRecord, type GoogleStatus, KEEP_SCOPE } from "@alfred/shared";
+import type { GoogleAccountRecord, GoogleStatus } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangleIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -45,12 +45,9 @@ export function useGoogleStatus() {
 }
 
 /** Sends the browser to Google's sign-in, which comes back to this page. */
-async function connect(email?: string, options: { keep?: boolean } = {}) {
+async function connect(email?: string) {
   try {
-    const params = new URLSearchParams();
-    if (email) params.set("account", email);
-    if (options.keep) params.set("keep", "1");
-    const query = params.size ? `?${params}` : "";
+    const query = email ? `?${new URLSearchParams({ account: email })}` : "";
     const { url } = await api<{ url: string }>(`/api/google/connect${query}`);
     window.location.assign(url);
   } catch (error) {
@@ -243,7 +240,6 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
     !account.scopes.includes(SCOPES.calendar) && "calendar",
     !account.scopes.includes(SCOPES.tasks) && "tasks",
   ].filter(Boolean);
-  const keepOn = account.scopes.includes(KEEP_SCOPE);
   const broken = account.status === "needs_reconnect";
 
   return (
@@ -266,11 +262,6 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
               Default
             </span>
           )}
-          {keepOn && (
-            <span className="text-muted-foreground bg-muted rounded-full px-2 text-xs leading-5">
-              Keep on
-            </span>
-          )}
         </p>
         <p className="text-muted-foreground truncate text-sm">
           {account.label ? account.email : account.name}
@@ -282,7 +273,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
             <button
               type="button"
               className="text-foreground underline underline-offset-4"
-              onClick={() => void connect(account.email, { keep: keepOn })}
+              onClick={() => void connect(account.email)}
             >
               Reconnect it
             </button>
@@ -295,7 +286,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
             <button
               type="button"
               className="text-foreground underline underline-offset-4"
-              onClick={() => void connect(account.email, { keep: keepOn })}
+              onClick={() => void connect(account.email)}
             >
               Reconnect and tick it
             </button>
@@ -320,12 +311,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
           <DropdownMenuItem onSelect={() => setEditing(true)}>
             {account.label ? "Change label" : "Add a label"}
           </DropdownMenuItem>
-          {!keepOn && (
-            <DropdownMenuItem onSelect={() => void connect(account.email, { keep: true })}>
-              Turn on Google Keep
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => void connect(account.email, { keep: keepOn })}>
+          <DropdownMenuItem onSelect={() => void connect(account.email)}>
             Reconnect
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -367,8 +353,7 @@ export function AccountsSettings() {
     <div>
       <PageHeading title="Google accounts">
         Alfred reads mail, calendars and to-dos in these accounts. Sending, replying, changing
-        events and deleting always wait for your OK first. Google Keep is off until you turn it on
-        for an account; Google may refuse it for personal accounts.
+        events and deleting always wait for your OK first.
       </PageHeading>
 
       {status.isError && (

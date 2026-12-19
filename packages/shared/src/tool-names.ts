@@ -24,9 +24,6 @@ export const TOOL = {
   tasksAdd: "tasks_add",
   tasksUpdate: "tasks_update",
   tasksDelete: "tasks_delete",
-  keepListNotes: "keep_list_notes",
-  keepCreateNote: "keep_create_note",
-  keepDeleteNote: "keep_delete_note",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];
