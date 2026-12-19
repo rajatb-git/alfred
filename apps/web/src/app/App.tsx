@@ -1,22 +1,34 @@
 import { PanelLeftIcon } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
-import { Thread } from "@/components/assistant-ui/elements/thread.aui";
+import { Thread, type ThreadComponents } from "@/components/assistant-ui/elements/thread.aui";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { ComposerControls } from "@/features/composer/ComposerControls";
+import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { isMcpToolName } from "@/features/tools/mcp/home";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
+import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
+import { Welcome } from "@/features/welcome/Welcome";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
 import { useAppearanceStore, useApplyAppearance } from "@/stores/appearance";
 import { Sidebar } from "./Sidebar";
 
-const THREAD_COMPONENTS = { ToolFallback: AlfredToolFallback, standaloneTool: isMcpToolName };
+const THREAD_COMPONENTS: ThreadComponents = {
+  ToolFallback: AlfredToolFallback,
+  standaloneTool: isMcpToolName,
+  ComposerExtra: ComposerControls,
+  ComposerPopovers,
+  Welcome,
+  SuggestionIcon,
+  composerPlaceholder: "Message Alfred, or type / for shortcuts",
+};
 
 function Shell() {
   const [open, setOpen] = useState(false);

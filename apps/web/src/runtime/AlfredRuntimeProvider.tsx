@@ -2,6 +2,7 @@ import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import {
   AssistantRuntimeProvider,
   AuiConfig,
+  Suggestions,
   Tools,
   useRemoteThreadListRuntime,
   WebSpeechDictationAdapter,
@@ -9,7 +10,10 @@ import {
 } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
+import { useMcpServers } from "@/features/connections/queries";
+import { useGoogleAccounts } from "@/features/tools/google/parts";
 import { alfredToolkit } from "@/features/tools/toolkit";
+import { welcomeSuggestions } from "@/features/welcome/suggestions";
 import { chatRequestExtras } from "@/stores/chat-settings";
 import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
@@ -52,7 +56,14 @@ export function AlfredRuntimeProvider({ children }: { children: ReactNode }) {
     runtimeHook: useAlfredChatRuntime,
     adapter: threadListAdapter,
   });
-  const config = AuiConfig({ tools: Tools({ toolkit: alfredToolkit }) });
+  const { data: accounts = [] } = useGoogleAccounts();
+  const { data: servers = [] } = useMcpServers();
+  // Recomputed on render, so a chat opened in the evening offers evening things.
+  const suggestions = welcomeSuggestions({ accounts, servers });
+  const config = AuiConfig({
+    tools: Tools({ toolkit: alfredToolkit }),
+    suggestions: Suggestions(suggestions),
+  });
   return (
     <AssistantRuntimeProvider runtime={runtime} config={config}>
       {children}

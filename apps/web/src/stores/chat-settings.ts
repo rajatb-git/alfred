@@ -8,9 +8,12 @@ type ChatSettingsState = {
   modelId: string | null;
   toolsets: ToolsetId[];
   think: boolean;
+  /** Connected servers switched off in the composer; Settings, Connections switches them off everywhere. */
+  mcpOff: string[];
   setModelId: (modelId: string | null) => void;
   toggleToolset: (id: ToolsetId, on?: boolean) => void;
   setThink: (think: boolean) => void;
+  toggleMcp: (serverId: string, on?: boolean) => void;
 };
 
 export const useChatSettings = create<ChatSettingsState>()(
@@ -19,6 +22,7 @@ export const useChatSettings = create<ChatSettingsState>()(
       modelId: null,
       toolsets: [...BUILTIN_TOOLSETS],
       think: false,
+      mcpOff: [],
       setModelId: (modelId) => set({ modelId }),
       toggleToolset: (id, on) =>
         set((state) => {
@@ -27,6 +31,12 @@ export const useChatSettings = create<ChatSettingsState>()(
           return { toolsets: enabled ? [...rest, id] : rest };
         }),
       setThink: (think) => set({ think }),
+      toggleMcp: (serverId, on) =>
+        set((state) => {
+          const enabled = on ?? state.mcpOff.includes(serverId);
+          const rest = state.mcpOff.filter((id) => id !== serverId);
+          return { mcpOff: enabled ? rest : [...rest, serverId] };
+        }),
     }),
     { name: "alfred.chat-settings", version: 1 },
   ),
@@ -42,8 +52,8 @@ export const browserTimezone = (): string => {
 
 /** Extra fields the server reads from each /api/chat request. */
 export function chatRequestExtras() {
-  const { modelId, toolsets, think } = useChatSettings.getState();
-  // Connected servers are on in every chat; Settings, Connections switches them off.
-  const all = [...toolsets.filter((id) => !id.startsWith("mcp:")), ...enabledMcpToolsets()];
+  const { modelId, toolsets, think, mcpOff } = useChatSettings.getState();
+  const servers = enabledMcpToolsets().filter((id) => !mcpOff.includes(id.slice("mcp:".length)));
+  const all = [...toolsets.filter((id) => !id.startsWith("mcp:")), ...servers];
   return { modelId: modelId ?? undefined, toolsets: all, think, timezone: browserTimezone() };
 }

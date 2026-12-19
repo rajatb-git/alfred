@@ -16,6 +16,7 @@ import {
   type TextMessagePartComponent,
   ThreadPrimitive,
   type ToolCallMessagePartComponent,
+  unstable_useComposerInputHistory,
   useAuiState,
 } from "@assistant-ui/react";
 import {
@@ -127,6 +128,12 @@ export type ThreadComponents = {
   ReasoningGroup?: ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined;
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined;
   ComposerExtra?: ComponentType | undefined;
+  /** Rendered inside the composer's trigger root: `/` and `@` popovers. */
+  ComposerPopovers?: ComponentType | undefined;
+  /** The icon beside a new-chat suggestion, from its `custom.icon`. */
+  SuggestionIcon?: ComponentType<{ name: string | undefined }> | undefined;
+  /** The message box's placeholder. */
+  composerPlaceholder?: string | undefined;
   standaloneTool?: ((toolName: string) => boolean) | undefined;
 };
 
@@ -278,7 +285,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
             <ThreadScrollToBottom />
             <ThreadFollowupSuggestions />
             <Composer autoFocus={autoFocus} />
-            <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
+            <AuiIf condition={isNewChatView}>
               <ThreadSuggestions />
             </AuiIf>
           </ThreadPrimitive.ViewportFooter>
@@ -484,26 +491,40 @@ const ThreadWelcome: FC = () => {
 };
 
 const ThreadSuggestions: FC = () => {
+  // Fades out rather than unmounting while the owner types, so the centred composer stays put.
+  const typing = useAuiState((s) => !s.composer.isEmpty);
   return (
-    <div className="aui-thread-welcome-suggestions flex w-full flex-col empty:hidden">
+    <div
+      inert={typing}
+      aria-hidden={typing || undefined}
+      className={cn(
+        "aui-thread-welcome-suggestions flex w-full flex-col transition-opacity duration-200 empty:hidden motion-reduce:transition-none",
+        typing && "pointer-events-none opacity-0",
+      )}
+    >
       <ThreadPrimitive.Suggestions>{() => <ThreadSuggestionItem />}</ThreadPrimitive.Suggestions>
     </div>
   );
 };
 
 const ThreadSuggestionItem: FC = () => {
+  const { SuggestionIcon } = useContext(ThreadComponentsContext);
+  const custom = useAuiState((s) => s.suggestion.custom) as
+    | { icon?: string; fill?: boolean }
+    | undefined;
+  const fill = custom?.fill === true;
   return (
-    <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200 motion-reduce:animate-none">
-      <SuggestionPrimitive.Trigger send asChild>
+    <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-300 motion-reduce:animate-none">
+      <SuggestionPrimitive.Trigger send={!fill} clearComposer asChild>
         <button
           type="button"
-          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
+          className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.04] focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
         >
           <span
             aria-hidden
-            className="text-muted-foreground/60 group-hover:text-foreground font-mono text-xs transition-colors motion-reduce:transition-none"
+            className="text-muted-foreground group-hover:text-brass flex size-4 shrink-0 items-center justify-center transition-colors motion-reduce:transition-none"
           >
-            {">"}
+            {SuggestionIcon ? <SuggestionIcon name={custom?.icon} /> : ">"}
           </span>
           <span className="min-w-0 flex-1 truncate">
             <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground" />{" "}
@@ -516,27 +537,33 @@ const ThreadSuggestionItem: FC = () => {
 };
 
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
+  const { ComposerPopovers, composerPlaceholder } = useContext(ThreadComponentsContext);
+  const history = unstable_useComposerInputHistory();
   return (
-    <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
-      <VisionWarning />
-      <ComposerPrimitive.AttachmentDropzone asChild>
-        <div
-          data-slot="aui_composer-shell"
-          className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
-        >
-          <ComposerAttachments />
-          <ComposerPrimitive.Input
-            placeholder="Send a message..."
-            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
-            rows={1}
-            autoFocus={autoFocus}
-            enterKeyHint="send"
-            aria-label="Message input"
-          />
-          <ComposerAction />
-        </div>
-      </ComposerPrimitive.AttachmentDropzone>
-    </ComposerPrimitive.Root>
+    <ComposerPrimitive.TriggerPopoverRoot>
+      <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
+        {ComposerPopovers && <ComposerPopovers />}
+        <VisionWarning />
+        <ComposerPrimitive.AttachmentDropzone asChild>
+          <div
+            data-slot="aui_composer-shell"
+            className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
+          >
+            <ComposerAttachments />
+            <ComposerPrimitive.Input
+              placeholder={composerPlaceholder ?? "Send a message..."}
+              className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
+              rows={1}
+              autoFocus={autoFocus}
+              enterKeyHint="send"
+              aria-label="Message input"
+              {...history}
+            />
+            <ComposerAction />
+          </div>
+        </ComposerPrimitive.AttachmentDropzone>
+      </ComposerPrimitive.Root>
+    </ComposerPrimitive.TriggerPopoverRoot>
   );
 };
 
