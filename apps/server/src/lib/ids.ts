@@ -11,3 +11,6 @@ export function newId(prefix?: string, length = 20): string {
 }
 
 export const nowIso = () => new Date().toISOString();
+
+/** An unguessable token for links and state values: `bytes` random bytes, base64url. */
+export const randomToken = (bytes = 32) => randomBytes(bytes).toString("base64url");

@@ -121,8 +121,13 @@ export type GoogleAccountRecord = {
 export type GoogleStatus = {
   configured: boolean;
   redirectUri: string;
+  /** True when Google won't redirect to PUBLIC_URL, so connecting needs an SSH tunnel to localhost. */
   lanWarning: boolean;
+  /** Why: a bare IP address, plain HTTP on a domain, or a name only the LAN knows. */
+  redirectProblem: "ip" | "http" | "private-name" | null;
   publicUrl: string;
+  /** The port Alfred listens on, for the tunnel command. */
+  port: number;
 };
 
 export type McpServerKind = "home-assistant" | "generic";
