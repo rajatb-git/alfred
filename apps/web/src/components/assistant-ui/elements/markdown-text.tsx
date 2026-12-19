@@ -1,6 +1,7 @@
 "use client";
 
 import "@assistant-ui/react-markdown/styles/dot.css";
+import "katex/dist/katex.min.css";
 
 import type { TextMessagePartProps } from "@assistant-ui/react";
 import {
@@ -12,13 +13,25 @@ import {
 } from "@assistant-ui/react-markdown";
 import { CheckIcon, CopyIcon, ImageIcon } from "lucide-react";
 import { createContext, type FC, memo, useContext, useMemo, useState } from "react";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { MarkdownLink } from "@/features/tools/web/Citation";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import { canPreload, hostOf } from "../utils/href";
+import { normaliseMath } from "../utils/math";
+import { SyntaxHighlighter } from "./syntax-highlighter";
+
+const REMARK_PLUGINS: MarkdownTextPrimitiveProps["remarkPlugins"] = [
+  remarkGfm,
+  [remarkMath, { singleDollarTextMath: false }],
+];
+const REHYPE_PLUGINS: MarkdownTextPrimitiveProps["rehypePlugins"] = [
+  [rehypeKatex, { throwOnError: false, strict: false }],
+];
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -70,7 +83,9 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   return (
     <ImageOriginsContext.Provider value={imageOrigins}>
       <MarkdownTextPrimitive
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
+        preprocess={normaliseMath}
         className="aui-md"
         components={markdownComponents}
         componentsByLanguage={stableComponentsByLanguage}
@@ -292,4 +307,5 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   CodeHeader,
+  SyntaxHighlighter,
 });

@@ -20,6 +20,8 @@ const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
 const greet = (name: string) => \`Good evening, \${name}.\`;
 \`\`\`
 
+A formula: \\( a^2 + b^2 = c^2 \\)
+
 > A quotation, set apart.`;
 
 function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
