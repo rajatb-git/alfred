@@ -15,7 +15,10 @@ export function createFakeMcpServer(options: { token?: string } = {}) {
   const calls: { tool: string; args: Record<string, unknown> }[] = [];
 
   function build(): McpServer {
-    const server = new McpServer({ name: "notebook", version: "1.0.0" });
+    const server = new McpServer(
+      { name: "notebook", version: "1.0.0" },
+      { instructions: "Notes are short reminders. Read them back word for word." },
+    );
     server.registerTool(
       "list_notes",
       { description: "List the notes in the notebook", inputSchema: z.object({}) },

@@ -190,7 +190,28 @@ All of this happens in the app, under Settings:
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
   your OK; everything else happens straight away.
-- **Connections, MCP servers:** any server that speaks MCP over HTTP.
+- **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
+  read run straight away; anything else waits for your OK. To change that for one tool,
+  open **Choose tool by tool** under the server.
+
+### Portfolio Dashboard
+
+Portfolio Dashboard's MCP server lets Alfred answer from your holdings, accounts, gains,
+taxes and alerts, and record trades, notes and alerts when you ask.
+
+1. In Portfolio Dashboard, open Settings, AI Agent, Agent Access (MCP). Make an access
+   key, copy it (it's shown once), and turn the server on.
+2. In Alfred, open Settings, Connections, and add an MCP server:
+   - **Address:** `http://<dashboard-host>:3001/mcp` for the backend, or
+     `http://<dashboard-host>:3000/api/mcp` through the web app.
+   - **Token:** the access key.
+3. That's all: it's on in every chat. Switch it off for a while from the tools menu in the
+   composer.
+
+Questions such as "what is my portfolio worth?" run without asking. Recording a buy, sell
+or cash movement, and changing alerts, notes, rebalance targets or the IPO watch list, wait
+for your OK. So do `call_api` and `simulate_trade`; if you'd rather they didn't, set them
+to **Never asks** under **Choose tool by tool**.
 
 ## Backups
 

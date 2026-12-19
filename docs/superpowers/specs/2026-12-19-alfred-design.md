@@ -257,6 +257,11 @@ alfred/
 - **Approval rule for MCP [call].** Tools that only read run freely. Tools
   that act ask first, unless the owner marks that server or that tool "run
   without asking".
+- A server's own instructions, which it sends when Alfred connects, go into
+  Alfred's prompt beside its tools (up to 2,000 characters). MCP has no other
+  way to say how its tools should be used.
+- **Portfolio Dashboard** (the owner's own app) is used through its MCP server
+  this way; docs/setup.md says how to connect it.
 
 ### After the first build
 

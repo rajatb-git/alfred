@@ -164,6 +164,8 @@ describe("MCP tools in a chat", () => {
     );
     expect(chunks.some((c) => c.type === "tool-approval-request")).toBe(false);
     expect(system).toContain(`${server.id}_*: tools from the MCP server "Notebook"`);
+    // The server's own instructions reach Alfred, since MCP has no other way to give them.
+    expect(system).toContain("Notes are short reminders. Read them back word for word.");
     const message = await toAssistantMessage(chunks);
     const part = message.parts.find((p) => p.type === `tool-${server.id}_list_notes`) as ToolPart;
     expect(part.state).toBe("output-available");

@@ -10,7 +10,10 @@ import { getServer, signatureOf, tokenFor } from "./store";
 /** How long a server's tool list is reused before Alfred asks again. */
 const TOOL_CACHE_MS = 60_000;
 
-type Listing = { at: number; tools: ToolMap; info: McpToolInfo[] };
+/** The most of a server's own instructions that go into Alfred's prompt. */
+const INSTRUCTIONS_MAX = 2_000;
+
+type Listing = { at: number; tools: ToolMap; info: McpToolInfo[]; instructions?: string };
 
 type ListedTool = {
   title?: string;
@@ -150,7 +153,14 @@ export class McpManager {
         rule: defaultRule(server, name, hints),
       } satisfies McpToolInfo;
     });
-    const listing: Listing = { at: Date.now(), tools: result.tools as ToolMap, info };
+    // What the server says about using its tools, sent when Alfred connects.
+    const instructions = entry.client.getServerInstructions()[server.id]?.trim();
+    const listing: Listing = {
+      at: Date.now(),
+      tools: result.tools as ToolMap,
+      info,
+      instructions: instructions ? instructions.slice(0, INSTRUCTIONS_MAX) : undefined,
+    };
     entry.listing = listing;
     return listing;
   }
