@@ -1,0 +1,57 @@
+import { serve } from "@hono/node-server";
+import { createAgents } from "./agents";
+import { createApp, VERSION } from "./app";
+import { currentSetupCode } from "./auth/setup-code";
+import { bootstrap } from "./bootstrap";
+import { mcpManager } from "./mcp/manager";
+import { ROUTES } from "./routes";
+
+const services = await bootstrap(createAgents);
+const { config } = services;
+if (config.fakeModel) {
+  // Only for end-to-end tests and demos: answer from a script instead of Ollama.
+  const [
+    { setModelOverride },
+    { scriptedModel, FAKE_MODEL_INFO },
+    { defaultFakeScript },
+    { setWebOverride },
+    { fakeWeb },
+    { installFakeGoogle },
+    { installFakeHomeAssistant },
+  ] = await Promise.all([
+    import("./models/registry"),
+    import("./testing/mock-model"),
+    import("./testing/fake-script"),
+    import("./web/override"),
+    import("./testing/fake-web"),
+    import("./testing/fake-google-world"),
+    import("./testing/fake-home-assistant"),
+  ]);
+  setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+  setWebOverride(fakeWeb);
+  installFakeGoogle(config);
+  installFakeHomeAssistant();
+}
+const app = await createApp(services, ROUTES);
+const setupCode = await currentSetupCode(services);
+
+const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
+  console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);
+  console.log(`[alfred] public URL ${config.publicUrl}`);
+  console.log(`[alfred] data folder ${config.dataDir}`);
+  console.log(
+    `[alfred] Ollama at ${config.ollamaUrl}${config.fakeModel ? " (fake model on)" : ""}`,
+  );
+  if (setupCode) {
+    console.log(`[alfred] First-time setup: open Alfred and enter the setup code ${setupCode}`);
+  }
+});
+
+const shutdown = (signal: string) => {
+  console.log(`[alfred] ${signal} received, shutting down`);
+  void mcpManager().closeAll();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+};
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

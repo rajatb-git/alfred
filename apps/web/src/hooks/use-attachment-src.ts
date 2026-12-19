@@ -1,0 +1,48 @@
+"use client";
+
+import { useAuiState } from "@assistant-ui/react";
+import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+
+const useFileSrc = (file: File | undefined) => {
+  const [entry, setEntry] = useState<{ file: File; url: string } | undefined>(undefined);
+
+  useEffect(() => {
+    // The object URL is a browser resource whose lifetime has to straddle
+    // commit, so allocation, revocation, and clearing the entry that names a
+    // revoked URL all belong to the effect.
+    if (!file) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEntry(undefined);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setEntry({ file, url: objectUrl });
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [file]);
+
+  return entry !== undefined && entry.file === file ? entry.url : undefined;
+};
+
+export const useAttachmentSrc = () => {
+  const { file, src } = useAuiState(
+    useShallow((s): { file?: File; src?: string } => {
+      if (s.attachment.type !== "image") return {};
+      if (s.attachment.file) return { file: s.attachment.file };
+      const content = s.attachment.content ?? [];
+      const image = content.find((c) => c.type === "image");
+      // Alfred's uploads arrive as file parts with an image type and a same-origin URL.
+      const file = content.find((c) => c.type === "file" && c.mimeType.startsWith("image/"));
+      const src =
+        image?.type === "image" ? image.image : file?.type === "file" ? file.data : undefined;
+      if (!src) return {};
+      return { src };
+    }),
+  );
+
+  return useFileSrc(file) ?? src;
+};

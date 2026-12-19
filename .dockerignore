@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/dist
+**/.data
+**/.mastra
+apps/web/test-results
+apps/web/playwright-report
+deploy/alfred.env
+deploy/Caddyfile

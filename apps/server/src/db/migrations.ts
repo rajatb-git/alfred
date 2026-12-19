@@ -1,0 +1,116 @@
+import type { Db } from "./client";
+
+/**
+ * Ordered schema migrations. Never edit a migration that has shipped: append a new one.
+ * The database's `PRAGMA user_version` records how many have run.
+ */
+export const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )`,
+    `CREATE TABLE sessions (
+      id TEXT PRIMARY KEY,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      user_agent TEXT
+    )`,
+    `CREATE TABLE threads (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      status TEXT NOT NULL DEFAULT 'regular',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE messages (
+      id TEXT NOT NULL,
+      thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+      parent_id TEXT,
+      format TEXT NOT NULL,
+      content TEXT NOT NULL,
+      text TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (thread_id, id)
+    )`,
+    "CREATE INDEX messages_thread_idx ON messages(thread_id, created_at)",
+    `CREATE TABLE uploads (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      sha256 TEXT,
+      pages INTEGER,
+      chars INTEGER,
+      extract_error TEXT,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE google_accounts (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT,
+      picture TEXT,
+      label TEXT,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'ok',
+      scopes TEXT NOT NULL DEFAULT '[]',
+      refresh_token TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE oauth_states (
+      state TEXT PRIMARY KEY,
+      code_verifier TEXT NOT NULL,
+      redirect_uri TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE mcp_servers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      url TEXT NOT NULL,
+      transport TEXT NOT NULL DEFAULT 'http',
+      token TEXT,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      approval TEXT NOT NULL DEFAULT 'ask-actions',
+      tool_overrides TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE memory_facts (
+      id TEXT PRIMARY KEY,
+      fact TEXT NOT NULL,
+      category TEXT,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE feedback (
+      message_id TEXT PRIMARY KEY,
+      thread_id TEXT,
+      rating TEXT NOT NULL,
+      comment TEXT,
+      created_at TEXT NOT NULL
+    )`,
+  ],
+  // When each signed-in browser was last used, for the list of signed-in devices.
+  [`ALTER TABLE sessions ADD COLUMN last_seen_at INTEGER`],
+  // Home Assistant moved from MCP to its own REST connection: carry its address and token over.
+  [
+    `INSERT OR IGNORE INTO settings (key, value)
+      SELECT 'home.assistant', json_object('name', name, 'url', replace(url, '/api/mcp', ''),
+        'token', token, 'connectedAt', created_at)
+      FROM mcp_servers WHERE kind = 'home-assistant' AND token IS NOT NULL
+      ORDER BY created_at LIMIT 1`,
+    `DELETE FROM mcp_servers WHERE kind = 'home-assistant'`,
+  ],
+];
+
+export async function migrate(db: Db): Promise<number> {
+  const result = await db.execute("PRAGMA user_version");
+  const current = Number(result.rows[0]?.user_version ?? 0);
+  for (let index = current; index < MIGRATIONS.length; index++) {
+    const statements = MIGRATIONS[index]!;
+    await db.batch([...statements, `PRAGMA user_version = ${index + 1}`], "write");
+  }
+  return MIGRATIONS.length;
+}

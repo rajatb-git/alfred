@@ -1,0 +1,245 @@
+import type { McpServerRecord, McpServerStatus } from "@alfred/shared";
+import type { UIMessage } from "ai";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAlfredAgent } from "../agent/alfred";
+import { chatRoutes } from "../chat/route";
+import { setModelOverride } from "../models/registry";
+import { createFakeMcpServer, type FakeMcpServer } from "../testing/fake-mcp-server";
+import { createHarness, json } from "../testing/harness";
+import {
+  FAKE_MODEL_INFO,
+  lastIsToolResult,
+  scriptedModel,
+  systemText,
+} from "../testing/mock-model";
+import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
+import "../tools";
+import { setMcpFetch } from "./http";
+import { explainMcpError, mcpManager } from "./manager";
+import { mcpRoutes } from "./routes";
+
+const TOKEN = "notebook-token";
+let notebook: FakeMcpServer;
+
+beforeEach(() => {
+  notebook = createFakeMcpServer({ token: TOKEN });
+  setMcpFetch(notebook.fetch);
+});
+
+afterEach(async () => {
+  setMcpFetch(null);
+  setModelOverride(null);
+  await mcpManager().closeAll();
+});
+
+async function setup() {
+  return createHarness({
+    agents: { alfred: createAlfredAgent() },
+    routes: [mcpRoutes, chatRoutes],
+  });
+}
+
+type Created = { server: McpServerRecord; status: McpServerStatus };
+
+async function addNotebook(h: Awaited<ReturnType<typeof setup>>, token = TOKEN) {
+  const res = await h.request(
+    "/api/mcp/servers",
+    json({ name: "Notebook", url: "http://notes.local:8000/mcp", token }),
+  );
+  expect(res.status).toBe(201);
+  return (await res.json()) as Created;
+}
+
+describe("MCP servers", () => {
+  it("saves a server with its token sealed, connects and lists its tools", async () => {
+    const h = await setup();
+    const { server, status } = await addNotebook(h);
+    expect(server).toMatchObject({
+      name: "Notebook",
+      url: "http://notes.local:8000/mcp",
+      hasToken: true,
+      enabled: true,
+      approval: "ask-actions",
+    });
+    expect(status.ok).toBe(true);
+    expect(status.tools.map((t) => [t.name, t.rule])).toEqual([
+      ["add_note", "ask"],
+      ["list_notes", "auto"],
+    ]);
+
+    const stored = await h.services.db.execute("SELECT token FROM mcp_servers");
+    const sealed = String(stored.rows[0]?.token);
+    expect(sealed.startsWith("v1.")).toBe(true);
+    expect(sealed).not.toContain(TOKEN);
+    const listed = await (await h.request("/api/mcp/servers")).json();
+    expect(JSON.stringify(listed)).not.toContain(TOKEN);
+  });
+
+  it("explains a refused token, then works once the token is replaced", async () => {
+    const h = await setup();
+    const { server, status } = await addNotebook(h, "stale-token");
+    expect(status.ok).toBe(false);
+    expect(status.error).toMatch(/turned the token down/);
+
+    const patched = await h.request(`/api/mcp/servers/${server.id}`, {
+      ...json({ token: TOKEN }),
+      method: "PATCH",
+    });
+    expect(patched.status).toBe(200);
+    const retest = (await (
+      await h.request(`/api/mcp/servers/${server.id}/test`, { method: "POST" })
+    ).json()) as McpServerStatus;
+    expect(retest.ok).toBe(true);
+  });
+
+  it("rejects a server without a name or with a bad address", async () => {
+    const h = await setup();
+    const noName = await h.request("/api/mcp/servers", json({ name: "", url: "http://x.local" }));
+    expect(noName.status).toBe(400);
+    const badUrl = await h.request("/api/mcp/servers", json({ name: "Tools", url: "not a url" }));
+    expect(badUrl.status).toBe(400);
+  });
+
+  it("updates settings and removes a server", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    const res = await h.request(`/api/mcp/servers/${server.id}`, {
+      ...json({ name: "Notes", approval: "always", toolOverrides: { list_notes: "auto" } }),
+      method: "PATCH",
+    });
+    expect(await res.json()).toMatchObject({
+      name: "Notes",
+      approval: "always",
+      toolOverrides: { list_notes: "auto" },
+    });
+    expect((await h.request(`/api/mcp/servers/${server.id}`, { method: "DELETE" })).status).toBe(
+      204,
+    );
+    expect(await (await h.request("/api/mcp/servers")).json()).toEqual([]);
+  });
+
+  it("turns reasons for failure into plain advice", () => {
+    const server = { url: "http://notes.local:8000/mcp" };
+    const refused = Object.assign(new Error("fetch failed"), {
+      cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
+    });
+    expect(explainMcpError(refused, server)).toMatch(/couldn't reach notes.local:8000/);
+    expect(explainMcpError(new Error("getaddrinfo ENOTFOUND x"), server)).toMatch(/can't find/);
+    expect(explainMcpError(new Error("HTTP 404 Not Found"), server)).toMatch(/Nothing answers MCP/);
+  });
+});
+
+const chatWith = (serverId: string, messages: UIMessage[]) =>
+  json({
+    id: "thread-mcp",
+    messages,
+    modelId: FAKE_MODEL_INFO.id,
+    timezone: "Europe/London",
+    toolsets: [`mcp:${serverId}`],
+  });
+
+type ToolPart = {
+  type: string;
+  state: string;
+  approval?: Record<string, unknown>;
+  output?: unknown;
+};
+
+describe("MCP tools in a chat", () => {
+  it("runs a read straight away", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    let system = "";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        system = systemText(prompt);
+        return lastIsToolResult(prompt)
+          ? { text: "You have two notes." }
+          : { toolCalls: [{ toolName: `${server.id}_list_notes`, input: {} }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const chunks = await readChunks(
+      await h.request("/api/chat", chatWith(server.id, [userMessage("what notes do I have")])),
+    );
+    expect(chunks.some((c) => c.type === "tool-approval-request")).toBe(false);
+    expect(system).toContain(`${server.id}_*: tools from the MCP server "Notebook"`);
+    const message = await toAssistantMessage(chunks);
+    const part = message.parts.find((p) => p.type === `tool-${server.id}_list_notes`) as ToolPart;
+    expect(part.state).toBe("output-available");
+    expect(JSON.stringify(part.output)).toContain("Buy stamps");
+  });
+
+  it("asks before an action, and runs it only once approved", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    setModelOverride(
+      scriptedModel((prompt) =>
+        lastIsToolResult(prompt)
+          ? { text: "Added." }
+          : {
+              toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Book the MOT" } }],
+            },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const user = userMessage("note down the MOT");
+    const first = await readChunks(await h.request("/api/chat", chatWith(server.id, [user])));
+    expect(first.some((c) => c.type === "tool-approval-request")).toBe(true);
+    expect(notebook.notes).not.toContain("Book the MOT");
+
+    const assistant = await toAssistantMessage(first);
+    const approved: UIMessage = {
+      ...assistant,
+      parts: assistant.parts.map((p) => {
+        const part = p as unknown as ToolPart;
+        return part.state === "approval-requested"
+          ? { ...part, state: "approval-responded", approval: { ...part.approval, approved: true } }
+          : p;
+      }) as UIMessage["parts"],
+    };
+    await readChunks(await h.request("/api/chat", chatWith(server.id, [user, approved])));
+    expect(notebook.notes).toContain("Book the MOT");
+    expect(notebook.calls.filter((c) => c.tool === "add_note")).toHaveLength(1);
+  });
+
+  it("tells Alfred when a server can't be reached, and still answers", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    setMcpFetch(() =>
+      Promise.reject(Object.assign(new Error("fetch failed"), { code: "ECONNREFUSED" })),
+    );
+    mcpManager().drop(server.id);
+    let system = "";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        system = systemText(prompt);
+        return { text: "The notebook isn't answering." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const res = await h.request("/api/chat", chatWith(server.id, [userMessage("my notes?")]));
+    expect(res.status).toBe(200);
+    await readChunks(res);
+    expect(system).toMatch(/Notebook is unreachable right now \(Alfred couldn't reach/);
+  });
+
+  it("leaves out servers that are switched off or not asked for", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    await h.request(`/api/mcp/servers/${server.id}`, {
+      ...json({ enabled: false }),
+      method: "PATCH",
+    });
+    let tools: string[] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        tools = (options.tools ?? []).map((t) => t.name);
+        return { text: "ok" };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await readChunks(await h.request("/api/chat", chatWith(server.id, [userMessage("hi")])));
+    expect(tools.some((t) => t.startsWith(server.id))).toBe(false);
+  });
+});

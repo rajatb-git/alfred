@@ -1,0 +1,104 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider";
+import type { ModelInfo } from "@alfred/shared";
+import { createOllama } from "ollama-ai-provider-v2";
+import { services } from "../services";
+import { getSetting, SETTING } from "../settings/store";
+import { fetchShow, fetchTags, isEmbeddingOnly, toModelInfo } from "./ollama";
+
+export type ModelList = { reachable: boolean; models: ModelInfo[]; error?: string };
+
+const CACHE_MS = 30_000;
+let cache: { at: number; url: string; value: ModelList } | undefined;
+let override: LanguageModelV4 | ((modelId: string) => LanguageModelV4) | null = null;
+let overrideModels: ModelInfo[] | null = null;
+
+/** Lets tests and the end-to-end suite replace Ollama with a scripted model. */
+export function setModelOverride(
+  model: LanguageModelV4 | ((modelId: string) => LanguageModelV4) | null,
+  models: ModelInfo[] | null = null,
+): void {
+  override = model;
+  overrideModels = models;
+  cache = undefined;
+}
+
+export function clearModelCache(): void {
+  cache = undefined;
+}
+
+export async function listModels(
+  options: { fresh?: boolean; fetchImpl?: typeof fetch } = {},
+): Promise<ModelList> {
+  if (overrideModels) return { reachable: true, models: overrideModels };
+  const { config } = services();
+  const now = Date.now();
+  if (!options.fresh && cache && cache.url === config.ollamaUrl && now - cache.at < CACHE_MS) {
+    return cache.value;
+  }
+  let value: ModelList;
+  try {
+    const tags = await fetchTags(config.ollamaUrl, options.fetchImpl);
+    const shows = await Promise.all(
+      tags.map((tag) => fetchShow(config.ollamaUrl, tag.name, options.fetchImpl).catch(() => ({}))),
+    );
+    const models = tags
+      .map((tag, index) => ({ tag, show: shows[index]! }))
+      .filter(({ tag, show }) => !isEmbeddingOnly(tag, show))
+      .map(({ tag, show }) => toModelInfo(tag, show))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    value = { reachable: true, models };
+  } catch (error) {
+    value = {
+      reachable: false,
+      models: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  cache = { at: now, url: config.ollamaUrl, value };
+  return value;
+}
+
+/** The saved choice if still installed, else the configured default, else the most capable. */
+export function pickDefaultModel(
+  models: ModelInfo[],
+  saved?: string | null,
+  configured?: string | null,
+): string | null {
+  const installed = new Set(models.map((model) => model.id));
+  if (saved && installed.has(saved)) return saved;
+  if (configured && installed.has(configured)) return configured;
+  const both = models.find((model) => model.capabilities.vision && model.capabilities.tools);
+  if (both) return both.id;
+  const tools = models.find((model) => model.capabilities.tools);
+  return tools?.id ?? models[0]?.id ?? null;
+}
+
+export async function resolveDefaultModelId(): Promise<string | null> {
+  const { db, config } = services();
+  const { models } = await listModels();
+  const saved = await getSetting<string>(db, SETTING.defaultModel);
+  return pickDefaultModel(models, saved, config.defaultModel);
+}
+
+export async function findModel(modelId: string): Promise<ModelInfo | undefined> {
+  const { models } = await listModels();
+  return models.find((model) => model.id === modelId);
+}
+
+export function createChatModel(modelId: string): LanguageModelV4 {
+  if (override) return typeof override === "function" ? override(modelId) : override;
+  const { config } = services();
+  const ollama = createOllama({ baseURL: `${config.ollamaUrl}/api` });
+  return ollama(modelId);
+}
+
+/** Provider options for one request: context window and the Think switch. */
+export function ollamaProviderOptions(model: ModelInfo | undefined, think: boolean | undefined) {
+  const { config } = services();
+  const numCtx = Math.min(config.ollamaNumCtx, model?.contextLength ?? config.ollamaNumCtx);
+  const options: { think?: boolean; options: { num_ctx: number } } = {
+    options: { num_ctx: numCtx },
+  };
+  if (model?.capabilities.thinking) options.think = Boolean(think);
+  return { ollama: options };
+}

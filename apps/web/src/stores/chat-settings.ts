@@ -1,0 +1,71 @@
+import { BUILTIN_TOOLSETS, type ToolsetId } from "@alfred/shared";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { enabledMcpToolsets } from "@/features/connections/queries";
+
+type ChatSettingsState = {
+  /** null means the server's default model. */
+  modelId: string | null;
+  toolsets: ToolsetId[];
+  think: boolean;
+  /** Connected servers switched off in the composer; Settings, Connections switches them off everywhere. */
+  mcpOff: string[];
+  setModelId: (modelId: string | null) => void;
+  toggleToolset: (id: ToolsetId, on?: boolean) => void;
+  setThink: (think: boolean) => void;
+  toggleMcp: (serverId: string, on?: boolean) => void;
+};
+
+export const useChatSettings = create<ChatSettingsState>()(
+  persist(
+    (set) => ({
+      modelId: null,
+      toolsets: [...BUILTIN_TOOLSETS],
+      think: false,
+      mcpOff: [],
+      setModelId: (modelId) => set({ modelId }),
+      toggleToolset: (id, on) =>
+        set((state) => {
+          const enabled = on ?? !state.toolsets.includes(id);
+          const rest = state.toolsets.filter((t) => t !== id);
+          return { toolsets: enabled ? [...rest, id] : rest };
+        }),
+      setThink: (think) => set({ think }),
+      toggleMcp: (serverId, on) =>
+        set((state) => {
+          const enabled = on ?? state.mcpOff.includes(serverId);
+          const rest = state.mcpOff.filter((id) => id !== serverId);
+          return { mcpOff: enabled ? rest : [...rest, serverId] };
+        }),
+    }),
+    {
+      name: "alfred.chat-settings",
+      version: 3,
+      // Version 2 added Google Tasks; version 3 added Home Assistant and took Google Keep away.
+      migrate: (saved, version) => {
+        const state = saved as ChatSettingsState;
+        if (version < 2) state.toolsets = [...state.toolsets, "tasks"];
+        if (version < 3) {
+          state.toolsets = [...state.toolsets.filter((t) => (t as string) !== "keep"), "home"];
+        }
+        return state;
+      },
+    },
+  ),
+);
+
+export const browserTimezone = (): string => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+};
+
+/** Extra fields the server reads from each /api/chat request. */
+export function chatRequestExtras() {
+  const { modelId, toolsets, think, mcpOff } = useChatSettings.getState();
+  const servers = enabledMcpToolsets().filter((id) => !mcpOff.includes(id.slice("mcp:".length)));
+  const all = [...toolsets.filter((id) => !id.startsWith("mcp:")), ...servers];
+  return { modelId: modelId ?? undefined, toolsets: all, think, timezone: browserTimezone() };
+}

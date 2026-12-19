@@ -1,0 +1,10 @@
+# HTTPS for Alfred on your own domain. Caddy gets the certificate by itself; the domain's
+# DNS must point at this machine, with ports 80 and 443 open to it.
+#
+# In alfred.env set:
+#   PUBLIC_URL=https://alfred.example.com
+#   TRUST_PROXY=1
+alfred.example.com {
+	# With docker compose. For Alfred installed with install.sh, use 127.0.0.1:4111.
+	reverse_proxy alfred:4111
+}

@@ -1,0 +1,150 @@
+import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
+import { TOOL } from "@alfred/shared";
+import { googleAnswer, googleStep } from "./fake-script-google";
+import { homeAnswer, homeStep } from "./fake-script-home";
+import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
+
+const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
+
+## A heading
+
+- A bullet with **bold** and *italic* text
+- A [link](https://example.com)
+
+| Day | Plan |
+| --- | --- |
+| Monday | Review the budget |
+| Tuesday | Call the plumber |
+
+\`\`\`ts
+const greet = (name: string) => \`Good evening, \${name}.\`;
+\`\`\`
+
+> A quotation, set apart.`;
+
+function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
+  const last = [...prompt].reverse().find((message) => message.role === "user");
+  return (
+    last?.role === "user" &&
+    last.content.some((part) => part.type === "file" && part.mediaType.startsWith("image/"))
+  );
+}
+
+function lastToolResult(
+  prompt: LanguageModelV4Prompt,
+): { toolName: string; value: Record<string, unknown>; text?: string } | undefined {
+  const last = prompt.at(-1);
+  if (last?.role !== "tool") return undefined;
+  const part = last.content.find((p) => p.type === "tool-result");
+  if (part?.type !== "tool-result") return undefined;
+  const value =
+    part.output.type === "json" && part.output.value && typeof part.output.value === "object"
+      ? (part.output.value as Record<string, unknown>)
+      : {};
+  const text = part.output.type === "text" ? part.output.value : undefined;
+  return { toolName: part.toolName, value, ...(text !== undefined ? { text } : {}) };
+}
+
+type Cited = { n?: number; url: string; title: string };
+
+/** An answer that cites the first sources of a web tool result as [n](url). */
+function citedAnswer(value: Record<string, unknown>): string {
+  if (typeof value.error === "string") return `The search didn't work: ${value.error}`;
+  const list = (Array.isArray(value.results) ? value.results : value.sources) as
+    | Cited[]
+    | undefined;
+  const sources = (list ?? []).slice(0, 2);
+  if (!sources.length) return "I couldn't find anything useful.";
+  const [first, second] = sources;
+  const cite = (s: Cited, i: number) => `[${s.n ?? i + 1}](${s.url})`;
+  return second
+    ? `A starter wants a daily feed at room temperature ${cite(first!, 0)}, and it slows right down below 20 °C ${cite(second, 1)}.`
+    : `Here's what I found: ${first!.title} ${cite(first!, 0)}.`;
+}
+
+/**
+ * The script the fake model follows when ALFRED_FAKE_MODEL=1, so the app can be driven end to end
+ * without Ollama. Keywords in the user's message pick the behaviour.
+ */
+export const defaultFakeScript: Script = (prompt, options) => {
+  if (systemText(prompt).includes("short titles")) {
+    // "About" and the first three words the owner wrote, so each chat gets its own title.
+    const first = /user: ([^\n]*)/.exec(lastUserText(prompt))?.[1] ?? "";
+    const words = first
+      .replace(/[^\p{L}\p{N}\s]/gu, "")
+      .split(/\s+/)
+      .filter(Boolean);
+    return { text: words.length ? `About ${words.slice(0, 3).join(" ")}` : "A quiet evening chat" };
+  }
+  if (systemText(prompt).includes("You plan web searches")) {
+    return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
+  }
+  if (lastIsToolResult(prompt)) {
+    const result = lastToolResult(prompt);
+    if (result?.toolName === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
+    const declined = result?.text?.startsWith("The owner declined") ? result.text : undefined;
+    const google = result && googleAnswer(result.toolName, result.value, declined);
+    if (google) return { text: google };
+    const home = result && homeAnswer(result.toolName, result.value, declined);
+    if (home) return { text: home };
+    if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
+    if (
+      result?.toolName === TOOL.webSearch ||
+      result?.toolName === TOOL.deepResearch ||
+      result?.toolName === TOOL.readPage
+    ) {
+      return { text: citedAnswer(result.value) };
+    }
+    return { text: "That's done." };
+  }
+  const text = lastUserText(prompt);
+  const lower = text.toLowerCase();
+  const document = /<document id="[^"]+" name="([^"]+)"[^>]*>\n([^\n]*)/.exec(text);
+  if (document) {
+    return { text: `I read "${document[1]}". It starts: ${document[2]!.slice(0, 80)}` };
+  }
+  if (text.startsWith("This is a snapshot from the camera")) {
+    return { text: "A parcel is on the doorstep, and nobody is at the door." };
+  }
+  if (lastUserHasImage(prompt)) return { text: "I can see the image you sent." };
+  if (lower.startsWith("remember ")) {
+    return {
+      toolCalls: [
+        {
+          toolName: TOOL.remember,
+          input: { fact: text.slice("remember ".length), category: "preference" },
+        },
+      ],
+    };
+  }
+  const toolNames = (options.tools ?? []).map((tool) => tool.name);
+  const home = homeStep(text, toolNames);
+  if (home) return home;
+  const google = googleStep(text);
+  if (google) return google;
+  const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);
+  if (search) return { toolCalls: [{ toolName: TOOL.webSearch, input: { query: search[1] } }] };
+  const research = /^research (.+)/i.exec(text);
+  if (research) {
+    return {
+      toolCalls: [{ toolName: TOOL.deepResearch, input: { question: research[1], depth: 1 } }],
+    };
+  }
+  const link = /^read (https?:\/\/\S+)/i.exec(text);
+  if (link) return { toolCalls: [{ toolName: TOOL.readPage, input: { url: link[1] } }] };
+  if (lower.includes("markdown")) return { text: MARKDOWN_SAMPLE };
+  if (lower.includes("think")) {
+    return {
+      reasoning: "The owner wants me to reason first. I'll weigh it briefly, then answer.",
+      text: "Having thought it over: yes, that plan holds up.",
+    };
+  }
+  if (lower.includes("slow")) {
+    return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" ") };
+  }
+  return {
+    text: text
+      ? `You said: ${text}. I'm the fake model, so I can only echo, but the pipes all work.`
+      : "I'm the fake model. Ask me anything.",
+  };
+};

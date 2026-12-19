@@ -1,0 +1,215 @@
+# Setting up Alfred
+
+Alfred runs as one service: a server that also serves the chat app. It needs
+[Ollama](https://ollama.com) for its models, which can run on the same machine or another
+one on your network.
+
+There are two ways to run it:
+
+- **On a Proxmox LXC (or any Debian or Ubuntu machine)** with `deploy/install.sh`, which
+  installs Node.js, builds Alfred and runs it as a systemd service.
+- **With Docker Compose**, which runs Alfred and a SearXNG for web search.
+
+## Before you start
+
+- **A container or machine.** For Proxmox, a Debian 12 or Ubuntu 24.04 LXC with 2 cores,
+  2 GB of memory and 8 GB of disk is plenty for Alfred itself. Ollama and its models need
+  far more, and a GPU helps; many people run Ollama in its own LXC or VM.
+- **Ollama, reachable from Alfred.** If it runs on another machine, start it there with
+  `OLLAMA_HOST=0.0.0.0` so it listens on the network, and point `OLLAMA_URL` at it.
+- **At least one model that can use tools.** Research, mail, the calendar and the house
+  all work through tools. In the app, the model picker marks which models can use tools,
+  see pictures and think. For example, `qwen3` uses tools and thinks, and
+  `mistral-small3.2` uses tools and sees pictures:
+
+  ```bash
+  ollama pull qwen3
+  ```
+
+## Install on a Proxmox LXC
+
+In the container, as root:
+
+```bash
+apt-get update && apt-get install -y git
+```
+
+```bash
+git clone https://github.com/rajatb-git/alfred.git /opt/alfred
+```
+
+The repository is private, so git asks you to sign in. A GitHub personal access token
+works as the password.
+
+```bash
+cd /opt/alfred && ./deploy/install.sh
+```
+
+The script:
+
+1. installs Node.js 22 if the container doesn't have it;
+2. builds Alfred in `/opt/alfred`;
+3. makes an `alfred` user, the data folder `/var/lib/alfred` and the settings file
+   `/etc/alfred/alfred.env`;
+4. starts the `alfred` service, and turns it on at boot;
+5. prints the address to open and the **first-time setup code**.
+
+Open the address, enter the setup code, and choose your password. The setup code is only
+asked for once, so that only someone who can see the container can choose the password.
+If you lose it before you've set the password, it's in:
+
+- the service's log: `journalctl -u alfred | grep "setup code"`;
+- the file `/var/lib/alfred/setup-code`.
+
+Then set the rest in `/etc/alfred/alfred.env` (below), and restart:
+
+```bash
+systemctl restart alfred
+```
+
+### Updating
+
+```bash
+cd /opt/alfred && git pull && ./deploy/install.sh
+```
+
+Your settings, chats and connections stay as they are.
+
+### The command line
+
+`install.sh` adds an `alfred` command for the things you can't do from the app:
+
+```bash
+alfred set-password
+```
+
+```bash
+alfred logout-everywhere
+```
+
+## Settings
+
+Everything is in `/etc/alfred/alfred.env` (or `deploy/alfred.env` with Docker). The file
+explains each line; these are the ones to look at first.
+
+| Setting                                            | What it's for                                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                       | The address you open Alfred at. `install.sh` fills in the container's own. Use the `https://` address if you put Alfred behind HTTPS. |
+| `OLLAMA_URL`                                       | Where Ollama is, such as `http://192.168.1.50:11434`.                                                                                 |
+| `DEFAULT_MODEL`                                    | The model new chats start with. You can also pick it in the app.                                                                      |
+| `SEARXNG_URL`, `BRAVE_API_KEY` or `TAVILY_API_KEY` | Web search. One is enough.                                                                                                            |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar and Tasks. Settings, Accounts walks you through making them.                                                          |
+| `TRUST_PROXY`                                      | `1` only behind a reverse proxy. See below.                                                                                           |
+
+### Web search
+
+Alfred searches the web through one of:
+
+- **SearXNG**, which you run yourself and which costs nothing. It must have its JSON
+  format turned on (`search.formats` includes `json` in its `settings.yml`). Docker
+  Compose sets one up for you; if you already run one, set `SEARXNG_URL` to it.
+- **Brave Search** or **Tavily**, with an API key from either.
+
+Without one of these, Alfred searches only Wikipedia, though it can still read any page you
+give it.
+
+## Reaching Alfred
+
+### On your network, or over Tailscale
+
+Open `http://<the container's address>:4111`. With Tailscale in the container, its
+Tailscale address or MagicDNS name works the same way; set `PUBLIC_URL` to the address
+you use most.
+
+Google only sends you back to Alfred after sign-in at an `https://` address or at
+`localhost`. On a plain network address, Settings, Accounts explains this and gives you
+the exact SSH tunnel command, so connecting Google still works.
+
+### On your own domain, with HTTPS
+
+Put [Caddy](https://caddyserver.com) in front of Alfred; it gets the certificate by
+itself. The domain must point at the machine Caddy runs on, with ports 80 and 443 open.
+
+1. Install Caddy (for Debian and Ubuntu, see
+   [Caddy's install page](https://caddyserver.com/docs/install#debian-ubuntu-raspbian)).
+2. Put this in `/etc/caddy/Caddyfile`, with your domain:
+
+   ```
+   alfred.example.com {
+   	reverse_proxy 127.0.0.1:4111
+   }
+   ```
+
+3. In `/etc/alfred/alfred.env`, set `PUBLIC_URL=https://alfred.example.com` and
+   `TRUST_PROXY=1`.
+4. Reload both:
+
+   ```bash
+   systemctl reload caddy && systemctl restart alfred
+   ```
+
+`TRUST_PROXY=1` lets Alfred read each visitor's own address from the proxy, so that the
+lockout after five wrong passwords applies to the right person. Only set it behind a
+proxy: without one, anyone could send a made-up address and dodge the lockout.
+
+## Docker Compose
+
+From the `deploy` folder:
+
+```bash
+cp alfred.env.example alfred.env
+```
+
+In `alfred.env`, set `PUBLIC_URL`, and `OLLAMA_URL=http://host.docker.internal:11434` for
+Ollama on the same machine (or its address elsewhere). Compose already points Alfred at
+its SearXNG. Then:
+
+```bash
+SEARXNG_SECRET="$(openssl rand -hex 32)" docker compose up -d --build
+```
+
+The setup code is in the log:
+
+```bash
+docker compose logs alfred | grep "setup code"
+```
+
+For HTTPS on your own domain, copy `Caddyfile.example` to `Caddyfile` and put your
+domain in it, set `PUBLIC_URL` to the `https://` address and `TRUST_PROXY=1` in
+`alfred.env`, and start with `--profile https`. Port 4111 stays open on your network
+too; with `TRUST_PROXY=1`, change its line in `docker-compose.yml` to
+`"127.0.0.1:4111:4111"` so the only way in from outside is through Caddy.
+
+## Connecting things
+
+All of this happens in the app, under Settings:
+
+- **Accounts:** Google accounts, as many as you like. It walks you through making a
+  Google client ID first.
+- **Connections, Home Assistant:** its address and a long-lived access token. Make the
+  token in Home Assistant under your profile, then Security, as an administrator, so
+  Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
+  your OK; everything else happens straight away.
+- **Connections, MCP servers:** any server that speaks MCP over HTTP.
+
+## Backups
+
+Everything Alfred knows is in `/var/lib/alfred` (with Docker, the `alfred-data`
+volume), and its settings are in `/etc/alfred/alfred.env`. Back up both. The data folder
+holds `secret.key`, which encrypts the Google and Home Assistant tokens: without it,
+you'd have to connect them again.
+
+To copy the data folder safely, stop Alfred first:
+
+```bash
+systemctl stop alfred && tar czf alfred-backup.tgz -C /var/lib alfred /etc/alfred && systemctl start alfred
+```
+
+## When something's wrong
+
+- **Alfred doesn't start:** `journalctl -u alfred -n 50` shows why. A mistake in
+  `alfred.env` is named there.
+- **No models in the picker:** Alfred can't reach Ollama at `OLLAMA_URL`. From the
+  container, `curl <OLLAMA_URL>/api/tags` should list them.
+- **Searches only find Wikipedia:** set one of the search settings above.
+- **Forgot the password:** `alfred set-password`.

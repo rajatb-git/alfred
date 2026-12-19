@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+import { composer, send, signIn } from "./helpers";
+
+test("a new chat greets the owner and offers starting points", async ({ page }) => {
+  await signIn(page);
+  await expect(
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Research a question/ }).click();
+  // A suggestion that needs a topic fills the box instead of sending.
+  await expect(composer(page)).toHaveValue("Research this and cite your sources: ");
+});
+
+test("the model picker shows the model, its size facts and what it can do", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: /^Model: Fake Model/ }).click();
+  const option = page.getByRole("option", { name: /Fake Model/ });
+  await expect(option).toContainText("Default");
+  await expect(option).toContainText("32K context");
+  await expect(option.getByText("Sees images")).toBeAttached();
+  await page.keyboard.press("Escape");
+});
+
+test("slash commands fill in or send, and only open at the start", async ({ page }) => {
+  await signIn(page);
+  const box = composer(page);
+  await box.pressSequentially("/rem");
+  const shortcuts = page.getByRole("listbox", { name: "Shortcuts" });
+  await expect(shortcuts.getByRole("option")).toHaveText([/\/remember/]);
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue("Remember that ");
+
+  await box.fill("");
+  await box.pressSequentially("this and/or that");
+  await expect(shortcuts).toHaveCount(0);
+
+  await box.fill("");
+  await box.pressSequentially("/nothing");
+  await expect(shortcuts).toContainText("No shortcut by that name");
+});
+
+test("switching a tool off leaves it out of the next message", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: /^Tools:/ }).click();
+  await page.getByRole("switch", { name: "Web" }).click();
+  await expect(page.getByRole("button", { name: /^Tools: \d+ of \d+ tools on/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const request = page.waitForRequest(
+    (r) => r.url().endsWith("/api/chat") && r.method() === "POST",
+  );
+  await send(page, "Hello there");
+  const body = (await request).postDataJSON() as { toolsets: string[] };
+  expect(body.toolsets).not.toContain("web");
+  expect(body.toolsets).toContain("memory");
+});
+
+test("the up arrow brings back the last message sent", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Hello again Alfred");
+  await expect(page.getByText("Hello again Alfred").first()).toBeVisible();
+  const box = composer(page);
+  await expect(box).toHaveValue("");
+  await box.press("ArrowUp");
+  await expect(box).toHaveValue("Hello again Alfred");
+});

@@ -1,0 +1,81 @@
+import { TOOL } from "@alfred/shared";
+import type { Toolkit } from "@assistant-ui/react";
+import { CalendarListCard } from "./google/CalendarListCard";
+import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
+import { EmailListCard } from "./google/EmailListCard";
+import { EmailModifyCard } from "./google/EmailModifyCard";
+import { AttachmentCard, EmailThreadCard } from "./google/EmailThreadCard";
+import {
+  EventCreateCard,
+  EventDeleteCard,
+  EventRespondCard,
+  EventUpdateCard,
+} from "./google/EventChangeCard";
+import { EventListCard } from "./google/EventListCard";
+import { FreeTimeCard } from "./google/FreeTimeCard";
+import { TaskChangeCard, TaskDeleteCard, TaskListCard } from "./google/TaskCards";
+import {
+  AutomationDeleteCard,
+  AutomationReadCard,
+  AutomationSaveCard,
+  CameraSnapshotCard,
+  HomeHistoryCard,
+  HomeLogbookCard,
+  HomeNotifyCard,
+  HomeServiceCard,
+  HomeServicesCard,
+  HomeStatesCard,
+} from "./home/HomeCards";
+import { ReadPageCard } from "./web/ReadPageCard";
+import { ResearchCard } from "./web/ResearchCard";
+import { WebSearchCard } from "./web/WebSearchCard";
+
+/**
+ * How Alfred's server-side tools look in the thread. The tools themselves run on the server; these
+ * entries only carry their renderers. Standalone cards sit in the message, outside the folded
+ * "tool calls" group.
+ */
+export const alfredToolkit: Toolkit = {
+  [TOOL.webSearch]: { type: "backend", display: "standalone", render: WebSearchCard },
+  [TOOL.readPage]: { type: "backend", display: "standalone", render: ReadPageCard },
+  [TOOL.deepResearch]: { type: "backend", display: "standalone", render: ResearchCard },
+
+  [TOOL.gmailSearch]: { type: "backend", display: "standalone", render: EmailListCard },
+  [TOOL.gmailReadThread]: { type: "backend", display: "standalone", render: EmailThreadCard },
+  [TOOL.gmailGetAttachment]: { type: "backend", display: "standalone", render: AttachmentCard },
+  [TOOL.gmailCreateDraft]: { type: "backend", display: "standalone", render: EmailDraftCard },
+  [TOOL.gmailSend]: { type: "backend", display: "standalone", render: EmailSendCard },
+  [TOOL.gmailReply]: { type: "backend", display: "standalone", render: EmailReplyCard },
+  [TOOL.gmailModify]: { type: "backend", display: "standalone", render: EmailModifyCard },
+
+  [TOOL.calendarListCalendars]: {
+    type: "backend",
+    display: "standalone",
+    render: CalendarListCard,
+  },
+  [TOOL.calendarListEvents]: { type: "backend", display: "standalone", render: EventListCard },
+  [TOOL.calendarFindFreeTime]: { type: "backend", display: "standalone", render: FreeTimeCard },
+  [TOOL.calendarCreateEvent]: { type: "backend", display: "standalone", render: EventCreateCard },
+  [TOOL.calendarUpdateEvent]: { type: "backend", display: "standalone", render: EventUpdateCard },
+  [TOOL.calendarDeleteEvent]: { type: "backend", display: "standalone", render: EventDeleteCard },
+  [TOOL.calendarRespond]: { type: "backend", display: "standalone", render: EventRespondCard },
+  [TOOL.tasksList]: { type: "backend", display: "standalone", render: TaskListCard },
+  [TOOL.tasksAdd]: { type: "backend", display: "standalone", render: TaskChangeCard },
+  [TOOL.tasksUpdate]: { type: "backend", display: "standalone", render: TaskChangeCard },
+  [TOOL.tasksDelete]: { type: "backend", display: "standalone", render: TaskDeleteCard },
+
+  [TOOL.homeStates]: { type: "backend", display: "standalone", render: HomeStatesCard },
+  [TOOL.homeCallService]: { type: "backend", display: "standalone", render: HomeServiceCard },
+  [TOOL.homeListServices]: { type: "backend", display: "standalone", render: HomeServicesCard },
+  [TOOL.homeHistory]: { type: "backend", display: "standalone", render: HomeHistoryCard },
+  [TOOL.homeLogbook]: { type: "backend", display: "standalone", render: HomeLogbookCard },
+  [TOOL.homeGetAutomation]: { type: "backend", display: "standalone", render: AutomationReadCard },
+  [TOOL.homeSaveAutomation]: { type: "backend", display: "standalone", render: AutomationSaveCard },
+  [TOOL.homeDeleteAutomation]: {
+    type: "backend",
+    display: "standalone",
+    render: AutomationDeleteCard,
+  },
+  [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
+  [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
+};
