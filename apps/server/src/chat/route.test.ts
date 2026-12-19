@@ -101,7 +101,10 @@ describe("POST /api/chat", () => {
     expect(sendSpy).not.toHaveBeenCalled();
 
     const assistant = await toAssistantMessage(first);
-    const part = assistant.parts.find((p) => p.type === "tool-test_send") as Record<string, any>;
+    const part = assistant.parts.find((p) => p.type === "tool-test_send") as {
+      state: string;
+      approval: Record<string, unknown>;
+    };
     expect(part.state).toBe("approval-requested");
     const approved: UIMessage = {
       ...assistant,

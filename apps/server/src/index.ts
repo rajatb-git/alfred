@@ -6,6 +6,16 @@ import { ROUTES } from "./routes";
 
 const services = await bootstrap(createAgents);
 const { config } = services;
+if (config.fakeModel) {
+  // Only for end-to-end tests and demos: answer from a script instead of Ollama.
+  const [{ setModelOverride }, { scriptedModel, FAKE_MODEL_INFO }, { defaultFakeScript }] =
+    await Promise.all([
+      import("./models/registry"),
+      import("./testing/mock-model"),
+      import("./testing/fake-script"),
+    ]);
+  setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+}
 const app = await createApp(services, ROUTES);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
