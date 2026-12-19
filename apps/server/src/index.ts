@@ -1,0 +1,26 @@
+import { serve } from "@hono/node-server";
+import { createAgents } from "./agents";
+import { createApp, VERSION } from "./app";
+import { bootstrap } from "./bootstrap";
+import { ROUTES } from "./routes";
+
+const services = await bootstrap(createAgents);
+const { config } = services;
+const app = await createApp(services, ROUTES);
+
+const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
+  console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);
+  console.log(`[alfred] public URL ${config.publicUrl}`);
+  console.log(`[alfred] data folder ${config.dataDir}`);
+  console.log(
+    `[alfred] Ollama at ${config.ollamaUrl}${config.fakeModel ? " (fake model on)" : ""}`,
+  );
+});
+
+const shutdown = (signal: string) => {
+  console.log(`[alfred] ${signal} received, shutting down`);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+};
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

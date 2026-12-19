@@ -1,0 +1,25 @@
+{
+  "name": "alfred",
+  "private": true,
+  "description": "Alfred: a self-hosted personal AI assistant for Ollama, built with Mastra and assistant-ui",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @alfred/server --filter @alfred/web dev",
+    "build": "pnpm --filter @alfred/web build && pnpm --filter @alfred/server build",
+    "start": "pnpm --filter @alfred/server start",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @alfred/web test:e2e",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "alfred": "pnpm --filter @alfred/server cli"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "typescript": "^5.9.3"
+  }
+}

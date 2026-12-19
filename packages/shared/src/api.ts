@@ -1,0 +1,178 @@
+import { z } from "zod";
+
+/** Toolsets the owner can switch on and off per chat. MCP servers add `mcp:<id>`. */
+export const BUILTIN_TOOLSETS = ["web", "gmail", "calendar", "files", "memory"] as const;
+export type BuiltinToolsetId = (typeof BUILTIN_TOOLSETS)[number];
+export type ToolsetId = BuiltinToolsetId | `mcp:${string}`;
+
+export const isToolsetId = (value: string): value is ToolsetId =>
+  (BUILTIN_TOOLSETS as readonly string[]).includes(value) || /^mcp:[\w-]+$/.test(value);
+
+export const modelCapabilitiesSchema = z.object({
+  vision: z.boolean(),
+  tools: z.boolean(),
+  thinking: z.boolean(),
+});
+export type ModelCapabilities = z.infer<typeof modelCapabilitiesSchema>;
+
+export const modelInfoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  family: z.string().optional(),
+  parameterSize: z.string().optional(),
+  quantization: z.string().optional(),
+  sizeBytes: z.number().optional(),
+  contextLength: z.number().optional(),
+  capabilities: modelCapabilitiesSchema,
+});
+export type ModelInfo = z.infer<typeof modelInfoSchema>;
+
+export type ModelsResponse = {
+  reachable: boolean;
+  error?: string;
+  ollamaUrl: string;
+  models: ModelInfo[];
+  defaultModelId: string | null;
+};
+
+export const chatRequestBodySchema = z.object({
+  id: z.string().min(1),
+  messages: z.array(z.any()),
+  trigger: z.enum(["submit-message", "regenerate-message"]).optional(),
+  messageId: z.string().optional(),
+  modelId: z.string().optional(),
+  toolsets: z
+    .array(z.string())
+    .default([...BUILTIN_TOOLSETS])
+    .transform((list) => list.filter(isToolsetId)),
+  think: z.boolean().optional(),
+  timezone: z.string().default("UTC"),
+});
+export type ChatRequestBody = z.input<typeof chatRequestBodySchema>;
+export type ParsedChatRequest = z.output<typeof chatRequestBodySchema>;
+
+/** Metadata the server attaches to each assistant message. */
+export type AlfredMessageMetadata = {
+  modelId?: string;
+  createdAt?: number;
+  durationMs?: number;
+  firstTokenMs?: number;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    reasoningTokens?: number;
+  };
+  contextLength?: number;
+};
+
+export type ThreadStatus = "regular" | "archived";
+
+export type ThreadRecord = {
+  id: string;
+  title: string | null;
+  status: ThreadStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MessageRecord = {
+  id: string;
+  parent_id: string | null;
+  format: string;
+  content: unknown;
+};
+
+export type ThreadSearchHit = {
+  threadId: string;
+  title: string | null;
+  snippet: string;
+  updatedAt: string;
+};
+
+export type UploadKind = "image" | "document" | "other";
+
+export type UploadRecord = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  kind: UploadKind;
+  pages?: number;
+  chars?: number;
+  extractError?: string;
+  createdAt: string;
+};
+
+export type GoogleAccountStatus = "ok" | "needs_reconnect";
+
+export type GoogleAccountRecord = {
+  id: string;
+  email: string;
+  name?: string;
+  picture?: string;
+  label?: string;
+  isDefault: boolean;
+  status: GoogleAccountStatus;
+  scopes: string[];
+  createdAt: string;
+};
+
+export type GoogleStatus = {
+  configured: boolean;
+  redirectUri: string;
+  lanWarning: boolean;
+  publicUrl: string;
+};
+
+export type McpServerKind = "home-assistant" | "generic";
+export type McpApprovalMode = "ask-actions" | "never" | "always";
+
+export type McpServerRecord = {
+  id: string;
+  name: string;
+  kind: McpServerKind;
+  url: string;
+  transport: "http" | "sse";
+  hasToken: boolean;
+  enabled: boolean;
+  approval: McpApprovalMode;
+  toolOverrides: Record<string, "ask" | "auto">;
+  createdAt: string;
+};
+
+export type McpServerStatus = {
+  id: string;
+  ok: boolean;
+  tools: string[];
+  error?: string;
+};
+
+export type MemoryFact = {
+  id: string;
+  fact: string;
+  category?: string;
+  createdAt: string;
+};
+
+export type AuthStatus = {
+  authenticated: boolean;
+  passwordSet: boolean;
+};
+
+export type SearchProviderStatus = {
+  provider: "searxng" | "brave" | "tavily" | "none";
+  configured: boolean;
+  url?: string;
+};
+
+export type AppInfo = {
+  version: string;
+  search: SearchProviderStatus;
+  google: GoogleStatus;
+  fakeModel: boolean;
+};
+
+export type FeedbackRating = "up" | "down";
+
+export type SuggestionsResponse = { suggestions: string[] };
