@@ -17,6 +17,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@ai-sdk/provider':
+        specifier: ^4.0.43
+        version: 4.0.43
       '@alfred/shared':
         specifier: workspace:*
         version: link:../../packages/shared

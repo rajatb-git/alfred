@@ -1,0 +1,133 @@
+import { createTool } from "@mastra/core/tools";
+import type { UIMessage } from "ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { createAlfredAgent } from "../agent/alfred";
+import { registerToolset } from "../agent/toolsets";
+import { setModelOverride } from "../models/registry";
+import { createHarness, json } from "../testing/harness";
+import {
+  FAKE_MODEL_INFO,
+  lastIsToolResult,
+  lastUserText,
+  scriptedModel,
+  systemText,
+} from "../testing/mock-model";
+import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
+import { chatRoutes } from "./route";
+
+const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
+
+registerToolset({
+  id: "files",
+  tools: () => ({
+    test_send: createTool({
+      id: "test_send",
+      description: "Send a test note",
+      inputSchema: z.object({ to: z.string() }),
+      requireApproval: true,
+      execute: sendSpy,
+    }),
+  }),
+});
+
+async function setup() {
+  return createHarness({ agents: { alfred: createAlfredAgent() }, routes: [chatRoutes] });
+}
+
+const chat = (messages: UIMessage[], extra: Record<string, unknown> = {}) =>
+  json({
+    id: "thread-1",
+    messages,
+    modelId: FAKE_MODEL_INFO.id,
+    timezone: "Europe/London",
+    toolsets: ["files", "memory"],
+    ...extra,
+  });
+
+afterEach(() => {
+  setModelOverride(null);
+  sendSpy.mockClear();
+});
+
+describe("POST /api/chat", () => {
+  it("streams a scripted reply with metadata", async () => {
+    setModelOverride(
+      scriptedModel((prompt) => ({ text: `You said: ${lastUserText(prompt)}` })),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const res = await h.request("/api/chat", chat([userMessage("hello there")]));
+    expect(res.status).toBe(200);
+    const chunks = await readChunks(res);
+    const message = await toAssistantMessage(chunks);
+    const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+    expect(text).toBe("You said: hello there");
+    expect(message.metadata).toMatchObject({ modelId: FAKE_MODEL_INFO.id });
+  });
+
+  it("tells the model the time zone and what it remembers", async () => {
+    let system = "";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        system = systemText(prompt);
+        return { text: "ok" };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await h.services.db.execute({
+      sql: "INSERT INTO memory_facts (id, fact, created_at) VALUES ('mem_1', 'The owner is called Rajat', '2026-01-01')",
+      args: [],
+    });
+    await readChunks(await h.request("/api/chat", chat([userMessage("hi")])));
+    expect(system).toContain("Europe/London");
+    expect(system).toContain("The owner is called Rajat [mem_1]");
+  });
+
+  it("pauses an approval tool, runs it once when approved, and ignores a repeat", async () => {
+    setModelOverride(
+      scriptedModel((prompt) =>
+        lastIsToolResult(prompt)
+          ? { text: "Sent it." }
+          : { toolCalls: [{ toolName: "test_send", input: { to: "sam@example.com" } }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const user = userMessage("send a note to sam");
+    const first = await readChunks(await h.request("/api/chat", chat([user])));
+    expect(first.some((chunk) => chunk.type === "tool-approval-request")).toBe(true);
+    expect(sendSpy).not.toHaveBeenCalled();
+
+    const assistant = await toAssistantMessage(first);
+    const part = assistant.parts.find((p) => p.type === "tool-test_send") as Record<string, any>;
+    expect(part.state).toBe("approval-requested");
+    const approved: UIMessage = {
+      ...assistant,
+      parts: assistant.parts.map((p) =>
+        p === (part as unknown)
+          ? { ...part, state: "approval-responded", approval: { ...part.approval, approved: true } }
+          : p,
+      ) as UIMessage["parts"],
+    };
+
+    const second = await readChunks(await h.request("/api/chat", chat([user, approved])));
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    const final = await toAssistantMessage(second, approved);
+    const text = final.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+    expect(text).toContain("Sent it.");
+
+    const third = await h.request("/api/chat", chat([user, approved]));
+    await third.text();
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 503 with advice when no model is available", async () => {
+    setModelOverride(null, []);
+    const h = await setup();
+    const res = await h.request("/api/chat", chat([userMessage("hi")], { modelId: undefined }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain("Ollama");
+  });
+});

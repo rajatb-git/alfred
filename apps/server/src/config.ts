@@ -25,7 +25,7 @@ const envSchema = z.object({
   OLLAMA_URL: z.preprocess(emptyToUndefined, z.url().default("http://127.0.0.1:11434")),
   OLLAMA_EMBED_MODEL: optionalString,
   DEFAULT_MODEL: optionalString,
-  OLLAMA_KEEP_ALIVE: optionalString,
+  OLLAMA_NUM_CTX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(2048).default(16384)),
   SEARXNG_URL: optionalUrl,
   BRAVE_API_KEY: optionalString,
   TAVILY_API_KEY: optionalString,
@@ -49,7 +49,8 @@ export type Config = {
   webDist: string;
   ollamaUrl: string;
   ollamaEmbedModel?: string;
-  ollamaKeepAlive?: string;
+  /** Context window Alfred asks Ollama for (capped at what the model supports). */
+  ollamaNumCtx: number;
   defaultModel?: string;
   searxngUrl?: string;
   braveApiKey?: string;
@@ -94,7 +95,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webDist,
     ollamaUrl: stripTrailingSlash(e.OLLAMA_URL),
     ollamaEmbedModel: e.OLLAMA_EMBED_MODEL,
-    ollamaKeepAlive: e.OLLAMA_KEEP_ALIVE,
+    ollamaNumCtx: e.OLLAMA_NUM_CTX,
     defaultModel: e.DEFAULT_MODEL,
     searxngUrl: e.SEARXNG_URL ? stripTrailingSlash(e.SEARXNG_URL) : undefined,
     braveApiKey: e.BRAVE_API_KEY,
