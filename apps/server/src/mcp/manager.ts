@@ -4,8 +4,9 @@ import { MCPClient } from "@mastra/mcp";
 import type { ToolMap } from "../agent/toolsets";
 import type { Db } from "../db/client";
 import { mcpFetch } from "./http";
+import { oauthProvider } from "./oauth";
 import { defaultRule, needsApproval, type ToolHints } from "./policy";
-import { getServer, signatureOf, tokenFor } from "./store";
+import { getServer, oauthFor, signatureOf, tokenFor } from "./store";
 
 /** How long a server's tool list is reused before Alfred asks again. */
 const TOOL_CACHE_MS = 60_000;
@@ -24,7 +25,16 @@ type Entry = { signature: string; client: MCPClient; listing?: Listing };
 
 export class McpConnectionError extends Error {
   override name = "McpConnectionError";
+  constructor(
+    message: string,
+    /** The server turned Alfred away and it has no token: the owner has to sign in. */
+    readonly needsSignIn = false,
+  ) {
+    super(message);
+  }
 }
+
+const UNAUTHORIZED = /\b401\b|unauthori[sz]ed|invalid token|invalid_token/i;
 
 /** Every message and code in an error and its causes, for matching. */
 function chainOf(error: unknown): string {
@@ -40,11 +50,13 @@ function chainOf(error: unknown): string {
 }
 
 /** What went wrong, in words the owner can act on. */
-export function explainMcpError(error: unknown, server: Pick<McpServerRecord, "url">) {
+export function explainMcpError(error: unknown, server: Pick<McpServerRecord, "url" | "hasToken">) {
   const chain = chainOf(error);
   const host = new URL(server.url).host;
-  if (/\b401\b|unauthori[sz]ed|invalid token|invalid_token/i.test(chain)) {
-    return `${host} turned the token down. Check the token and save it again.`;
+  if (UNAUTHORIZED.test(chain)) {
+    return server.hasToken
+      ? `${host} turned the token down. Check the token and save it again.`
+      : `${host} wants you to sign in first.`;
   }
   if (/\b403\b|forbidden/i.test(chain)) {
     return `${host} refused access. Check that the token is allowed to use MCP.`;
@@ -91,6 +103,8 @@ export class McpManager {
     if (existing) this.drop(server.id);
 
     const token = await tokenFor(db, server.id);
+    // Signed in to the server (OAuth): the library sends the tokens and refreshes them.
+    const signedIn = token ? {} : await oauthFor(db, server.id);
     const client = new MCPClient({
       id: `alfred-${server.id}-${++this.seq}`,
       registerProcessHooks: false,
@@ -107,6 +121,10 @@ export class McpManager {
           },
           requireToolApproval: ({ toolName, annotations }) =>
             needsApproval(server, toolName, annotations),
+          authProvider:
+            signedIn.tokens && signedIn.redirectUrl
+              ? oauthProvider(db, server.id, signedIn.redirectUrl).provider
+              : undefined,
         },
       },
     });
@@ -122,24 +140,21 @@ export class McpManager {
     const entry = await this.entryFor(db, server);
     const cached = entry.listing;
     if (!options.fresh && cached && Date.now() - cached.at < TOOL_CACHE_MS) return cached;
+    const fail = (error: unknown) => {
+      this.drop(server.id);
+      const problem = explainMcpError(error, server);
+      this.report(server, problem);
+      return new McpConnectionError(problem, !server.hasToken && UNAUTHORIZED.test(chainOf(error)));
+    };
     let result: Awaited<ReturnType<MCPClient["listToolsWithErrors"]>>;
     try {
       result = await entry.client.listToolsWithErrors();
     } catch (error) {
-      this.drop(server.id);
-      const problem = explainMcpError(error, server);
-      this.report(server, problem);
-      throw new McpConnectionError(problem);
+      throw fail(error);
     }
     const failure = result.errors[server.id];
     if (failure !== undefined) {
-      this.drop(server.id);
-      const problem = explainMcpError(
-        result.errorDetails?.[server.id] ?? new Error(failure),
-        server,
-      );
-      this.report(server, problem);
-      throw new McpConnectionError(problem);
+      throw fail(result.errorDetails?.[server.id] ?? new Error(failure));
     }
     this.report(server, undefined);
     const prefix = `${server.id}_`;
@@ -178,7 +193,15 @@ export class McpManager {
       const tools = [...info].sort((a, b) => a.name.localeCompare(b.name));
       return { id, ok: true, tools, checkedAt };
     } catch (error) {
-      return { id, ok: false, tools: [], error: (error as Error).message, checkedAt };
+      const needsSignIn = error instanceof McpConnectionError && error.needsSignIn;
+      return {
+        id,
+        ok: false,
+        tools: [],
+        error: (error as Error).message,
+        ...(needsSignIn ? { needsSignIn } : {}),
+        checkedAt,
+      };
     }
   }
 

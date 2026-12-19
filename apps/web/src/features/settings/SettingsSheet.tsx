@@ -42,19 +42,23 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
 };
 
 /**
- * Says how connecting a Google account went. Google's sign-in comes back to
- * /settings/accounts with ?connected= or ?error=, which are dropped once read.
+ * Says how connecting a Google account, or signing in to an MCP server, went. Those sign-ins
+ * come back to /settings/accounts with ?connected=, or /settings/connections with ?signedIn=,
+ * or either with ?error=. They're dropped once read.
  */
 function useConnectResult() {
   const client = useQueryClient();
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const connected = params.get("connected");
+    const signedIn = params.get("signedIn");
     const error = params.get("error");
-    if (!connected && !error) return;
+    if (!connected && !signedIn && !error) return;
     if (connected) toast.success(`Connected ${connected}`);
+    if (signedIn) toast.success(`Signed in to ${signedIn}`);
     if (error) toast.error(error, { duration: 12_000 });
     void client.invalidateQueries({ queryKey: queryKeys.google });
+    void client.invalidateQueries({ queryKey: queryKeys.mcp });
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, [client]);
 }

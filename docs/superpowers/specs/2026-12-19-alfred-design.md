@@ -262,6 +262,16 @@ alfred/
   way to say how its tools should be used.
 - **Portfolio Dashboard** (the owner's own app) is used through its MCP server
   this way; docs/setup.md says how to connect it.
+- **Signing in (OAuth).** A server with no token that turns Alfred away offers
+  "Sign in". Alfred registers itself with the server (dynamic client
+  registration), sends the browser to the server's sign-in page with PKCE, and
+  takes the code back at `/auth/mcp/callback`, behind the session guard. The
+  registration and tokens are sealed on the server's row, renewed in the
+  background, never sent to the browser, and forgotten if the address changes.
+- **Robinhood** (agentic trading, `https://agent.robinhood.com/mcp/trading`)
+  connects this way. The owner chose to let it trade without asking: its
+  approval is set to never ask. Robinhood keeps the agent's account apart, so
+  the amount the owner funds it with is the limit.
 
 ### After the first build
 

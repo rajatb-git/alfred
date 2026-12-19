@@ -23,6 +23,7 @@
     "@mastra/hono": "^1.7.33",
     "@mastra/libsql": "^1.35.1",
     "@mastra/mcp": "^2.13.2",
+    "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "@mozilla/readability": "^0.6.0",
     "ai": "^7.1.15",

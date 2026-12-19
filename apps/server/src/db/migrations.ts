@@ -103,6 +103,8 @@ export const MIGRATIONS: string[][] = [
       ORDER BY created_at LIMIT 1`,
     `DELETE FROM mcp_servers WHERE kind = 'home-assistant'`,
   ],
+  // Signing in to MCP servers that use OAuth: the registration and tokens, sealed.
+  [`ALTER TABLE mcp_servers ADD COLUMN oauth TEXT`],
 ];
 
 export async function migrate(db: Db): Promise<number> {

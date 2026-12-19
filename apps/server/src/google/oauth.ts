@@ -48,11 +48,11 @@ export function loopbackHost(hostHeader: string | undefined): string | undefined
 /**
  * Where Google should send the browser back to. PUBLIC_URL's callback when Google accepts it;
  * when it won't (a LAN address) and the browser came in at localhost, as through an SSH
- * tunnel, the localhost callback instead.
+ * tunnel, the localhost callback instead. MCP sign-ins use it too, with their own callback.
  */
-export function redirectUriFor(config: Config, hostHeader?: string): string {
+export function redirectUriFor(config: Config, hostHeader?: string, callback = CALLBACK): string {
   const tunnel = redirectProblem(config.publicUrl) ? loopbackHost(hostHeader) : undefined;
-  return tunnel ? `http://${tunnel}${CALLBACK}` : `${config.publicUrl}${CALLBACK}`;
+  return tunnel ? `http://${tunnel}${callback}` : `${config.publicUrl}${callback}`;
 }
 
 export const tunnelRedirectUriFor = (config: Config) =>

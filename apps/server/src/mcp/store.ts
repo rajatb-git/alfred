@@ -1,4 +1,9 @@
 import type { McpApprovalMode, McpServerRecord } from "@alfred/shared";
+import type {
+  OAuthDiscoveryState,
+  StoredOAuthClientInformation,
+  StoredOAuthTokens,
+} from "@modelcontextprotocol/client";
 import { seal, unseal } from "../crypto/secret-box";
 import type { Db } from "../db/client";
 import { newId } from "../lib/ids";
@@ -14,6 +19,18 @@ type Row = {
   approval: string;
   tool_overrides: string;
   created_at: string;
+  oauth: string | null;
+};
+
+/** What Alfred keeps for a server it signs in to (OAuth), sealed on the server's row. */
+export type McpOAuth = {
+  client?: StoredOAuthClientInformation;
+  tokens?: StoredOAuthTokens;
+  discovery?: OAuthDiscoveryState;
+  /** The address the server sends the browser back to, as Alfred registered it. */
+  redirectUrl?: string;
+  /** While the owner is on the server's sign-in page. */
+  pending?: { state: string; verifier: string; startedAt: number };
 };
 
 export class McpStoreError extends Error {
@@ -71,10 +88,28 @@ export async function tokenFor(db: Db, id: string): Promise<string | undefined> 
   return found?.token ? unseal(found.token) : undefined;
 }
 
-/** Changes whenever the server's settings or token change; the manager rebuilds on a change. */
+/** The server's sign-in, decrypted; empty when Alfred hasn't signed in to it. */
+export async function oauthFor(db: Db, id: string): Promise<McpOAuth> {
+  const found = await row(db, id);
+  return found?.oauth ? (JSON.parse(unseal(found.oauth)) as McpOAuth) : {};
+}
+
+export async function saveOAuth(db: Db, id: string, oauth: McpOAuth): Promise<void> {
+  await db.execute({
+    sql: "UPDATE mcp_servers SET oauth = ? WHERE id = ?",
+    args: [seal(JSON.stringify(oauth)), id],
+  });
+}
+
+/**
+ * Changes whenever the server's settings or token change; the manager rebuilds on a change.
+ * Not when a sign-in refreshes its tokens: the client in use keeps going with the new ones.
+ */
 export async function signatureOf(db: Db, id: string): Promise<string | undefined> {
   const found = await row(db, id);
-  return found ? JSON.stringify(found) : undefined;
+  if (!found) return undefined;
+  const { oauth: _, ...settings } = found;
+  return JSON.stringify(settings);
 }
 
 export type NewServer = {
@@ -129,7 +164,11 @@ export async function updateServer(
     args.push(value);
   };
   if (patch.name !== undefined) set("name", patch.name.trim());
-  if (patch.url !== undefined) set("url", checkServerUrl(patch.url));
+  if (patch.url !== undefined && checkServerUrl(patch.url) !== current.url) {
+    set("url", checkServerUrl(patch.url));
+    // A sign-in belongs to the address it was made for: never send its tokens anywhere else.
+    set("oauth", null);
+  }
   if (patch.token !== undefined) {
     const token = patch.token?.trim();
     set("token", token ? seal(token) : null);

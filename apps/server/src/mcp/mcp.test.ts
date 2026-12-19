@@ -119,7 +119,7 @@ describe("MCP servers", () => {
   });
 
   it("turns reasons for failure into plain advice", () => {
-    const server = { url: "http://notes.local:8000/mcp" };
+    const server = { url: "http://notes.local:8000/mcp", hasToken: true };
     const refused = Object.assign(new Error("fetch failed"), {
       cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
     });

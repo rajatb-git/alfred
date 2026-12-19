@@ -31,8 +31,9 @@ describe("migrate", () => {
 
   it("moves a Home Assistant saved as an MCP server into its own setting", async () => {
     const db = await openMemoryDatabase();
-    for (const statements of MIGRATIONS.slice(0, -1)) await db.batch(statements, "write");
-    await db.execute(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    // The database as it was before the move, the third migration.
+    for (const statements of MIGRATIONS.slice(0, 2)) await db.batch(statements, "write");
+    await db.execute("PRAGMA user_version = 2");
     await db.execute(
       `INSERT INTO mcp_servers (id, name, kind, url, transport, token, enabled, approval, tool_overrides, created_at)
        VALUES ('mcp_1', 'Fernhill', 'home-assistant', 'http://ha.local:8123/api/mcp', 'http', 'v1.sealed', 1, 'ask-actions', '{}', '2026-12-01T10:00:00.000Z'),

@@ -7,7 +7,7 @@ import type {
   NewMcpServer,
 } from "@alfred/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { LoaderIcon, MoreHorizontalIcon, PlugIcon, PlusIcon } from "lucide-react";
+import { LoaderIcon, LogInIcon, MoreHorizontalIcon, PlugIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -129,7 +129,10 @@ function GenericForm({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <Field label="Token" hint="Optional. Sent as a bearer token with each request.">
+        <Field
+          label="Token"
+          hint="Optional. Sent as a bearer token with each request. Leave it empty for a server you sign in to, like Robinhood."
+        >
           {(id) => (
             <Input
               id={id}
@@ -159,6 +162,7 @@ function useCreate(onDone: () => void) {
       client.setQueryData(statusKey(server.id), status);
       void client.invalidateQueries({ queryKey: serversKey });
       if (status.ok) toast.success(`Connected to ${server.name}`);
+      else if (status.needsSignIn) toast(`Saved ${server.name}. Sign in to finish connecting.`);
       else
         toast.error(`Saved ${server.name}, but Alfred couldn't connect yet.`, { duration: 6000 });
       onDone();
@@ -242,6 +246,39 @@ function EditForm({ server, onDone }: { server: McpServerRecord; onDone: () => v
   );
 }
 
+/**
+ * For a server that signs people in itself, such as Robinhood's: the browser goes to its
+ * sign-in page and comes back to Settings.
+ */
+function SignIn({ server }: { server: McpServerRecord }) {
+  const start = useMutation({
+    mutationFn: () =>
+      api<{ url: string }>(`/api/mcp/servers/${server.id}/sign-in`, { method: "POST" }),
+    onSuccess: ({ url }) => window.location.assign(url),
+    onError: (error) => toast.error(error.message, { duration: 12_000 }),
+  });
+  return (
+    <div className="mt-1.5 text-sm">
+      <p className="text-muted-foreground leading-relaxed">
+        {server.name} asks you to sign in on its own page. You'll come back here after.
+      </p>
+      <Button
+        size="sm"
+        className="mt-2"
+        disabled={start.isPending || start.isSuccess}
+        onClick={() => start.mutate()}
+      >
+        {start.isPending || start.isSuccess ? (
+          <LoaderIcon className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <LogInIcon />
+        )}
+        Sign in to {server.name}
+      </Button>
+    </div>
+  );
+}
+
 /** Whether Alfred got through, in one line. */
 function StatusLine({
   server,
@@ -264,6 +301,7 @@ function StatusLine({
     );
   }
   const result = status.data;
+  if (result?.needsSignIn) return <SignIn server={server} />;
   if (status.isError || !result?.ok) {
     return (
       <div className="mt-1.5 text-sm">
