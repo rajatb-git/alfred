@@ -9,7 +9,7 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE=/etc/alfred/alfred.env
 DATA_DIR=/var/lib/alfred
-NODE_MAJOR=22
+NODE_MAJOR=26
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Run this as root, for example: sudo $0" >&2
