@@ -71,7 +71,7 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   await signIn(page);
   await send(page, "Sketch the garden shed");
   await expect(page.getByText("You said: Sketch the garden shed.")).toBeVisible();
-  const chat = page.getByRole("button", { name: "About Sketch the garden" });
+  const chat = page.getByRole("button", { name: "About Sketch the garden", exact: true });
   await expect(chat).toBeVisible();
   await composer(page).fill("Half a thought about paint");
 
@@ -83,14 +83,14 @@ test("an unsent message stays with its chat, through switching chats and a reloa
 
   await page.reload();
   await expect(composer(page)).toHaveValue("An idea for a new chat");
-  await page.getByRole("button", { name: "About Sketch the garden" }).click();
+  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");
 
   // Once sent, it's gone from the box for good.
   await composer(page).press("Enter");
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "About Sketch the garden" }).click();
+  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await expect(composer(page)).toHaveValue("");
 });
@@ -108,10 +108,10 @@ test("each chat keeps the model that answered it", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Spare Model, / })).toBeVisible();
 
   const chats = page.getByRole("complementary");
-  await chats.getByRole("button", { name: /Usual model/ }).click();
+  await chats.getByRole("button", { name: /^About Usual model/ }).click();
   await expect(page.getByText("You said: Usual model for this one.")).toBeVisible();
   await expect(picker).toHaveAccessibleName(/^Model: Fake Model/);
-  await chats.getByRole("button", { name: /Spare model/ }).click();
+  await chats.getByRole("button", { name: /^About Spare model/ }).click();
   await expect(picker).toHaveAccessibleName(/^Model: Spare Model/);
   await chats.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(picker).toHaveAccessibleName(/^Model: Fake Model/);

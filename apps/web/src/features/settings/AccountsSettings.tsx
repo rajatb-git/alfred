@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccountTone, useGoogleAccounts } from "@/features/tools/google/parts";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -221,6 +222,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
   const client = useQueryClient();
   const tone = useAccountTone()(account.email);
   const [editing, setEditing] = useState(false);
+  const optionsRef = useFocusOnClose<HTMLButtonElement>(editing);
   const [confirming, setConfirming] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.google });
 
@@ -303,6 +305,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-8 shrink-0"
+            ref={optionsRef}
             aria-label={`Options for ${account.email}`}
           >
             <MoreHorizontalIcon />

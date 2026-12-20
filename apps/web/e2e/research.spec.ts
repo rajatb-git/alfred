@@ -68,7 +68,7 @@ test("deep research shows its steps and opens the sources it read", async ({ pag
   // The cards survive a reload: the steps come back from the stored message.
   await page.keyboard.press("Escape");
   await page.reload();
-  await page.getByRole("button", { name: /About research how/ }).click();
+  await page.getByRole("button", { name: /^About research how/ }).click();
   await expect(
     page.getByRole("region", { name: "Research" }).getByText("3 sources from 3 searches"),
   ).toBeVisible();

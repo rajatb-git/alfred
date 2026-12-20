@@ -41,6 +41,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { serversKey, statusKey, useMcpServers, useMcpStatus } from "@/features/connections/queries";
 import { humanise } from "@/features/tools/mcp/format";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
@@ -409,6 +410,7 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const optionsRef = useFocusOnClose<HTMLButtonElement>(editing);
   const tools = status.data?.ok ? status.data.tools : [];
   const patch = useMutation({
     mutationFn: (body: McpServerPatch) =>
@@ -470,6 +472,7 @@ function ServerRow({ server, index }: { server: McpServerRecord; index: number }
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground -mt-1.5 size-8"
+                ref={optionsRef}
                 aria-label={`Options for ${server.name}`}
               >
                 <MoreHorizontalIcon />
@@ -578,6 +581,7 @@ export function ConnectionsSettings() {
   const servers = useMcpServers();
   const list = servers.data ?? [];
   const [adding, setAdding] = useState(false);
+  const addRef = useFocusOnClose<HTMLButtonElement>(adding);
 
   return (
     <div>
@@ -629,7 +633,7 @@ export function ConnectionsSettings() {
               animate={{ opacity: 1 }}
               className="mt-4"
             >
-              <Button variant="outline" onClick={() => setAdding(true)}>
+              <Button ref={addRef} variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 Connect an MCP server
               </Button>

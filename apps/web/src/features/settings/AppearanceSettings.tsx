@@ -53,7 +53,27 @@ export function AppearanceSettings() {
       </PageHeading>
 
       <Section title="Theme">
-        <div role="radiogroup" aria-label="Theme" className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div
+          role="radiogroup"
+          aria-label="Theme"
+          className="mt-3 grid gap-3 sm:grid-cols-3"
+          onKeyDown={(e) => {
+            // Arrow keys move the choice, as with any group of radio buttons.
+            const keys: Record<string, number> = {
+              ArrowRight: 1,
+              ArrowDown: 1,
+              ArrowLeft: -1,
+              ArrowUp: -1,
+            };
+            const step = keys[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const at = THEMES.findIndex((option) => option.id === theme);
+            const next = THEMES[(at + step + THEMES.length) % THEMES.length]!;
+            setTheme(next.id);
+            e.currentTarget.querySelector<HTMLElement>(`[data-theme="${next.id}"]`)?.focus();
+          }}
+        >
           {THEMES.map((option) => {
             const chosen = theme === option.id;
             return (
@@ -63,6 +83,8 @@ export function AppearanceSettings() {
                 type="button"
                 role="radio"
                 aria-checked={chosen}
+                tabIndex={chosen ? 0 : -1}
+                data-theme={option.id}
                 onClick={() => setTheme(option.id)}
                 className={cn(
                   "group/theme focus-visible:ring-ring relative rounded-xl border p-2 text-start outline-none transition-colors focus-visible:ring-2",

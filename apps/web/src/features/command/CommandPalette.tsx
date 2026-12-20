@@ -102,6 +102,7 @@ export function CommandPalette() {
             value={query}
             onValueChange={setQuery}
             placeholder="Find a chat, a model or a setting"
+            aria-label="Find a chat, a model or a setting"
             className="h-12 text-base"
           />
           <CommandList className="max-h-[60vh] p-1.5">

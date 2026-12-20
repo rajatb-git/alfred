@@ -29,6 +29,7 @@ import {
   useHomeAssistant,
   useHomeStatus,
 } from "@/features/connections/queries";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { Field, FormButtons, Section } from "./parts";
 
@@ -196,6 +197,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
   const client = useQueryClient();
   const status = useHomeStatus(true);
   const [editing, setEditing] = useState(false);
+  const optionsRef = useFocusOnClose<HTMLButtonElement>(editing);
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({
     mutationFn: () => api("/api/home", { method: "DELETE" }),
@@ -228,6 +230,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-8 shrink-0"
+            ref={optionsRef}
             aria-label={`Options for ${home.name}`}
           >
             <MoreHorizontalIcon />
@@ -267,6 +270,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
 export function HomeAssistantSettings() {
   const home = useHomeAssistant();
   const [adding, setAdding] = useState(false);
+  const addRef = useFocusOnClose<HTMLButtonElement>(adding);
 
   return (
     <Section title="Home Assistant">
@@ -301,7 +305,7 @@ export function HomeAssistantSettings() {
               animate={{ opacity: 1 }}
               className="mt-4"
             >
-              <Button variant="outline" onClick={() => setAdding(true)}>
+              <Button ref={addRef} variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 Connect Home Assistant
               </Button>

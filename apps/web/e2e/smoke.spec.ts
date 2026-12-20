@@ -8,14 +8,16 @@ test("first visit sets a password, chats, and keeps the chat after a reload", as
   await expect(page.getByText("You said: Hello there, Alfred.")).toBeVisible();
 
   // The title model names the chat in the sidebar.
-  await expect(page.getByRole("button", { name: "About Hello there Alfred" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "About Hello there Alfred", exact: true }),
+  ).toBeVisible();
 
   await send(page, "Show me some markdown");
   await expect(page.getByRole("table")).toBeVisible();
 
   await page.reload();
   await expect(composer(page)).toBeVisible();
-  await page.getByRole("button", { name: "About Hello there Alfred" }).click();
+  await page.getByRole("button", { name: "About Hello there Alfred", exact: true }).click();
   await expect(page.getByText("You said: Hello there, Alfred.")).toBeVisible();
 });
 

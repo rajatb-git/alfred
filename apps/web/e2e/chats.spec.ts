@@ -59,7 +59,7 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
     .filter({ hasText: "About Keep this" });
   const remove = async () => {
     await chat.hover();
-    await chat.getByRole("button", { name: "More options" }).click();
+    await chat.getByRole("button", { name: "More options for About Keep this chat" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
   };
 

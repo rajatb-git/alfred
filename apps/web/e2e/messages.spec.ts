@@ -68,6 +68,23 @@ test("a tool call the model writes out says nothing was done", async ({ page }) 
   await expect(reply.getByText(/tool_call/)).toHaveCount(0);
 });
 
+test("messages say who wrote them, and earlier replies' actions can be reached", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "first question");
+  await expect(page.locator('[data-role="assistant"]')).toHaveCount(1);
+  await send(page, "second question");
+  await expect(page.locator('[data-role="assistant"]')).toHaveCount(2);
+  const firstReply = page.locator('[data-role="assistant"]').first();
+  await expect(firstReply.getByText("Alfred said:")).toBeAttached();
+  await expect(page.locator('[data-role="user"]').first().getByText("You said:")).toBeAttached();
+  const copy = firstReply.getByRole("button", { name: "Copy reply" });
+  await copy.focus();
+  await expect(copy).toBeFocused();
+  await expect(copy).toBeVisible();
+});
+
 test("a reply that takes a while to start says what it's waiting for", async ({ page }) => {
   await page.clock.install();
   await signIn(page);
@@ -139,7 +156,7 @@ test("editing a message makes a second version, and both stay after a reload", a
 
   // After a reload the chat opens on the newest version, with the other still there.
   await page.reload();
-  await page.getByRole("button", { name: "About Plan the picnic" }).click();
+  await page.getByRole("button", { name: "About Plan the picnic", exact: true }).click();
   await expect(page.getByText("You said: Plan the picnic for Sunday.")).toBeVisible();
   await expect(page.getByText("2 / 2")).toBeVisible();
   await page.getByRole("button", { name: "Previous" }).click();
@@ -163,7 +180,7 @@ test.describe("on a phone", () => {
 
     await page.getByRole("button", { name: "Open chats" }).click();
     const list = page.getByRole("dialog", { name: "Chats" });
-    await list.getByRole("button", { name: "About Remind me what" }).click();
+    await list.getByRole("button", { name: "About Remind me what", exact: true }).click();
     await expect(list).toBeHidden();
     await expect(
       page.getByText("You said: Remind me what a phone screen looks like."),

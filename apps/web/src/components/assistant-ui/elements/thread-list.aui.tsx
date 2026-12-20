@@ -441,6 +441,7 @@ const ThreadListItemRename: FC<{
 
 const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
   const aui = useAui();
+  const chatTitle = useAuiState((s) => s.threadListItem.title) || "New chat";
   const onDelete = () => {
     const { id, remoteId, title } = aui.threadListItem().getState();
     const wasOpen = aui.threads().getState().mainThreadId === id;
@@ -471,7 +472,7 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
           className="data-[state=open]:bg-accent absolute end-1.5 top-1/2 size-6 -translate-y-1/2 p-0 opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-data-active:opacity-100 data-[state=open]:opacity-100"
         >
           <MoreHorizontalIcon className="size-3.5" />
-          <span className="sr-only">More options</span>
+          <span className="sr-only">More options for {chatTitle}</span>
         </Button>
       </ThreadListItemMorePrimitive.Trigger>
       <ThreadListItemMorePrimitive.Content
