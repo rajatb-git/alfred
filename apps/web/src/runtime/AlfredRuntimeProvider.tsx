@@ -6,10 +6,11 @@ import {
   Tools,
   useRemoteThreadListRuntime,
   WebSpeechDictationAdapter,
-  WebSpeechSynthesisAdapter,
 } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
+import { useChatAddress } from "@/features/chats/address";
+import { stopReply } from "@/features/chats/running";
 import { useHomeAssistant } from "@/features/connections/queries";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
 import { alfredToolkit } from "@/features/tools/toolkit";
@@ -17,6 +18,7 @@ import { welcomeSuggestions } from "@/features/welcome/suggestions";
 import { chatRequestExtras } from "@/stores/chat-settings";
 import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
+import { AlfredSpeechAdapter } from "./speech-adapter";
 import { threadListAdapter } from "./thread-list-adapter";
 
 const supportsDictation = () =>
@@ -25,6 +27,31 @@ const supportsDictation = () =>
 
 const supportsSpeech = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
+/**
+ * The server keeps writing a reply when the page goes away, so a reload doesn't lose it. Pressing
+ * stop is different: when the request is cancelled, this tells the server to stop too.
+ */
+const fetchStoppingOnCancel: typeof fetch = (input, init) => {
+  const chatId = chatIdOfRequest(init?.body);
+  init?.signal?.addEventListener(
+    "abort",
+    () => {
+      if (chatId) void stopReply(chatId);
+    },
+    { once: true },
+  );
+  return fetch(input, init);
+};
+
+function chatIdOfRequest(body: BodyInit | null | undefined): string | undefined {
+  if (typeof body !== "string") return undefined;
+  try {
+    return (JSON.parse(body) as { id?: string }).id;
+  } catch {
+    return undefined;
+  }
+}
+
 function useAlfredChatRuntime() {
   const transport = useMemo(
     () =>
@@ -32,13 +59,14 @@ function useAlfredChatRuntime() {
         api: "/api/chat",
         credentials: "same-origin",
         body: () => chatRequestExtras(),
+        fetch: fetchStoppingOnCancel,
       }),
     [],
   );
   const adapters = useMemo(
     () => ({
       attachments: new AlfredAttachmentAdapter(),
-      speech: supportsSpeech() ? new WebSpeechSynthesisAdapter() : undefined,
+      speech: supportsSpeech() ? new AlfredSpeechAdapter() : undefined,
       dictation: supportsDictation() ? new WebSpeechDictationAdapter() : undefined,
       feedback: createFeedbackAdapter(() => undefined),
     }),
@@ -54,9 +82,12 @@ function useAlfredChatRuntime() {
 }
 
 export function AlfredRuntimeProvider({ children }: { children: ReactNode }) {
+  const address = useChatAddress();
   const runtime = useRemoteThreadListRuntime({
     runtimeHook: useAlfredChatRuntime,
     adapter: threadListAdapter,
+    threadId: address.threadId,
+    onThreadIdChange: address.onThreadIdChange,
   });
   const { data: accounts = [] } = useGoogleAccounts();
   const { data: home } = useHomeAssistant();

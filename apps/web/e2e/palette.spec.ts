@@ -6,7 +6,9 @@ test("the palette finds a chat, switches theme, and the shortcuts work", async (
   await send(page, "Tell me about lighthouses");
   await expect(page.getByText(/You said: Tell me about lighthouses/)).toBeVisible();
   // The fake model titles a chat from its first words.
-  await expect(page.getByRole("button", { name: "About Tell me about" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "About Tell me about", exact: true }),
+  ).toBeVisible();
 
   // New chat from the keyboard, then find the old one again by its title.
   await page.keyboard.press("Control+Shift+O");

@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useMemo } from "react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
 import { SiteIcon } from "./parts";
-import { canonicalUrl, collectSources, hostOf, isCitationLabel, plainText } from "./sources";
+import { canonicalUrl, citationOf, collectSources, hostOf, plainText } from "./sources";
 
 function textOf(children: ReactNode): string {
   if (typeof children === "string" || typeof children === "number") return String(children);
@@ -47,11 +47,14 @@ function CitationChip({ n, href }: { n: string; href: string }) {
   );
 }
 
-/** Markdown links: a bare number pointing at the web is a citation; anything else stays a link. */
+/** Markdown links: a citation becomes a numbered chip; anything else stays a link. */
 export function MarkdownLink({ className, href, children, ...props }: ComponentProps<"a">) {
-  const label = textOf(children);
-  if (href && /^https?:\/\//.test(href) && isCitationLabel(label)) {
-    return <CitationChip n={label.trim()} href={href} />;
+  const parts = useAuiState((s) => s.message.content);
+  const sources = useMemo(() => collectSources(parts), [parts]);
+  const citation = citationOf(href, textOf(children), sources);
+  if (citation === "broken") return null;
+  if (citation && citation !== "unsourced") {
+    return <CitationChip n={citation.n} href={citation.href} />;
   }
   const external = href ? /^https?:\/\//.test(href) : false;
   return (
@@ -64,7 +67,7 @@ export function MarkdownLink({ className, href, children, ...props }: ComponentP
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       {...props}
     >
-      {children}
+      {citation === "unsourced" ? hostOf(href ?? "") : children}
     </a>
   );
 }

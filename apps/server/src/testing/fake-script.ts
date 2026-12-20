@@ -22,6 +22,8 @@ const greet = (name: string) => \`Good evening, \${name}.\`;
 
 A formula: \\( a^2 + b^2 = c^2 \\)
 
+Another, in dollars: $ x^2 + 1 $, and a price: $5.
+
 > A quotation, set apart.`;
 
 function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {
@@ -59,6 +61,10 @@ function citedAnswer(value: Record<string, unknown>): string {
   if (!sources.length) return "I couldn't find anything useful.";
   const [first, second] = sources;
   const cite = (s: Cited, i: number) => `[${s.n ?? i + 1}](${s.url})`;
+  // The slips small models make with citations, for the tidy-up to fix.
+  if (second && String(value.query).includes("sloppy")) {
+    return `A starter wants a daily feed [n](${first!.url}) [n](${first!.url}), and it slows down below 20 °C [n](2) [1](${first!.url}) [1](${first!.url}), or so says [n](9). A made-up page [3](https://made-up.example/story) is no source.`;
+  }
   return second
     ? `A starter wants a daily feed at room temperature ${cite(first!, 0)}, and it slows right down below 20 °C ${cite(second, 1)}.`
     : `Here's what I found: ${first!.title} ${cite(first!, 0)}.`;
@@ -77,6 +83,18 @@ export const defaultFakeScript: Script = (prompt, options) => {
       .split(/\s+/)
       .filter(Boolean);
     return { text: words.length ? `About ${words.slice(0, 3).join(" ")}` : "A quiet evening chat" };
+  }
+  if (systemText(prompt).includes("You sort notifications")) {
+    const note = lastUserText(prompt).split("Notification:")[1] ?? "";
+    if (/\bcar\b/i.test(note)) {
+      return { text: '{"action":"drop","reason":"Cars are ignored."}' };
+    }
+    if (/\bperson\b/i.test(note)) {
+      return {
+        text: '{"action":"rewrite","title":"Someone at the door","message":"A person is on the porch.","reason":"People at the door matter."}',
+      };
+    }
+    return { text: '{"action":"send","reason":"It looks worth knowing."}' };
   }
   if (systemText(prompt).includes("You plan web searches")) {
     return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
@@ -135,11 +153,27 @@ export const defaultFakeScript: Script = (prompt, options) => {
   const link = /^read (https?:\/\/\S+)/i.exec(text);
   if (link) return { toolCalls: [{ toolName: TOOL.readPage, input: { url: link[1] } }] };
   if (lower.includes("markdown")) return { text: MARKDOWN_SAMPLE };
+  if (lower.includes("write it out")) {
+    // Small models sometimes write a tool call into the reply instead of making it.
+    return {
+      text: 'Sending it now.\n<tool_call>\n{"name": "gmail_send", "arguments": {"to": "sam@example.com"}}\n</tool_call>',
+    };
+  }
+  if (lower.includes("stubborn")) {
+    // Some models (qwen3-vl) think whatever the switch says, and send the raw tag with it.
+    return {
+      reasoning: "<think>\nThis model thinks whatever the switch says.",
+      text: "Thought about it anyway.",
+    };
+  }
   if (lower.includes("think")) {
     return {
       reasoning: "The owner wants me to reason first. I'll weigh it briefly, then answer.",
       text: "Having thought it over: yes, that plan holds up.",
     };
+  }
+  if (lower.includes("take your time")) {
+    return { text: "Sorry to keep you waiting. Here I am.", waitMs: 4500 };
   }
   if (lower.includes("slow")) {
     return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" "), pauseMs: 40 };

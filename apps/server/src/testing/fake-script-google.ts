@@ -22,6 +22,8 @@ export function googleStep(text: string): ScriptStep | undefined {
   // Tasks
   const addTask = /\badd (.+?) to my (?:tasks|to-?do list|to-?dos)\b/i.exec(text);
   if (addTask) return call(TOOL.tasksAdd, { title: addTask[1], due: day(1) });
+  // A call filled in wrong, without the to-do, as small models sometimes make.
+  if (/\btick off\b.*\bsomething\b/.test(lower)) return call(TOOL.tasksUpdate, { done: true });
   if (/\b(tick off|i've done|i have done)\b.*\bboiler\b/.test(lower)) {
     return call(TOOL.tasksUpdate, {
       taskId: "ht1",
@@ -93,6 +95,18 @@ export function googleStep(text: string): ScriptStep | undefined {
       durationMinutes: 30,
     });
   }
+  // An event a small model gets wrong, with no title and no time between start and end.
+  if (/\bpencil in something\b/.test(lower)) {
+    const at = `${day(1)}T09:00`;
+    return call(TOOL.calendarCreateEvent, { summary: "", start: at, end: at });
+  }
+  if (/\bpencil in\b/.test(lower)) {
+    return call(TOOL.calendarCreateEvent, {
+      summary: "Dentist",
+      start: `${day(1)}T09:00`,
+      durationMinutes: 30,
+    });
+  }
   if (/\b(book|set up a meeting|add .+ to (?:my )?calendar)\b/.test(lower)) {
     return call(TOOL.calendarCreateEvent, {
       summary: "Coffee with Sam",
@@ -137,6 +151,7 @@ export function googleAnswer(
   if (!google) return undefined;
   if (declined) return "Understood. I've left it as it was.";
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
+  if (value.error === true) return "I asked for that the wrong way. Which to-do do you mean?";
   switch (toolName) {
     case TOOL.gmailSearch: {
       const results = (value.results as { from: string; subject: string }[]) ?? [];

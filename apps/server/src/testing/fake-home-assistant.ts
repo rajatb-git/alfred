@@ -336,6 +336,15 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
       const only = searchParams.get("entity");
       return json(logbook().filter((entry) => !only || entry.entity_id === only));
     }
+    // Frigate's integration serves a review's snapshot through Home Assistant.
+    if (parts[2] === "frigate" && parts.at(-1) === "snapshot.jpg") {
+      const picture = await sharp({
+        create: { width: 64, height: 48, channels: 3, background: "#5a4728" },
+      })
+        .jpeg()
+        .toBuffer();
+      return new Response(new Uint8Array(picture), { headers: { "content-type": "image/jpeg" } });
+    }
     if (parts[2] === "camera_proxy") {
       if (parts[3] !== "camera.front_door") return json({ message: "Entity not found." }, 404);
       const picture = await sharp({

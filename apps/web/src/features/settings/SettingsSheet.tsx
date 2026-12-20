@@ -1,12 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BellIcon,
   BookmarkIcon,
+  CalendarClockIcon,
   CpuIcon,
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
   PaletteIcon,
   PlugIcon,
+  ServerIcon,
   UserRoundIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -19,8 +22,10 @@ import { AboutSettings } from "./AboutSettings";
 import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
+import { InfrastructureSettings } from "./InfrastructureSettings";
 import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
+import { NotificationsSettings } from "./NotificationsSettings";
 import {
   closeSettings,
   openSettings,
@@ -28,16 +33,20 @@ import {
   type SettingsSection,
   useSettingsRoute,
 } from "./route";
+import { SchedulesSettings } from "./SchedulesSettings";
 import { SignInSettings } from "./SignInSettings";
 
 /** Each settings page: its name in the menu, its icon and what it shows. */
 const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
   accounts: { name: "Google accounts", Icon: UserRoundIcon, Page: AccountsSettings },
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
+  notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
+  schedules: { name: "Scheduled prompts", Icon: CalendarClockIcon, Page: SchedulesSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },
   "sign-in": { name: "Sign-in", Icon: KeyRoundIcon, Page: SignInSettings },
+  infrastructure: { name: "Infrastructure", Icon: ServerIcon, Page: InfrastructureSettings },
   about: { name: "About", Icon: InfoIcon, Page: AboutSettings },
 };
 
@@ -76,6 +85,12 @@ export function SettingsSheet() {
         // Clicking a toast, such as its Undo, shouldn't close settings.
         onInteractOutside={(event) => {
           if ((event.target as Element | null)?.closest("[data-sonner-toaster]")) {
+            event.preventDefault();
+          }
+        }}
+        // Escape in a form that can be cancelled closes the form, which listens for it, not settings.
+        onEscapeKeyDown={(event) => {
+          if ((event.target as Element | null)?.closest("[data-escape-cancels]")) {
             event.preventDefault();
           }
         }}

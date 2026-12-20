@@ -11,6 +11,11 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { queryClient } from "./lib/query";
 
+// Shows Alfred's notifications. Browsers only allow it on HTTPS or localhost.
+if ("serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -29,6 +29,7 @@ import {
   useHomeAssistant,
   useHomeStatus,
 } from "@/features/connections/queries";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { Field, FormButtons, Section } from "./parts";
 
@@ -52,7 +53,12 @@ function HomeForm({ home, onDone }: { home: HomeAssistantRecord | null; onDone: 
       client.setQueryData(homeKey, saved);
       client.setQueryData(homeStatusKey, status);
       if (status.ok) toast.success(`Connected to ${status.locationName ?? saved.name}`);
-      else toast.error("Saved, but Alfred couldn't reach Home Assistant yet.", { duration: 6000 });
+      else {
+        toast.error("Saved, but it isn't connected", {
+          description: status.error ?? "Alfred couldn't reach Home Assistant.",
+          duration: 6000,
+        });
+      }
       onDone();
     },
     onError: (error) => toast.error(error.message),
@@ -66,7 +72,12 @@ function HomeForm({ home, onDone }: { home: HomeAssistantRecord | null; onDone: 
     });
   };
   return (
-    <form onSubmit={submit} className="border-border bg-background/30 mt-4 rounded-xl border p-4">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="border-border bg-background/30 mt-4 rounded-xl border p-4"
+    >
       <p className="text-foreground text-sm font-medium">
         {home ? `Change ${home.name}` : "Connect Home Assistant"}
       </p>
@@ -186,6 +197,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
   const client = useQueryClient();
   const status = useHomeStatus(true);
   const [editing, setEditing] = useState(false);
+  const optionsRef = useFocusOnClose<HTMLButtonElement>(editing);
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({
     mutationFn: () => api("/api/home", { method: "DELETE" }),
@@ -218,6 +230,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-8 shrink-0"
+            ref={optionsRef}
             aria-label={`Options for ${home.name}`}
           >
             <MoreHorizontalIcon />
@@ -257,6 +270,7 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
 export function HomeAssistantSettings() {
   const home = useHomeAssistant();
   const [adding, setAdding] = useState(false);
+  const addRef = useFocusOnClose<HTMLButtonElement>(adding);
 
   return (
     <Section title="Home Assistant">
@@ -291,7 +305,7 @@ export function HomeAssistantSettings() {
               animate={{ opacity: 1 }}
               className="mt-4"
             >
-              <Button variant="outline" onClick={() => setAdding(true)}>
+              <Button ref={addRef} variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 Connect Home Assistant
               </Button>

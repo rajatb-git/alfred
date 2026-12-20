@@ -1,0 +1,103 @@
+import { useAui, useAuiState } from "@assistant-ui/react";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2Icon, SquareIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { queryClient, queryKeys } from "@/lib/query";
+
+/** Asks the server to stop writing a chat's reply. It keeps what it wrote. */
+export function stopReply(chatId: string) {
+  return fetch(`/api/chat/${encodeURIComponent(chatId)}/stop`, {
+    method: "POST",
+    credentials: "same-origin",
+    keepalive: true,
+  });
+}
+
+/** The chats the server is still writing a reply in, checked again every few seconds while any is. */
+export function useRunningChats() {
+  return useQuery({
+    queryKey: queryKeys.running,
+    queryFn: () => api<string[]>("/api/chat/running"),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.length ? 3000 : false),
+  });
+}
+
+// Chats this page has sent in: it receives their replies itself, so never needs the notice.
+const sentHere = new Set<string>();
+
+/**
+ * Whether the server is writing the open chat's reply while this page isn't receiving it:
+ * after a reload, or on another device.
+ */
+export function useWritingElsewhere(): boolean {
+  const chatId = useAuiState((s) => s.threadListItem.remoteId);
+  const receiving = useAuiState((s) => s.thread.isRunning);
+  const { data: running = [] } = useRunningChats();
+  if (receiving && chatId) sentHere.add(chatId);
+  return Boolean(chatId && running.includes(chatId) && !receiving && !sentHere.has(chatId));
+}
+
+/**
+ * Shown under a chat whose reply the server is still writing when this page isn't receiving it.
+ * It shows the words as they come, and the finished reply takes its place when it's done.
+ */
+export function StillWriting() {
+  const aui = useAui();
+  const chatId = useAuiState((s) => s.threadListItem.remoteId);
+  const writing = useWritingElsewhere();
+  const soFar = useQuery({
+    queryKey: ["writing", chatId],
+    queryFn: () => api<{ text: string }>(`/api/chat/${encodeURIComponent(chatId ?? "")}/writing`),
+    enabled: writing,
+    refetchInterval: 1000,
+  });
+
+  // Check again on opening a chat, as it may be one another page is waiting on.
+  useEffect(() => {
+    if (chatId) void queryClient.invalidateQueries({ queryKey: queryKeys.running });
+  }, [chatId]);
+
+  // When the reply is done, load the chat again to show it.
+  const wasWriting = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (wasWriting.current && wasWriting.current === chatId && !writing) {
+      void aui.threads().reloadMainThread();
+    }
+    wasWriting.current = writing ? chatId : undefined;
+  }, [aui, chatId, writing]);
+
+  if (!writing || !chatId) return null;
+  return (
+    <div
+      role="status"
+      className="border-border bg-muted/40 text-muted-foreground mx-2 flex items-start gap-3 rounded-md border p-3 text-sm"
+    >
+      <Loader2Icon className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+      <div className="min-w-0 flex-1">
+        <p>Alfred is still writing this reply. It will appear here when it's done.</p>
+        {soFar.data?.text && (
+          <p className="text-foreground mt-2 leading-relaxed whitespace-pre-wrap">
+            {soFar.data.text}
+          </p>
+        )}
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 gap-1.5"
+        onClick={() => {
+          void stopReply(chatId).then(() =>
+            queryClient.invalidateQueries({ queryKey: queryKeys.running }),
+          );
+        }}
+      >
+        <SquareIcon className="size-3" />
+        Stop
+      </Button>
+    </div>
+  );
+}

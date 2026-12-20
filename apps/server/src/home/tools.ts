@@ -527,6 +527,52 @@ export const homeCameraSnapshotTool = createTool({
   },
 });
 
+/**
+ * Sends a notification through Home Assistant: to a phone with its app, another notify service,
+ * or its own notifications (target home_assistant). With no target, the only phone. A Home
+ * Assistant path in `image` shows as the notification's picture.
+ */
+export async function sendToPhone(
+  home: SavedHome,
+  note: { title?: string; message: string; image?: string },
+  wanted?: string,
+  signal?: AbortSignal,
+): Promise<HomeNotifyResult> {
+  const body = {
+    message: note.message,
+    ...(note.title ? { title: note.title } : {}),
+    ...(note.image ? { data: { image: note.image } } : {}),
+  };
+  let target = wanted
+    ?.trim()
+    .toLowerCase()
+    .replace(/^notify\./, "");
+  if (target === "home_assistant" || target === "persistent_notification") {
+    await callHome(home, "/api/services/persistent_notification/create", {
+      method: "POST",
+      body: { message: note.message, ...(note.title ? { title: note.title } : {}) },
+      signal,
+    });
+    return { target: "home_assistant" };
+  }
+  if (!target) {
+    const all = await getJson<HaServiceDomain[]>(home, "/api/services", signal);
+    const notify = Object.keys(all.find((d) => d.domain === "notify")?.services ?? {});
+    const phones = notify.filter((name) => name.startsWith("mobile_app_"));
+    target = phones.length === 1 ? phones[0] : notify.includes("notify") ? "notify" : undefined;
+    if (!target) {
+      return {
+        error: notify.length
+          ? `Say which to use: ${notify.join(", ")}, or home_assistant.`
+          : "Home Assistant has nothing to send notifications to a phone with. Add the Home Assistant app on a phone, or use target home_assistant.",
+      };
+    }
+  }
+  if (!NAME.test(target)) return { error: `${wanted} isn't a notify service.` };
+  await callHome(home, `/api/services/notify/${target}`, { method: "POST", body, signal });
+  return { target };
+}
+
 export const homeNotifyTool = createTool({
   id: TOOL.homeNotify,
   description:
@@ -542,39 +588,7 @@ export const homeNotifyTool = createTool({
   execute: async (input, { abortSignal }): Promise<HomeNotifyResult> => {
     try {
       const home = await connectedHome();
-      const body = { message: input.message, ...(input.title ? { title: input.title } : {}) };
-      let target = input.target
-        ?.trim()
-        .toLowerCase()
-        .replace(/^notify\./, "");
-      if (target === "home_assistant" || target === "persistent_notification") {
-        await callHome(home, "/api/services/persistent_notification/create", {
-          method: "POST",
-          body,
-          signal: abortSignal,
-        });
-        return { target: "home_assistant" };
-      }
-      if (!target) {
-        const all = await getJson<HaServiceDomain[]>(home, "/api/services", abortSignal);
-        const notify = Object.keys(all.find((d) => d.domain === "notify")?.services ?? {});
-        const phones = notify.filter((name) => name.startsWith("mobile_app_"));
-        target = phones.length === 1 ? phones[0] : notify.includes("notify") ? "notify" : undefined;
-        if (!target) {
-          return {
-            error: notify.length
-              ? `Say which to use: ${notify.join(", ")}, or home_assistant.`
-              : "Home Assistant has nothing to send notifications to a phone with. Add the Home Assistant app on a phone, or use target home_assistant.",
-          };
-        }
-      }
-      if (!NAME.test(target)) return { error: `${input.target} isn't a notify service.` };
-      await callHome(home, `/api/services/notify/${target}`, {
-        method: "POST",
-        body,
-        signal: abortSignal,
-      });
-      return { target };
+      return await sendToPhone(home, input, input.target, abortSignal);
     } catch (error) {
       return { error: problem(error) };
     }

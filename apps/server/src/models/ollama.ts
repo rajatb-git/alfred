@@ -47,6 +47,15 @@ export async function fetchTags(
   return body.models ?? [];
 }
 
+/** The models Ollama holds in memory now, from /api/ps. */
+export async function fetchLoaded(
+  baseUrl: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<string[]> {
+  const body = await getJson<{ models?: { name: string }[] }>(fetchImpl, `${baseUrl}/api/ps`);
+  return (body.models ?? []).map((model) => model.name);
+}
+
 export async function fetchShow(
   baseUrl: string,
   model: string,

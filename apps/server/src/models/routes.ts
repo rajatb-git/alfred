@@ -1,8 +1,54 @@
-import type { ModelsResponse } from "@alfred/shared";
+import type { ModelSpeed, ModelsResponse } from "@alfred/shared";
 import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
+import { all, type Db } from "../db/client";
 import { SETTING, setSetting } from "../settings/store";
-import { clearModelCache, listModels, resolveDefaultModelId } from "./registry";
+import { fetchLoaded } from "./ollama";
+import { clearModelCache, hasModelOverride, listModels, resolveDefaultModelId } from "./registry";
+
+const median = (values: number[]) =>
+  values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+
+/**
+ * How quick each model has been over its last replies, counted the way a reply's own footer counts
+ * it: writing speed from the first word to the last, and the wait for that first word.
+ */
+export async function modelSpeeds(db: Db): Promise<Record<string, ModelSpeed>> {
+  const rows = await all<{
+    model: string;
+    duration: number;
+    first: number | null;
+    output: number | null;
+  }>(
+    db,
+    `SELECT json_extract(content, '$.metadata.modelId') AS model,
+            json_extract(content, '$.metadata.durationMs') AS duration,
+            json_extract(content, '$.metadata.firstTokenMs') AS first,
+            json_extract(content, '$.metadata.usage.outputTokens') AS output
+       FROM messages
+      WHERE json_extract(content, '$.metadata.durationMs') IS NOT NULL
+      ORDER BY created_at DESC
+      LIMIT 500`,
+  );
+  const byModel = new Map<string, { speeds: number[]; firsts: number[] }>();
+  for (const row of rows) {
+    const writingMs = row.duration - (row.first ?? 0);
+    if (!row.model || !row.output || writingMs <= 0) continue;
+    const entry = byModel.get(row.model) ?? { speeds: [], firsts: [] };
+    entry.speeds.push(row.output / (writingMs / 1000));
+    if (row.first != null) entry.firsts.push(row.first);
+    byModel.set(row.model, entry);
+  }
+  const speeds: Record<string, ModelSpeed> = {};
+  for (const [model, { speeds: list, firsts }] of byModel) {
+    speeds[model] = {
+      tokensPerSecond: Math.round(median(list)),
+      firstWordMs: Math.round(median(firsts)),
+      replies: list.length,
+    };
+  }
+  return speeds;
+}
 
 export const modelRoutes: ProtectedRoutes = (app, s) => {
   app.get("/api/models", async (c) => {
@@ -11,8 +57,17 @@ export const modelRoutes: ProtectedRoutes = (app, s) => {
       ...list,
       ollamaUrl: s.config.ollamaUrl,
       defaultModelId: await resolveDefaultModelId(),
+      speeds: await modelSpeeds(s.db),
     };
     return c.json(body);
+  });
+
+  // Which models are in memory, so a slow start can say whether one is loading. Null when Ollama
+  // can't say, as when it's unreachable or a stand-in model answers.
+  app.get("/api/models/loaded", async (c) => {
+    if (hasModelOverride()) return c.json({ loaded: null });
+    const loaded = await fetchLoaded(s.config.ollamaUrl).catch(() => null);
+    return c.json({ loaded });
   });
 
   app.put("/api/settings/default-model", async (c) => {

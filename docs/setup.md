@@ -247,15 +247,85 @@ put in it is all Alfred can trade with.
    - **Name:** Robinhood
    - **Address:** `https://agent.robinhood.com/mcp/trading`
    - **Token:** leave it empty.
-3. Press **Sign in to Robinhood**. Robinhood's own page opens; sign in there and allow
-   Alfred. You come back to Settings, signed in. Alfred keeps the sign-in encrypted and
-   renews it itself, so you only do this again if Robinhood signs Alfred out.
-4. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
+3. Robinhood only sends a sign-in back to the apps it knows and to `localhost`, even when
+   Alfred has its own `https://` address. At any other address its page ends in an internal
+   error. So open Alfred at localhost for this step, through an SSH tunnel to its container:
+
+   ```bash
+   ssh -L 4111:localhost:4111 root@<alfred's address>
+   ```
+
+   Leave it running, open `http://localhost:4111` and sign in to Alfred.
+4. In Settings, Connections, press **Sign in to Robinhood**. Robinhood's own page opens; sign
+   in there and allow Alfred. You come back to Settings, signed in, and can close the tunnel.
+   Alfred keeps the sign-in encrypted and renews it itself, so you only do this again if
+   Robinhood signs Alfred out.
+5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
    OK. Choose **When it matters** instead if you'd like to approve each order.
 
-Like Google, Robinhood sends you back to Alfred's own address, so it may only do that at an
-`https://` address or at `localhost`. If it turns a plain network address down, open
-Alfred through the SSH tunnel that Settings, Accounts shows, and sign in from there.
+## Notifications
+
+Alfred sends its own notifications to its app on your phone. It can also listen to the
+MQTT broker that Frigate and the Portfolio Dashboard publish to, and pass on only what
+matters, rewritten if that helps.
+
+### On your phone
+
+Push needs Alfred on HTTPS (see "On your own domain, with HTTPS"); browsers don't allow
+it over plain `http://` on your network.
+
+1. On your Android phone, open Alfred in Chrome, then **Add to home screen** from Chrome's
+   menu.
+2. Open Alfred from the home screen, go to Settings, Notifications, and turn on **Get
+   notifications on this device**. Allow notifications when Android asks.
+3. Press **Send a test**. A tap on a notification opens what it's about.
+
+Do this on each phone or computer that should get them.
+
+### Frigate and the Portfolio Dashboard
+
+1. In Home Assistant, the Mosquitto add-on is the broker. Make a Home Assistant user for
+   Alfred (Settings, People, Users) so it has its own user name and password.
+2. In Alfred, open Settings, Notifications, and press **Set up the broker**:
+   - **Broker address:** `mqtt://<home assistant address>:1883`
+   - **User name** and **Password:** the user you just made.
+   - **Home Assistant phone:** only if you want some notifications through Home
+     Assistant's app as well, for example `mobile_app_your_phone`. Leave it empty to use
+     the one Alfred finds.
+3. Add the sources:
+   - **Add Frigate** listens to `frigate/reviews`.
+   - **Add Portfolio Dashboard** listens to `portfolio-dashboard/#`.
+   - **Add another topic** for anything else that sends plain text or JSON.
+4. Write each source's rules in plain words, such as "People at the door matter at any
+   hour; cars and animals don't." Alfred follows them and uses its own judgement for
+   the rest: it drops what doesn't matter, rewrites what's unclear, and sends the rest as
+   it came.
+5. Paste a real message under **Try a message** to see what Alfred would do. It sends it
+   for real. **What came in** lists each notification with what Alfred did and why.
+6. Turn off the Home Assistant automations that sent these to your phone, or they'll
+   arrive twice.
+
+Frigate's notifications show the snapshot. Alfred fetches it through Home Assistant, so
+Home Assistant needs to be connected in Settings, Connections, with its Frigate
+integration. The picture is kept with Alfred's uploads, and the phone fetches it signed in.
+
+If Alfred can't reach the model (Ollama is down, or busy for more than a minute), it sends
+the notification as it came, so nothing is lost.
+
+## Scheduled prompts
+
+Settings, Scheduled prompts runs a prompt on a schedule: every day, on weekdays, once a
+week or every hour. Each run starts a new chat with all of Alfred's tools and sends the
+answer as a notification; a tap on it opens the chat. Anything that would wait for your OK
+in a chat waits here too, and the notification says so.
+
+Turn on **Only notify me when something needs me** for a prompt such as "anything I should
+know about today?". Alfred then judges each answer and sends it only when something in it
+needs you, shortened if that helps; otherwise the answer waits quietly in its chat.
+
+Times follow the time zone of the browser you saved the prompt from. **Run now** runs a
+prompt straight away, to try it. A run missed while Alfred was off happens once when it
+starts again.
 
 ## Backups
 
@@ -271,6 +341,10 @@ systemctl stop alfred && tar czf alfred-backup.tgz -C /var/lib alfred /etc/alfre
 ```
 
 ## When something's wrong
+
+Settings, Infrastructure shows how busy the container is, how full its disk is, what the
+database and uploads take, what Ollama has in memory and what Alfred is connected to.
+Turn on **Debug mode** there for a small panel with the live figures on every page.
 
 - **Alfred doesn't start:** `journalctl -u alfred -n 50` shows why. A mistake in
   `alfred.env` is named there.

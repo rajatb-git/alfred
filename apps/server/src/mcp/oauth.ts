@@ -1,7 +1,7 @@
 import type { OAuthClientProvider } from "@modelcontextprotocol/client";
 import type { Config } from "../config";
 import type { Db } from "../db/client";
-import { redirectUriFor } from "../google/oauth";
+import { loopbackHost, redirectUriFor } from "../google/oauth";
 import { type McpOAuth, oauthFor, saveOAuth } from "./store";
 
 /** Where an MCP server's sign-in page sends the browser back to. */
@@ -10,8 +10,16 @@ export const MCP_CALLBACK = "/auth/mcp/callback";
 /** How long the owner has to finish on the server's sign-in page. */
 export const SIGN_IN_TTL_MS = 10 * 60_000;
 
-export const mcpRedirectUri = (config: Config, hostHeader?: string) =>
-  redirectUriFor(config, hostHeader, MCP_CALLBACK);
+/**
+ * Some servers only send a sign-in back to localhost; Robinhood's does. So when the browser has
+ * Alfred open at localhost, as through an SSH tunnel, the sign-in comes back there.
+ */
+export function mcpRedirectUri(config: Config, hostHeader?: string) {
+  const local = loopbackHost(hostHeader);
+  return local
+    ? `http://${local}${MCP_CALLBACK}`
+    : redirectUriFor(config, hostHeader, MCP_CALLBACK);
+}
 
 /**
  * The MCP client library's hold on a server's sign-in: it registers Alfred with the server,

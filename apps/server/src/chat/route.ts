@@ -1,100 +1,250 @@
-import { type AlfredMessageMetadata, chatRequestBodySchema } from "@alfred/shared";
+import {
+  type AlfredMessageMetadata,
+  chatRequestBodySchema,
+  type ParsedChatRequest,
+  RESEARCH_PROMPT,
+  TOOL,
+  type ToolsetId,
+} from "@alfred/shared";
 import { handleChatStream } from "@mastra/ai-sdk";
-import { createUIMessageStreamResponse, type UIMessage } from "ai";
+import {
+  createUIMessageStreamResponse,
+  readUIMessageStream,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
 import { ALFRED_AGENT_ID } from "../agent/alfred";
 import { makeRequestContext, safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
+import type { Db } from "../db/client";
 import { findModel, ollamaProviderOptions, resolveDefaultModelId } from "../models/registry";
+import type { Services } from "../services";
+import { createThread, getThread, upsertMessage } from "../threads/store";
 import "./declines";
 import { prepareMessages } from "./prepare";
 
 export const MAX_STEPS = 12;
+/** A small model can call a tool the wrong way again and again; two goes are enough. */
+const MAX_WRONG_CALLS = 2;
+
+// A tool's result arrives wrapped as { type: "json", value: { error: true, message } }
+// when the model filled the call in wrong.
+type FinishedStep = { toolResults?: readonly { output?: unknown }[] };
+
+/** True once the reply's tool calls have failed MAX_WRONG_CALLS times for being filled in wrong. */
+export function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] }): boolean {
+  const wrong = steps
+    .flatMap((step) => step.toolResults ?? [])
+    .filter((result) => {
+      const output = result.output as { value?: { error?: unknown } } | undefined;
+      return output?.value?.error === true;
+    });
+  return wrong.length >= MAX_WRONG_CALLS;
+}
+
+/**
+ * A message that starts the way /research does makes the reply's first step a deep research call,
+ * with that the only tool on offer, since a small model often answers from memory instead.
+ */
+export function researchFirst(messages: UIMessage[], toolsets: ToolsetId[]) {
+  const last = messages.at(-1);
+  const text =
+    last?.role === "user" ? last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") : "";
+  if (!toolsets.includes("web") || !text.startsWith(RESEARCH_PROMPT.trim())) return undefined;
+  return ({ stepNumber }: { stepNumber: number }) =>
+    stepNumber === 0
+      ? {
+          activeTools: [TOOL.deepResearch],
+          toolChoice: { type: "tool" as const, toolName: TOOL.deepResearch },
+        }
+      : undefined;
+}
+
+/** How often a reply being written is saved, so a reload shows what there is so far. */
+const SAVE_EVERY_MS = 2000;
+
+/** The replies being written, by chat, so the Stop button can end one. */
+const running = new Map<string, AbortController>();
+/** The text written so far of each reply in progress, for a page opened part way through. */
+const writtenSoFar = new Map<string, string>();
+
+/**
+ * Starts Alfred's reply to a chat. The reply carries on when the browser goes away, as on a
+ * reload or a closed tab, and is saved as it's written; `saved` settles with it once it ends.
+ */
+export async function startReply(
+  s: Services,
+  body: ParsedChatRequest,
+): Promise<
+  | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
+  | { error: string }
+> {
+  const modelId = body.modelId || (await resolveDefaultModelId());
+  if (!modelId) {
+    return {
+      error:
+        "No chat model is available. Check that Ollama is running and has a model installed (for example `ollama pull qwen3-vl:8b`).",
+    };
+  }
+  const model = await findModel(modelId);
+  const messages = await prepareMessages(body.messages as UIMessage[], model);
+  const timezone = safeTimezone(body.timezone);
+  const requestContext = makeRequestContext({
+    threadId: body.id,
+    modelId,
+    model,
+    think: Boolean(body.think),
+    toolsets: body.toolsets,
+    timezone,
+    now: new Date(),
+  });
+
+  // Only the Stop button ends it, through the stop route below.
+  running.get(body.id)?.abort();
+  const controller = new AbortController();
+  running.set(body.id, controller);
+
+  const started = Date.now();
+  let firstTokenAt: number | undefined;
+  let contextTokens: number | undefined;
+  const stream = await handleChatStream({
+    mastra: s.mastra,
+    agentId: ALFRED_AGENT_ID,
+    version: "v7",
+    sendReasoning: true,
+    sendSources: true,
+    params: {
+      messages,
+      trigger: body.trigger,
+      requestContext,
+      maxSteps: MAX_STEPS,
+      stopWhen: tooManyWrongCalls,
+      prepareStep: researchFirst(body.messages as UIMessage[], body.toolsets),
+      providerOptions: ollamaProviderOptions(model, body.think),
+      abortSignal: controller.signal,
+    },
+    messageMetadata: ({ part }): AlfredMessageMetadata | undefined => {
+      if (!firstTokenAt && (part.type === "text-delta" || part.type === "reasoning-delta")) {
+        firstTokenAt = Date.now();
+      }
+      // Each step resends the whole conversation, so the last step's prompt and answer are what
+      // the context holds; the run's totals count earlier prompts again.
+      if (part.type === "finish-step") {
+        const { inputTokens = 0, outputTokens = 0 } = part.usage ?? {};
+        if (inputTokens + outputTokens > 0) contextTokens = inputTokens + outputTokens;
+      }
+      if (part.type === "start") {
+        return {
+          modelId,
+          createdAt: started,
+          contextLength: model?.contextLength,
+          think: Boolean(body.think),
+        };
+      }
+      if (part.type === "finish") {
+        const usage = part.totalUsage;
+        return {
+          modelId,
+          durationMs: Date.now() - started,
+          firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
+          contextLength: model?.contextLength,
+          contextTokens,
+          usage: {
+            inputTokens: usage?.inputTokens,
+            outputTokens: usage?.outputTokens,
+            totalTokens: usage?.totalTokens,
+            reasoningTokens: usage?.outputTokenDetails?.reasoningTokens,
+          },
+        };
+      }
+      return undefined;
+    },
+    onError: (error) => {
+      console.error("[alfred] chat stream error:", error);
+      return friendlyError(error, s.config.ollamaUrl);
+    },
+  });
+  const [toBrowser, toSave] = stream.tee();
+  const saved = saveReply(
+    s.db,
+    body.id,
+    body.messages as UIMessage[],
+    toSave,
+    controller.signal,
+  ).finally(() => {
+    if (running.get(body.id) === controller) running.delete(body.id);
+  });
+  return { stream: toBrowser, saved };
+}
 
 export const chatRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/chat", async (c) => {
     const parsed = chatRequestBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid chat request" }, 400);
-    const body = parsed.data;
+    const reply = await startReply(s, parsed.data);
+    if ("error" in reply) return c.json({ error: reply.error }, 503);
+    return createUIMessageStreamResponse({ stream: reply.stream });
+  });
 
-    const modelId = body.modelId || (await resolveDefaultModelId());
-    if (!modelId) {
-      return c.json(
-        {
-          error:
-            "No chat model is available. Check that Ollama is running and has a model installed (for example `ollama pull qwen3-vl:8b`).",
-        },
-        503,
-      );
-    }
-    const model = await findModel(modelId);
-    const messages = await prepareMessages(body.messages as UIMessage[], model);
-    const timezone = safeTimezone(body.timezone);
-    const requestContext = makeRequestContext({
-      threadId: body.id,
-      modelId,
-      model,
-      think: Boolean(body.think),
-      toolsets: body.toolsets,
-      timezone,
-      now: new Date(),
-    });
+  // The chats with a reply still being written, so a page opened mid-reply can say so.
+  app.get("/api/chat/running", (c) => c.json([...running.keys()]));
 
-    const started = Date.now();
-    let firstTokenAt: number | undefined;
-    let contextTokens: number | undefined;
-    const stream = await handleChatStream({
-      mastra: s.mastra,
-      agentId: ALFRED_AGENT_ID,
-      version: "v7",
-      sendReasoning: true,
-      sendSources: true,
-      params: {
-        messages,
-        trigger: body.trigger,
-        requestContext,
-        maxSteps: MAX_STEPS,
-        providerOptions: ollamaProviderOptions(model, body.think),
-        abortSignal: c.req.raw.signal,
-      },
-      messageMetadata: ({ part }): AlfredMessageMetadata | undefined => {
-        if (!firstTokenAt && (part.type === "text-delta" || part.type === "reasoning-delta")) {
-          firstTokenAt = Date.now();
-        }
-        // Each step resends the whole conversation, so the last step's prompt and answer are what
-        // the context holds; the run's totals count earlier prompts again.
-        if (part.type === "finish-step") {
-          const { inputTokens = 0, outputTokens = 0 } = part.usage ?? {};
-          if (inputTokens + outputTokens > 0) contextTokens = inputTokens + outputTokens;
-        }
-        if (part.type === "start") {
-          return { modelId, createdAt: started, contextLength: model?.contextLength };
-        }
-        if (part.type === "finish") {
-          const usage = part.totalUsage;
-          return {
-            modelId,
-            durationMs: Date.now() - started,
-            firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
-            contextLength: model?.contextLength,
-            contextTokens,
-            usage: {
-              inputTokens: usage?.inputTokens,
-              outputTokens: usage?.outputTokens,
-              totalTokens: usage?.totalTokens,
-              reasoningTokens: usage?.outputTokenDetails?.reasoningTokens,
-            },
-          };
-        }
-        return undefined;
-      },
-      onError: (error) => {
-        console.error("[alfred] chat stream error:", error);
-        return friendlyError(error, s.config.ollamaUrl);
-      },
-    });
-    return createUIMessageStreamResponse({ stream });
+  // What a reply in progress has written so far; a page that reloaded mid-reply shows it.
+  app.get("/api/chat/:id/writing", (c) => {
+    const id = c.req.param("id");
+    return c.json({ writing: running.has(id), text: writtenSoFar.get(id) ?? "" });
+  });
+
+  app.post("/api/chat/:id/stop", (c) => {
+    running.get(c.req.param("id"))?.abort();
+    return c.body(null, 204);
   });
 };
+
+/**
+ * Saves the reply as it's written, every couple of seconds and when it ends, in the format the
+ * browser saves it in. The browser saves it too when it's there to; this is for when it isn't.
+ * A reply stopped part way is marked `stopped`.
+ */
+async function saveReply(
+  db: Db,
+  threadId: string,
+  sent: UIMessage[],
+  stream: ReadableStream<UIMessageChunk>,
+  stopSignal: AbortSignal,
+): Promise<UIMessage | undefined> {
+  const last = sent.at(-1);
+  // After an approval, the reply carries on in the message that asked for it.
+  const continuing = last?.role === "assistant" ? last : undefined;
+  const parentId = (continuing ? sent.at(-2) : last)?.id ?? null;
+  const save = async ({ id, ...content }: UIMessage) => {
+    if (!(await getThread(db, threadId))) await createThread(db, { id: threadId });
+    await upsertMessage(db, threadId, { id, parent_id: parentId, format: "ai-sdk/v6", content });
+  };
+  let latest: UIMessage | undefined;
+  let savedAt = Date.now();
+  try {
+    for await (const message of readUIMessageStream({ message: continuing, stream })) {
+      latest = message;
+      writtenSoFar.set(threadId, textOf(message));
+      if (Date.now() - savedAt < SAVE_EVERY_MS) continue;
+      savedAt = Date.now();
+      await save(message);
+    }
+  } catch (error) {
+    console.error("[alfred] couldn't follow the reply to save it:", error);
+  }
+  writtenSoFar.delete(threadId);
+  if (!latest) return undefined;
+  // A reply stopped part way says so, so the chat can show it after a reload.
+  const metadata = { ...(latest.metadata as AlfredMessageMetadata), stopped: true };
+  if (stopSignal.aborted) latest = { ...latest, metadata };
+  await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
+  return latest;
+}
+
+const textOf = (message: UIMessage) =>
+  message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 export function friendlyError(error: unknown, ollamaUrl: string): string {
   const message = error instanceof Error ? error.message : String(error);

@@ -80,6 +80,8 @@ import {
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWritingElsewhere } from "@/features/chats/running";
+import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
 import { useComposerDraft } from "@/features/composer/drafts";
 import { VisionWarning } from "@/features/composer/VisionWarning";
 import { MessageSources } from "@/features/tools/web/MessageSources";
@@ -136,6 +138,8 @@ export type ThreadComponents = {
   ComposerExtra?: ComponentType | undefined;
   /** Rendered inside the composer's trigger root: `/` and `@` popovers. */
   ComposerPopovers?: ComponentType | undefined;
+  /** Rendered after the last message, such as a note that a reply is still being written. */
+  AfterMessages?: ComponentType | undefined;
   /** Rendered at the end of a finished reply's action bar, such as its timing. */
   MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
@@ -247,7 +251,7 @@ export const Thread: FC<ThreadProps> = ({ components = EMPTY_COMPONENTS, autoFoc
 };
 
 const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, autoFocus }) => {
-  const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
+  const { Welcome = ThreadWelcome, AfterMessages } = useContext(ThreadComponentsContext);
 
   return (
     <ThreadPrimitive.Root
@@ -282,6 +286,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
           <div data-slot="aui_message-group" className="mb-14 flex flex-col gap-y-6 empty:hidden">
             <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
             <ThreadReplyStatus />
+            {AfterMessages && <AfterMessages />}
           </div>
 
           <ThreadPrimitive.ViewportFooter
@@ -401,7 +406,7 @@ const SpokenActionBar: FC = () => {
       className="aui-spoken-action-bar text-muted-foreground flex shrink-0 gap-1"
     >
       <ActionBarPrimitive.Copy asChild>
-        <TooltipIconButton tooltip="Copy" className="size-6">
+        <TooltipIconButton tooltip="Copy message" className="size-6">
           <AuiIf condition={(s) => s.message.isCopied}>
             <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out motion-reduce:animate-none" />
           </AuiIf>
@@ -517,15 +522,13 @@ const ThreadSuggestions: FC = () => {
 
 const ThreadSuggestionItem: FC = () => {
   const { SuggestionIcon } = useContext(ThreadComponentsContext);
-  const custom = useAuiState((s) => s.suggestion.custom) as
-    | { icon?: string; fill?: boolean }
-    | undefined;
-  const fill = custom?.fill === true;
+  const custom = useAuiState((s) => s.suggestion.custom) as { icon?: string } | undefined;
   return (
     <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-300 motion-reduce:animate-none">
-      <SuggestionPrimitive.Trigger send={!fill} clearComposer asChild>
+      <SuggestionPrimitive.Trigger send={false} clearComposer asChild>
         <button
           type="button"
+          onClick={focusComposerEnd}
           className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.04] focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
         >
           <span
@@ -820,17 +823,28 @@ const AssistantMessage: FC = () => {
     TaskGroupComponent ? taskAwareGroupBy : messageGroupBy,
     standaloneTool,
   );
+  // Some models think even with the Think switch off; say so rather than look broken.
+  const thoughtWithThinkOff = useAuiState(
+    (s) => (s.message.metadata.custom as { think?: boolean } | undefined)?.think === false,
+  );
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
   const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`;
 
+  // While the server writes this reply without this page (after a reload), the notice under the
+  // chat shows it as it comes; the copy saved part way would only repeat it.
+  const isLastMessage = useAuiState((s) => s.message.isLast);
+  const writingElsewhere = useWritingElsewhere();
+  if (isLastMessage && writingElsewhere) return null;
+
   return (
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] motion-reduce:animate-none"
+      className="group/message fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] motion-reduce:animate-none"
     >
+      <span className="sr-only">Alfred said:</span>
       <div
         data-slot="aui_assistant-message-content"
         className="text-foreground px-2 leading-relaxed wrap-break-word"
@@ -854,7 +868,15 @@ const AssistantMessage: FC = () => {
                 const running = part.status.type === "running";
                 return (
                   <ReasoningRoot streaming={running}>
-                    <ReasoningTrigger active={running} duration={reasoningDuration(part.timing)} />
+                    <ReasoningTrigger
+                      active={running}
+                      duration={reasoningDuration(part.timing)}
+                      label={
+                        thoughtWithThinkOff
+                          ? "Reasoning (this model thinks even with Think off)"
+                          : undefined
+                      }
+                    />
                     <ReasoningContent aria-busy={running}>
                       <ReasoningText>{children}</ReasoningText>
                     </ReasoningContent>
@@ -906,6 +928,9 @@ const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-footer"
         className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
       >
+        <AuiIf condition={isStoppedReply}>
+          <span className="text-muted-foreground me-2 text-xs">Stopped</span>
+        </AuiIf>
         <BranchPicker />
         <AssistantActionBar />
       </div>
@@ -913,16 +938,34 @@ const AssistantMessage: FC = () => {
   );
 };
 
+/** Stopped with the stop button: "cancelled" while the page is open, `stopped` once saved. */
+const isStoppedReply = (s: AssistantState) =>
+  (s.message.status?.type === "incomplete" && s.message.status.reason === "cancelled") ||
+  (s.message.metadata.custom as { stopped?: boolean } | undefined)?.stopped === true;
+
+// Earlier messages keep their actions in the page, so the keyboard can reach them, but show them
+// only on hover or focus; the latest message always shows its own.
+const EARLIER_ACTIONS =
+  "opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100";
+
 const AssistantActionBar: FC = () => {
   const { MessageFooterExtra } = useContext(ThreadComponentsContext);
+  const isLast = useAuiState((s) => s.message.isLast);
+  // Nothing to copy, rate or read aloud in a reply that has no parts.
+  const empty = useAuiState((s) => s.message.parts.length === 0);
+  if (empty) return null;
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
-      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200 motion-reduce:animate-none"
+      autohide="never"
+      className={cn(
+        EARLIER_ACTIONS,
+        "aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200 motion-reduce:animate-none",
+        isLast && "opacity-100",
+      )}
     >
       <ActionBarPrimitive.Copy asChild>
-        <TooltipIconButton tooltip="Copy">
+        <TooltipIconButton tooltip="Copy reply">
           <AuiIf condition={(s) => s.message.isCopied}>
             <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out motion-reduce:animate-none" />
           </AuiIf>
@@ -1029,9 +1072,10 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] motion-reduce:animate-none [&:where(>*)]:col-start-2"
+      className="group/message fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] motion-reduce:animate-none [&:where(>*)]:col-start-2"
       data-role="user"
     >
+      <span className="sr-only">You said:</span>
       <UserMessageAttachments />
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
@@ -1052,11 +1096,16 @@ const UserMessage: FC = () => {
 };
 
 const UserActionBar: FC = () => {
+  const isLast = useAuiState((s) => s.message.isLast);
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
-      className="aui-user-action-bar-root flex flex-col items-end"
+      autohide="never"
+      className={cn(
+        EARLIER_ACTIONS,
+        "aui-user-action-bar-root flex flex-col items-end",
+        isLast && "opacity-100",
+      )}
     >
       <ActionBarPrimitive.Edit asChild>
         <TooltipIconButton tooltip="Edit" className="aui-user-action-edit">

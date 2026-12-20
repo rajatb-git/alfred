@@ -268,6 +268,9 @@ alfred/
   takes the code back at `/auth/mcp/callback`, behind the session guard. The
   registration and tokens are sealed on the server's row, renewed in the
   background, never sent to the browser, and forgotten if the address changes.
+  When the browser has Alfred open at localhost, the sign-in comes back there,
+  whatever PUBLIC_URL is: Robinhood only sends one back to the apps it knows
+  and to localhost.
 - **Robinhood** (agentic trading, `https://agent.robinhood.com/mcp/trading`)
   connects this way. The owner chose to let it trade without asking: its
   approval is set to never ask. Robinhood keeps the agent's account apart, so

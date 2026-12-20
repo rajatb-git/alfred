@@ -32,6 +32,7 @@ import {
   Failed,
   Skipped,
   stateOf,
+  useAccountEmail,
   useAccountTone,
 } from "./parts";
 
@@ -243,7 +244,8 @@ export const EventCreateCard: ToolCallMessagePartComponent<CreateArgs, CalendarC
   const { args = {}, result } = props;
   const state = stateOf(props, result);
   const event = result?.event;
-  const account = result?.account ?? args.account;
+  // Left out, it goes in the default account, and the card says which that is.
+  const account = useAccountEmail(result?.account ?? args.account);
   const color = useColor(account, event);
   const span = event ? eventSpan(event) : spanFromArgs(args.start, args.end, args.durationMinutes);
   const guests = event ? viewGuests(event) : asGuests(args.attendees);

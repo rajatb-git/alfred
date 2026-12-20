@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { LampOrb } from "@/components/alfred/LampOrb";
 import { useModels } from "@/features/models/useModels";
+import { openSettings } from "@/features/settings/route";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
 import { greeting } from "@/lib/greeting";
 import { firstName } from "./suggestions";
@@ -26,7 +27,7 @@ function useNow(): Date {
 /** A new chat opens on the lamp, a greeting and the date; it says so when Ollama isn't answering. */
 export function Welcome() {
   const now = useNow();
-  const { data: accounts = [] } = useGoogleAccounts();
+  const { data: accounts = [], isSuccess: accountsKnown } = useGoogleAccounts();
   const { data: models } = useModels();
   const owner = accounts.find((a) => a.isDefault) ?? accounts[0];
   const name = firstName(owner?.name);
@@ -71,6 +72,23 @@ export function Welcome() {
             dateLine(now)
           )}
         </motion.p>
+        {accountsKnown && accounts.length === 0 && !unreachable && (
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.45 }}
+            className="text-muted-foreground mt-1 text-sm"
+          >
+            <button
+              type="button"
+              onClick={() => openSettings("accounts")}
+              className="text-foreground decoration-brass/60 hover:decoration-brass focus-visible:ring-ring/50 rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2"
+            >
+              Connect Google
+            </button>{" "}
+            so Alfred can read your mail, calendar and tasks.
+          </motion.p>
+        )}
       </div>
     </div>
   );

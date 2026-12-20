@@ -1,5 +1,6 @@
 import { TOOL } from "@alfred/shared";
-import type { Toolkit } from "@assistant-ui/react";
+import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
+import { Component, createElement, type ReactNode } from "react";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
 import { EmailListCard } from "./google/EmailListCard";
@@ -26,6 +27,7 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
+import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -35,7 +37,7 @@ import { WebSearchCard } from "./web/WebSearchCard";
  * entries only carry their renderers. Standalone cards sit in the message, outside the folded
  * "tool calls" group.
  */
-export const alfredToolkit: Toolkit = {
+const toolkit: Toolkit = {
   [TOOL.webSearch]: { type: "backend", display: "standalone", render: WebSearchCard },
   [TOOL.readPage]: { type: "backend", display: "standalone", render: ReadPageCard },
   [TOOL.deepResearch]: { type: "backend", display: "standalone", render: ResearchCard },
@@ -78,4 +80,62 @@ export const alfredToolkit: Toolkit = {
   },
   [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
   [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
+
+  ...Object.fromEntries(
+    SKILL_TOOLS.map((name) => [
+      name,
+      { type: "backend", display: "standalone", render: SkillCard },
+    ]),
+  ),
 };
+
+/**
+ * Mastra answers a tool call the model filled in wrong with `{ error: true, message }`, the message
+ * written for the model. The cards show `error` as a sentence, so this gives them one.
+ */
+export function readableResult(result: unknown): unknown {
+  if (!result || typeof result !== "object" || (result as { error?: unknown }).error !== true) {
+    return result;
+  }
+  return {
+    ...result,
+    error: "Alfred asked for this the wrong way, so nothing was done. It can try again.",
+  };
+}
+
+type Entry = Toolkit[string] & { render?: ToolCallMessagePartComponent };
+
+/**
+ * Keeps a card that throws while drawing, say on a result shaped in a way it didn't expect, from
+ * taking the whole page down with it. React only catches drawing errors in a class component.
+ */
+export class CardGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed
+      ? createElement(
+          "p",
+          { className: "text-muted-foreground my-1 text-sm" },
+          "This step couldn't be shown.",
+        )
+      : this.props.children;
+  }
+}
+
+/** Every card, given its tool result with Mastra's "filled in wrong" made readable. */
+const ReadableCard: ToolCallMessagePartComponent = (props) => {
+  const render = (toolkit[props.toolName] as Entry | undefined)?.render;
+  if (!render) return null;
+  return createElement(
+    CardGuard,
+    null,
+    createElement(render, { ...props, result: readableResult(props.result) }),
+  );
+};
+
+export const alfredToolkit: Toolkit = Object.fromEntries(
+  Object.entries(toolkit).map(([name, entry]) => [name, { ...entry, render: ReadableCard }]),
+);

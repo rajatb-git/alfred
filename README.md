@@ -46,7 +46,8 @@ pnpm dev
 
 The app opens at http://localhost:5173 and talks to the server on port 4111. Set
 `ALFRED_FAKE_MODEL=1` to try it without Ollama, against a scripted model, a pretend
-Google and a pretend Home Assistant.
+Google and a pretend Home Assistant. `ALFRED_FAKE_SERVICES=1` keeps your Ollama models
+and pretends only Google, Home Assistant and web search.
 
 | Command          | What it does                                 |
 | ---------------- | -------------------------------------------- |

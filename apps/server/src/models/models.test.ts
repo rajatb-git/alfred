@@ -7,9 +7,10 @@ import { bootstrap } from "../bootstrap";
 import { loadConfig } from "../config";
 import { SETTING, setSetting } from "../settings/store";
 import { createHarness } from "../testing/harness";
+import { createThread, upsertMessage } from "../threads/store";
 import { prettyName, toModelInfo } from "./ollama";
 import { clearModelCache, listModels, pickDefaultModel } from "./registry";
-import { modelRoutes } from "./routes";
+import { modelRoutes, modelSpeeds } from "./routes";
 
 const model = (id: string, caps: Partial<ModelInfo["capabilities"]> = {}): ModelInfo => ({
   id,
@@ -67,7 +68,13 @@ describe("pickDefaultModel", () => {
     expect(pickDefaultModel(models, "a")).toBe("a");
   });
   it("ignores a saved model that was removed", () => {
-    expect(pickDefaultModel(models, "gone")).toBe("c");
+    expect(pickDefaultModel(models, "gone")).toBe("b");
+  });
+  it("prefers a text model with tools over a slower vision one", () => {
+    expect(
+      pickDefaultModel([model("c", { tools: true, vision: true }), model("b", { tools: true })]),
+    ).toBe("b");
+    expect(pickDefaultModel([model("a"), model("c", { tools: true, vision: true })])).toBe("c");
   });
   it("falls back to tools, then anything", () => {
     expect(pickDefaultModel([model("a"), model("b", { tools: true })])).toBe("b");
@@ -120,6 +127,66 @@ describe("listModels", () => {
     expect(put.status).toBe(200);
     const second = await (await h.request("/api/models")).json();
     expect(second.defaultModelId).toBe("a:1b");
+  });
+});
+
+describe("GET /api/models/loaded", () => {
+  it("lists the models Ollama has in memory, or null when it can't say", async () => {
+    const h = await createHarness({ routes: [modelRoutes] });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ models: [{ name: "qwen3:0.6b" }] })),
+    );
+    expect(await (await h.request("/api/models/loaded")).json()).toEqual({
+      loaded: ["qwen3:0.6b"],
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("refused");
+      }),
+    );
+    expect(await (await h.request("/api/models/loaded")).json()).toEqual({ loaded: null });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("modelSpeeds", () => {
+  it("gives each model's typical writing speed and wait, from its replies", async () => {
+    const { services } = await createHarness();
+    const { db } = services;
+    await createThread(db, { id: "t" });
+    const reply = (
+      id: string,
+      modelId: string,
+      durationMs: number,
+      firstTokenMs: number,
+      outputTokens: number,
+    ) =>
+      upsertMessage(db, "t", {
+        id,
+        parent_id: null,
+        format: "ai-sdk/v6",
+        content: {
+          role: "assistant",
+          parts: [],
+          metadata: { modelId, durationMs, firstTokenMs, usage: { outputTokens } },
+        },
+      });
+    await reply("1", "quick", 3000, 1000, 80);
+    await reply("2", "quick", 2000, 1000, 40);
+    await reply("3", "quick", 5000, 1000, 160);
+    await reply("4", "slow", 12_000, 10_000, 20);
+    await upsertMessage(db, "t", {
+      id: "5",
+      parent_id: null,
+      format: "ai-sdk/v6",
+      content: { role: "user", parts: [] },
+    });
+    expect(await modelSpeeds(db)).toEqual({
+      quick: { tokensPerSecond: 40, firstWordMs: 1000, replies: 3 },
+      slow: { tokensPerSecond: 10, firstWordMs: 10_000, replies: 1 },
+    });
   });
 });
 

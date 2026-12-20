@@ -30,7 +30,16 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
           </Button>
         )}
       </div>
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+      {/* Tapping the chat that's already open changes nothing, so the event above won't close
+          the sheet: a tap on any chat does. The chats are buttons, so keys work too. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: it only hears clicks from the buttons inside */}
+      <div
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto"
+        onClick={(event) => {
+          const target = event.target as Element;
+          if (target.closest('[data-slot="aui_thread-list-item-trigger"]')) onNavigate?.();
+        }}
+      >
         <ThreadList />
       </div>
       <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
@@ -57,7 +66,8 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
           }}
         >
           <SearchIcon />
-          <kbd className="font-sans text-xs">{formatShortcut("palette")}</kbd>
+          {/* A phone has no keyboard shortcut to show. */}
+          <kbd className="font-sans text-xs pointer-coarse:hidden">{formatShortcut("palette")}</kbd>
         </Button>
         <Button
           variant="ghost"

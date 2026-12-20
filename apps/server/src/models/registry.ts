@@ -1,6 +1,7 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import type { ModelInfo } from "@alfred/shared";
 import { createOllama } from "ollama-ai-provider-v2";
+import { Agent, fetch as undiciFetch } from "undici";
 import { services } from "../services";
 import { getSetting, SETTING } from "../settings/store";
 import { fetchShow, fetchTags, isEmbeddingOnly, toModelInfo } from "./ollama";
@@ -12,6 +13,19 @@ let cache: { at: number; url: string; value: ModelList } | undefined;
 let override: LanguageModelV4 | ((modelId: string) => LanguageModelV4) | null = null;
 let overrideModels: ModelInfo[] | null = null;
 
+// Node gives up on a response after five minutes without a byte, and the reply then quietly
+// starts over. A model loading into memory, or thinking hard on a slow machine, can take longer.
+const WAIT_FOR_MODEL_MS = 30 * 60_000;
+const slowModelDispatcher = new Agent({
+  headersTimeout: WAIT_FOR_MODEL_MS,
+  bodyTimeout: WAIT_FOR_MODEL_MS,
+});
+const ollamaFetch = ((input: string, init?: RequestInit) =>
+  undiciFetch(input, {
+    ...(init as object),
+    dispatcher: slowModelDispatcher,
+  })) as unknown as typeof fetch;
+
 /** Lets tests and the end-to-end suite replace Ollama with a scripted model. */
 export function setModelOverride(
   model: LanguageModelV4 | ((modelId: string) => LanguageModelV4) | null,
@@ -20,6 +34,10 @@ export function setModelOverride(
   override = model;
   overrideModels = models;
   cache = undefined;
+}
+
+export function hasModelOverride(): boolean {
+  return override !== null;
 }
 
 export function clearModelCache(): void {
@@ -67,8 +85,12 @@ export function pickDefaultModel(
   const installed = new Set(models.map((model) => model.id));
   if (saved && installed.has(saved)) return saved;
   if (configured && installed.has(configured)) return configured;
-  const both = models.find((model) => model.capabilities.vision && model.capabilities.tools);
-  if (both) return both.id;
+  // A text model with tools first: vision models are slower, and some think whether asked or not.
+  // A picture sent to a text model gets a warning that suggests switching.
+  const textWithTools = models.find(
+    (model) => model.capabilities.tools && !model.capabilities.vision,
+  );
+  if (textWithTools) return textWithTools.id;
   const tools = models.find((model) => model.capabilities.tools);
   return tools?.id ?? models[0]?.id ?? null;
 }
@@ -88,7 +110,7 @@ export async function findModel(modelId: string): Promise<ModelInfo | undefined>
 export function createChatModel(modelId: string): LanguageModelV4 {
   if (override) return typeof override === "function" ? override(modelId) : override;
   const { config } = services();
-  const ollama = createOllama({ baseURL: `${config.ollamaUrl}/api` });
+  const ollama = createOllama({ baseURL: `${config.ollamaUrl}/api`, fetch: ollamaFetch });
   return ollama(modelId);
 }
 

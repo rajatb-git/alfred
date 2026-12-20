@@ -2,10 +2,11 @@ import type { MemoryFact } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PencilIcon, SearchIcon, TrashIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { PageHeading, Section, shortDate } from "./parts";
@@ -45,6 +46,7 @@ function AddFact() {
   return (
     <form onSubmit={submit} className="mt-5 flex gap-2">
       <Input
+        id="memory-add"
         value={text}
         maxLength={MAX_LENGTH}
         onChange={(e) => setText(e.target.value)}
@@ -79,13 +81,17 @@ function FactEditor({ fact, onDone }: { fact: MemoryFact; onDone: () => void }) 
     save.mutate(next);
   };
   return (
-    <form onSubmit={submit} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center"
+    >
       <Input
         autoFocus
         value={text}
         maxLength={MAX_LENGTH}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && onDone()}
         aria-label="Change this memory"
         className="h-8 flex-1"
       />
@@ -105,9 +111,16 @@ function FactRow({ fact, index }: { fact: MemoryFact; index: number }) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.memory });
   const [editing, setEditing] = useState(false);
+  const changeRef = useFocusOnClose<HTMLButtonElement>(editing);
+  const rowRef = useRef<HTMLLIElement>(null);
   const forget = useMutation({
     mutationFn: () => api(`/api/memory/${fact.id}`, { method: "DELETE" }),
     onSuccess: () => {
+      // The row goes away; keep focus nearby: the next fact, the one before, or the add box.
+      const row = rowRef.current;
+      const near = row?.nextElementSibling ?? row?.previousElementSibling;
+      const target = near?.querySelector("button") ?? document.getElementById("memory-add");
+      (target as HTMLElement | null)?.focus();
       void refresh();
       toast("Forgotten", {
         description: fact.fact,
@@ -125,6 +138,7 @@ function FactRow({ fact, index }: { fact: MemoryFact; index: number }) {
 
   return (
     <motion.li
+      ref={rowRef}
       layout
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
@@ -151,6 +165,7 @@ function FactRow({ fact, index }: { fact: MemoryFact; index: number }) {
               variant="ghost"
               size="icon"
               className="size-8"
+              ref={changeRef}
               aria-label={`Change “${fact.fact}”`}
               onClick={() => setEditing(true)}
             >

@@ -25,7 +25,7 @@ describe("slashCommands", () => {
       "remember",
       "new",
     ]);
-    expect(list.find((c) => c.id === "inbox")?.run.kind).toBe("send");
+    expect(list.find((c) => c.id === "inbox")?.run.kind).toBe("fill");
     expect(list.find((c) => c.id === "draft")?.run).toEqual({
       kind: "fill",
       text: "Draft an email to ",
@@ -37,7 +37,7 @@ describe("slashCommands", () => {
     expect(list.find((c) => c.icon === "home")).toMatchObject({
       id: "home",
       label: "/home",
-      run: { kind: "send", text: expect.stringContaining("left on") },
+      run: { kind: "fill", text: expect.stringContaining("left on") },
     });
   });
 });

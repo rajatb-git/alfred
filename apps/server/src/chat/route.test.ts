@@ -1,4 +1,4 @@
-import { type AlfredMessageMetadata, TOOL } from "@alfred/shared";
+import { type AlfredMessageMetadata, RESEARCH_PROMPT, TOOL } from "@alfred/shared";
 import { createTool } from "@mastra/core/tools";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,8 @@ import {
   systemText,
 } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
+import { listMessages } from "../threads/store";
+import "../web/tools";
 import { chatRoutes } from "./route";
 
 const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
@@ -195,6 +197,140 @@ describe("POST /api/chat", () => {
       state: "output-denied",
       approval: { approved: false, reason: "Ask Kim instead" },
     });
+  });
+
+  describe("when the browser goes away", () => {
+    const words = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+    const slowReply = (pauseMs: number) =>
+      setModelOverride(
+        scriptedModel(() => ({ text: words, pauseMs })),
+        [FAKE_MODEL_INFO],
+      );
+
+    /** Starts a reply, reads its first chunk, and returns the reader and that chunk. */
+    async function startReply(h: Awaited<ReturnType<typeof setup>>) {
+      const res = await h.request("/api/chat", chat([userMessage("tell me", "u1")]));
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      const first = (await reader.read()).value ?? "";
+      const messageId = /"messageId":"([^"]+)"/.exec(first)?.[1];
+      return { reader, messageId };
+    }
+
+    const savedReply = async (h: Awaited<ReturnType<typeof setup>>) => {
+      const records = await listMessages(h.services.db, "thread-1");
+      const reply = records.find((r) => r.id !== "u1");
+      const content = reply?.content as UIMessage | undefined;
+      const text = content?.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+      return { reply, text };
+    };
+
+    it("keeps writing the reply, and saves it for when the owner comes back", async () => {
+      slowReply(5);
+      const h = await setup();
+      const { reader, messageId } = await startReply(h);
+      await reader.cancel();
+      await vi.waitFor(async () => expect((await savedReply(h)).text).toBe(words), {
+        timeout: 5000,
+      });
+      const { reply } = await savedReply(h);
+      expect(reply).toMatchObject({ id: messageId, parent_id: "u1", format: "ai-sdk/v6" });
+      expect((reply!.content as UIMessage).metadata).not.toHaveProperty("stopped");
+    });
+
+    it("stops the reply only when asked, and keeps what it wrote", async () => {
+      slowReply(40);
+      const h = await setup();
+      const { reader } = await startReply(h);
+      await reader.read();
+      const stop = await h.request("/api/chat/thread-1/stop", { method: "POST" });
+      expect(stop.status).toBe(204);
+      while (!(await reader.read()).done) {}
+      await vi.waitFor(async () => expect((await savedReply(h)).reply).toBeDefined());
+      const { reply, text } = await savedReply(h);
+      expect(text?.length).toBeLessThan(words.length);
+      expect((reply!.content as UIMessage).metadata).toMatchObject({ stopped: true });
+    });
+
+    it("lists the chats it is still writing in, until each reply is saved", async () => {
+      slowReply(5);
+      const h = await setup();
+      const before = await h.request("/api/chat/running");
+      expect(await before.json()).toEqual([]);
+      const { reader } = await startReply(h);
+      const during = await h.request("/api/chat/running");
+      expect(await during.json()).toEqual(["thread-1"]);
+      await reader.cancel();
+      await vi.waitFor(
+        async () => expect(await (await h.request("/api/chat/running")).json()).toEqual([]),
+        { timeout: 5000 },
+      );
+      expect((await savedReply(h)).text).toBe(words);
+    });
+
+    it("shows a page that comes back what the reply has written so far", async () => {
+      slowReply(20);
+      const h = await setup();
+      const { reader } = await startReply(h);
+      await reader.cancel();
+      await vi.waitFor(async () => {
+        const body = await (await h.request("/api/chat/thread-1/writing")).json();
+        expect(body.writing).toBe(true);
+        expect(body.text).toMatch(/^word0 word1 word2/);
+      });
+      await vi.waitFor(
+        async () =>
+          expect(await (await h.request("/api/chat/thread-1/writing")).json()).toEqual({
+            writing: false,
+            text: "",
+          }),
+        { timeout: 5000 },
+      );
+    });
+  });
+
+  it("stops after two tool calls the model filled in wrong, instead of trying all night", async () => {
+    let calls = 0;
+    setModelOverride(
+      scriptedModel(() => {
+        calls += 1;
+        return { toolCalls: [{ toolName: "test_send", input: {} }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await (await h.request("/api/chat", chat([userMessage("send a note")]))).text();
+    expect(calls).toBe(2);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("makes a /research message start with deep research, and only that", async () => {
+    const offered: { tools: string[]; choice: unknown }[] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        offered.push({
+          tools: (options.tools ?? []).map((tool) => tool.name),
+          choice: options.toolChoice,
+        });
+        return { text: "From what I know already." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const research = `${RESEARCH_PROMPT}heat pumps in cold climates`;
+    await (
+      await h.request("/api/chat", chat([userMessage(research)], { toolsets: ["web"] }))
+    ).text();
+    expect(offered[0]).toEqual({
+      tools: [TOOL.deepResearch],
+      choice: { type: "tool", toolName: TOOL.deepResearch },
+    });
+
+    offered.length = 0;
+    await (
+      await h.request("/api/chat", chat([userMessage("heat pumps?")], { toolsets: ["web"] }))
+    ).text();
+    expect(offered[0]?.tools).toContain(TOOL.webSearch);
+    expect(offered[0]?.choice).toEqual({ type: "auto" });
   });
 
   it("answers 503 with advice when no model is available", async () => {

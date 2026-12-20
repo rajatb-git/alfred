@@ -1,4 +1,4 @@
-import type { ModelInfo } from "@alfred/shared";
+import type { ModelInfo, ModelSpeed } from "@alfred/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RotateCwIcon } from "lucide-react";
 import { motion } from "motion/react";
@@ -24,14 +24,35 @@ export function diskSize(bytes: number | undefined): string | null {
   return `${Math.max(1, Math.round(bytes / 1e6))} MB on disk`;
 }
 
+/** "Writes about 38 tokens a second, first word after 2.1s, over 12 replies". */
+export function speedLine(speed: ModelSpeed | undefined): string | null {
+  if (!speed) return null;
+  const wait = (speed.firstWordMs / 1000).toFixed(speed.firstWordMs < 10_000 ? 1 : 0);
+  const over = speed.replies === 1 ? "from 1 reply" : `over ${speed.replies} replies`;
+  return `Writes about ${speed.tokensPerSecond} tokens a second, first word after ${wait}s, ${over}`;
+}
+
+/** The model that writes fastest, once at least two have replied. */
+export function quickestModel(speeds: Record<string, ModelSpeed> | undefined): string | null {
+  const measured = Object.entries(speeds ?? {});
+  if (measured.length < 2) return null;
+  return measured.reduce((best, entry) =>
+    entry[1].tokensPerSecond > best[1].tokensPerSecond ? entry : best,
+  )[0];
+}
+
 function ModelRow({
   model,
   isDefault,
   index,
+  speed,
+  quickest,
 }: {
   model: ModelInfo;
   isDefault: boolean;
   index: number;
+  speed: ModelSpeed | undefined;
+  quickest: boolean;
 }) {
   const makeDefault = useMakeDefaultModel();
   const [saving, setSaving] = useState(false);
@@ -54,8 +75,16 @@ function ModelRow({
               New chats use this
             </span>
           )}
+          {quickest && (
+            <span className="text-verdigris bg-verdigris/10 rounded-full px-2 text-xs leading-5">
+              Quickest
+            </span>
+          )}
         </p>
         {facts && <p className="text-muted-foreground mt-0.5 truncate text-sm">{facts}</p>}
+        <p className="text-muted-foreground mt-0.5 text-sm">
+          {speedLine(speed) ?? "No replies yet, so no speed to show"}
+        </p>
       </div>
       {!isDefault && (
         <Button
@@ -192,6 +221,8 @@ export function ModelsSettings() {
                   model={model}
                   index={i}
                   isDefault={model.id === data?.defaultModelId}
+                  speed={data?.speeds?.[model.id]}
+                  quickest={model.id === quickestModel(data?.speeds)}
                 />
               ))}
             </ul>

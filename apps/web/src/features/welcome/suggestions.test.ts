@@ -38,7 +38,7 @@ describe("welcomeSuggestions", () => {
       "Settle the house for the night",
       "Research a question",
     ]);
-    expect(list[3]?.custom).toEqual({ icon: "research", fill: true });
+    expect(list[3]?.custom).toEqual({ icon: "research" });
   });
 });
 

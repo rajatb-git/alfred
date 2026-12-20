@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 export const SETTINGS_SECTIONS = [
   "accounts",
   "connections",
+  "notifications",
+  "schedules",
   "models",
   "memory",
   "appearance",
   "sign-in",
+  "infrastructure",
   "about",
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

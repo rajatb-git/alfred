@@ -18,7 +18,9 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
+import { catchWrittenToolCalls } from "@/features/messages/written-tool-calls";
 import { MarkdownLink } from "@/features/tools/web/Citation";
+import { tidyCitations } from "@/features/tools/web/sources";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import { canPreload, hostOf } from "../utils/href";
@@ -85,7 +87,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       <MarkdownTextPrimitive
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={REHYPE_PLUGINS}
-        preprocess={normaliseMath}
+        preprocess={prepareText}
         className="aui-md"
         components={markdownComponents}
         componentsByLanguage={stableComponentsByLanguage}
@@ -96,6 +98,18 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 };
 
 export const MarkdownText = memo(MarkdownTextImpl);
+
+// Some models send their thinking with the raw <think> tags still in it.
+const prepareText = (text: string) =>
+  catchWrittenToolCalls(tidyCitations(normaliseMath(text.replace(/<\/?think>/g, ""))));
+
+/** "Copy python code starting def total(…)", so each block's button says which block it copies. */
+export function copyLabel(language: string | undefined, code: string | undefined): string {
+  const first = code?.trim().split("\n")[0]?.trim() ?? "";
+  const start = first.length > 30 ? `${first.slice(0, 30)}…` : first;
+  const kind = language && language !== "unknown" ? `${language} code` : "code";
+  return start ? `Copy ${kind} starting ${start}` : `Copy ${kind}`;
+}
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
@@ -109,7 +123,7 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
       <span className="aui-code-header-language text-muted-foreground font-medium lowercase">
         {language}
       </span>
-      <TooltipIconButton tooltip="Copy" onClick={onCopy}>
+      <TooltipIconButton tooltip={copyLabel(language, code)} onClick={onCopy}>
         {!isCopied && (
           <CopyIcon className="animate-in zoom-in-75 fade-in duration-150 motion-reduce:animate-none" />
         )}

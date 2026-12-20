@@ -1,8 +1,14 @@
-import type { GoogleAccountRecord, HomeAssistantRecord } from "@alfred/shared";
+import {
+  type GoogleAccountRecord,
+  type HomeAssistantRecord,
+  RESEARCH_PROMPT,
+} from "@alfred/shared";
 
-/** What picking a command does: send a message, start one for the owner to finish, or open a new chat. */
-export type CommandRun =
-  { kind: "send"; text: string } | { kind: "fill"; text: string } | { kind: "new-chat" };
+/**
+ * What picking a command does: put a message in the box for the owner to finish or send, or open
+ * a new chat. Nothing sends on its own, so a shortcut picked by mistake costs nothing.
+ */
+export type CommandRun = { kind: "fill"; text: string } | { kind: "new-chat" };
 
 export type CommandIcon =
   "research" | "inbox" | "calendar" | "draft" | "summary" | "home" | "memory" | "new";
@@ -31,7 +37,7 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
       label: "/research",
       description: "Look into something across the web, with sources",
       icon: "research",
-      run: { kind: "fill", text: "Research this in depth and cite your sources: " },
+      run: { kind: "fill", text: RESEARCH_PROMPT },
     },
   ];
   if (google) {
@@ -42,7 +48,7 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
         description: "Go through unread mail and say what needs you",
         icon: "inbox",
         run: {
-          kind: "send",
+          kind: "fill",
           text: "Go through my unread email and tell me what needs me, most urgent first.",
         },
       },
@@ -52,7 +58,7 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
         description: "Today and tomorrow on your calendar, and the gaps",
         icon: "calendar",
         run: {
-          kind: "send",
+          kind: "fill",
           text: "What's on my calendar today and tomorrow, and when am I free?",
         },
       },
@@ -72,7 +78,7 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
       description: "What's on, open or unlocked at home",
       icon: "home",
       run: {
-        kind: "send",
+        kind: "fill",
         text: "How's the house right now? Anything left on, open or unlocked?",
       },
     });
@@ -84,7 +90,7 @@ export function slashCommands(ctx: CommandContext): SlashCommand[] {
       description: "The conversation so far, in a few lines",
       icon: "summary",
       run: {
-        kind: "send",
+        kind: "fill",
         text: "Summarize this conversation so far in a few short bullet points.",
       },
     });

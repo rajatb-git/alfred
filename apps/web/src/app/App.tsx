@@ -7,6 +7,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { StillWriting } from "@/features/chats/running";
+import { Waiting } from "@/features/chats/Waiting";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { useShortcuts } from "@/features/command/useShortcuts";
@@ -15,7 +17,9 @@ import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
+import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
+import { DebugPanel } from "@/features/system/DebugPanel";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
@@ -33,6 +37,8 @@ const THREAD_COMPONENTS: ThreadComponents = {
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
+  AfterMessages: StillWriting,
+  Indicator: Waiting,
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
 
@@ -41,12 +47,14 @@ function Layout() {
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
   useShortcuts();
+  useModelFollowsChat();
   return (
     <>
       <div className="study-backdrop" />
       <WindowDropZone />
       <SettingsSheet />
       <CommandPalette />
+      <DebugPanel />
       <div className="flex h-dvh overflow-hidden">
         <motion.aside
           initial={false}

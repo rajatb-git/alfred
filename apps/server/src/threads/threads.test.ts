@@ -88,6 +88,45 @@ describe("threads API", () => {
       "Planning A Weekend In Lisbon",
     );
   });
+
+  it("names the other chats' titles, so the model picks one that tells this chat apart", async () => {
+    let prompt = "";
+    setModelOverride(
+      scriptedModel((sent) => {
+        prompt = JSON.stringify(sent);
+        return { text: "Lisbon weekend in March" };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await h.request("/api/threads", json({ title: "Porto food tour" }));
+    const { id } = await (await h.request("/api/threads", json({}))).json();
+    const res = await h.request(
+      `/api/threads/${id}/title`,
+      json({ messages: [{ role: "user", parts: [{ type: "text", text: "Lisbon in March?" }] }] }),
+    );
+    expect((await res.json()).title).toBe("Lisbon weekend in March");
+    expect(prompt).toContain("Porto food tour");
+    // Small models copied an example title into chats that had nothing to do with it.
+    expect(prompt).not.toContain("Lisbon weekend");
+  });
+
+  it("falls back to the first message when the title is one another chat has", async () => {
+    setModelOverride(
+      scriptedModel(() => ({ text: "Weekend plans" })),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await h.request("/api/threads", json({ title: "Weekend Plans" }));
+    const { id } = await (await h.request("/api/threads", json({}))).json();
+    const res = await h.request(
+      `/api/threads/${id}/title`,
+      json({
+        messages: [{ role: "user", parts: [{ type: "text", text: "Camping at Big Bend?" }] }],
+      }),
+    );
+    expect((await res.json()).title).toBe("Camping at Big Bend?");
+  });
 });
 
 describe("cleanTitle", () => {

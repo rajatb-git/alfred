@@ -17,10 +17,21 @@ test("a text file is uploaded, sent and read by Alfred", async ({ page }) => {
   await expect(
     page.getByText('I read "notes.txt". It starts: Buy oat milk and call the plumber.'),
   ).toBeVisible();
+
+  // The sent file opens from Alfred in a new tab.
+  const [opened] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Open notes.txt" }).click(),
+  ]);
+  await expect(opened.locator("body")).toContainText("Buy oat milk");
+  await opened.close();
 });
 
 test("an attached image reaches a model that can see", async ({ page }) => {
   await signIn(page);
+  // On a model that can't see, the warning offers one that can.
+  await page.getByRole("button", { name: /^Model: Fake Model/ }).click();
+  await page.getByRole("option", { name: /Spare Model/ }).click();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Add Attachment" }).click(),
@@ -31,6 +42,9 @@ test("an attached image reaches a model that can see", async ({ page }) => {
     "base64",
   );
   await chooser.setFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText(/can't see images/)).toBeVisible();
+  await page.getByRole("button", { name: /^Use Fake Model/ }).click();
+  await expect(page.getByText(/can't see images/)).toHaveCount(0);
   await send(page, "Look at this");
   await expect(page.getByText("I can see the image you sent.")).toBeVisible();
 });

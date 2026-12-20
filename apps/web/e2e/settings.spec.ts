@@ -15,6 +15,9 @@ test("settings pages: models, memory, appearance, sign-in and about", async ({ p
   await expect(page).toHaveURL(/\/settings\/models$/);
   await expect(page.getByText("Ollama is answering at")).toBeVisible();
   await expect(page.getByText("New chats use this")).toBeVisible();
+  await expect(
+    page.getByText(/Writes about \d+ tokens a second|No replies yet/).first(),
+  ).toBeVisible();
 
   // Memory: add a fact, change it, forget it, and bring it back.
   await pages.getByRole("button", { name: "Memory" }).click();
@@ -119,4 +122,58 @@ test("the Ollama address can be changed in Settings, Models", async ({ page }) =
   await page.getByLabel("Ollama's address").fill(original);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Ollama is answering at ${original}`)).toBeVisible();
+});
+
+test("Escape in a Settings form closes the form, and only then Settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/connections");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Connect an MCP server" }).click();
+  const name = settings.getByLabel("Name");
+  await name.fill("Half typed");
+  await name.press("Escape");
+  await expect(name).toBeHidden();
+  await expect(settings).toBeVisible();
+  // Focus goes back to the button that opened the form.
+  await expect(settings.getByRole("button", { name: "Connect an MCP server" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+});
+
+test("the keyboard moves through the theme choices, and memory keeps focus in place", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/appearance");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const themes = settings.getByRole("radiogroup", { name: "Theme" });
+  const checked = themes.getByRole("radio", { checked: true });
+  const first = await checked.getAttribute("data-theme");
+  await checked.focus();
+  await page.keyboard.press("ArrowRight");
+  const moved = themes.getByRole("radio", { checked: true });
+  await expect(moved).not.toHaveAttribute("data-theme", first ?? "");
+  await expect(moved).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(themes.getByRole("radio", { checked: true })).toHaveAttribute(
+    "data-theme",
+    first ?? "",
+  );
+
+  await page.goto("/settings/memory");
+  const add = settings.getByLabel("Something for Alfred to remember");
+  for (const fact of ["I like long walks", "My cat is called Pip"]) {
+    await add.fill(fact);
+    await add.press("Enter");
+    await expect(settings.getByText(fact)).toBeVisible();
+  }
+  const change = settings.getByRole("button", { name: "Change “I like long walks”" });
+  await change.click();
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+  await settings.getByRole("button", { name: "Forget “I like long walks”" }).click();
+  await expect(settings.getByText("I like long walks")).toBeHidden();
+  await expect(page.locator(":focus")).toHaveCount(1);
+  await expect(page.locator("body")).not.toBeFocused();
 });

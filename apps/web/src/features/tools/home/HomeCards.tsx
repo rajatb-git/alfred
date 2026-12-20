@@ -318,7 +318,7 @@ function ServiceLine({
   const [open, setOpen] = useState(false);
   const names = Object.fromEntries((result?.states ?? []).map((s) => [s.id, s.name]));
   const words = describeCall(call, names);
-  const first = result?.states[0];
+  const first = result?.states?.[0];
   const id = first?.id ?? idsOf(call)[0] ?? `${call.domain}.`;
   const lit =
     !!result && !result.error && (call.service === "turn_on" || call.service === "media_play");

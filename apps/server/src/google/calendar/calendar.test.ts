@@ -201,6 +201,18 @@ describe("Calendar tools", () => {
     });
   });
 
+  it("reads a range that ends where it starts, or before, as that whole day", async () => {
+    for (const timeMax of ["2026-12-21T14:00", "2026-12-21T09:00"]) {
+      const result = await run<CalendarEventsResult>(calendarListEventsTool, {
+        timeMin: "2026-12-21T14:00",
+        timeMax,
+      });
+      expect(result.timeMin).toBe("2026-12-21T00:00:00.000Z");
+      expect(result.timeMax).toBe("2026-12-22T00:00:00.000Z");
+      expect(result.events).toHaveLength(7);
+    }
+  });
+
   it("lists one account by its label, a week from now by default", async () => {
     const result = await run<CalendarEventsResult>(calendarListEventsTool, { account: "work" });
     expect(result.timeMin).toBe("2026-12-21T08:00:00.000Z");
@@ -303,6 +315,23 @@ describe("Calendar tools", () => {
       start: "Sun 27 Dec 2026",
       end: "Tue 29 Dec 2026",
     });
+  });
+
+  it("turns down an untitled event, or one that ends as it starts, before asking the owner", async () => {
+    const hook = calendarCreateEventTool.beforeApproval!;
+    const ctx = {
+      toolCallId: "c1",
+      toolName: "calendar_create_event",
+      requestContext: { alfred: { timezone: "Europe/London", now: new Date() } },
+    };
+    const refused = (error: string) => ({ proceed: false, output: { error } });
+    expect(await hook({ summary: " ", start: "2026-07-01T14:00" }, ctx)).toEqual(
+      refused("Give the event a title."),
+    );
+    expect(
+      await hook({ summary: "Call", start: "2026-07-01T14:00", end: "2026-07-01T14:00" }, ctx),
+    ).toEqual(refused("The event has to end after it starts."));
+    expect(await hook({ summary: "Call", start: "2026-07-01T14:00" }, ctx)).toBeUndefined();
   });
 
   it("moves an event and keeps its length", async () => {

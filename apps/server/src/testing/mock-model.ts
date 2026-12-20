@@ -13,6 +13,8 @@ export type ScriptStep = {
   toolCalls?: { toolName: string; input: unknown }[];
   /** A pause between streamed parts, for replies that should take a while. */
   pauseMs?: number;
+  /** A wait before anything streams, like a model loading into memory. */
+  waitMs?: number;
 };
 
 export type Script = (
@@ -69,7 +71,11 @@ export function scriptedModel(script: Script, modelId = "fake-model:latest"): Mo
         usage: usage(42, step.text ? chunkWords(step.text).length : 4),
       });
       return {
-        stream: simulateReadableStream({ chunks: parts, chunkDelayInMs: step.pauseMs ?? 0 }),
+        stream: simulateReadableStream({
+          chunks: parts,
+          initialDelayInMs: step.waitMs ?? 0,
+          chunkDelayInMs: step.pauseMs ?? 0,
+        }),
       };
     },
     doGenerate: async (options) => {
@@ -91,6 +97,16 @@ export const FAKE_MODEL_INFO: ModelInfo = {
   parameterSize: "0B",
   contextLength: 32768,
   capabilities: { vision: true, tools: true, thinking: true },
+};
+
+/** A second model for fake mode, so switching models can be tried. It answers the same way. */
+export const SPARE_MODEL_INFO: ModelInfo = {
+  id: "spare-model:latest",
+  name: "Spare Model",
+  family: "fake",
+  parameterSize: "0B",
+  contextLength: 8192,
+  capabilities: { vision: false, tools: true, thinking: false },
 };
 
 /** Text of the last user message in a prompt. */

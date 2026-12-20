@@ -156,7 +156,7 @@ describe("favicons", () => {
     const h = await createHarness({ routes: [webRoutes] });
     expect((await h.anonymous("/api/favicon/example.com")).status).toBe(401);
     const local = await h.request("/api/favicon/127.0.0.1");
-    expect(local.status).toBe(404);
+    expect(local.status).toBe(204);
     const status = await h.request("/api/web/status");
     expect(await status.json()).toMatchObject({ provider: "wikipedia" });
   });

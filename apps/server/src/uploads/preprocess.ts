@@ -7,10 +7,11 @@ import type { Extracted } from "./extract";
 import { prepareImage } from "./image";
 import { getUpload, readExtract, readUploadBytes, uploadsDir } from "./store";
 
-/** Documents up to this size go to the model whole. */
-export const WHOLE_DOCUMENT_CHARS = 12_000;
-/** Longer documents send an outline and this much of the start. */
-export const DOCUMENT_HEAD_CHARS = 4_000;
+/** How much of the model's context attached documents may fill, at about 3 characters a token. */
+const DOCUMENT_SHARE = 0.4;
+const CHARS_PER_TOKEN = 3;
+/** A document too long for that goes in passages of this size: its start, and those the question needs. */
+const PASSAGE_CHARS = 1_500;
 /** Only the most recent images go to the model as pictures; older ones become a note. */
 export const MAX_IMAGES = 6;
 
@@ -47,7 +48,54 @@ export function outline(extracted: Extracted): string[] {
     .map((line) => line.trim().slice(0, 120));
 }
 
-export function documentText(record: UploadRecord, extracted: Extracted | undefined): string {
+/** Words too common in questions to tell passages apart. */
+const COMMON_WORDS = new Set(
+  "what which when where whom whose this that these those with from have about there their they them would could should please tell does into your file document attached read rest".split(
+    " ",
+  ),
+);
+
+/**
+ * The start of a long document, then the passages sharing the most words with the question, then
+ * more from the start, up to `budget` characters, in the document's order. Small models rarely
+ * ask for more of a document themselves, so Alfred picks what the question needs.
+ */
+export function passagesFor(text: string, question: string, budget: number): string {
+  const count = Math.ceil(text.length / PASSAGE_CHARS);
+  const slots = Math.max(1, Math.floor(budget / PASSAGE_CHARS));
+  const passage = (i: number) => text.slice(i * PASSAGE_CHARS, (i + 1) * PASSAGE_CHARS);
+  const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])].filter(
+    (word) => !COMMON_WORDS.has(word),
+  );
+  const matching = Array.from({ length: count }, (_, i) => {
+    const lower = passage(i).toLowerCase();
+    return { i, score: words.filter((word) => lower.includes(word)).length };
+  })
+    .filter((p) => p.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((p) => p.i);
+  const chosen = new Set<number>();
+  for (const i of [0, ...matching, ...Array.from({ length: count }, (_, i) => i)]) {
+    if (chosen.size >= slots) break;
+    chosen.add(i);
+  }
+  const lines: string[] = [];
+  let previous = -1;
+  for (const i of [...chosen].sort((a, b) => a - b)) {
+    if (i !== previous + 1) lines.push(`… (from character ${i * PASSAGE_CHARS})`);
+    lines.push(passage(i));
+    previous = i;
+  }
+  if (previous !== count - 1) lines.push("…");
+  return lines.join("\n");
+}
+
+export function documentText(
+  record: UploadRecord,
+  extracted: Extracted | undefined,
+  budget: number,
+  question: string,
+): string {
   const attrs = [
     `id="${record.id}"`,
     `name="${escapeAttr(record.name)}"`,
@@ -57,15 +105,14 @@ export function documentText(record: UploadRecord, extracted: Extracted | undefi
     return `<document ${attrs}>\n${record.extractError ?? "The text of this file isn't available."}\n</document>`;
   }
   const text = extracted.text;
-  if (text.length <= WHOLE_DOCUMENT_CHARS) return `<document ${attrs}>\n${text}\n</document>`;
-  const headings = outline(extracted);
+  if (text.length <= budget) return `<document ${attrs}>\n${text}\n</document>`;
+  const headings = outline(extracted).map((h) => `- ${h}`);
+  const outlineChars = headings.join("\n").length;
   return [
     `<document ${attrs} chars="${text.length}" truncated="true">`,
-    ...(headings.length ? ["Outline:", ...headings.map((h) => `- ${h}`), ""] : []),
-    "Start of the document:",
-    text.slice(0, DOCUMENT_HEAD_CHARS),
-    "…",
-    `This is only the start. Use read_attachment with id "${record.id}"${record.pages ? " and a page number" : " and start/length"} to read the rest before answering about it.`,
+    ...(headings.length ? ["Outline:", ...headings, ""] : []),
+    passagesFor(text, question, Math.max(PASSAGE_CHARS, budget - outlineChars)),
+    `These are only parts of the document: its start and the passages that match the question. Use read_attachment with id "${record.id}"${record.pages ? " and a page number" : " and start/length"} to read other parts before answering about them.`,
     "</document>",
   ].join("\n");
 }
@@ -92,6 +139,7 @@ async function convertFilePart(
   part: FilePart,
   canSee: boolean,
   imageBudget: { left: number },
+  document: { budget: number; question: string },
 ): Promise<Part> {
   const id = uploadIdFromUrl(part.url);
   const name = part.filename ?? "file";
@@ -129,7 +177,8 @@ async function convertFilePart(
     };
   }
   if (record.kind === "document") {
-    return textPart(documentText(record, await readExtract(services().config.dataDir, record.id)));
+    const extracted = await readExtract(services().config.dataDir, record.id);
+    return textPart(documentText(record, extracted, document.budget, document.question));
   }
   return textPart(
     `[File "${record.name}" attached (${record.mime}, ${formatSize(record.size)}). Alfred can't read this kind of file.]`,
@@ -143,6 +192,21 @@ export async function preprocessAttachments(
 ): Promise<UIMessage[]> {
   const canSee = model?.capabilities.vision ?? false;
   const imageBudget = { left: MAX_IMAGES };
+  // The files share the documents' part of the context, and a long one is cut to what the
+  // latest question needs.
+  const { ollamaNumCtx } = services().config;
+  const context = Math.min(ollamaNumCtx, model?.contextLength ?? ollamaNumCtx);
+  const files = messages.flatMap((m) => m.parts).filter((part) => part.type === "file").length;
+  const lastAsk = messages.findLast((m) => m.role === "user");
+  const document = {
+    budget: Math.max(
+      2 * PASSAGE_CHARS,
+      Math.floor((context * CHARS_PER_TOKEN * DOCUMENT_SHARE) / Math.max(1, files)),
+    ),
+    question: (lastAsk?.parts ?? [])
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join(" "),
+  };
   const out: UIMessage[] = [];
   // Newest first, so the image budget goes to the latest pictures.
   for (const message of [...messages].reverse()) {
@@ -152,7 +216,9 @@ export async function preprocessAttachments(
     }
     const parts: Part[] = [];
     for (const part of [...message.parts].reverse()) {
-      parts.push(part.type === "file" ? await convertFilePart(part, canSee, imageBudget) : part);
+      parts.push(
+        part.type === "file" ? await convertFilePart(part, canSee, imageBudget, document) : part,
+      );
     }
     out.push({ ...message, parts: parts.reverse() });
   }

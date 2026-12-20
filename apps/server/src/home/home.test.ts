@@ -115,6 +115,10 @@ describe("connecting Home Assistant", () => {
     expect(stale.status.error).toMatch(/turned the token down/);
 
     await put({ url: "http://ha.local:8123", token: TOKEN });
+    const wrong = await put({ url: "http://ha.local:8123", token: "typo" });
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).error).toMatch(/turned the token down.*kept the connection/);
+    expect((await (await h.request("/api/home/test", { method: "POST" })).json()).ok).toBe(true);
     const renamed = await (await put({ url: "http://ha.local:8123", name: "Fernhill" })).json();
     expect(renamed.home.name).toBe("Fernhill");
     expect(renamed.status.ok).toBe(true);

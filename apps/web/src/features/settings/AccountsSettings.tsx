@@ -2,7 +2,7 @@ import type { GoogleAccountRecord, GoogleStatus } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangleIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccountTone, useGoogleAccounts } from "@/features/tools/google/parts";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -174,7 +175,15 @@ function Monogram({ account, color }: { account: GoogleAccountRecord; color: str
   );
 }
 
-function LabelEditor({ account, onDone }: { account: GoogleAccountRecord; onDone: () => void }) {
+function LabelEditor({
+  account,
+  inputId,
+  onDone,
+}: {
+  account: GoogleAccountRecord;
+  inputId: string;
+  onDone: () => void;
+}) {
   const client = useQueryClient();
   const [value, setValue] = useState(account.label ?? "");
   const save = useMutation({
@@ -191,14 +200,19 @@ function LabelEditor({ account, onDone }: { account: GoogleAccountRecord; onDone
     save.mutate(value.trim() || null);
   };
   return (
-    <form onSubmit={submit} className="mt-1.5 flex items-center gap-2">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="mt-1.5 flex items-center gap-2"
+    >
       <input
         // biome-ignore lint/a11y/noAutofocus: the editor opens because the owner asked to type.
         autoFocus
+        id={inputId}
         value={value}
         maxLength={40}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && onDone()}
         aria-label={`Label for ${account.email}`}
         placeholder="Home, Work…"
         className="border-border focus-visible:border-ring bg-background/60 h-8 w-40 rounded-md border px-2 text-sm outline-none"
@@ -217,6 +231,8 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
   const client = useQueryClient();
   const tone = useAccountTone()(account.email);
   const [editing, setEditing] = useState(false);
+  const optionsRef = useFocusOnClose<HTMLButtonElement>(editing);
+  const labelId = useId();
   const [confirming, setConfirming] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.google });
 
@@ -266,7 +282,9 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
         <p className="text-muted-foreground truncate text-sm">
           {account.label ? account.email : account.name}
         </p>
-        {editing && <LabelEditor account={account} onDone={() => setEditing(false)} />}
+        {editing && (
+          <LabelEditor account={account} inputId={labelId} onDone={() => setEditing(false)} />
+        )}
         {broken && (
           <p className="text-rose mt-2 text-sm">
             Google stopped accepting Alfred's access to this account.{" "}
@@ -299,12 +317,23 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-8 shrink-0"
+            ref={optionsRef}
             aria-label={`Options for ${account.email}`}
           >
             <MoreHorizontalIcon />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent
+          align="end"
+          className="w-48"
+          // The menu hands focus back to its button as it closes; the label field keeps it instead.
+          onCloseAutoFocus={(event) => {
+            const field = document.getElementById(labelId);
+            if (!field) return;
+            event.preventDefault();
+            field.focus();
+          }}
+        >
           {!account.isDefault && (
             <DropdownMenuItem onSelect={() => makeDefault.mutate()}>Make default</DropdownMenuItem>
           )}

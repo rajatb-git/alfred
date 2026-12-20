@@ -41,7 +41,12 @@ export type ModelsResponse = {
   ollamaUrl: string;
   models: ModelInfo[];
   defaultModelId: string | null;
+  /** How quick each model has been in recent replies, by model id; missing until it has replied. */
+  speeds: Record<string, ModelSpeed>;
 };
+
+/** Typical figures from a model's recent replies. */
+export type ModelSpeed = { tokensPerSecond: number; firstWordMs: number; replies: number };
 
 export const chatRequestBodySchema = z.object({
   id: z.string().min(1),
@@ -74,6 +79,10 @@ export type AlfredMessageMetadata = {
   contextLength?: number;
   /** Tokens the conversation fills after this reply: the last step's prompt and answer. */
   contextTokens?: number;
+  /** The reply was stopped before it finished. */
+  stopped?: boolean;
+  /** Whether the Think switch was on when the reply was asked for. */
+  think?: boolean;
 };
 
 export type ThreadStatus = "regular" | "archived";

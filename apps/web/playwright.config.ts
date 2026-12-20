@@ -34,6 +34,8 @@ export default defineConfig({
       DATA_DIR: dataDir,
       WEB_DIST: path.resolve(import.meta.dirname, "dist"),
       ALFRED_FAKE_MODEL: "1",
+      // The specs start on the fake model that sees and thinks, rather than the text one.
+      DEFAULT_MODEL: "fake-model:latest",
       ALFRED_SETUP_CODE: SETUP_CODE,
       MASTRA_TELEMETRY_DISABLED: "1",
     },

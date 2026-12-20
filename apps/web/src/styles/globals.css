@@ -261,6 +261,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* The chat scrolls inside itself; the page shouldn't bounce or drag behind it on a phone. */
+    overscroll-behavior: none;
     font-feature-settings: "ss01", "cv11";
     text-rendering: optimizeLegibility;
   }
