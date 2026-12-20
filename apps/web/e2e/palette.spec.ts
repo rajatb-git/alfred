@@ -19,6 +19,8 @@ test("the palette finds a chat, switches theme, and the shortcuts work", async (
   const palette = page.getByRole("dialog", { name: "Search chats and commands" });
   await expect(palette).toBeVisible();
   await palette.getByRole("combobox").fill("tell me about");
+  // The search answers after the typing; Enter before then has nothing to pick.
+  await expect(palette.getByRole("option", { name: /About Tell me about/ }).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   await expect(page.getByText(/You said: Tell me about lighthouses/)).toBeVisible();

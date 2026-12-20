@@ -143,11 +143,12 @@ export function CommandPalette() {
                 {/* Only the most recent show before typing; any can be found by what it says. */}
                 {(query ? chats : chats.slice(0, RECENT)).map((chat) => (
                   <CommandItem
-                    key={chat.id}
-                    // cmdk filters again when a value changes, not its keywords, so the line
-                    // that matched (which arrives after the typing) goes in the value.
-                    value={`chat ${chat.id} ${chat.snippet ?? ""}`}
-                    keywords={[chat.title]}
+                    // The line that matched arrives after the typing, and cmdk only filters
+                    // again when an item mounts, so it mounts afresh with it. The value stays
+                    // the same, so the highlighted chat stays highlighted and Enter opens it.
+                    key={`${chat.id} ${chat.snippet ?? ""}`}
+                    value={`chat ${chat.id}`}
+                    keywords={[chat.title, chat.snippet ?? ""]}
                     onSelect={() => run(() => aui.threads.switchToThread(chat.id))}
                   >
                     <MessageSquareIcon />

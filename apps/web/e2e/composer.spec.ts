@@ -81,9 +81,11 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   page,
 }) => {
   await signIn(page);
-  await send(page, "Sketch the garden shed");
-  await expect(page.getByText("You said: Sketch the garden shed.")).toBeVisible();
-  const chat = page.getByRole("button", { name: "About Sketch the garden", exact: true });
+  // Its own title, so a repeat run doesn't open an earlier chat of the same name.
+  const tag = String(Date.now()).slice(-6);
+  await send(page, `Sketch shed ${tag} garden`);
+  await expect(page.getByText(`You said: Sketch shed ${tag} garden.`)).toBeVisible();
+  const chat = page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true });
   await expect(chat).toBeVisible();
   await composer(page).fill("Half a thought about paint");
 
@@ -95,14 +97,14 @@ test("an unsent message stays with its chat, through switching chats and a reloa
 
   await page.reload();
   await expect(composer(page)).toHaveValue("An idea for a new chat");
-  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
+  await page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true }).click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");
 
   // Once sent, it's gone from the box for good.
   await composer(page).press("Enter");
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
+  await page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true }).click();
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await expect(composer(page)).toHaveValue("");
 });
