@@ -1,6 +1,6 @@
 import { TOOL } from "@alfred/shared";
 import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
-import { createElement } from "react";
+import { Component, createElement, type ReactNode } from "react";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
 import { EmailListCard } from "./google/EmailListCard";
@@ -97,10 +97,35 @@ export function readableResult(result: unknown): unknown {
 
 type Entry = Toolkit[string] & { render?: ToolCallMessagePartComponent };
 
+/**
+ * Keeps a card that throws while drawing, say on a result shaped in a way it didn't expect, from
+ * taking the whole page down with it. React only catches drawing errors in a class component.
+ */
+export class CardGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed
+      ? createElement(
+          "p",
+          { className: "text-muted-foreground my-1 text-sm" },
+          "This step couldn't be shown.",
+        )
+      : this.props.children;
+  }
+}
+
 /** Every card, given its tool result with Mastra's "filled in wrong" made readable. */
 const ReadableCard: ToolCallMessagePartComponent = (props) => {
   const render = (toolkit[props.toolName] as Entry | undefined)?.render;
-  return render ? createElement(render, { ...props, result: readableResult(props.result) }) : null;
+  if (!render) return null;
+  return createElement(
+    CardGuard,
+    null,
+    createElement(render, { ...props, result: readableResult(props.result) }),
+  );
 };
 
 export const alfredToolkit: Toolkit = Object.fromEntries(
