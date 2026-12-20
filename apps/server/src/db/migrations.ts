@@ -105,6 +105,32 @@ export const MIGRATIONS: string[][] = [
   ],
   // Signing in to MCP servers that use OAuth: the registration and tokens, sealed.
   [`ALTER TABLE mcp_servers ADD COLUMN oauth TEXT`],
+  // Browsers and phones that asked for notifications, with the keys a push is encrypted for.
+  [
+    `CREATE TABLE push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      device TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+  ],
+  // What Alfred did with each notification from the MQTT broker, for the owner to check.
+  [
+    `CREATE TABLE notification_log (
+      id TEXT PRIMARY KEY,
+      source_name TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      received_at TEXT NOT NULL,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      action TEXT NOT NULL,
+      sent_title TEXT,
+      sent_message TEXT,
+      delivered TEXT,
+      reason TEXT NOT NULL
+    )`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

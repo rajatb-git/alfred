@@ -8,6 +8,7 @@ import { homeRoutes } from "./home/routes";
 import { mcpRoutes } from "./mcp/routes";
 import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
+import { pushRoutes } from "./push/routes";
 import { threadRoutes } from "./threads/routes";
 import { uploadRoutes } from "./uploads/routes";
 import { webRoutes } from "./web/routes";
@@ -26,4 +27,5 @@ export const ROUTES: ProtectedRoutes[] = [
   homeRoutes,
   mcpRoutes,
   sessionRoutes,
+  pushRoutes,
 ];

@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { type FrigateSeen, readFrigate, readPlain, topicMatches } from "./read";
+
+const review = (type: string, objects: string[]) =>
+  JSON.stringify({
+    type,
+    after: {
+      id: "1718.5-xyz",
+      camera: "front_door",
+      severity: "alert",
+      data: { objects, zones: ["porch"], detections: ["1718.5-abc"] },
+    },
+  });
+
+describe("topicMatches", () => {
+  it("follows MQTT's wildcards", () => {
+    expect(topicMatches("frigate/reviews", "frigate/reviews")).toBe(true);
+    expect(topicMatches("portfolio/#", "portfolio/market")).toBe(true);
+    expect(topicMatches("portfolio/#", "portfolio")).toBe(true);
+    expect(topicMatches("a/+/c", "a/b/c")).toBe(true);
+    expect(topicMatches("a/+", "a/b/c")).toBe(false);
+    expect(topicMatches("frigate/reviews", "frigate/events")).toBe(false);
+  });
+});
+
+describe("readPlain", () => {
+  it("uses a title and message, or the text as it came, cut to 2000 characters", () => {
+    expect(readPlain('{"title":"AAPL up 5%","message":"Above your alert"}')).toEqual({
+      title: "AAPL up 5%",
+      message: "Above your alert",
+    });
+    expect(readPlain("plain text")).toEqual({ title: "", message: "plain text" });
+    expect(readPlain("x".repeat(5000)).message).toHaveLength(2000);
+  });
+});
+
+describe("readFrigate", () => {
+  it("notifies a review when it starts and once more for something new, then stops", () => {
+    const seen: FrigateSeen = new Map();
+    expect(readFrigate(review("new", ["person"]), seen)).toEqual({
+      title: "Front door: person",
+      message: "In porch. Alert.",
+      image: "/api/frigate/notifications/1718.5-abc/snapshot.jpg",
+    });
+    expect(readFrigate(review("update", ["person"]), seen)).toBeNull();
+    expect(readFrigate(review("update", ["person", "car"]), seen)?.title).toBe(
+      "Front door: person, car",
+    );
+    expect(readFrigate(review("update", ["person", "car", "dog"]), seen)).toBeNull();
+    expect(readFrigate(review("end", ["person"]), seen)).toBeNull();
+    expect(seen.size).toBe(0);
+    expect(readFrigate("not json", seen)).toBeNull();
+  });
+});

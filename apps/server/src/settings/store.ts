@@ -24,4 +24,8 @@ export const SETTING = {
   ollamaUrl: "models.ollamaUrl",
   googleDefaultAccount: "google.defaultAccount",
   homeAssistant: "home.assistant",
+  /** The keys that sign Web Push messages; the private one sealed. */
+  pushKeys: "push.keys",
+  /** The MQTT broker, the sources Alfred listens to and their rules. */
+  notifications: "notifications",
 } as const;
