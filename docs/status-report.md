@@ -27,11 +27,19 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Known issues
 
-- Two browser tests are flaky. "An unsent message stays with its chat" and "the palette finds a chat" sometimes fail when the whole suite runs. They fail the same way on the code from before this work, so today's changes didn't cause it. They need a closer look.
+- "Get holdings didn't work" in your screenshot: the cause isn't known yet. Expand that row and send me what it says.
+- Robinhood's "Mismatching Redirect URI": Robinhood gives every agent the same shared sign-in client, and only Robinhood can add your address to the addresses it allows. Nothing in Alfred can fix it. I can draft the request to Robinhood if you want.
 - The phone keyboard fix can't be checked in the test browser; it needs a look on your phone.
 - Push notifications need HTTPS, so they work at your domain but not at a plain `http://` address on your network.
 
 ## Built
+
+### After your screenshots
+
+- **Palette Enter.** Typing in the palette and pressing Enter after the search had answered opened nothing; the highlighted chat was lost when the results came in. It now opens the chat. This was behind one of the two flaky browser tests.
+- **Flaky tests.** The other flaky test opened an older chat with the same name on a repeat run. Both now pass on every repeat.
+- **Alfred forgetting your question.** Ollama was asked for a short context, so in a long tool run it dropped the start of the chat, your question with it. Alfred now asks for 32,768 tokens by default, and Settings, Models has **Context size** to raise or lower it. When a chat still overflows, the message says what happened and what to do.
+- **Reading a skill.** Opening a skill now shows as one quiet line, "Read the stock analysis skill", instead of a raw tool card. Alfred is told to carry a skill through in the same reply rather than stopping to offer a menu.
 
 ### After your answers
 
@@ -123,12 +131,12 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 235 tests pass. Web: 84 tests pass.
-- Browser tests: 52 in all. Each passes on its own; in a full run one of the two flaky tests above sometimes fails.
+- Server: 236 tests pass. Web: 85 tests pass.
+- Browser tests: all 53 pass in a full run.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do
 
-1. Look into the two flaky browser tests.
+1. "Get holdings didn't work", once you send the error.
 2. Another tester round.
 3. Robinhood stays on hold.
