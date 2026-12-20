@@ -66,7 +66,8 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
           }}
         >
           <SearchIcon />
-          <kbd className="font-sans text-xs">{formatShortcut("palette")}</kbd>
+          {/* A phone has no keyboard shortcut to show. */}
+          <kbd className="font-sans text-xs pointer-coarse:hidden">{formatShortcut("palette")}</kbd>
         </Button>
         <Button
           variant="ghost"

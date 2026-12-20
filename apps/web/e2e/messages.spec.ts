@@ -26,7 +26,9 @@ test("code in a reply is coloured, and maths is typeset", async ({ page }) => {
   expect(await code.locator("span[style*='color']").count()).toBeGreaterThan(3);
   // The block names its language once, and each copy button says what it copies.
   await expect(reply.getByText("ts", { exact: true })).toHaveCount(1);
-  await expect(reply.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(
+    reply.getByRole("button", { name: /^Copy ts code starting const greet/ }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy reply" })).toBeVisible();
   // Maths in \( \) and in single dollars is typeset, and a price is left alone.
   await expect(reply.locator(".katex")).toHaveCount(2);
@@ -180,6 +182,10 @@ test.describe("on a phone", () => {
 
     await page.getByRole("button", { name: "Open chats" }).click();
     const list = page.getByRole("dialog", { name: "Chats" });
+    // A phone has no keyboard, so no shortcut is shown on the search button.
+    const search = list.getByRole("button", { name: "Search chats and commands" });
+    await expect(search).toBeVisible();
+    await expect(search.locator("kbd")).toBeHidden();
     await list.getByRole("button", { name: "About Remind me what", exact: true }).click();
     await expect(list).toBeHidden();
     await expect(

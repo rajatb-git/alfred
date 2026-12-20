@@ -30,7 +30,8 @@ test("connects two Google accounts from settings", async ({ page }) => {
 
   await page.getByRole("button", { name: "Options for alex@fernhill.example" }).click();
   await page.getByRole("menuitem", { name: "Add a label" }).click();
-  await page.getByLabel("Label for alex@fernhill.example").fill("Home");
+  await expect(page.getByLabel("Label for alex@fernhill.example")).toBeFocused();
+  await page.keyboard.type("Home");
   await page.getByRole("button", { name: "Save" }).click();
   const home = page.getByRole("listitem").filter({ hasText: "alex@fernhill.example" });
   await expect(home.getByText("Home", { exact: true })).toBeVisible();

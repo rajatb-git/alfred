@@ -103,6 +103,14 @@ export const MarkdownText = memo(MarkdownTextImpl);
 const prepareText = (text: string) =>
   catchWrittenToolCalls(tidyCitations(normaliseMath(text.replace(/<\/?think>/g, ""))));
 
+/** "Copy python code starting def total(…)", so each block's button says which block it copies. */
+export function copyLabel(language: string | undefined, code: string | undefined): string {
+  const first = code?.trim().split("\n")[0]?.trim() ?? "";
+  const start = first.length > 30 ? `${first.slice(0, 30)}…` : first;
+  const kind = language && language !== "unknown" ? `${language} code` : "code";
+  return start ? `Copy ${kind} starting ${start}` : `Copy ${kind}`;
+}
+
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const onCopy = () => {
@@ -115,7 +123,7 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
       <span className="aui-code-header-language text-muted-foreground font-medium lowercase">
         {language}
       </span>
-      <TooltipIconButton tooltip="Copy code" onClick={onCopy}>
+      <TooltipIconButton tooltip={copyLabel(language, code)} onClick={onCopy}>
         {!isCopied && (
           <CopyIcon className="animate-in zoom-in-75 fade-in duration-150 motion-reduce:animate-none" />
         )}

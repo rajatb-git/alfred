@@ -6,6 +6,8 @@ test("a new chat greets the owner and offers starting points", async ({ page }) 
   await expect(
     page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
+  // With no Google account yet, the welcome says where to connect one.
+  await expect(page.getByRole("button", { name: "Connect Google" })).toBeVisible();
   await page.getByRole("button", { name: /Research a question/ }).click();
   // Suggestions fill the box and wait for the owner, rather than sending.
   await expect(composer(page)).toHaveValue("Research this and cite your sources: ");

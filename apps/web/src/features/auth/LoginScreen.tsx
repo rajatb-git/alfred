@@ -101,12 +101,12 @@ export function LoginScreen({
                 value={setupCode}
                 onChange={(e) => setSetupCode(e.target.value)}
                 aria-describedby={codeHintId}
-                placeholder="XXXX-XXXX-XXXX"
                 className="h-11 font-mono tracking-wider"
                 required
               />
               <p id={codeHintId} className="text-muted-foreground text-xs leading-relaxed">
-                Alfred printed it in its log when it started
+                Three groups of four letters and numbers, such as one written ABCD-EFGH-JKLM. Alfred
+                printed it in its log when it started
                 {setupCodeFile ? (
                   <>
                     , and keeps it in{" "}
