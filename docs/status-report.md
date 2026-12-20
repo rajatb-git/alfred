@@ -4,9 +4,75 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Decisions waiting on you
 
-- Nothing yet.
+1. **Scheduled prompts always send a notification.** Each run sends its answer, even when there's nothing new. Should a prompt be able to say "only tell me if something needs me", so Alfred stays quiet otherwise?
+2. **Scheduled prompts can trade.** A run uses every toolset that's on. Robinhood asks for no approval, so a prompt such as "rebalance if…" would place orders on its own. Is that what you want, or should scheduled runs leave Robinhood out?
+3. **Frigate snapshots.** Alfred's own notifications carry words only. The picture only comes through Home Assistant's app, when you turn that on for Frigate. Alfred could fetch the snapshot and serve it from its own address, so the picture shows in its own notifications too. Want that?
+4. **The Portfolio Dashboard's topic.** I guessed `portfolio/#`. If the dashboard publishes under another topic, change it in Settings, Notifications, or tell me and I'll change the preset.
+5. **Missed runs.** A scheduled prompt missed while Alfred was off runs once when it starts again. Would you rather skip missed runs?
+
+## Calls I made
+
+- Notifications go to Alfred's own app on your phone by Web Push. Home Assistant is an extra you can turn on per source.
+- A Frigate event is judged when it starts and once more when it changes; the end of an event isn't sent.
+- If the model can't answer within a minute, or Ollama is down, a notification is sent as it came, so nothing is lost.
+- Schedules repeat every day, on weekdays, once a week or every hour, at a time in your browser's time zone. There's no free-form schedule.
+- Each run gets a new chat named after the prompt and the day, such as "Morning brief, Monday, December 21".
+- Debug mode is a switch on the Infrastructure page. The panel sits at the top right; its X turns debug mode off.
+- All slash commands and welcome suggestions fill the message box; nothing sends by itself.
+- New chats start with a model that uses tools and doesn't need vision, as it's quicker.
+
+## Known issues
+
+- Two browser tests are flaky. "An unsent message stays with its chat" and "the palette finds a chat" sometimes fail when the whole suite runs. They fail the same way on the code from before this work, so today's changes didn't cause it. They need a closer look.
+- Push notifications need HTTPS, so they work at your domain but not at a plain `http://` address on your network.
 
 ## Built
+
+### Infrastructure page and debug mode
+
+- Settings, Infrastructure shows:
+  - processor, memory and disk use, as bars;
+  - what the database and uploads take, and how many chats, messages and memories there are;
+  - Ollama's address, version and the models in memory, with how much sits on the graphics card;
+  - what's connected: Google accounts, MCP servers, Home Assistant, the MQTT broker, devices for notifications and scheduled prompts;
+  - the container's host name, system, uptime and versions.
+- It updates every five seconds.
+- **Debug mode** adds a small floating panel on every page: processor use with a short history line, memory, Alfred's own use, and what Ollama has loaded.
+
+### Scheduled prompts
+
+- Settings, Scheduled prompts: write a prompt, pick when it repeats and the time.
+- Each run starts a new chat with all of Alfred's tools and sends the answer to your phone. A tap opens the chat.
+- When a tool waits for your OK, the notification says so.
+- **Run now** tries a prompt straight away and opens its chat.
+- The list shows each prompt's next run, its last run with a link to the chat, and any error.
+
+### Notifications
+
+- **On your phone.** Alfred sends its own notifications by Web Push to its app (Chrome, added to the home screen). Turn them on in Settings, Notifications, and send a test.
+- **From the MQTT broker.** Alfred listens to Frigate, the Portfolio Dashboard and any other topic.
+  - Rules are written in plain words for each source.
+  - Alfred drops what doesn't matter, rewrites what's unclear and sends the rest.
+  - **Try a message** shows what Alfred would do with a pasted message.
+  - **What came in** lists each notification with what Alfred did and why.
+- The guide's new Notifications section covers the broker, the topics and turning off the old Home Assistant automations.
+
+### The rest of round 2
+
+- **Research.**
+  - /research now always searches first.
+  - The search card names the right source.
+  - Missing site icons no longer show errors.
+  - Shortcuts fill the box rather than sending.
+- **Models.** Settings, Models says which model is quicker, from your own replies. A long wait says why: another chat is using the model, or it's loading into memory.
+- **Smaller fixes.**
+  - A Home Assistant change that fails keeps the working connection.
+  - Sent files open when tapped.
+  - The image warning offers a model that can see.
+  - Copy buttons on code say which code they copy.
+  - The sign-in screen explains the code's format.
+  - The welcome screen offers to connect Google.
+  - Shortcut hints are hidden on touch screens.
 
 ### Round 2 tester fixes
 
@@ -39,11 +105,19 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 Three skills from tradermonty/claude-trading-skills, markdown only and unchanged: US stock analysis, market news analysis and US market bubble risk. They get their data from the Portfolio Dashboard and web search. They're in `apps/server/skills/`.
 
-## Still to do, in this order
+### Your data
 
-1. The rest of round 2: research (/research, the search card's source name, site icons, shortcuts that send at once) and the smaller items.
-2. Notifications from Frigate and the Portfolio Dashboard, sent to your Android phone through Alfred's PWA.
-3. Scheduled prompts.
-4. The infrastructure page and debug overlay.
-5. Another tester round.
-6. Robinhood stays on hold.
+Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, next to the uploads. Mastra keeps its own working data in `mastra.db` there. Settings, Infrastructure shows how much each takes.
+
+## Checks
+
+- Server: 234 tests pass. Web: 84 tests pass.
+- Browser tests: 52 in all. Each passes on its own; in a full run one of the two flaky tests above sometimes fails.
+- Biome and TypeScript are clean, and the server build works.
+
+## Still to do
+
+1. Your answers to the decisions above.
+2. Look into the two flaky browser tests.
+3. Another tester round.
+4. Robinhood stays on hold.
