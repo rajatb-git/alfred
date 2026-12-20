@@ -53,13 +53,13 @@
   - `listLog(db, limit = 100): Promise<NotificationLogEntry[]>` newest first
 - Migration: `CREATE TABLE notification_log (id TEXT PRIMARY KEY, source_name TEXT NOT NULL, topic TEXT NOT NULL, received_at TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, action TEXT NOT NULL, sent_title TEXT, sent_message TEXT, reason TEXT NOT NULL)`, appended as a new step.
 
-- [ ] **Step 1: Write the failing tests** in `notifications.test.ts` (use `createHarness` from `testing/harness` for a migrated db):
+- [x] **Step 1: Write the failing tests** in `notifications.test.ts` (use `createHarness` from `testing/harness` for a migrated db):
   - "keeps the password sealed and never in the record": save `{ brokerUrl: "mqtt://broker.local:1883", username: "alfred", password: "s3cret" }`; the stored setting's `password` is not `"s3cret"`; `notificationsRecord` has `hasPassword: true` and no `password` key; saving again with `password: ""` keeps `hasPassword: true`.
   - "keeps the newest 500 log rows": add 505 entries; `listLog(db, 1000)` has length 500 and its first `title` is the last one added.
-- [ ] **Step 2:** Run `pnpm exec vitest run src/notifications` in `apps/server`; expect FAIL (module missing).
-- [ ] **Step 3:** Implement the types, setting key, migration and `store.ts` with the signatures above.
-- [ ] **Step 4:** Run the same command and `pnpm exec vitest run src/db`; expect PASS.
-- [ ] **Step 5:** Commit: "Store notification settings and a log".
+- [x] **Step 2:** Run `pnpm exec vitest run src/notifications` in `apps/server`; expect FAIL (module missing).
+- [x] **Step 3:** Implement the types, setting key, migration and `store.ts` with the signatures above.
+- [x] **Step 4:** Run the same command and `pnpm exec vitest run src/db`; expect PASS.
+- [x] **Step 5:** Commit: "Store notification settings and a log".
 
 ### Task 2: Reading a message
 
@@ -81,14 +81,14 @@
     - Unreadable input: null.
   - Frigate's note: title `"<Camera name>: <objects>"`, for example `"Front door: person"`. The camera's underscores become spaces and its first letter is a capital. The message gives the zones, severity and sub-labels, e.g. `"In porch. Alert."`. `image` is `/api/frigate/notifications/<after.data.detections[0]>/snapshot.jpg` when there is a detection.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `topicMatches`: `("frigate/reviews","frigate/reviews")` true; `("portfolio/#","portfolio/market")` true; `("portfolio/#","portfolio")` true; `("a/+/c","a/b/c")` true; `("a/+","a/b/c")` false.
   - `readPlain`: `'{"title":"AAPL up 5%","message":"Above your alert"}'` gives those; `"plain text"` gives `{ title: "", message: "plain text" }`; a 5000-character text gives a 2000-character message.
   - `readFrigate`, with a sample review: `new` (camera `front_door`, objects `["person"]`, zones `["porch"]`, severity `alert`, detections `["1718.5-abc"]`) gives title `"Front door: person"` and `image` `"/api/frigate/notifications/1718.5-abc/snapshot.jpg"`. The same `update` with no new object gives null. An `update` adding `"car"` gives a note. A further `update` adding `"dog"` gives null (twice already). `end` gives null and clears the id. `"not json"` gives null.
-- [ ] **Step 2:** Run `pnpm exec vitest run src/notifications/read.test.ts`; expect FAIL.
-- [ ] **Step 3:** Implement `read.ts`.
-- [ ] **Step 4:** Run it; expect PASS.
-- [ ] **Step 5:** Commit: "Read Frigate reviews and plain notifications".
+- [x] **Step 2:** Run `pnpm exec vitest run src/notifications/read.test.ts`; expect FAIL.
+- [x] **Step 3:** Implement `read.ts`.
+- [x] **Step 4:** Run it; expect PASS.
+- [x] **Step 5:** Commit: "Read Frigate reviews and plain notifications".
 
 ### Task 3: Deciding
 
@@ -106,16 +106,16 @@
 - The answer is parsed from the first `{` to the last `}` with a zod schema. Any failure (no model, timeout of 60 s, a throw, bad JSON, an unknown action, a rewrite with no message) returns `{ action: "send", reason: "Alfred couldn't read its decision, so it sent this as it came." }`. When there is no model or it times out, the reason says that instead.
 - Fake script: when the system text includes "You sort notifications", answer `drop` if the note mentions "car", `rewrite` with title "Someone at the door" if it mentions "person", otherwise `send`.
 
-- [ ] **Step 1: Write the failing tests** with `setModelOverride(scriptedModel(() => ({ text })), [FAKE_MODEL_INFO])`:
+- [x] **Step 1: Write the failing tests** with `setModelOverride(scriptedModel(() => ({ text })), [FAKE_MODEL_INFO])`:
   - A text of `'Sure: {"action":"drop","reason":"Cars are ignored."}'` gives `{ action: "drop", reason: "Cars are ignored." }`.
   - `'{"action":"rewrite","title":"Someone at the door","message":"A person on the porch.","reason":"Night."}'` gives those fields.
   - `"I think you should send it"` gives action `send` and the "couldn't read" reason.
   - `'{"action":"shout","reason":"x"}'` gives action `send`.
   - The prompt the model received contains the source's rules text.
-- [ ] **Step 2:** Run `pnpm exec vitest run src/notifications/decide.test.ts`; expect FAIL.
-- [ ] **Step 3:** Implement `decide.ts` and the fake script branch.
-- [ ] **Step 4:** Run it; expect PASS.
-- [ ] **Step 5:** Commit: "Decide which notifications matter".
+- [x] **Step 2:** Run `pnpm exec vitest run src/notifications/decide.test.ts`; expect FAIL.
+- [x] **Step 3:** Implement `decide.ts` and the fake script branch.
+- [x] **Step 4:** Run it; expect PASS.
+- [x] **Step 5:** Commit: "Decide which notifications matter".
 
 ### Task 4: Handling a message end to end
 
@@ -136,16 +136,16 @@
     4. On drop, log `dropped`. Otherwise send the note, or the rewrite, through `sendToPhone(home, …, saved.phone || undefined)`.
     5. Log `sent` or `rewritten`. If there is no Home Assistant or the send fails, log `not-sent` with reason `Not sent: <error>`.
 
-- [ ] **Step 1: Write the failing tests.** Use the fake Home Assistant from `testing/fake-home-assistant` (as `home.test.ts` does) and the fake script's decide branch, by setting the model override to `scriptedModel(defaultFakeScript)`.
+- [x] **Step 1: Write the failing tests.** Use the fake Home Assistant from `testing/fake-home-assistant` (as `home.test.ts` does) and the fake script's decide branch, by setting the model override to `scriptedModel(defaultFakeScript)`.
   - A Frigate `new` review with a `person`, on `frigate/reviews`, logs `rewritten` with `sentTitle` "Someone at the door", and the fake Home Assistant received a notify call.
   - A `car` review logs `dropped`, and no notify call is made.
   - With sources `[{topic:"portfolio/#"}, {topic:"portfolio/market"}]`, a message on `portfolio/market` logs once, under the first source's name.
   - With Home Assistant removed, a plain message logs `not-sent` with a reason starting "Not sent:".
   - A topic no source matches returns null and logs nothing.
-- [ ] **Step 2:** Run `pnpm exec vitest run src/notifications src/home`; expect the new tests to FAIL.
-- [ ] **Step 3:** Implement `sendToPhone`, refit `homeNotifyTool` onto it, and write `handle.ts`.
-- [ ] **Step 4:** Run the same; expect PASS, with the home tests unchanged.
-- [ ] **Step 5:** Commit: "Send the notifications that matter to the phone".
+- [x] **Step 2:** Run `pnpm exec vitest run src/notifications src/home`; expect the new tests to FAIL.
+- [x] **Step 3:** Implement `sendToPhone`, refit `homeNotifyTool` onto it, and write `handle.ts`.
+- [x] **Step 4:** Run the same; expect PASS, with the home tests unchanged.
+- [x] **Step 5:** Commit: "Send the notifications that matter to the phone".
 
 ### Task 5: Listening, routes and start-up
 
@@ -168,17 +168,17 @@
     - `POST /api/notifications/test` takes `{ sourceId, payload }` and runs `handleMessage` with that source's topic. It returns the log entry, or 400 "That source didn't take this message."
     - `GET /api/notifications/log` gives `NotificationLogEntry[]`.
 
-- [ ] **Step 1: Write the failing tests.** A fake connect returns an `EventEmitter` with `subscribe`, `end` and `on`.
+- [x] **Step 1: Write the failing tests.** A fake connect returns an `EventEmitter` with `subscribe`, `end` and `on`.
   - Saving through `PUT` subscribes to each source's topic.
   - An emitted `message` on `frigate/reviews` writes a log row.
   - An emitted `error` with code 5 (not authorised) makes `GET` report `connected: false` and the sign-in error.
   - `PUT` with `brokerUrl: "http://x"` is a 400.
   - The response never contains the password.
   - `POST /test` with a car review returns an entry with action `dropped`.
-- [ ] **Step 2:** Run `pnpm exec vitest run src/notifications`; expect FAIL.
-- [ ] **Step 3:** Add `mqtt`, then implement `listener.ts`, `routes.ts` and the wiring.
-- [ ] **Step 4:** Run all server tests (`pnpm exec vitest run`) and `pnpm exec tsc --noEmit -p .`; expect PASS.
-- [ ] **Step 5:** Commit: "Listen to the MQTT broker for notifications".
+- [x] **Step 2:** Run `pnpm exec vitest run src/notifications`; expect FAIL.
+- [x] **Step 3:** Add `mqtt`, then implement `listener.ts`, `routes.ts` and the wiring.
+- [x] **Step 4:** Run all server tests (`pnpm exec vitest run`) and `pnpm exec tsc --noEmit -p .`; expect PASS.
+- [x] **Step 5:** Commit: "Listen to the MQTT broker for notifications".
 
 ### Task 6: Settings, Notifications
 
@@ -198,11 +198,11 @@
   - The line: "Turn off the Home Assistant automations that sent these to your phone, or they'll arrive twice."
   - **Try it:** pick a source, paste a message, then "Try it" posts to `/test` and shows the decision.
   - **Log:** the newest 100, refetched every 15 s while the page is open. Each row shows the source, the time, what came in, what Alfred did ("Dropped", "Sent", "Rewritten", "Not sent"), what was sent and the reason.
-- [ ] **Step 1: Write the failing e2e test** "a notification Alfred thinks matters is rewritten, and a car is dropped" in fake mode. Connect Home Assistant through the API, as `home.spec.ts` does. Open `/settings/notifications`, save broker `mqtt://127.0.0.1:1`, then add a Frigate source with rules. In Try it, paste a `person` review and expect "Rewritten" and "Someone at the door" in the log. Paste a `car` review and expect "Dropped". Expect the status line to name the broker it couldn't reach.
-- [ ] **Step 2:** Run `pnpm exec vite build` in apps/web, then `E2E_PORT=4198 pnpm --filter web exec playwright test e2e/notifications.spec.ts --trace off` from the repository root; expect FAIL.
-- [ ] **Step 3:** Implement the page and wiring.
-- [ ] **Step 4:** Build again, run that spec, then the full e2e suite, and the web unit tests (`pnpm exec vitest run`); expect PASS.
-- [ ] **Step 5:** Commit: "Set up notifications in Settings".
+- [x] **Step 1: Write the failing e2e test** "a notification Alfred thinks matters is rewritten, and a car is dropped" in fake mode. Connect Home Assistant through the API, as `home.spec.ts` does. Open `/settings/notifications`, save broker `mqtt://127.0.0.1:1`, then add a Frigate source with rules. In Try it, paste a `person` review and expect "Rewritten" and "Someone at the door" in the log. Paste a `car` review and expect "Dropped". Expect the status line to name the broker it couldn't reach.
+- [x] **Step 2:** Run `pnpm exec vite build` in apps/web, then `E2E_PORT=4198 pnpm --filter web exec playwright test e2e/notifications.spec.ts --trace off` from the repository root; expect FAIL.
+- [x] **Step 3:** Implement the page and wiring.
+- [x] **Step 4:** Build again, run that spec, then the full e2e suite, and the web unit tests (`pnpm exec vitest run`); expect PASS.
+- [x] **Step 5:** Commit: "Set up notifications in Settings".
 
 ### Task 7: Guide
 
@@ -210,11 +210,11 @@
 
 - Modify: `docs/setup.md` (a "Notifications" section), `docs/superpowers/plans/2026-12-19-alfred.md` (a line under Task 23+ pointing to this plan)
 
-- [ ] **Step 1:** Write the section. It covers:
+- [x] **Step 1:** Write the section. It covers:
   - The broker address Home Assistant's Mosquitto add-on uses (`mqtt://<home assistant address>:1883`) and a user made for Alfred.
   - Frigate's topic (`frigate/reviews`) and the Portfolio Dashboard's (its base topic with `/#`, plus its alert and IPO topics if they differ).
   - That snapshots need Home Assistant's Frigate integration.
   - Turning off the automations that forwarded these.
   - Use example.com-style placeholders only.
-- [ ] **Step 2:** `pnpm exec biome check .` from the root; expect no errors.
-- [ ] **Step 3:** Commit: "Explain notifications in the guide", and push the branch.
+- [x] **Step 2:** `pnpm exec biome check .` from the root; expect no errors.
+- [x] **Step 3:** Commit: "Explain notifications in the guide", and push the branch.

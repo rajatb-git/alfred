@@ -263,6 +263,56 @@ put in it is all Alfred can trade with.
 5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
    OK. Choose **When it matters** instead if you'd like to approve each order.
 
+## Notifications
+
+Alfred sends its own notifications to its app on your phone. It can also listen to the
+MQTT broker that Frigate and the Portfolio Dashboard publish to, and pass on only what
+matters, rewritten if that helps.
+
+### On your phone
+
+Push needs Alfred on HTTPS (see "On your own domain, with HTTPS"); browsers don't allow
+it over plain `http://` on your network.
+
+1. On your Android phone, open Alfred in Chrome, then **Add to home screen** from Chrome's
+   menu.
+2. Open Alfred from the home screen, go to Settings, Notifications, and turn on **Get
+   notifications on this device**. Allow notifications when Android asks.
+3. Press **Send a test**. A tap on a notification opens what it's about.
+
+Do this on each phone or computer that should get them.
+
+### Frigate and the Portfolio Dashboard
+
+1. In Home Assistant, the Mosquitto add-on is the broker. Make a Home Assistant user for
+   Alfred (Settings, People, Users) so it has its own user name and password.
+2. In Alfred, open Settings, Notifications, and press **Set up the broker**:
+   - **Broker address:** `mqtt://<home assistant address>:1883`
+   - **User name** and **Password:** the user you just made.
+   - **Home Assistant phone:** only if you want some notifications through Home
+     Assistant's app as well, for example `mobile_app_your_phone`. Leave it empty to use
+     the one Alfred finds.
+3. Add the sources:
+   - **Add Frigate** listens to `frigate/reviews`.
+   - **Add Portfolio Dashboard** listens to `portfolio/#`. Change the topic if the
+     dashboard publishes under another one.
+   - **Add another topic** for anything else that sends plain text or JSON.
+4. Write each source's rules in plain words, such as "People at the door matter at any
+   hour; cars and animals don't." Alfred follows them and uses its own judgement for
+   the rest: it drops what doesn't matter, rewrites what's unclear, and sends the rest as
+   it came.
+5. Paste a real message under **Try a message** to see what Alfred would do. It sends it
+   for real. **What came in** lists each notification with what Alfred did and why.
+6. Turn off the Home Assistant automations that sent these to your phone, or they'll
+   arrive twice.
+
+Frigate's snapshot only comes with a notification sent through Home Assistant's app: turn
+on **Also send through Home Assistant's app** for Frigate if you want the picture. It needs
+Home Assistant's Frigate integration. Alfred's own notifications carry the words only.
+
+If Alfred can't reach the model (Ollama is down, or busy for more than a minute), it sends
+the notification as it came, so nothing is lost.
+
 ## Backups
 
 Everything Alfred knows is in `/var/lib/alfred` (with Docker, the `alfred-data`
