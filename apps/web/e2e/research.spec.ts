@@ -86,6 +86,9 @@ test("citations a small model gets wrong still come out as numbered sources", as
     reply.getByRole("link", { name: "Source 2: How temperature changes fermentation" }),
   ).toHaveText("2");
   await expect(reply.getByRole("link", { name: /^Source 9/ })).toHaveCount(0);
+  // A numbered link to a page no tool returned is a plain link named for its site.
+  await expect(reply.getByRole("link", { name: /^Source 3/ })).toHaveCount(0);
+  await expect(reply.getByRole("link", { name: "made-up.example" })).toBeVisible();
   await expect(reply.getByText("[n]")).toHaveCount(0);
   await expect(reply.getByRole("list", { name: "Sources" }).getByRole("listitem")).toHaveCount(2);
 });

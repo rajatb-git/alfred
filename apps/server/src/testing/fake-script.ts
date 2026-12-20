@@ -63,7 +63,7 @@ function citedAnswer(value: Record<string, unknown>): string {
   const cite = (s: Cited, i: number) => `[${s.n ?? i + 1}](${s.url})`;
   // The slips small models make with citations, for the tidy-up to fix.
   if (second && String(value.query).includes("sloppy")) {
-    return `A starter wants a daily feed [n](${first!.url}) [n](${first!.url}), and it slows down below 20 °C [n](2) [1](${first!.url}) [1](${first!.url}), or so says [n](9).`;
+    return `A starter wants a daily feed [n](${first!.url}) [n](${first!.url}), and it slows down below 20 °C [n](2) [1](${first!.url}) [1](${first!.url}), or so says [n](9). A made-up page [3](https://made-up.example/story) is no source.`;
   }
   return second
     ? `A starter wants a daily feed at room temperature ${cite(first!, 0)}, and it slows right down below 20 °C ${cite(second, 1)}.`

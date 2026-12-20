@@ -62,7 +62,13 @@ describe("web sources", () => {
   it("finds citations in order, once each", () => {
     const text =
       "Feed it daily [1](https://a.example/x). Keep it warm [2](https://b.example/) and fed [1](https://a.example/x#y). A [link](https://c.example) isn't one.";
-    expect(citedUrls(text)).toEqual([
+    const found = new Map(
+      ["https://a.example/x", "https://b.example/"].map((url, i) => [
+        canonicalUrl(url),
+        { url, title: url, host: url, n: i + 1 },
+      ]),
+    );
+    expect(citedUrls(text, found)).toEqual([
       { n: 1, url: "https://a.example/x" },
       { n: 2, url: "https://b.example/" },
     ]);
@@ -112,6 +118,11 @@ describe("web sources", () => {
       const two = { n: "2", href: "https://b.example/two" };
       expect(citationOf("2", "n", sources)).toEqual(two);
       expect(citationOf("2", "2", sources)).toEqual(two);
+    });
+
+    it("shows a numbered link to a page no tool returned as a plain link, not a source", () => {
+      expect(citationOf("https://made-up.example/story", "3", sources)).toBe("unsourced");
+      expect(citedUrls("See [3](https://made-up.example/story).", sources)).toEqual([]);
     });
 
     it("leaves ordinary links alone, and drops a number that names no source", () => {

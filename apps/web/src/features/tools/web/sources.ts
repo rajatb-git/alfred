@@ -87,7 +87,7 @@ export function citedUrls(
   const out: { n: number; url: string }[] = [];
   for (const match of text.matchAll(LINK)) {
     const citation = citationOf(match[2], match[1]!, sources);
-    if (!citation || citation === "broken") continue;
+    if (!citation || citation === "broken" || citation === "unsourced") continue;
     const key = canonicalUrl(citation.href);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -104,18 +104,19 @@ export function isCitationLabel(text: string): boolean {
 /**
  * What a markdown link in a reply cites: a proper [2](url), and the slips small models make,
  * [n](url) for a page the tools found and [n](2) or [2](2) for source 2. "broken" is a citation
- * that names no source, to leave out; undefined is an ordinary link.
+ * that names no source, to leave out; "unsourced" is a numbered link to a page no tool returned,
+ * which the model made up, shown as a plain link; undefined is an ordinary link.
  */
 export function citationOf(
   href: string | undefined,
   label: string,
   sources: Map<string, KnownSource>,
-): { n: string; href: string } | "broken" | undefined {
+): { n: string; href: string } | "broken" | "unsourced" | undefined {
   if (!href) return undefined;
   const text = label.trim();
   if (/^https?:\/\//.test(href)) {
-    if (isCitationLabel(text)) return { n: text, href };
     const known = sources.get(canonicalUrl(href));
+    if (isCitationLabel(text)) return known ? { n: text, href } : "unsourced";
     return text === "n" && known?.n ? { n: String(known.n), href } : undefined;
   }
   if (!/^\d{1,3}$/.test(href)) return undefined;

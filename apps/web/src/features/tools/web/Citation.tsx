@@ -53,7 +53,9 @@ export function MarkdownLink({ className, href, children, ...props }: ComponentP
   const sources = useMemo(() => collectSources(parts), [parts]);
   const citation = citationOf(href, textOf(children), sources);
   if (citation === "broken") return null;
-  if (citation) return <CitationChip n={citation.n} href={citation.href} />;
+  if (citation && citation !== "unsourced") {
+    return <CitationChip n={citation.n} href={citation.href} />;
+  }
   const external = href ? /^https?:\/\//.test(href) : false;
   return (
     <a
@@ -65,7 +67,7 @@ export function MarkdownLink({ className, href, children, ...props }: ComponentP
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       {...props}
     >
-      {children}
+      {citation === "unsourced" ? hostOf(href ?? "") : children}
     </a>
   );
 }
