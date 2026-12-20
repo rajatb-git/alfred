@@ -175,6 +175,27 @@ describe("signing in to an MCP server", () => {
     expect(await location(back)).toMatch(/Sign in to Robinhood again/);
   });
 
+  it("comes back to localhost when Alfred is open there, as Robinhood requires", async () => {
+    const h = await createHarness({
+      routes: [mcpRoutes],
+      configure: (config) => {
+        config.publicUrl = "https://alfred.example.com";
+      },
+    });
+    const { server } = await addBroker(h);
+    const redirectFrom = async (host: string) => {
+      const res = await h.request(`/api/mcp/servers/${server.id}/sign-in`, {
+        method: "POST",
+        headers: { host },
+      });
+      return new URL(((await res.json()) as { url: string }).url).searchParams.get("redirect_uri");
+    };
+    expect(await redirectFrom("alfred.example.com")).toBe(
+      "https://alfred.example.com/auth/mcp/callback",
+    );
+    expect(await redirectFrom("localhost:4111")).toBe("http://localhost:4111/auth/mcp/callback");
+  });
+
   it("forgets the sign-in when the address changes", async () => {
     const h = await setup();
     const { server } = await addBroker(h);

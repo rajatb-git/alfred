@@ -247,15 +247,21 @@ put in it is all Alfred can trade with.
    - **Name:** Robinhood
    - **Address:** `https://agent.robinhood.com/mcp/trading`
    - **Token:** leave it empty.
-3. Press **Sign in to Robinhood**. Robinhood's own page opens; sign in there and allow
-   Alfred. You come back to Settings, signed in. Alfred keeps the sign-in encrypted and
-   renews it itself, so you only do this again if Robinhood signs Alfred out.
-4. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
-   OK. Choose **When it matters** instead if you'd like to approve each order.
+3. Robinhood only sends a sign-in back to the apps it knows and to `localhost`, even when
+   Alfred has its own `https://` address. At any other address its page ends in an internal
+   error. So open Alfred at localhost for this step, through an SSH tunnel to its container:
 
-Like Google, Robinhood sends you back to Alfred's own address, so it may only do that at an
-`https://` address or at `localhost`. If it turns a plain network address down, open
-Alfred through the SSH tunnel that Settings, Accounts shows, and sign in from there.
+   ```bash
+   ssh -L 4111:localhost:4111 root@<alfred's address>
+   ```
+
+   Leave it running, open `http://localhost:4111` and sign in to Alfred.
+4. In Settings, Connections, press **Sign in to Robinhood**. Robinhood's own page opens; sign
+   in there and allow Alfred. You come back to Settings, signed in, and can close the tunnel.
+   Alfred keeps the sign-in encrypted and renews it itself, so you only do this again if
+   Robinhood signs Alfred out.
+5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
+   OK. Choose **When it matters** instead if you'd like to approve each order.
 
 ## Backups
 
