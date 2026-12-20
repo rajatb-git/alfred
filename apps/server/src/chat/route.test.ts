@@ -282,6 +282,8 @@ describe("POST /api/chat", () => {
           expect(await (await h.request("/api/chat/thread-1/writing")).json()).toEqual({
             writing: false,
             text: "",
+            tools: 0,
+            seconds: 0,
           }),
         { timeout: 5000 },
       );

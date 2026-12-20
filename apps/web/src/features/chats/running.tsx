@@ -63,7 +63,10 @@ export function StillWriting() {
   const writing = useWritingElsewhere();
   const soFar = useQuery({
     queryKey: ["writing", chatId],
-    queryFn: () => api<{ text: string }>(`/api/chat/${encodeURIComponent(chatId ?? "")}/writing`),
+    queryFn: () =>
+      api<{ text: string; tools: number; seconds: number }>(
+        `/api/chat/${encodeURIComponent(chatId ?? "")}/writing`,
+      ),
     enabled: writing,
     refetchInterval: 1000,
   });
@@ -107,7 +110,21 @@ export function StillWriting() {
     >
       <Loader2Icon className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" />
       <div className="min-w-0 flex-1">
-        <p>Alfred is still writing this reply. It will appear here when it's done.</p>
+        <p>
+          Alfred is still writing this reply
+          {soFar.data && soFar.data.seconds > 0 && (
+            <>
+              {", "}
+              {soFar.data.seconds < 60
+                ? `${soFar.data.seconds} s`
+                : `${Math.floor(soFar.data.seconds / 60)} min`}{" "}
+              so far
+              {soFar.data.tools > 0 &&
+                `, ${soFar.data.tools === 1 ? "1 tool" : `${soFar.data.tools} tools`} used`}
+            </>
+          )}
+          . It will appear here when it's done.
+        </p>
         {waiting.length > 0 && (
           <div className="mt-2">
             <p>Sends when this reply is done:</p>

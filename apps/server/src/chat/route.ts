@@ -70,8 +70,10 @@ const SAVE_EVERY_MS = 2000;
 
 /** The replies being written, by chat, so the Stop button can end one. */
 const running = new Map<string, AbortController>();
-/** The text written so far of each reply in progress, for a page opened part way through. */
-const writtenSoFar = new Map<string, string>();
+/** Each reply in progress so far, for a page opened part way through: its text, the tools it
+ * has used, and when it started. */
+const writtenSoFar = new Map<string, { text: string; tools: number }>();
+const writingSince = new Map<string, number>();
 
 /**
  * Starts Alfred's reply to a chat. The reply carries on when the browser goes away, as on a
@@ -108,6 +110,7 @@ export async function startReply(
   running.get(body.id)?.abort();
   const controller = new AbortController();
   running.set(body.id, controller);
+  writingSince.set(body.id, Date.now());
 
   const started = Date.now();
   let firstTokenAt: number | undefined;
@@ -177,7 +180,10 @@ export async function startReply(
     toSave,
     controller.signal,
   ).finally(() => {
-    if (running.get(body.id) === controller) running.delete(body.id);
+    if (running.get(body.id) === controller) {
+      running.delete(body.id);
+      writingSince.delete(body.id);
+    }
   });
   return { stream: toBrowser, saved };
 }
@@ -197,7 +203,14 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
   // What a reply in progress has written so far; a page that reloaded mid-reply shows it.
   app.get("/api/chat/:id/writing", (c) => {
     const id = c.req.param("id");
-    return c.json({ writing: running.has(id), text: writtenSoFar.get(id) ?? "" });
+    const soFar = writtenSoFar.get(id);
+    const since = writingSince.get(id);
+    return c.json({
+      writing: running.has(id),
+      text: soFar?.text ?? "",
+      tools: soFar?.tools ?? 0,
+      seconds: since ? Math.floor((Date.now() - since) / 1000) : 0,
+    });
   });
 
   app.post("/api/chat/:id/stop", (c) => {
@@ -231,7 +244,12 @@ async function saveReply(
   try {
     for await (const message of readUIMessageStream({ message: continuing, stream })) {
       latest = message;
-      writtenSoFar.set(threadId, textOf(message));
+      writtenSoFar.set(threadId, {
+        text: textOf(message),
+        tools: message.parts.filter(
+          (part) => part.type.startsWith("tool-") || part.type === "dynamic-tool",
+        ).length,
+      });
       if (Date.now() - savedAt < SAVE_EVERY_MS) continue;
       savedAt = Date.now();
       await save(message);

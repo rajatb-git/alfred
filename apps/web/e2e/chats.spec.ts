@@ -23,6 +23,7 @@ test("a reply keeps being written through a reload, and shows when it's done", a
 
   const notice = page.getByText("Alfred is still writing this reply");
   await expect(notice).toBeVisible();
+  await expect(notice).toContainText(/\d+ s so far/);
   await expect(page.getByText("word119")).toBeVisible({ timeout: 20_000 });
   await expect(notice).toHaveCount(0);
 });
