@@ -41,7 +41,12 @@ export type ModelsResponse = {
   ollamaUrl: string;
   models: ModelInfo[];
   defaultModelId: string | null;
+  /** How quick each model has been in recent replies, by model id; missing until it has replied. */
+  speeds: Record<string, ModelSpeed>;
 };
+
+/** Typical figures from a model's recent replies. */
+export type ModelSpeed = { tokensPerSecond: number; firstWordMs: number; replies: number };
 
 export const chatRequestBodySchema = z.object({
   id: z.string().min(1),

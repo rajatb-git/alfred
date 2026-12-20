@@ -53,4 +53,18 @@ describe("settings page helpers", () => {
     expect(diskSize(250_000_000)).toBe("250 MB on disk");
     expect(diskSize(0)).toBeNull();
   });
+
+  it("says how quick a model has been, and which is quickest", async () => {
+    const { speedLine, quickestModel } = await import("./ModelsSettings");
+    expect(speedLine({ tokensPerSecond: 38, firstWordMs: 2100, replies: 12 })).toBe(
+      "Writes about 38 tokens a second, first word after 2.1s, over 12 replies",
+    );
+    expect(speedLine({ tokensPerSecond: 9, firstWordMs: 45_000, replies: 1 })).toBe(
+      "Writes about 9 tokens a second, first word after 45s, from 1 reply",
+    );
+    expect(speedLine(undefined)).toBeNull();
+    const one = { tokensPerSecond: 9, firstWordMs: 1, replies: 1 };
+    expect(quickestModel({ slow: one })).toBeNull();
+    expect(quickestModel({ slow: one, fast: { ...one, tokensPerSecond: 40 } })).toBe("fast");
+  });
 });

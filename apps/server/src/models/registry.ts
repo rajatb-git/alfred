@@ -36,6 +36,10 @@ export function setModelOverride(
   cache = undefined;
 }
 
+export function hasModelOverride(): boolean {
+  return override !== null;
+}
+
 export function clearModelCache(): void {
   cache = undefined;
 }
@@ -81,8 +85,12 @@ export function pickDefaultModel(
   const installed = new Set(models.map((model) => model.id));
   if (saved && installed.has(saved)) return saved;
   if (configured && installed.has(configured)) return configured;
-  const both = models.find((model) => model.capabilities.vision && model.capabilities.tools);
-  if (both) return both.id;
+  // A text model with tools first: vision models are slower, and some think whether asked or not.
+  // A picture sent to a text model gets a warning that suggests switching.
+  const textWithTools = models.find(
+    (model) => model.capabilities.tools && !model.capabilities.vision,
+  );
+  if (textWithTools) return textWithTools.id;
   const tools = models.find((model) => model.capabilities.tools);
   return tools?.id ?? models[0]?.id ?? null;
 }
