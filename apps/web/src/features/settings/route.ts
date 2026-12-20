@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS = [
   "memory",
   "appearance",
   "sign-in",
+  "infrastructure",
   "about",
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

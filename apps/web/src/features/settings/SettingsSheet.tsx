@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   PaletteIcon,
   PlugIcon,
+  ServerIcon,
   UserRoundIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -21,6 +22,7 @@ import { AboutSettings } from "./AboutSettings";
 import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
+import { InfrastructureSettings } from "./InfrastructureSettings";
 import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { NotificationsSettings } from "./NotificationsSettings";
@@ -44,6 +46,7 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },
   "sign-in": { name: "Sign-in", Icon: KeyRoundIcon, Page: SignInSettings },
+  infrastructure: { name: "Infrastructure", Icon: ServerIcon, Page: InfrastructureSettings },
   about: { name: "About", Icon: InfoIcon, Page: AboutSettings },
 };
 

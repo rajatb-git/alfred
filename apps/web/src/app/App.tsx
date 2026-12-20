@@ -19,6 +19,7 @@ import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
 import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
+import { DebugPanel } from "@/features/system/DebugPanel";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
@@ -53,6 +54,7 @@ function Layout() {
       <WindowDropZone />
       <SettingsSheet />
       <CommandPalette />
+      <DebugPanel />
       <div className="flex h-dvh overflow-hidden">
         <motion.aside
           initial={false}

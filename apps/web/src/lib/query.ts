@@ -21,6 +21,7 @@ export const queryKeys = {
   home: ["home"] as const,
   notifications: ["notifications"] as const,
   schedules: ["schedules"] as const,
+  system: ["system"] as const,
   running: ["running"] as const,
   search: (q: string) => ["search", q] as const,
 };

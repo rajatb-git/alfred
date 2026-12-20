@@ -339,6 +339,10 @@ systemctl stop alfred && tar czf alfred-backup.tgz -C /var/lib alfred /etc/alfre
 
 ## When something's wrong
 
+Settings, Infrastructure shows how busy the container is, how full its disk is, what the
+database and uploads take, what Ollama has in memory and what Alfred is connected to.
+Turn on **Debug mode** there for a small panel with the live figures on every page.
+
 - **Alfred doesn't start:** `journalctl -u alfred -n 50` shows why. A mistake in
   `alfred.env` is named there.
 - **No models in the picker:** Alfred can't reach Ollama at the address shown in

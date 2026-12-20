@@ -164,6 +164,7 @@ export function SchedulesSettings() {
 
 function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: () => void }) {
   const aui = useAui();
+  const client = useQueryClient();
   const changed = useSchedulesChanged();
   const openChat = (chatId: string) => {
     closeSettings();
@@ -177,6 +178,8 @@ function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: 
       api<{ chatId: string }>(`/api/schedules/${schedule.id}/run`, { method: "POST" }),
     onSuccess: ({ chatId }) => {
       void changed();
+      // The reply has started; say so before the chat opens, so it waits for it.
+      client.setQueryData<string[]>(queryKeys.running, (list = []) => [...list, chatId]);
       openChat(chatId);
     },
     onError: (error) => toast.error(error.message),
