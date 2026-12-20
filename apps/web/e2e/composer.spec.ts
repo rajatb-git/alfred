@@ -94,3 +94,25 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await expect(composer(page)).toHaveValue("");
 });
+
+test("each chat keeps the model that answered it", async ({ page }) => {
+  await signIn(page);
+  const picker = page.getByRole("button", { name: /^Model: / });
+  await send(page, "Usual model for this one");
+  await expect(page.getByText("You said: Usual model for this one.")).toBeVisible();
+
+  await page.getByRole("button", { name: "New chat" }).first().click();
+  await picker.click();
+  await page.getByRole("option", { name: /Spare Model/ }).click();
+  await send(page, "Spare model for this one");
+  await expect(page.getByRole("button", { name: /^Spare Model, / })).toBeVisible();
+
+  const chats = page.getByRole("complementary");
+  await chats.getByRole("button", { name: /Usual model/ }).click();
+  await expect(page.getByText("You said: Usual model for this one.")).toBeVisible();
+  await expect(picker).toHaveAccessibleName(/^Model: Fake Model/);
+  await chats.getByRole("button", { name: /Spare model/ }).click();
+  await expect(picker).toHaveAccessibleName(/^Model: Spare Model/);
+  await chats.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(picker).toHaveAccessibleName(/^Model: Fake Model/);
+});

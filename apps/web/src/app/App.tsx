@@ -16,6 +16,7 @@ import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
+import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
@@ -43,6 +44,7 @@ function Layout() {
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
   useShortcuts();
+  useModelFollowsChat();
   return (
     <>
       <div className="study-backdrop" />

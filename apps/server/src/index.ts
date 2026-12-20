@@ -13,7 +13,7 @@ if (config.fakeServices) {
   // answers from a script instead of Ollama.
   const [
     { setModelOverride },
-    { scriptedModel, FAKE_MODEL_INFO },
+    { scriptedModel, FAKE_MODEL_INFO, SPARE_MODEL_INFO },
     { defaultFakeScript },
     { setWebOverride },
     { fakeWeb },
@@ -28,7 +28,8 @@ if (config.fakeServices) {
     import("./testing/fake-google-world"),
     import("./testing/fake-home-assistant"),
   ]);
-  if (config.fakeModel) setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+  if (config.fakeModel)
+    setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
   setWebOverride(fakeWeb);
   installFakeGoogle(config);
   installFakeHomeAssistant();

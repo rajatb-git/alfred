@@ -93,6 +93,16 @@ export const FAKE_MODEL_INFO: ModelInfo = {
   capabilities: { vision: true, tools: true, thinking: true },
 };
 
+/** A second model for fake mode, so switching models can be tried. It answers the same way. */
+export const SPARE_MODEL_INFO: ModelInfo = {
+  id: "spare-model:latest",
+  name: "Spare Model",
+  family: "fake",
+  parameterSize: "0B",
+  contextLength: 8192,
+  capabilities: { vision: false, tools: true, thinking: false },
+};
+
 /** Text of the last user message in a prompt. */
 export function lastUserText(prompt: LanguageModelV4Prompt): string {
   for (let i = prompt.length - 1; i >= 0; i--) {

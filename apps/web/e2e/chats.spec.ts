@@ -14,9 +14,7 @@ test("each chat has its own address, which opens it again", async ({ page }) => 
   await expect(page.getByText("You said: Find this chat again by its address.")).toBeVisible();
 });
 
-test("a reply keeps being written through a reload, and shows when it's done", async ({
-  page,
-}) => {
+test("a reply keeps being written through a reload, and shows when it's done", async ({ page }) => {
   await signIn(page);
   await send(page, "A slow answer to come back to");
   await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
