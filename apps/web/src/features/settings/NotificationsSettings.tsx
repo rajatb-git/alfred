@@ -422,20 +422,24 @@ function Sources({ settings }: { settings: NotificationSettingsRecord }) {
         />
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEditing({ index: "new", draft: PRESETS.frigate })}
-          >
-            Add Frigate
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEditing({ index: "new", draft: PRESETS.portfolio })}
-          >
-            Add Portfolio Dashboard
-          </Button>
+          {!settings.sources.some((s) => s.kind === "frigate") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditing({ index: "new", draft: PRESETS.frigate })}
+            >
+              Add Frigate
+            </Button>
+          )}
+          {!settings.sources.some((s) => s.topic === PRESETS.portfolio.topic) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditing({ index: "new", draft: PRESETS.portfolio })}
+            >
+              Add Portfolio Dashboard
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

@@ -146,7 +146,8 @@ describe("handling a message", () => {
     await removeSubscription(db, "https://push.example.com/1");
     const entry = await handleMessage(db, "portfolio/pnl", "Down 3% today");
     expect(entry?.action).toBe("not-sent");
-    expect(entry?.reason).toMatch(/^Not sent: No device .* Home Assistant isn't connected\.$/);
+    expect(entry?.reason).toMatch(/ No device .* Home Assistant isn't connected\.$/);
+    expect(entry?.reason).not.toMatch(/Not sent/);
   });
 
   it("ignores a topic no source listens to", async () => {

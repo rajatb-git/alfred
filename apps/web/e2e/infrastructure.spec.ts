@@ -18,6 +18,11 @@ test("the infrastructure page shows use and storage, and debug mode shows a live
   const panel = page.getByRole("complementary", { name: "Live use" });
   await expect(panel.getByText(/^\d+%$/)).toBeVisible();
 
+  // Folded to one line, and back.
+  await panel.getByRole("button", { name: "Fold the panel" }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Show live use" }).click();
+
   await page.reload();
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Turn off debug mode" }).click();

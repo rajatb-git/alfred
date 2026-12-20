@@ -3,11 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2Icon, SquareIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { useDrafts } from "@/features/composer/drafts";
 import { api } from "@/lib/api";
 import { queryClient, queryKeys } from "@/lib/query";
 
+// Chats whose reply the owner stopped from this page: messages waiting there don't send after it.
+const stoppedHere = new Set<string>();
+
 /** Asks the server to stop writing a chat's reply. It keeps what it wrote. */
 export function stopReply(chatId: string) {
+  stoppedHere.add(chatId);
   return fetch(`/api/chat/${encodeURIComponent(chatId)}/stop`, {
     method: "POST",
     credentials: "same-origin",
@@ -41,6 +46,13 @@ export function useWritingElsewhere(): boolean {
   return Boolean(chatId && running.includes(chatId) && !receiving && !sentHere.has(chatId));
 }
 
+/** Puts messages that were waiting to send back in the box, ahead of anything typed there. */
+function takeBack(aui: ReturnType<typeof useAui>, chat: string, prompts: string[]) {
+  useDrafts.getState().saveWaiting(chat, []);
+  const typed = aui.composer().getState().text;
+  aui.composer().setText([...prompts, typed].filter(Boolean).join("\n\n"));
+}
+
 /**
  * Shown under a chat whose reply the server is still writing when this page isn't receiving it.
  * It shows the words as they come, and the finished reply takes its place when it's done.
@@ -61,11 +73,28 @@ export function StillWriting() {
     if (chatId) void queryClient.invalidateQueries({ queryKey: queryKeys.running });
   }, [chatId]);
 
-  // When the reply is done, load the chat again to show it.
+  // Messages sent while this reply was being written, saved before the page went away.
+  const waiting = useDrafts((s) => (chatId ? s.waiting[chatId] : undefined)) ?? [];
+
+  // When the reply is done, load the chat again to show it, then send what was waiting, in turn.
+  // A reply the owner stopped puts them back in the box instead.
   const wasWriting = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (wasWriting.current && wasWriting.current === chatId && !writing) {
-      void aui.threads().reloadMainThread();
+      const prompts = useDrafts.getState().waiting[chatId] ?? [];
+      const stopped = stoppedHere.delete(chatId);
+      void aui
+        .threads()
+        .reloadMainThread()
+        .then(() => {
+          if (!prompts.length) return;
+          if (stopped) return takeBack(aui, chatId, prompts);
+          useDrafts.getState().saveWaiting(chatId, []);
+          for (const prompt of prompts) {
+            aui.composer().setText(prompt);
+            aui.composer().send();
+          }
+        });
     }
     wasWriting.current = writing ? chatId : undefined;
   }, [aui, chatId, writing]);
@@ -79,6 +108,27 @@ export function StillWriting() {
       <Loader2Icon className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" />
       <div className="min-w-0 flex-1">
         <p>Alfred is still writing this reply. It will appear here when it's done.</p>
+        {waiting.length > 0 && (
+          <div className="mt-2">
+            <p>Sends when this reply is done:</p>
+            <ul aria-label="Waiting to send" className="text-foreground mt-1 space-y-1">
+              {waiting.map((prompt, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same text can wait twice.
+                <li key={i} className="line-clamp-2">
+                  {prompt}
+                </li>
+              ))}
+            </ul>
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0"
+              onClick={() => takeBack(aui, chatId, waiting)}
+            >
+              Take them back
+            </Button>
+          </div>
+        )}
         {soFar.data?.text && (
           <p className="text-foreground mt-2 leading-relaxed whitespace-pre-wrap">
             {soFar.data.text}

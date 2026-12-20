@@ -26,7 +26,7 @@ test("a person at the door is rewritten and sent, and a car is dropped", async (
   await page.getByLabel("Broker address").fill("mqtt://127.0.0.1:1");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: /broker/ })).toHaveText(
-    "Alfred couldn't reach the broker at 127.0.0.1:1.",
+    "Alfred couldn't reach the broker at 127.0.0.1:1. Check the address and port, and that the broker is running; Alfred tries again every 10 seconds.",
     { timeout: 25_000 },
   );
 

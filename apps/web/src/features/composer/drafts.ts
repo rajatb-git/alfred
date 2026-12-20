@@ -1,7 +1,8 @@
 import { useAui, useAuiEvent, useAuiState } from "@assistant-ui/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useRunningChats, useWritingElsewhere } from "@/features/chats/running";
 
 type DraftsState = {
   /** Unsent text by chat id; "new" is the chat that hasn't been sent yet. */
@@ -43,23 +44,35 @@ export function useComposerDraft(): (text: string) => void {
   const save = useDrafts((s) => s.save);
   const saveWaiting = useDrafts((s) => s.saveWaiting);
   const queue = useAuiState((s) => s.composer.queue);
+  const runningKnown = useRunningChats().isFetched;
+  const writingElsewhere = useWritingElsewhere();
+  // The chat whose saved text was last put back, so it's put back once per opening.
+  const restored = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!runningKnown || restored.current === chat) return;
+    restored.current = chat;
     const { drafts } = useDrafts.getState();
     // Messages that were waiting when the page went away come back into the box, to send when
-    // Alfred is done, ahead of anything typed but not sent. While this page still holds the
-    // queue (switching chats), they're still waiting and stay out of the box.
+    // Alfred is done, ahead of anything typed but not sent. They stay waiting while this page
+    // still holds the queue (switching chats), or while the server is still writing the reply
+    // on its own: then they send when it's done.
     const queued = aui.composer.getState().queue.length > 0;
-    const waiting = queued ? {} : useDrafts.getState().waiting;
+    const waiting = queued || writingElsewhere ? {} : useDrafts.getState().waiting;
     const saved = [...(waiting[chat] ?? []), drafts[chat] ?? ""].filter(Boolean).join("\n\n");
     if (saved && aui.composer.getState().isEmpty) aui.composer.setText(saved);
     if (waiting[chat]) {
       useDrafts.getState().saveWaiting(chat, []);
       useDrafts.getState().save(chat, saved);
     }
-  }, [aui, chat]);
+  }, [aui, chat, runningKnown, writingElsewhere]);
 
+  // Only a change to the queue is saved, so opening a chat doesn't wipe messages still waiting.
+  const queueSeen = useRef({ chat, length: 0 });
   useEffect(() => {
+    if (queueSeen.current.chat !== chat) queueSeen.current = { chat, length: 0 };
+    if (queue.length === 0 && queueSeen.current.length === 0) return;
+    queueSeen.current.length = queue.length;
     saveWaiting(
       chat,
       queue.map((item) => item.prompt),

@@ -31,6 +31,7 @@ export function readPlain(payload: string): Note {
   return { title, message: message.slice(0, MAX_MESSAGE) };
 }
 
+/** A message from `frigate/reviews`, or from `frigate/events`, which names one object instead. */
 type FrigateReview = {
   type?: string;
   after?: {
@@ -38,6 +39,10 @@ type FrigateReview = {
     camera?: string;
     severity?: string;
     data?: { objects?: string[]; zones?: string[]; sub_labels?: string[]; detections?: string[] };
+    label?: string;
+    sub_label?: string | [string, number] | null;
+    current_zones?: string[];
+    has_snapshot?: boolean;
   };
 };
 
@@ -52,8 +57,8 @@ const cameraName = (camera: string) => {
 };
 
 /**
- * A Frigate review as a note: on its first message, and once more when an update adds a new
- * kind of object (a person where there was only a car). Null when there's nothing new to say.
+ * A Frigate review or event as a note: on its first message, and once more when an update adds
+ * a new kind of object (a person where there was only a car). Null when there's nothing new to say.
  */
 export function readFrigate(payload: string, seen: FrigateSeen): Note | null {
   let review: FrigateReview;
@@ -70,7 +75,8 @@ export function readFrigate(payload: string, seen: FrigateSeen): Note | null {
     return null;
   }
   // Frigate's objects can carry a suffix, as "person-verified"; the kind is before it.
-  const objects = [...new Set((after.data?.objects ?? []).map((o) => o.split("-")[0] ?? o))];
+  const named = after.data?.objects ?? (after.label ? [after.label] : []);
+  const objects = [...new Set(named.map((o) => o.split("-")[0] ?? o))];
   const before = seen.get(id);
   if (review.type === "new" && !before) {
     seen.set(id, { objects: new Set(objects), times: 1 });
@@ -84,12 +90,16 @@ export function readFrigate(payload: string, seen: FrigateSeen): Note | null {
   }
 
   const data = after.data ?? {};
+  const zones = data.zones ?? after.current_zones ?? [];
+  const subLabel = Array.isArray(after.sub_label) ? after.sub_label[0] : after.sub_label;
+  const subLabels = data.sub_labels ?? (subLabel ? [subLabel] : []);
   const parts: string[] = [];
-  if (data.zones?.length) parts.push(`In ${data.zones.join(", ").replace(/_/g, " ")}.`);
-  if (data.sub_labels?.length) parts.push(`Recognised: ${data.sub_labels.join(", ")}.`);
+  if (zones.length) parts.push(`In ${zones.join(", ").replace(/_/g, " ")}.`);
+  if (subLabels.length) parts.push(`Recognised: ${subLabels.join(", ")}.`);
   if (after.severity)
     parts.push(`${after.severity.charAt(0).toUpperCase()}${after.severity.slice(1)}.`);
-  const detection = data.detections?.[0];
+  // A review's snapshot is its first detection's; an event's is its own.
+  const detection = data.detections?.[0] ?? (after.has_snapshot ? id : undefined);
   return {
     title: `${cameraName(after.camera)}: ${objects.join(", ") || "motion"}`,
     message: parts.join(" "),

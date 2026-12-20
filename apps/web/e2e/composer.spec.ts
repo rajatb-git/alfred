@@ -95,7 +95,10 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   await chat.click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");
 
+  // A reload opens the same chat, with its own unsent text.
   await page.reload();
+  await expect(composer(page)).toHaveValue("Half a thought about paint");
+  await page.keyboard.press("Control+Shift+O");
   await expect(composer(page)).toHaveValue("An idea for a new chat");
   await page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true }).click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");

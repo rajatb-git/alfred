@@ -43,15 +43,35 @@ test("after a reload mid-reply: the words keep coming, waiting messages come bac
   await expect(notice).toBeVisible();
   await expect(page.getByText(/word2\d/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy reply" })).toHaveCount(0);
-  // The waiting message is back in the box.
-  await expect(composer(page)).toHaveValue("And a follow-up for later");
+  // The waiting message still waits; stopping the reply puts it back in the box.
+  await expect(page.getByRole("list", { name: "Waiting to send" })).toHaveText(
+    "And a follow-up for later",
+  );
+  await expect(composer(page)).toHaveValue("");
 
   await page.keyboard.press("Control+.");
   await expect(notice).toHaveCount(0);
+  await expect(composer(page)).toHaveValue("And a follow-up for later");
   await expect(
     page.locator('[data-role="assistant"]').last().getByText("Stopped", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("word119")).toHaveCount(0);
+});
+
+test("a message waiting through a reload sends once the reply is done", async ({ page }) => {
+  await signIn(page);
+  await send(page, "A slow answer to queue behind");
+  await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+  await send(page, "The waiting follow-up");
+  await expect(page.getByRole("list", { name: "Waiting to send" })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.reload();
+
+  await expect(page.getByText("Sends when this reply is done:")).toBeVisible();
+  await expect(page.getByText("You said: The waiting follow-up.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(composer(page)).toHaveValue("");
 });
 
 test("a reply stopped before its first word looks the same after a reload", async ({ page }) => {

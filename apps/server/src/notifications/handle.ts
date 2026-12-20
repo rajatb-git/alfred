@@ -104,7 +104,8 @@ export async function handleMessage(
       action: "not-sent",
       sentTitle: out.title,
       sentMessage: out.message,
-      reason: `Not sent: ${problems.join(" ")}`,
+      // The action already says it wasn't sent; the reason says what Alfred decided, and why.
+      reason: `${decision.reason} ${problems.join(" ")}`,
     });
   }
   return addLogEntry(db, {

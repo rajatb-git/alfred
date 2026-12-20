@@ -1,6 +1,6 @@
 import type { SystemLive } from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
-import { XIcon } from "lucide-react";
+import { ChevronUpIcon, XIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ function Sparkline({ values }: { values: number[] }) {
 
 /** Debug mode's small floating panel: the container's use, every few seconds. */
 export function DebugPanel() {
-  const { on, setOn } = useDebug();
+  const { on, setOn, folded, setFolded } = useDebug();
   const live = useQuery({
     queryKey: ["system-live"],
     queryFn: () => api<SystemLive>("/api/system/live"),
@@ -46,6 +46,20 @@ export function DebugPanel() {
 
   if (!on) return null;
   const data = live.data;
+  if (folded) {
+    // One small line at the corner, so it doesn't sit over a reply or its buttons.
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label="Show live use"
+        className="bg-popover/85 fixed top-14 right-3 z-40 h-7 px-2.5 text-xs tabular-nums shadow-sm backdrop-blur-md"
+        onClick={() => setFolded(false)}
+      >
+        {data ? `${data.cpu.percent}%, ${fileSize(data.memory.used)}` : "Live use"}
+      </Button>
+    );
+  }
   return (
     <motion.aside
       initial={{ opacity: 0, y: -8 }}
@@ -61,15 +75,26 @@ export function DebugPanel() {
         >
           Live use
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          aria-label="Turn off debug mode"
-          onClick={() => setOn(false)}
-        >
-          <XIcon className="size-3.5" />
-        </Button>
+        <div className="flex">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label="Fold the panel"
+            onClick={() => setFolded(true)}
+          >
+            <ChevronUpIcon className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label="Turn off debug mode"
+            onClick={() => setOn(false)}
+          >
+            <XIcon className="size-4" />
+          </Button>
+        </div>
       </div>
       {!data ? (
         <p className="text-muted-foreground mt-2">
