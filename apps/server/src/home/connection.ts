@@ -49,10 +49,14 @@ export function homeAddress(raw: string): string {
 }
 
 /** Saves the address, name or token; the token can stay as it was once one is saved. */
+/**
+ * Saves the connection and says how Home Assistant answered. A change that doesn't work never
+ * replaces a connection that does: that one is kept, and the change is refused with the reason.
+ */
 export async function saveHome(
   db: Db,
   input: { url: string; token?: string; name?: string },
-): Promise<SavedHome> {
+): Promise<{ home: SavedHome; status: HomeAssistantStatus }> {
   const current = await getHome(db);
   const token = input.token?.trim();
   if (!token && !current) {
@@ -64,8 +68,12 @@ export async function saveHome(
     token: token ? seal(token) : current!.token,
     connectedAt: current?.connectedAt ?? new Date().toISOString(),
   };
+  const status = await testHome(home);
+  if (!status.ok && current && (await testHome(current)).ok) {
+    throw new HomeError(`${status.error} Alfred kept the connection that works.`);
+  }
   await setSetting(db, SETTING.homeAssistant, home);
-  return home;
+  return { home, status };
 }
 
 export function removeHome(db: Db): Promise<void> {

@@ -15,7 +15,9 @@ test("settings pages: models, memory, appearance, sign-in and about", async ({ p
   await expect(page).toHaveURL(/\/settings\/models$/);
   await expect(page.getByText("Ollama is answering at")).toBeVisible();
   await expect(page.getByText("New chats use this")).toBeVisible();
-  await expect(page.getByText(/Writes about \d+ tokens a second|No replies yet/)).toBeVisible();
+  await expect(
+    page.getByText(/Writes about \d+ tokens a second|No replies yet/).first(),
+  ).toBeVisible();
 
   // Memory: add a fact, change it, forget it, and bring it back.
   await pages.getByRole("button", { name: "Memory" }).click();

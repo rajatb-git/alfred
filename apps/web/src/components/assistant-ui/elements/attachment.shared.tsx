@@ -77,18 +77,19 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
     AvatarFallback,
     AvatarImage,
   } = primitives;
-  const { isComposer, src, isImage, name, typeLabel, isUploading, isError, errorMessage } =
+  const { isComposer, src, openUrl, isImage, name, typeLabel, isUploading, isError, errorMessage } =
     useAttachmentState();
 
   const tile = primitives.renderTooltipTrigger(
     <div
       className={cn(
         "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
-        src ? "cursor-zoom-in active:scale-[0.96]" : "cursor-default",
+        src ? "cursor-zoom-in active:scale-[0.96]" : openUrl ? "cursor-pointer" : "cursor-default",
         isError && "after:ring-destructive/60 dark:after:ring-destructive/60",
       )}
       role={src ? "button" : "group"}
-      tabIndex={0}
+      // The link around a file that opens takes the focus instead.
+      tabIndex={openUrl ? -1 : 0}
       {...(src && primitives.previewKeys)}
       aria-label={`${src ? `Preview ${name}` : `${typeLabel} attachment ${name}`}${
         isError ? ", upload failed" : isUploading ? ", uploading" : ""
@@ -147,6 +148,16 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
                 </div>
               </DialogContent>
             </Dialog>
+          ) : openUrl ? (
+            <a
+              href={openUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${name}`}
+              className="focus-visible:ring-ring/50 block rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] outline-none focus-visible:ring-2"
+            >
+              {tile}
+            </a>
           ) : (
             tile
           )}

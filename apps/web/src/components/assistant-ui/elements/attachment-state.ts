@@ -9,6 +9,12 @@ export function useAttachmentState() {
   const src = useAttachmentSrc();
 
   const isImage = useAuiState((s) => s.attachment.type === "image");
+  // A sent file that isn't a picture opens from Alfred in a new tab.
+  const openUrl = useAuiState((s) => {
+    const part = (s.attachment.content ?? []).find((c) => c.type === "file");
+    const data = part?.type === "file" ? part.data : undefined;
+    return typeof data === "string" && data.startsWith("/api/uploads/") ? data : undefined;
+  });
   const name = useAuiState((s) => s.attachment.name);
   const typeLabel = useAuiState((s) => {
     const type = s.attachment.type;
@@ -46,6 +52,7 @@ export function useAttachmentState() {
   return {
     isComposer,
     src,
+    openUrl: isComposer || src ? undefined : openUrl,
     isImage,
     name,
     typeLabel,

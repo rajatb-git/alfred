@@ -21,8 +21,8 @@ export const homeRoutes: ProtectedRoutes = (app, s) => {
       return c.json({ error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
     }
     try {
-      const home = await saveHome(s.db, parsed.data);
-      return c.json({ home: homeRecord(home), status: await testHome(home) });
+      const { home, status } = await saveHome(s.db, parsed.data);
+      return c.json({ home: homeRecord(home), status });
     } catch (error) {
       if (error instanceof HomeError) return c.json({ error: error.message }, 400);
       throw error;
