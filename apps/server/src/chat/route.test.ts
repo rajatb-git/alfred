@@ -15,6 +15,7 @@ import {
   systemText,
 } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
+import { listMessages } from "../threads/store";
 import { chatRoutes } from "./route";
 
 const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
@@ -194,6 +195,57 @@ describe("POST /api/chat", () => {
     expect(final.parts.find((p) => p.type === "tool-test_send")).toMatchObject({
       state: "output-denied",
       approval: { approved: false, reason: "Ask Kim instead" },
+    });
+  });
+
+  describe("when the browser goes away", () => {
+    const words = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+    const slowReply = (pauseMs: number) =>
+      setModelOverride(
+        scriptedModel(() => ({ text: words, pauseMs })),
+        [FAKE_MODEL_INFO],
+      );
+
+    /** Starts a reply, reads its first chunk, and returns the reader and that chunk. */
+    async function startReply(h: Awaited<ReturnType<typeof setup>>) {
+      const res = await h.request("/api/chat", chat([userMessage("tell me", "u1")]));
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      const first = (await reader.read()).value ?? "";
+      const messageId = /"messageId":"([^"]+)"/.exec(first)?.[1];
+      return { reader, messageId };
+    }
+
+    const savedReply = async (h: Awaited<ReturnType<typeof setup>>) => {
+      const records = await listMessages(h.services.db, "thread-1");
+      const reply = records.find((r) => r.id !== "u1");
+      const content = reply?.content as UIMessage | undefined;
+      const text = content?.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+      return { reply, text };
+    };
+
+    it("keeps writing the reply, and saves it for when the owner comes back", async () => {
+      slowReply(5);
+      const h = await setup();
+      const { reader, messageId } = await startReply(h);
+      await reader.cancel();
+      await vi.waitFor(async () => expect((await savedReply(h)).text).toBe(words), {
+        timeout: 5000,
+      });
+      const { reply } = await savedReply(h);
+      expect(reply).toMatchObject({ id: messageId, parent_id: "u1", format: "ai-sdk/v6" });
+    });
+
+    it("stops the reply only when asked, and keeps what it wrote", async () => {
+      slowReply(40);
+      const h = await setup();
+      const { reader } = await startReply(h);
+      await reader.read();
+      const stop = await h.request("/api/chat/thread-1/stop", { method: "POST" });
+      expect(stop.status).toBe(204);
+      while (!(await reader.read()).done) {}
+      await vi.waitFor(async () => expect((await savedReply(h)).reply).toBeDefined());
+      const { text } = await savedReply(h);
+      expect(text?.length).toBeLessThan(words.length);
     });
   });
 

@@ -1,14 +1,27 @@
 import { type AlfredMessageMetadata, chatRequestBodySchema } from "@alfred/shared";
 import { handleChatStream } from "@mastra/ai-sdk";
-import { createUIMessageStreamResponse, type UIMessage } from "ai";
+import {
+  createUIMessageStreamResponse,
+  readUIMessageStream,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
 import { ALFRED_AGENT_ID } from "../agent/alfred";
 import { makeRequestContext, safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
+import type { Db } from "../db/client";
 import { findModel, ollamaProviderOptions, resolveDefaultModelId } from "../models/registry";
+import { createThread, getThread, upsertMessage } from "../threads/store";
 import "./declines";
 import { prepareMessages } from "./prepare";
 
 export const MAX_STEPS = 12;
+
+/** How often a reply being written is saved, so a reload shows what there is so far. */
+const SAVE_EVERY_MS = 2000;
+
+/** The replies being written, by chat, so the Stop button can end one. */
+const running = new Map<string, AbortController>();
 
 export const chatRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/chat", async (c) => {
@@ -39,6 +52,12 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
       now: new Date(),
     });
 
+    // The reply carries on when the browser goes away, as on a reload or a closed tab, and is
+    // saved as it's written. Only the Stop button ends it, through the stop route below.
+    running.get(body.id)?.abort();
+    const controller = new AbortController();
+    running.set(body.id, controller);
+
     const started = Date.now();
     let firstTokenAt: number | undefined;
     let contextTokens: number | undefined;
@@ -54,7 +73,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
         requestContext,
         maxSteps: MAX_STEPS,
         providerOptions: ollamaProviderOptions(model, body.think),
-        abortSignal: c.req.raw.signal,
+        abortSignal: controller.signal,
       },
       messageMetadata: ({ part }): AlfredMessageMetadata | undefined => {
         if (!firstTokenAt && (part.type === "text-delta" || part.type === "reasoning-delta")) {
@@ -92,9 +111,52 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
         return friendlyError(error, s.config.ollamaUrl);
       },
     });
-    return createUIMessageStreamResponse({ stream });
+    const [toBrowser, toSave] = stream.tee();
+    void saveReply(s.db, body.id, body.messages as UIMessage[], toSave).finally(() => {
+      if (running.get(body.id) === controller) running.delete(body.id);
+    });
+    return createUIMessageStreamResponse({ stream: toBrowser });
+  });
+
+  app.post("/api/chat/:id/stop", (c) => {
+    running.get(c.req.param("id"))?.abort();
+    return c.body(null, 204);
   });
 };
+
+/**
+ * Saves the reply as it's written, every couple of seconds and when it ends, in the format the
+ * browser saves it in. The browser saves it too when it's there to; this is for when it isn't.
+ */
+async function saveReply(
+  db: Db,
+  threadId: string,
+  sent: UIMessage[],
+  stream: ReadableStream<UIMessageChunk>,
+) {
+  const last = sent.at(-1);
+  // After an approval, the reply carries on in the message that asked for it.
+  const continuing = last?.role === "assistant" ? last : undefined;
+  const parentId = (continuing ? sent.at(-2) : last)?.id ?? null;
+  const save = async ({ id, ...content }: UIMessage) => {
+    if (!(await getThread(db, threadId))) await createThread(db, { id: threadId });
+    await upsertMessage(db, threadId, { id, parent_id: parentId, format: "ai-sdk/v6", content });
+  };
+  let latest: UIMessage | undefined;
+  let savedAt = Date.now();
+  try {
+    for await (const message of readUIMessageStream({ message: continuing, stream })) {
+      latest = message;
+      if (Date.now() - savedAt < SAVE_EVERY_MS) continue;
+      savedAt = Date.now();
+      await save(message);
+    }
+  } catch (error) {
+    console.error("[alfred] couldn't follow the reply to save it:", error);
+  }
+  if (latest)
+    await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
+}
 
 export function friendlyError(error: unknown, ollamaUrl: string): string {
   const message = error instanceof Error ? error.message : String(error);
