@@ -27,6 +27,7 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
+import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -79,6 +80,13 @@ const toolkit: Toolkit = {
   },
   [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
   [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
+
+  ...Object.fromEntries(
+    SKILL_TOOLS.map((name) => [
+      name,
+      { type: "backend", display: "standalone", render: SkillCard },
+    ]),
+  ),
 };
 
 /**

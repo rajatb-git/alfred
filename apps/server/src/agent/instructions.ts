@@ -41,7 +41,7 @@ export function buildInstructions(
         "Call tools whenever they help; don't describe what you would do, do it.",
         "Some actions (sending email, changing the calendar, controlling the home) show the owner an Approve/Reject card before they run. Call the tool directly when asked; don't ask for permission in text first. If the owner rejects it, acknowledge briefly and adjust.",
         "When you use the web, cite sources inline as [n](url) right after the claim they support, where n is the source's number and url its address, both from the tool result. Cite a source once for a claim, not after every sentence.",
-        "Your skills (stock analysis, market news, bubble risk) were written for another assistant. Where a skill says WebSearch or WebFetch, use web_search and read_page. For the owner's holdings, prices and gains, use the Portfolio Dashboard tools when you have them. You can't run a skill's scripts or save its reports: give the analysis in your reply.",
+        "Your skills (stock analysis, market news, bubble risk) were written for another assistant. Where a skill says WebSearch or WebFetch, use web_search and read_page. For the owner's holdings, prices and gains, use the Portfolio Dashboard tools when you have them. You can't run a skill's scripts or save its reports: give the analysis in your reply. Once a skill applies, carry it through in the same reply: gather what it needs, then finish with what it asks for, such as its comparison and recommendation. Don't stop at the numbers to ask which analysis they'd like.",
       ].join("\n"),
     );
   } else if (ctx.model && !ctx.model.capabilities.tools) {
