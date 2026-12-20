@@ -1,4 +1,10 @@
-import { type AlfredMessageMetadata, chatRequestBodySchema } from "@alfred/shared";
+import {
+  type AlfredMessageMetadata,
+  chatRequestBodySchema,
+  RESEARCH_PROMPT,
+  TOOL,
+  type ToolsetId,
+} from "@alfred/shared";
 import { handleChatStream } from "@mastra/ai-sdk";
 import {
   createUIMessageStreamResponse,
@@ -32,6 +38,24 @@ export function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] })
       return output?.value?.error === true;
     });
   return wrong.length >= MAX_WRONG_CALLS;
+}
+
+/**
+ * A message that starts the way /research does makes the reply's first step a deep research call,
+ * with that the only tool on offer, since a small model often answers from memory instead.
+ */
+export function researchFirst(messages: UIMessage[], toolsets: ToolsetId[]) {
+  const last = messages.at(-1);
+  const text =
+    last?.role === "user" ? last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") : "";
+  if (!toolsets.includes("web") || !text.startsWith(RESEARCH_PROMPT.trim())) return undefined;
+  return ({ stepNumber }: { stepNumber: number }) =>
+    stepNumber === 0
+      ? {
+          activeTools: [TOOL.deepResearch],
+          toolChoice: { type: "tool" as const, toolName: TOOL.deepResearch },
+        }
+      : undefined;
 }
 
 /** How often a reply being written is saved, so a reload shows what there is so far. */
@@ -92,6 +116,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
         requestContext,
         maxSteps: MAX_STEPS,
         stopWhen: tooManyWrongCalls,
+        prepareStep: researchFirst(body.messages as UIMessage[], body.toolsets),
         providerOptions: ollamaProviderOptions(model, body.think),
         abortSignal: controller.signal,
       },

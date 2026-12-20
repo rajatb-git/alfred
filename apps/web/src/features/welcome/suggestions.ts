@@ -1,4 +1,4 @@
-import type { GoogleAccountRecord } from "@alfred/shared";
+import { type GoogleAccountRecord, RESEARCH_PROMPT } from "@alfred/shared";
 
 export type SuggestionIcon = "calendar" | "mail" | "home" | "research" | "photo" | "memory";
 
@@ -6,8 +6,8 @@ export type WelcomeSuggestion = {
   title: string;
   label: string;
   prompt: string;
-  /** Plain JSON, since assistant-ui keeps it on the suggestion: an icon, and whether to fill in rather than send. */
-  custom: { icon: SuggestionIcon; fill?: boolean };
+  /** Plain JSON, since assistant-ui keeps it on the suggestion. Every suggestion fills the box rather than sending. */
+  custom: { icon: SuggestionIcon };
 };
 
 export type SuggestionContext = {
@@ -69,15 +69,15 @@ export function welcomeSuggestions(ctx: SuggestionContext): WelcomeSuggestion[] 
   list.push({
     title: "Research a question",
     label: "across the web, with sources",
-    prompt: "Research this and cite your sources: ",
-    custom: { icon: "research", fill: true },
+    prompt: RESEARCH_PROMPT,
+    custom: { icon: "research" },
   });
   if (!google) {
     list.push({
       title: "Look at a photo",
       label: "attach one and ask about it",
       prompt: "What's in this picture? ",
-      custom: { icon: "photo", fill: true },
+      custom: { icon: "photo" },
     });
   }
   if (!google && !ctx.home) {
@@ -85,7 +85,7 @@ export function welcomeSuggestions(ctx: SuggestionContext): WelcomeSuggestion[] 
       title: "Tell Alfred about yourself",
       label: "so it remembers",
       prompt: "Remember that ",
-      custom: { icon: "memory", fill: true },
+      custom: { icon: "memory" },
     });
   }
   return list.slice(0, 4);

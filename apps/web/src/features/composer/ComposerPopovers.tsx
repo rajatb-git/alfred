@@ -51,8 +51,8 @@ const MENTION_ICONS: Record<MentionItem["type"], LucideIcon> = {
   server: PlugIcon,
 };
 
-/** Puts the caret at the end of the message box, after a command filled it in. */
-function focusComposerEnd() {
+/** Puts the caret at the end of the message box, after a command or suggestion filled it in. */
+export function focusComposerEnd() {
   requestAnimationFrame(() => {
     const input = document.querySelector<HTMLTextAreaElement>("textarea.aui-composer-input");
     if (!input) return;
@@ -126,8 +126,7 @@ export function ComposerPopovers() {
       return;
     }
     aui.composer.setText(run.text);
-    if (run.kind === "send") aui.composer.send();
-    else focusComposerEnd();
+    focusComposerEnd();
   };
   // Our own adapter rather than assistant-ui's slash helper, to rank names above descriptions.
   const slashItems = useMemo<TriggerItem[]>(

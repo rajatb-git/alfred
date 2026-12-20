@@ -33,6 +33,9 @@ export type ReadPageToolResult = {
   sources: WebSourceRef[];
 };
 
+/** How a message from /research or the welcome screen's research suggestion starts. */
+export const RESEARCH_PROMPT = "Research this and cite your sources: ";
+
 export type ResearchSource = { n: number; title: string; url: string; excerpt: string };
 
 export type DeepResearchToolResult = {

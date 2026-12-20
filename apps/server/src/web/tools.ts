@@ -27,9 +27,13 @@ export const webSearchTool = createTool({
   execute: async ({ query, count }, { abortSignal }): Promise<WebSearchToolResult> => {
     const { config } = services();
     try {
-      const search = webOverride().search ?? webSearch;
-      const results = await search(config, query, { count: count ?? 8, signal: abortSignal });
-      const provider = pickProvider(config).id;
+      const fake = webOverride().search;
+      const results = await (fake ?? webSearch)(config, query, {
+        count: count ?? 8,
+        signal: abortSignal,
+      });
+      // A stand-in search (tests, fake mode) searched no real engine, so it names none.
+      const provider = fake ? undefined : pickProvider(config).id;
       return {
         query,
         provider,

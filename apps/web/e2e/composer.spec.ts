@@ -7,8 +7,9 @@ test("a new chat greets the owner and offers starting points", async ({ page }) 
     page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Research a question/ }).click();
-  // A suggestion that needs a topic fills the box instead of sending.
+  // Suggestions fill the box and wait for the owner, rather than sending.
   await expect(composer(page)).toHaveValue("Research this and cite your sources: ");
+  await expect(composer(page)).toBeFocused();
 });
 
 test("the model picker shows the model, its size facts and what it can do", async ({ page }) => {
@@ -21,7 +22,7 @@ test("the model picker shows the model, its size facts and what it can do", asyn
   await page.keyboard.press("Escape");
 });
 
-test("slash commands fill in or send, and only open at the start", async ({ page }) => {
+test("slash commands fill the box, never send, and only open at the start", async ({ page }) => {
   await signIn(page);
   const box = composer(page);
   await box.pressSequentially("/rem");
@@ -37,6 +38,15 @@ test("slash commands fill in or send, and only open at the start", async ({ page
   await box.fill("");
   await box.pressSequentially("/nothing");
   await expect(shortcuts).toContainText("No shortcut by that name");
+
+  await box.fill("");
+  await send(page, "Something to sum up");
+  await expect(page.getByText("You said: Something to sum up.")).toBeVisible();
+  await box.pressSequentially("/summ");
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue(/^Summarize this conversation/);
+  await expect(page.locator('[data-role="user"]', { hasText: "Summarize" })).toHaveCount(0);
+  await box.fill("");
 });
 
 test("switching a tool off leaves it out of the next message", async ({ page }) => {

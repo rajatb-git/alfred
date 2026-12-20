@@ -1,4 +1,4 @@
-import { type AlfredMessageMetadata, TOOL } from "@alfred/shared";
+import { type AlfredMessageMetadata, RESEARCH_PROMPT, TOOL } from "@alfred/shared";
 import { createTool } from "@mastra/core/tools";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,7 @@ import {
 } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import { listMessages } from "../threads/store";
+import "../web/tools";
 import { chatRoutes } from "./route";
 
 const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
@@ -300,6 +301,36 @@ describe("POST /api/chat", () => {
     await (await h.request("/api/chat", chat([userMessage("send a note")]))).text();
     expect(calls).toBe(2);
     expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it("makes a /research message start with deep research, and only that", async () => {
+    const offered: { tools: string[]; choice: unknown }[] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        offered.push({
+          tools: (options.tools ?? []).map((tool) => tool.name),
+          choice: options.toolChoice,
+        });
+        return { text: "From what I know already." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const research = `${RESEARCH_PROMPT}heat pumps in cold climates`;
+    await (
+      await h.request("/api/chat", chat([userMessage(research)], { toolsets: ["web"] }))
+    ).text();
+    expect(offered[0]).toEqual({
+      tools: [TOOL.deepResearch],
+      choice: { type: "tool", toolName: TOOL.deepResearch },
+    });
+
+    offered.length = 0;
+    await (
+      await h.request("/api/chat", chat([userMessage("heat pumps?")], { toolsets: ["web"] }))
+    ).text();
+    expect(offered[0]?.tools).toContain(TOOL.webSearch);
+    expect(offered[0]?.choice).toEqual({ type: "auto" });
   });
 
   it("answers 503 with advice when no model is available", async () => {

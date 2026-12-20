@@ -81,6 +81,7 @@ import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-ic
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWritingElsewhere } from "@/features/chats/running";
+import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
 import { useComposerDraft } from "@/features/composer/drafts";
 import { VisionWarning } from "@/features/composer/VisionWarning";
 import { MessageSources } from "@/features/tools/web/MessageSources";
@@ -521,15 +522,13 @@ const ThreadSuggestions: FC = () => {
 
 const ThreadSuggestionItem: FC = () => {
   const { SuggestionIcon } = useContext(ThreadComponentsContext);
-  const custom = useAuiState((s) => s.suggestion.custom) as
-    | { icon?: string; fill?: boolean }
-    | undefined;
-  const fill = custom?.fill === true;
+  const custom = useAuiState((s) => s.suggestion.custom) as { icon?: string } | undefined;
   return (
     <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-300 motion-reduce:animate-none">
-      <SuggestionPrimitive.Trigger send={!fill} clearComposer asChild>
+      <SuggestionPrimitive.Trigger send={false} clearComposer asChild>
         <button
           type="button"
+          onClick={focusComposerEnd}
           className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.04] focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none"
         >
           <span
