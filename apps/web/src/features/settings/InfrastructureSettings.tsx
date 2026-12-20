@@ -100,7 +100,7 @@ export function InfrastructureSettings() {
               <Meter
                 label="Processor"
                 percent={info.cpu.percent}
-                detail={`${info.cpu.percent}% of ${info.cpu.cores} cores, load ${info.cpu.load.join(", ")}`}
+                detail={`${info.cpu.percent}% of ${info.cpu.cores} cores. Average load over the last 1, 5 and 15 minutes: ${info.cpu.load.join(", ")}`}
               />
               <Meter
                 label="Memory"
@@ -134,7 +134,8 @@ export function InfrastructureSettings() {
                 {info.data.uploadCount === 1 ? "file" : "files"}
               </Row>
               <Row label="Chats">
-                {info.data.chats} chats, {info.data.messages} messages
+                {info.data.chats} {info.data.chats === 1 ? "chat" : "chats"}, {info.data.messages}{" "}
+                {info.data.messages === 1 ? "message" : "messages"}
               </Row>
               <Row label="Memories">{info.data.memories}</Row>
             </List>

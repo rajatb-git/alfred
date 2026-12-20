@@ -51,7 +51,21 @@ export const ThreadList: FC = () => {
   return (
     <ThreadListRoot>
       <ThreadListNew />
-      {hasThreads && <ThreadListSearch value={search} onValueChange={setSearch} />}
+      {hasThreads && (
+        <ThreadListSearch
+          value={search}
+          onValueChange={setSearch}
+          // Enter opens the chat when the search leaves just one.
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || !search.trim()) return;
+            const list = event.currentTarget.closest('[data-slot="aui_thread-list-root"]');
+            const found = list?.querySelectorAll<HTMLElement>(
+              '[data-slot="aui_thread-list-item-trigger"]',
+            );
+            if (found?.length === 1) found[0]!.click();
+          }}
+        />
+      )}
       <SearchSnippets.Provider value={snippets}>
         <ThreadListItems searchQuery={hasThreads ? search : ""} />
       </SearchSnippets.Provider>
@@ -501,6 +515,12 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
         },
       },
     });
+    // The chat's row is gone, so focus Undo: Enter brings it back, and the toast stays while focused.
+    setTimeout(() =>
+      document
+        .querySelector<HTMLElement>('[data-sonner-toast][data-front="true"] [data-action]')
+        ?.focus(),
+    );
   };
   const onArchive = () => {
     const { id, title } = aui.threadListItem().getState();

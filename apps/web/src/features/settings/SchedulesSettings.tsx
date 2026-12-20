@@ -43,12 +43,16 @@ export function describeSchedule(schedule: Pick<ScheduleInput, "repeat" | "time"
   return `Every day at ${at}`;
 }
 
-const nextLine = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+/** When a schedule runs next: "today at 7:30 AM", "tomorrow at …", or "on Mon at …". */
+export function nextLine(iso: string, now = new Date()) {
+  const next = new Date(iso);
+  const time = next.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (next.toDateString() === now.toDateString()) return `today at ${time}`;
+  if (next.toDateString() === tomorrow.toDateString()) return `tomorrow at ${time}`;
+  return `on ${next.toLocaleDateString(undefined, { weekday: "short" })} at ${time}`;
+}
 
 const blank = (): ScheduleInput => ({
   name: "",
@@ -202,8 +206,9 @@ function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: 
           <p className="text-muted-foreground text-xs">
             {describeSchedule(schedule)}
             {schedule.enabled
-              ? schedule.nextRunAt && `, next on ${nextLine(schedule.nextRunAt)}`
+              ? schedule.nextRunAt && `, next ${nextLine(schedule.nextRunAt)}`
               : ", paused"}
+            {schedule.onlyWhenNeeded && ". Notifies you only when something needs you"}
           </p>
           <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">{schedule.prompt}</p>
           {schedule.lastError ? (

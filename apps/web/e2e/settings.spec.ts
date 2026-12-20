@@ -153,6 +153,8 @@ test("Escape in a Settings form closes the form, and only then Settings", async 
 
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
+  // Back to the message box, not lost on the page.
+  await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused();
 });
 
 test("the keyboard moves through the theme choices, and memory keeps focus in place", async ({

@@ -16,6 +16,7 @@ import { motion } from "motion/react";
 import { type ComponentType, useEffect } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { AboutSettings } from "./AboutSettings";
@@ -93,6 +94,11 @@ export function SettingsSheet() {
           if ((event.target as Element | null)?.closest("[data-escape-cancels]")) {
             event.preventDefault();
           }
+        }}
+        // Settings opens from many places, so closing goes back to the message box.
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusComposerEnd();
         }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

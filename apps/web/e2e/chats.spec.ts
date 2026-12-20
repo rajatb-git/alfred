@@ -141,7 +141,9 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
 
   await remove();
   await expect(chat).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
+  // Focus lands on Undo, so Enter brings the chat back.
+  await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(chat).toHaveCount(1);
   // It was open, so it opens again.
   await expect(page.getByText("You said: Keep this chat after all.")).toBeVisible();
@@ -229,7 +231,11 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
     .filter({ hasText: "About Write down" });
   await expect(hit).toHaveCount(1);
   await expect(hit).toContainText("marmalade recipe");
+  // One match, so Enter opens it.
+  await page.getByRole("searchbox", { name: "Search chats" }).press("Enter");
+  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
   await page.getByRole("searchbox", { name: "Search chats" }).fill("");
+  await page.getByRole("button", { name: "New chat" }).first().click();
 
   await page.keyboard.press("Control+K");
   const palette = page.getByRole("dialog", { name: "Search chats and commands" });

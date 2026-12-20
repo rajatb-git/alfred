@@ -23,7 +23,7 @@ const patchThread = (id: string, patch: { title?: string | null; status?: string
   api(`/api/threads/${encodeURIComponent(id)}`, jsonBody(patch, "PATCH"));
 
 /** How long a deleted chat can still be brought back with Undo before the server deletes it. */
-export const UNDO_DELETE_MS = 6000;
+export const UNDO_DELETE_MS = 10_000;
 const deleting = new Map<string, ReturnType<typeof setTimeout>>();
 
 function deleteNow(remoteId: string) {

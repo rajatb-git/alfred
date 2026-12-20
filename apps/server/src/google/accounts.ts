@@ -169,8 +169,8 @@ export async function removeAccount(db: Db, id: string): Promise<string | undefi
 }
 
 /**
- * The account a tool means: by id, email or label (any case), else the default. Throws a message
- * Alfred can pass on when there's none.
+ * The account a tool means: by id, email or label (any case), else the default. With only one
+ * account connected, that one. Throws a message Alfred can pass on when there's none.
  */
 export async function resolveAccount(db: Db, ref?: string): Promise<GoogleAccountRecord> {
   const accounts = await listAccounts(db);
@@ -186,6 +186,8 @@ export async function resolveAccount(db: Db, ref?: string): Promise<GoogleAccoun
     accounts.find((a) => a.email === want) ??
     accounts.find((a) => a.label?.toLowerCase() === want) ??
     accounts.find((a) => a.email.split("@")[0] === want);
+  // With one account there's nothing to choose: a model's guess at a name still means that one.
+  if (!match && accounts.length === 1) return accounts[0]!;
   if (!match) {
     const known = accounts.map((a) => (a.label ? `${a.label} (${a.email})` : a.email)).join(", ");
     throw new GoogleAccountError(
