@@ -107,6 +107,8 @@ describe("threads API", () => {
     );
     expect((await res.json()).title).toBe("Lisbon weekend in March");
     expect(prompt).toContain("Porto food tour");
+    // Small models copied an example title into chats that had nothing to do with it.
+    expect(prompt).not.toContain("Lisbon weekend");
   });
 
   it("falls back to the first message when the title is one another chat has", async () => {

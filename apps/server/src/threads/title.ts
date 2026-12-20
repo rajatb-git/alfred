@@ -65,7 +65,7 @@ export async function generateTitle(
     const { text } = await generateText({
       model: createChatModel(modelId),
       system:
-        "You write short titles for chat conversations. Name the particular subject, with the people, places or things in it, not the kind of request: 'Lisbon weekend in March', not 'Travel planning'. Reply with only the title: 2 to 6 words, no quotes, no punctuation at the end.",
+        "You write short titles for chat conversations. Name the particular subject, with the people, places or things the conversation mentions, not the kind of request. Use only words about what was said. Reply with only the title: 2 to 6 words, no quotes, no punctuation at the end.",
       prompt: `Conversation:\n${transcript}${others}\n\nTitle:`,
       maxOutputTokens: 400,
       providerOptions: { ollama: { think: false } },
