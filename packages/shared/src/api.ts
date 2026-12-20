@@ -76,6 +76,8 @@ export type AlfredMessageMetadata = {
   contextTokens?: number;
   /** The reply was stopped before it finished. */
   stopped?: boolean;
+  /** Whether the Think switch was on when the reply was asked for. */
+  think?: boolean;
 };
 
 export type ThreadStatus = "regular" | "archived";

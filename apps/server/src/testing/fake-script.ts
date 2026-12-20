@@ -141,6 +141,13 @@ export const defaultFakeScript: Script = (prompt, options) => {
   const link = /^read (https?:\/\/\S+)/i.exec(text);
   if (link) return { toolCalls: [{ toolName: TOOL.readPage, input: { url: link[1] } }] };
   if (lower.includes("markdown")) return { text: MARKDOWN_SAMPLE };
+  if (lower.includes("stubborn")) {
+    // Some models (qwen3-vl) think whatever the switch says, and send the raw tag with it.
+    return {
+      reasoning: "<think>\nThis model thinks whatever the switch says.",
+      text: "Thought about it anyway.",
+    };
+  }
   if (lower.includes("think")) {
     return {
       reasoning: "The owner wants me to reason first. I'll weigh it briefly, then answer.",

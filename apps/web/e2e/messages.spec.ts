@@ -45,6 +45,19 @@ test("read aloud says so when the browser has no voice to read with", async ({ p
   await expect(page.getByText("This browser has no voice to read aloud with")).toBeVisible();
 });
 
+test("thinking with Think off says so, without the raw tag", async ({ page }) => {
+  await signIn(page);
+  await send(page, "a stubborn question");
+  const reply = page.locator('[data-role="assistant"]').last();
+  await expect(reply.getByText("Thought about it anyway.")).toBeVisible();
+  const trigger = reply.getByRole("button", {
+    name: /Reasoning \(this model thinks even with Think off\)/,
+  });
+  await trigger.click();
+  await expect(reply.getByText("This model thinks whatever the switch says.")).toBeVisible();
+  await expect(reply.getByText("<think>")).toHaveCount(0);
+});
+
 test("a reply that takes a while to start says what it's waiting for", async ({ page }) => {
   await page.clock.install();
   await signIn(page);

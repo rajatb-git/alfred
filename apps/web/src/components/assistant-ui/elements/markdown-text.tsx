@@ -98,7 +98,8 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 
 export const MarkdownText = memo(MarkdownTextImpl);
 
-const prepareText = (text: string) => tidyCitations(normaliseMath(text));
+// Some models send their thinking with the raw <think> tags still in it.
+const prepareText = (text: string) => tidyCitations(normaliseMath(text.replace(/<\/?think>/g, "")));
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();

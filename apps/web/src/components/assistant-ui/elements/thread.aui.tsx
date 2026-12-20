@@ -823,6 +823,10 @@ const AssistantMessage: FC = () => {
     TaskGroupComponent ? taskAwareGroupBy : messageGroupBy,
     standaloneTool,
   );
+  // Some models think even with the Think switch off; say so rather than look broken.
+  const thoughtWithThinkOff = useAuiState(
+    (s) => (s.message.metadata.custom as { think?: boolean } | undefined)?.think === false,
+  );
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -857,7 +861,15 @@ const AssistantMessage: FC = () => {
                 const running = part.status.type === "running";
                 return (
                   <ReasoningRoot streaming={running}>
-                    <ReasoningTrigger active={running} duration={reasoningDuration(part.timing)} />
+                    <ReasoningTrigger
+                      active={running}
+                      duration={reasoningDuration(part.timing)}
+                      label={
+                        thoughtWithThinkOff
+                          ? "Reasoning (this model thinks even with Think off)"
+                          : undefined
+                      }
+                    />
                     <ReasoningContent aria-busy={running}>
                       <ReasoningText>{children}</ReasoningText>
                     </ReasoningContent>

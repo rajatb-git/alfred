@@ -104,7 +104,12 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
           if (inputTokens + outputTokens > 0) contextTokens = inputTokens + outputTokens;
         }
         if (part.type === "start") {
-          return { modelId, createdAt: started, contextLength: model?.contextLength };
+          return {
+            modelId,
+            createdAt: started,
+            contextLength: model?.contextLength,
+            think: Boolean(body.think),
+          };
         }
         if (part.type === "finish") {
           const usage = part.totalUsage;
