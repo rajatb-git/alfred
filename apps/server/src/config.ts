@@ -43,6 +43,8 @@ const envSchema = z.object({
   ),
 });
 
+/** Alfred's skills, next to src/ and dist/ (this file is bundled into dist/index.js). */
+export const SKILLS_DIR = path.join(import.meta.dirname, "..", "skills");
 export type Config = {
   env: "development" | "production" | "test";
   port: number;

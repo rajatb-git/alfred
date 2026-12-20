@@ -10,6 +10,7 @@
     "includes": [
       "**",
       "!**/dist",
+      "!apps/server/skills",
       "!**/.data",
       "!**/.mastra",
       "!**/node_modules",

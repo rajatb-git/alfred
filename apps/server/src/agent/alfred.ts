@@ -1,4 +1,6 @@
+import path from "node:path";
 import { Agent } from "@mastra/core/agent";
+import { SKILLS_DIR } from "../config";
 import { listFacts } from "../memory/store";
 import { createChatModel } from "../models/registry";
 import { services } from "../services";
@@ -7,6 +9,11 @@ import { buildInstructions } from "./instructions";
 import { buildTools, describeToolsets } from "./toolsets";
 
 export const ALFRED_AGENT_ID = "alfred";
+
+// Skills are folders of markdown, copied as they are from tradermonty/claude-trading-skills (MIT).
+const SKILLS = ["us-stock-analysis", "market-news-analyst", "us-market-bubble-detector"].map(
+  (name) => path.join(SKILLS_DIR, name),
+);
 
 export function createAlfredAgent(): Agent {
   return new Agent({
@@ -23,5 +30,6 @@ export function createAlfredAgent(): Agent {
     },
     model: ({ requestContext }) => createChatModel(readContext(requestContext).modelId),
     tools: async ({ requestContext }) => buildTools(readContext(requestContext)),
+    skills: SKILLS,
   });
 }
