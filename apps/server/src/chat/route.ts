@@ -16,6 +16,23 @@ import "./declines";
 import { prepareMessages } from "./prepare";
 
 export const MAX_STEPS = 12;
+/** A small model can call a tool the wrong way again and again; two goes are enough. */
+const MAX_WRONG_CALLS = 2;
+
+// A tool's result arrives wrapped as { type: "json", value: { error: true, message } }
+// when the model filled the call in wrong.
+type FinishedStep = { toolResults?: readonly { output?: unknown }[] };
+
+/** True once the reply's tool calls have failed MAX_WRONG_CALLS times for being filled in wrong. */
+export function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] }): boolean {
+  const wrong = steps
+    .flatMap((step) => step.toolResults ?? [])
+    .filter((result) => {
+      const output = result.output as { value?: { error?: unknown } } | undefined;
+      return output?.value?.error === true;
+    });
+  return wrong.length >= MAX_WRONG_CALLS;
+}
 
 /** How often a reply being written is saved, so a reload shows what there is so far. */
 const SAVE_EVERY_MS = 2000;
@@ -72,6 +89,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
         trigger: body.trigger,
         requestContext,
         maxSteps: MAX_STEPS,
+        stopWhen: tooManyWrongCalls,
         providerOptions: ollamaProviderOptions(model, body.think),
         abortSignal: controller.signal,
       },

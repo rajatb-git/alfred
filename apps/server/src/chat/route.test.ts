@@ -267,6 +267,21 @@ describe("POST /api/chat", () => {
     });
   });
 
+  it("stops after two tool calls the model filled in wrong, instead of trying all night", async () => {
+    let calls = 0;
+    setModelOverride(
+      scriptedModel(() => {
+        calls += 1;
+        return { toolCalls: [{ toolName: "test_send", input: {} }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await (await h.request("/api/chat", chat([userMessage("send a note")]))).text();
+    expect(calls).toBe(2);
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
   it("answers 503 with advice when no model is available", async () => {
     setModelOverride(null, []);
     const h = await setup();

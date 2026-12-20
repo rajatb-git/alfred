@@ -40,6 +40,7 @@ Rules: the owner chose plain-word rules plus Alfred's judgement, over fixed rule
 ## Design
 
 **Settings, Notifications** (a new page):
+
 - The broker: address (`mqtt://` or `mqtts://`), user and password, with a test that says whether Alfred connected.
 - Sources, each with a name, a topic filter (`frigate/reviews`, `portfolio/#`), a kind (Frigate or plain) and its rules text. The Portfolio Dashboard's base topic publishes to `<topic>/market`, `<topic>/pnl` and `<topic>/holdings`, so `<topic>/#` covers it; its alerts and IPO topics are set separately in the dashboard, so they may be further sources.
 - Which phone gets the notifications: one of Home Assistant's `mobile_app_*` notify services, or the only one when there is one.
@@ -47,6 +48,7 @@ Rules: the owner chose plain-word rules plus Alfred's judgement, over fixed rule
 - The log: newest first, the last 500, each with the source, time, the notification as received, the decision (dropped, sent, rewritten), what was sent and Alfred's reason.
 
 **Deciding:**
+
 - The default model gets the source's rules, the owner's local time and the notification, and answers with `{ action: "drop" | "send" | "rewrite", title?, message?, reason }`.
 - On a timeout (60 s), an unreachable model or an answer it can't read, Alfred sends the notification unchanged and logs why.
 

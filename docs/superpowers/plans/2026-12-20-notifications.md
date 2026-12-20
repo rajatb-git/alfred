@@ -32,11 +32,13 @@
 ### Task 1: Settings, log table and shared types
 
 **Files:**
+
 - Modify: `packages/shared/src/api.ts`, `apps/server/src/settings/store.ts` (`SETTING.notifications: "notifications"`), `apps/server/src/db/migrations.ts`
 - Create: `apps/server/src/notifications/store.ts`
 - Test: `apps/server/src/notifications/notifications.test.ts`
 
 **Interfaces:**
+
 - Produces (shared):
   - `NotificationSource = { id: string; name: string; topic: string; kind: "frigate" | "plain"; rules: string }`
   - `NotificationSettingsRecord = { brokerUrl: string; username: string; hasPassword: boolean; sources: NotificationSource[]; phone: string; timezone: string }` (`phone` empty means the only phone)
@@ -62,10 +64,12 @@
 ### Task 2: Reading a message
 
 **Files:**
+
 - Create: `apps/server/src/notifications/read.ts`
 - Test: `apps/server/src/notifications/read.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `topicMatches(filter: string, topic: string): boolean`, MQTT rules: `+` is one level, `#` at the end is the rest (and the parent level).
   - `type Note = { title: string; message: string; image?: string }` (`image` is a Home Assistant path)
@@ -89,11 +93,13 @@
 ### Task 3: Deciding
 
 **Files:**
+
 - Create: `apps/server/src/notifications/decide.ts`
 - Modify: `apps/server/src/testing/fake-script.ts`
 - Test: `apps/server/src/notifications/decide.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Note` (Task 2), `createChatModel`, `resolveDefaultModelId` from `models/registry`.
 - Produces: `type Decision = { action: "drop" | "send" | "rewrite"; title?: string; message?: string; reason: string }` and `decide(note: Note, source: NotificationSource, timezone: string): Promise<Decision>`.
 - The system prompt starts with "You sort notifications for one person". It gives the rules, says to use them and the model's own judgement, says what is important when the rules don't say (safety, money at risk, anything time-sensitive), and asks for one JSON object `{"action","title","message","reason"}`, where `reason` is one short sentence. The prompt carries the source name, the owner's local time (`toLocaleString("en-US", { timeZone: timezone, weekday: "long", hour: "numeric", minute: "2-digit" })`) and the note.
@@ -114,11 +120,13 @@
 ### Task 4: Handling a message end to end
 
 **Files:**
+
 - Create: `apps/server/src/notifications/handle.ts`
 - Modify: `apps/server/src/home/tools.ts` (move the phone-finding part of `homeNotifyTool` into an exported `sendToPhone`, and have the tool call it)
 - Test: `apps/server/src/notifications/notifications.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `sendToPhone(home: SavedHome, note: { title?: string; message: string; image?: string }, target?: string, signal?: AbortSignal): Promise<{ target: string } | { error: string }>`, in `home/tools.ts`. It sends `data: { image }` when there is an image, and its copy is unchanged from today's tool.
   - `handleMessage(db: Db, topic: string, payload: string): Promise<NotificationLogEntry | null>`, in `handle.ts`, with a module-level `frigateSeen` map:
@@ -142,12 +150,14 @@
 ### Task 5: Listening, routes and start-up
 
 **Files:**
+
 - Add dependency: `pnpm --filter ./apps/server add mqtt`
 - Create: `apps/server/src/notifications/listener.ts`, `apps/server/src/notifications/routes.ts`
 - Modify: `apps/server/src/routes.ts`, `apps/server/src/index.ts` (call `startListening(services().db)` after start-up)
 - Test: `apps/server/src/notifications/notifications.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `setMqttConnect(next: typeof mqtt.connect | null): void`, a seam for tests, like `setHomeFetch`.
   - `startListening(db: Db): Promise<void>`: ends any client, then, when a broker URL is saved, connects with the unsealed password and `reconnectPeriod: 10_000`. It subscribes to every source's topic and passes each message to `handleMessage`, catching and logging errors to the console.
@@ -173,11 +183,13 @@
 ### Task 6: Settings, Notifications
 
 **Files:**
+
 - Create: `apps/web/src/features/settings/NotificationsSettings.tsx`
 - Modify: `apps/web/src/features/settings/route.ts` (add `"notifications"` after `"connections"`), `SettingsSheet.tsx` (`notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings }`), `apps/web/src/lib/query.ts` (`notifications: ["notifications"]`)
 - Test: `apps/web/e2e/notifications.spec.ts`, and `route.test.ts` if it lists the sections
 
 **Interfaces:**
+
 - Consumes: the Task 5 routes and the shared types.
 - The page follows `HomeAssistantSettings.tsx`'s parts (`Section`, `Field`, `FormButtons` from `parts.tsx`, and `data-escape-cancels` on forms). It has:
   - **Broker:** an address, a user name and a password with the placeholder "Saved" when `hasPassword`, saved with the browser's `Intl.DateTimeFormat().resolvedOptions().timeZone`. A status line: "Connected" or the error.
@@ -195,6 +207,7 @@
 ### Task 7: Guide
 
 **Files:**
+
 - Modify: `docs/setup.md` (a "Notifications" section), `docs/superpowers/plans/2026-12-19-alfred.md` (a line under Task 23+ pointing to this plan)
 
 - [ ] **Step 1:** Write the section. It covers:
