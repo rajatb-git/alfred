@@ -22,6 +22,8 @@ export const SETTING = {
   defaultModel: "models.default",
   /** Set in Settings, Models; wins over OLLAMA_URL. */
   ollamaUrl: "models.ollamaUrl",
+  /** Set in Settings, Models; wins over OLLAMA_NUM_CTX. */
+  ollamaNumCtx: "models.numCtx",
   googleDefaultAccount: "google.defaultAccount",
   homeAssistant: "home.assistant",
   /** The keys that sign Web Push messages; the private one sealed. */

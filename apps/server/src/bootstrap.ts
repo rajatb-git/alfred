@@ -18,6 +18,7 @@ export async function bootstrap(
   await migrate(db);
   // The Ollama address set in the app wins over OLLAMA_URL in the settings file.
   config.ollamaUrl = (await getSetting<string>(db, SETTING.ollamaUrl)) ?? config.ollamaUrl;
+  config.ollamaNumCtx = (await getSetting<number>(db, SETTING.ollamaNumCtx)) ?? config.ollamaNumCtx;
   const mastra = createMastra(config, agents(config));
   const services: Services = { config, db, mastra };
   setServices(services);

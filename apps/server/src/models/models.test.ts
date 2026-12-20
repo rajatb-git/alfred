@@ -5,11 +5,12 @@ import type { ModelInfo } from "@alfred/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bootstrap } from "../bootstrap";
 import { loadConfig } from "../config";
-import { SETTING, setSetting } from "../settings/store";
+import { getSetting, SETTING, setSetting } from "../settings/store";
 import { createHarness } from "../testing/harness";
+import { FAKE_MODEL_INFO } from "../testing/mock-model";
 import { createThread, upsertMessage } from "../threads/store";
 import { prettyName, toModelInfo } from "./ollama";
-import { clearModelCache, listModels, pickDefaultModel } from "./registry";
+import { clearModelCache, contextWindow, listModels, pickDefaultModel } from "./registry";
 import { modelRoutes, modelSpeeds } from "./routes";
 
 const model = (id: string, caps: Partial<ModelInfo["capabilities"]> = {}): ModelInfo => ({
@@ -226,5 +227,19 @@ describe("the Ollama address", () => {
     await setSetting(first.db, SETTING.ollamaUrl, "http://192.168.1.20:11434");
     const second = await bootstrap(undefined, loadConfig(env));
     expect(second.config.ollamaUrl).toBe("http://192.168.1.20:11434");
+  });
+});
+
+describe("the context size", () => {
+  it("can be set in the app, wins over the settings file, and is what replies measure against", async () => {
+    const h = await createHarness({ routes: [modelRoutes] });
+    const put = (numCtx: unknown) =>
+      h.request("/api/settings/context-size", { method: "PUT", body: JSON.stringify({ numCtx }) });
+    expect((await put(1000)).status).toBe(400);
+    expect(await (await put(65_536)).json()).toEqual({ numCtx: 65_536 });
+    expect(h.services.config.ollamaNumCtx).toBe(65_536);
+    expect(contextWindow(undefined)).toBe(65_536);
+    expect(contextWindow({ ...FAKE_MODEL_INFO, contextLength: 8192 })).toBe(8192);
+    expect(await getSetting(h.services.db, SETTING.ollamaNumCtx)).toBe(65_536);
   });
 });

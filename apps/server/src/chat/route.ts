@@ -17,7 +17,12 @@ import { ALFRED_AGENT_ID } from "../agent/alfred";
 import { makeRequestContext, safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
 import type { Db } from "../db/client";
-import { findModel, ollamaProviderOptions, resolveDefaultModelId } from "../models/registry";
+import {
+  contextWindow,
+  findModel,
+  ollamaProviderOptions,
+  resolveDefaultModelId,
+} from "../models/registry";
 import type { Services } from "../services";
 import { createThread, getThread, upsertMessage } from "../threads/store";
 import "./declines";
@@ -137,7 +142,7 @@ export async function startReply(
         return {
           modelId,
           createdAt: started,
-          contextLength: model?.contextLength,
+          contextLength: contextWindow(model),
           think: Boolean(body.think),
         };
       }
@@ -147,7 +152,7 @@ export async function startReply(
           modelId,
           durationMs: Date.now() - started,
           firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
-          contextLength: model?.contextLength,
+          contextLength: contextWindow(model),
           contextTokens,
           usage: {
             inputTokens: usage?.inputTokens,

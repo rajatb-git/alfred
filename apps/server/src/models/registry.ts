@@ -115,9 +115,14 @@ export function createChatModel(modelId: string): LanguageModelV4 {
 }
 
 /** Provider options for one request: context window and the Think switch. */
-export function ollamaProviderOptions(model: ModelInfo | undefined, think: boolean | undefined) {
+/** How many tokens Ollama holds for a chat: the size set for Alfred, or less if the model can't. */
+export function contextWindow(model: ModelInfo | undefined): number {
   const { config } = services();
-  const numCtx = Math.min(config.ollamaNumCtx, model?.contextLength ?? config.ollamaNumCtx);
+  return Math.min(config.ollamaNumCtx, model?.contextLength ?? config.ollamaNumCtx);
+}
+
+export function ollamaProviderOptions(model: ModelInfo | undefined, think: boolean | undefined) {
+  const numCtx = contextWindow(model);
   const options: { think?: boolean; options: { num_ctx: number } } = {
     options: { num_ctx: numCtx },
   };

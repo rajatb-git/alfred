@@ -25,7 +25,7 @@ const envSchema = z.object({
   OLLAMA_URL: z.preprocess(emptyToUndefined, z.url().default("http://127.0.0.1:11434")),
   OLLAMA_EMBED_MODEL: optionalString,
   DEFAULT_MODEL: optionalString,
-  OLLAMA_NUM_CTX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(2048).default(16384)),
+  OLLAMA_NUM_CTX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(2048).default(32768)),
   SEARXNG_URL: optionalUrl,
   BRAVE_API_KEY: optionalString,
   TAVILY_API_KEY: optionalString,

@@ -56,6 +56,7 @@ export const modelRoutes: ProtectedRoutes = (app, s) => {
     const body: ModelsResponse = {
       ...list,
       ollamaUrl: s.config.ollamaUrl,
+      numCtx: s.config.ollamaNumCtx,
       defaultModelId: await resolveDefaultModelId(),
       speeds: await modelSpeeds(s.db),
     };
@@ -76,6 +77,17 @@ export const modelRoutes: ProtectedRoutes = (app, s) => {
     await setSetting(s.db, SETTING.defaultModel, body.data.modelId);
     clearModelCache();
     return c.json({ ok: true });
+  });
+
+  // How much of a chat the model holds at once. Takes effect from the next reply and is kept.
+  app.put("/api/settings/context-size", async (c) => {
+    const body = z
+      .object({ numCtx: z.number().int().min(2048).max(262_144) })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Use a size from 2,048 to 262,144 tokens." }, 400);
+    await setSetting(s.db, SETTING.ollamaNumCtx, body.data.numCtx);
+    s.config.ollamaNumCtx = body.data.numCtx;
+    return c.json({ numCtx: body.data.numCtx });
   });
 
   // Where Ollama is, when it isn't on this machine. Takes effect at once and is kept.

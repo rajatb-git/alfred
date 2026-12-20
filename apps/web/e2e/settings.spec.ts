@@ -124,6 +124,20 @@ test("the Ollama address can be changed in Settings, Models", async ({ page }) =
   await expect(page.getByText(`Ollama is answering at ${original}`)).toBeVisible();
 });
 
+test("the context size can be changed in Settings, Models", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/models");
+  const size = page.getByLabel("Tokens of context");
+  const original = await size.inputValue();
+  await size.selectOption("65536");
+  await expect(page.getByText("Alfred now asks for 65,536 tokens of context")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Tokens of context")).toHaveValue("65536");
+  // Put it back for the other tests, which share this server.
+  await page.getByLabel("Tokens of context").selectOption(original);
+  await expect(page.getByLabel("Tokens of context")).toHaveValue(original);
+});
+
 test("Escape in a Settings form closes the form, and only then Settings", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/connections");
