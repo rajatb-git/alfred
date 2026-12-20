@@ -8,8 +8,9 @@ import { ROUTES } from "./routes";
 
 const services = await bootstrap(createAgents);
 const { config } = services;
-if (config.fakeModel) {
-  // Only for end-to-end tests and demos: answer from a script instead of Ollama.
+if (config.fakeServices) {
+  // Only for tests and demos: a pretend Google, Home Assistant and web, and with fakeModel,
+  // answers from a script instead of Ollama.
   const [
     { setModelOverride },
     { scriptedModel, FAKE_MODEL_INFO },
@@ -27,7 +28,7 @@ if (config.fakeModel) {
     import("./testing/fake-google-world"),
     import("./testing/fake-home-assistant"),
   ]);
-  setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+  if (config.fakeModel) setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
   setWebOverride(fakeWeb);
   installFakeGoogle(config);
   installFakeHomeAssistant();

@@ -39,5 +39,10 @@ describe("loadConfig", () => {
   it("parses flags", () => {
     expect(loadConfig({ ALFRED_FAKE_MODEL: "1" }).fakeModel).toBe(true);
     expect(loadConfig({ ALFRED_FAKE_MODEL: "false" }).fakeModel).toBe(false);
+    expect(loadConfig({ ALFRED_FAKE_SERVICES: "1" })).toMatchObject({
+      fakeServices: true,
+      fakeModel: false,
+    });
+    expect(loadConfig({ ALFRED_FAKE_MODEL: "1" }).fakeServices).toBe(true);
   });
 });

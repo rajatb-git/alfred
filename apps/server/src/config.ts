@@ -36,6 +36,7 @@ const envSchema = z.object({
   TRUST_PROXY: flag,
   UPLOAD_MAX_MB: z.preprocess(emptyToUndefined, z.coerce.number().positive().default(50)),
   ALFRED_FAKE_MODEL: flag,
+  ALFRED_FAKE_SERVICES: flag,
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
     z.enum(["debug", "info", "warn", "error"]).default("info"),
@@ -66,6 +67,8 @@ export type Config = {
   trustProxy: boolean;
   uploadMaxBytes: number;
   fakeModel: boolean;
+  /** A pretend Google, Home Assistant and web, for tests and demos. On with fakeModel too. */
+  fakeServices: boolean;
   logLevel: "debug" | "info" | "warn" | "error";
   secureCookies: boolean;
 };
@@ -113,6 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: e.TRUST_PROXY,
     uploadMaxBytes: Math.round(e.UPLOAD_MAX_MB * 1024 * 1024),
     fakeModel: e.ALFRED_FAKE_MODEL,
+    fakeServices: e.ALFRED_FAKE_MODEL || e.ALFRED_FAKE_SERVICES,
     logLevel: e.LOG_LEVEL,
     secureCookies: publicUrl.startsWith("https://"),
   };
