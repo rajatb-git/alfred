@@ -22,6 +22,8 @@ const greet = (name: string) => \`Good evening, \${name}.\`;
 
 A formula: \\( a^2 + b^2 = c^2 \\)
 
+Another, in dollars: $ x^2 + 1 $, and a price: $5.
+
 > A quotation, set apart.`;
 
 function lastUserHasImage(prompt: LanguageModelV4Prompt): boolean {

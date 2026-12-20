@@ -6,7 +6,6 @@ import {
   Tools,
   useRemoteThreadListRuntime,
   WebSpeechDictationAdapter,
-  WebSpeechSynthesisAdapter,
 } from "@assistant-ui/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { type ReactNode, useMemo } from "react";
@@ -19,6 +18,7 @@ import { welcomeSuggestions } from "@/features/welcome/suggestions";
 import { chatRequestExtras } from "@/stores/chat-settings";
 import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
+import { AlfredSpeechAdapter } from "./speech-adapter";
 import { threadListAdapter } from "./thread-list-adapter";
 
 const supportsDictation = () =>
@@ -66,7 +66,7 @@ function useAlfredChatRuntime() {
   const adapters = useMemo(
     () => ({
       attachments: new AlfredAttachmentAdapter(),
-      speech: supportsSpeech() ? new WebSpeechSynthesisAdapter() : undefined,
+      speech: supportsSpeech() ? new AlfredSpeechAdapter() : undefined,
       dictation: supportsDictation() ? new WebSpeechDictationAdapter() : undefined,
       feedback: createFeedbackAdapter(() => undefined),
     }),

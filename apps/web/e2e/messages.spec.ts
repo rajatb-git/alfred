@@ -24,8 +24,25 @@ test("code in a reply is coloured, and maths is typeset", async ({ page }) => {
   await expect(code).toContainText("const greet");
   // Shiki colours each token with its own span.
   expect(await code.locator("span[style*='color']").count()).toBeGreaterThan(3);
-  await expect(reply.locator(".katex")).toBeVisible();
+  // The block names its language once, and each copy button says what it copies.
+  await expect(reply.getByText("ts", { exact: true })).toHaveCount(1);
+  await expect(reply.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy reply" })).toBeVisible();
+  // Maths in \( \) and in single dollars is typeset, and a price is left alone.
+  await expect(reply.locator(".katex")).toHaveCount(2);
   await expect(reply.getByText("\\(")).toHaveCount(0);
+  await expect(reply.getByText("and a price: $5.")).toBeVisible();
+});
+
+test("read aloud says so when the browser has no voice to read with", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.speechSynthesis.getVoices = () => [];
+  });
+  await signIn(page);
+  await send(page, "Something to hear");
+  await expect(page.getByText("You said: Something to hear.")).toBeVisible();
+  await page.getByRole("button", { name: "Read aloud" }).click();
+  await expect(page.getByText("This browser has no voice to read aloud with")).toBeVisible();
 });
 
 test("messages sent while Alfred answers wait their turn, and can be taken back", async ({

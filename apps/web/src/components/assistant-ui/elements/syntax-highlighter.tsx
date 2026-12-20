@@ -12,6 +12,7 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ code, language }
     theme={{ light: "rose-pine-dawn", dark: "rose-pine" }}
     defaultColor="light-dark()"
     addDefaultStyles={false}
+    showLanguage={false}
     delay={150}
     className="aui-md-pre border-border/50 bg-muted/30 overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 font-mono text-[13px] leading-relaxed [&_pre]:bg-transparent!"
   >
