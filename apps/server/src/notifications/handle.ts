@@ -1,8 +1,11 @@
 import type { NotificationLogEntry } from "@alfred/shared";
 import type { Db } from "../db/client";
-import { getHome } from "../home/connection";
+import { callHome, getHome, type SavedHome } from "../home/connection";
 import { sendToPhone } from "../home/tools";
 import { sendPush } from "../push/push";
+import { services } from "../services";
+import { prepareImage } from "../uploads/image";
+import { saveUpload } from "../uploads/store";
 import { decide } from "./decide";
 import { type FrigateSeen, readFrigate, readPlain, topicMatches } from "./read";
 import { addLogEntry, getNotifications } from "./store";
@@ -12,6 +15,26 @@ const frigateSeen: FrigateSeen = new Map();
 
 /** What a tap on one of these notifications opens. */
 const LOG_PAGE = "/settings/notifications";
+
+/**
+ * Keeps a copy of Frigate's snapshot, fetched through Home Assistant, so Alfred's own
+ * notification can show it. Its address needs the owner signed in. Undefined when there's none.
+ */
+async function keepSnapshot(db: Db, home: SavedHome, image: string, title: string) {
+  try {
+    const response = await callHome(home, image);
+    const picture = await prepareImage(Buffer.from(await response.arrayBuffer()));
+    const upload = await saveUpload(db, services().config.dataDir, {
+      name: `${title || "Snapshot"}.${picture.mime === "image/png" ? "png" : "jpg"}`,
+      mime: picture.mime,
+      data: picture.data,
+    });
+    return `/api/uploads/${upload.id}/content`;
+  } catch (error) {
+    console.error("[alfred] couldn't fetch the snapshot for a notification:", error);
+    return undefined;
+  }
+}
 
 /**
  * Reads one message from the broker, decides whether it matters, sends it on if it does, and
@@ -51,16 +74,19 @@ export async function handleMessage(
   const places: string[] = [];
   const problems: string[] = [];
 
+  const home = await getHome(db);
+  const picture =
+    out.image && home ? await keepSnapshot(db, home, out.image, out.title) : undefined;
   const push = await sendPush(db, {
     title: out.title || source.name,
     body: out.message,
     url: LOG_PAGE,
+    ...(picture ? { image: picture } : {}),
   });
   if (push.sent) places.push(`Alfred on ${push.sent === 1 ? "1 device" : `${push.sent} devices`}`);
   else if (push.error) problems.push(push.error);
 
   if (source.homeAssistant) {
-    const home = await getHome(db);
     try {
       const result = home
         ? await sendToPhone(home, out, saved.phone || undefined)

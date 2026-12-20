@@ -3,19 +3,21 @@ import type { UIMessage } from "ai";
 import { startReply } from "../chat/route";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
+import { decide } from "../notifications/decide";
 import { sendPush } from "../push/push";
 import type { Services } from "../services";
 import { createThread, upsertMessage } from "../threads/store";
-import { dueSchedules, markFailed, markStarted } from "./store";
+import { dueSchedules, markFailed, markQuiet, markStarted } from "./store";
 
 const CHECK_EVERY_MS = 30_000;
 const PUSH_LENGTH = 240;
+const WAITING = "Alfred is waiting for your OK.";
 
 /** The reply as a short line for a notification: markdown marks and extra space taken out. */
-export function pushText(message: UIMessage | undefined): string {
+export function pushText(message: UIMessage | undefined, length = PUSH_LENGTH): string {
   const parts = message?.parts ?? [];
   if (parts.some((part) => "state" in part && part.state === "approval-requested")) {
-    return "Alfred is waiting for your OK.";
+    return WAITING;
   }
   const text = parts
     .map((part) => (part.type === "text" ? part.text : ""))
@@ -25,7 +27,7 @@ export function pushText(message: UIMessage | undefined): string {
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
-  return text.length > PUSH_LENGTH ? `${text.slice(0, PUSH_LENGTH - 1).trimEnd()}…` : text;
+  return text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 }
 
 /**
@@ -80,14 +82,30 @@ export async function runSchedule(
   // Nobody is watching this one; the reply is saved from the other half of the stream.
   void reply.stream.cancel();
   const done = reply.saved.then(async (message) => {
-    const body = pushText(message);
+    let title = schedule.name;
+    let body = pushText(message);
     if (!body) return fail("Alfred didn't write an answer. Check that Ollama is running.");
-    await sendPush(s.db, {
-      title: schedule.name,
-      body,
-      url: `/chat/${chatId}`,
-      tag: `schedule-${schedule.id}`,
-    });
+    // A wait for the owner's OK always goes out.
+    if (schedule.onlyWhenNeeded && body !== WAITING) {
+      const decision = await decide(
+        { title: schedule.name, message: pushText(message, 2000) },
+        {
+          id: schedule.id,
+          name: schedule.name,
+          topic: "",
+          kind: "plain",
+          homeAssistant: false,
+          rules: `This is Alfred's answer to a prompt they set to run on a schedule: "${schedule.prompt}". They only want to hear about it when something needs them. Drop it when it says there's nothing new, nothing due or nothing to do. Send or rewrite it when it holds something they need to know or act on.`,
+        },
+        schedule.timezone,
+      );
+      if (decision.action === "drop") return markQuiet(s.db, schedule.id);
+      if (decision.action === "rewrite") {
+        title = decision.title?.trim() || title;
+        body = decision.message?.trim() || body;
+      }
+    }
+    await sendPush(s.db, { title, body, url: `/chat/${chatId}`, tag: `schedule-${schedule.id}` });
   });
   return { chatId, done };
 }

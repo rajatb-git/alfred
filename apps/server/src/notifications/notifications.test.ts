@@ -57,7 +57,12 @@ describe("handling a message", () => {
   const frigate = (id: string, objects: string[]) =>
     JSON.stringify({
       type: "new",
-      after: { id, camera: "front_door", severity: "alert", data: { objects, zones: ["porch"] } },
+      after: {
+        id,
+        camera: "front_door",
+        severity: "alert",
+        data: { objects, zones: ["porch"], detections: [`${id}-det`] },
+      },
     });
 
   async function setup(sources: Partial<NotificationSource>[], connectHome = true) {
@@ -110,6 +115,9 @@ describe("handling a message", () => {
     });
     expect(sent[0]).toContain('"title":"Someone at the door"');
     expect(ha.notifications).toHaveLength(1);
+    // Alfred keeps the snapshot so its own notification can show it.
+    const image = JSON.parse(sent[0] ?? "{}").image as string;
+    expect(image).toMatch(/^\/api\/uploads\/upl_\w+\/content$/);
   });
 
   it("drops a car without sending anything", async () => {

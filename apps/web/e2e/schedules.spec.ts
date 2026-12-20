@@ -11,6 +11,7 @@ test("a scheduled prompt is added, run now in a new chat, paused and removed", a
   await page.getByLabel("Prompt").fill("Say good morning");
   await page.getByLabel("Repeat").selectOption("weekdays");
   await page.getByLabel("Time").fill("07:30");
+  await page.getByLabel("Only notify me when something needs me").click();
   await page.getByRole("button", { name: "Save prompt" }).click();
   await expect(page.getByText(/^Weekdays at 7:30\sAM, next on /)).toBeVisible();
 
@@ -23,6 +24,7 @@ test("a scheduled prompt is added, run now in a new chat, paused and removed", a
   await page.goto("/settings/schedules");
   await expect(page.getByText(/^Last ran just now/)).toBeVisible();
   await page.getByRole("button", { name: "Edit Morning brief" }).click();
+  await expect(page.getByLabel("Only notify me when something needs me")).toBeChecked();
   await page.getByLabel("Runs on its schedule").click();
   await page.getByRole("button", { name: "Save prompt" }).click();
   await expect(page.getByText(/^Weekdays at 7:30\sAM, paused$/)).toBeVisible();

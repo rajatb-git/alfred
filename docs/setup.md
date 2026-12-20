@@ -294,8 +294,7 @@ Do this on each phone or computer that should get them.
      the one Alfred finds.
 3. Add the sources:
    - **Add Frigate** listens to `frigate/reviews`.
-   - **Add Portfolio Dashboard** listens to `portfolio/#`. Change the topic if the
-     dashboard publishes under another one.
+   - **Add Portfolio Dashboard** listens to `portfolio-dashboard/#`.
    - **Add another topic** for anything else that sends plain text or JSON.
 4. Write each source's rules in plain words, such as "People at the door matter at any
    hour; cars and animals don't." Alfred follows them and uses its own judgement for
@@ -306,9 +305,9 @@ Do this on each phone or computer that should get them.
 6. Turn off the Home Assistant automations that sent these to your phone, or they'll
    arrive twice.
 
-Frigate's snapshot only comes with a notification sent through Home Assistant's app: turn
-on **Also send through Home Assistant's app** for Frigate if you want the picture. It needs
-Home Assistant's Frigate integration. Alfred's own notifications carry the words only.
+Frigate's notifications show the snapshot. Alfred fetches it through Home Assistant, so
+Home Assistant needs to be connected in Settings, Connections, with its Frigate
+integration. The picture is kept with Alfred's uploads, and the phone fetches it signed in.
 
 If Alfred can't reach the model (Ollama is down, or busy for more than a minute), it sends
 the notification as it came, so nothing is lost.
@@ -319,6 +318,10 @@ Settings, Scheduled prompts runs a prompt on a schedule: every day, on weekdays,
 week or every hour. Each run starts a new chat with all of Alfred's tools and sends the
 answer as a notification; a tap on it opens the chat. Anything that would wait for your OK
 in a chat waits here too, and the notification says so.
+
+Turn on **Only notify me when something needs me** for a prompt such as "anything I should
+know about today?". Alfred then judges each answer and sends it only when something in it
+needs you, shortened if that helps; otherwise the answer waits quietly in its chat.
 
 Times follow the time zone of the browser you saved the prompt from. **Run now** runs a
 prompt straight away, to try it. A run missed while Alfred was off happens once when it

@@ -18,6 +18,7 @@ const scheduleSchema = z.object({
   weekday: z.number().int().min(0).max(6),
   timezone: z.string().transform((zone) => safeTimezone(zone)),
   enabled: z.boolean(),
+  onlyWhenNeeded: z.boolean().default(false),
 });
 
 export const scheduleRoutes: ProtectedRoutes = (app, s) => {

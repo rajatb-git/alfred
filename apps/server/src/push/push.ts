@@ -5,7 +5,14 @@ import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 
 /** What a notification says, and the page a tap on it opens. */
-export type PushMessage = { title: string; body: string; url: string; tag?: string };
+/** `image` is one of Alfred's own addresses; the service worker fetches it signed in. */
+export type PushMessage = {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+  image?: string;
+};
 
 export type PushSubscriptionInput = {
   endpoint: string;

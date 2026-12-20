@@ -12,6 +12,8 @@ export type ScheduleInput = {
   weekday: number;
   timezone: string;
   enabled: boolean;
+  /** Send the answer only when Alfred judges that something in it needs the owner. */
+  onlyWhenNeeded: boolean;
 };
 
 export type ScheduleRecord = ScheduleInput & {
@@ -21,4 +23,6 @@ export type ScheduleRecord = ScheduleInput & {
   /** The chat the last run wrote its answer in. */
   lastChatId: string | null;
   lastError: string | null;
+  /** The last run's answer needed nothing, so no notification went. */
+  lastQuiet: boolean;
 };

@@ -6,7 +6,7 @@ import { run } from "../db/client";
 import { setModelOverride } from "../models/registry";
 import { addSubscription, type PushMessage, setPushSend } from "../push/push";
 import { createHarness, json } from "../testing/harness";
-import { FAKE_MODEL_INFO, lastUserText, scriptedModel } from "../testing/mock-model";
+import { FAKE_MODEL_INFO, lastUserText, scriptedModel, systemText } from "../testing/mock-model";
 import { getThread, listMessages } from "../threads/store";
 import { scheduleRoutes } from "./routes";
 import { pushText } from "./run";
@@ -20,6 +20,7 @@ const morning: ScheduleInput = {
   weekday: 1,
   timezone: "America/Chicago",
   enabled: true,
+  onlyWhenNeeded: false,
 };
 
 // Sunday 20 December 2026, noon UTC.
@@ -111,6 +112,40 @@ describe("/api/schedules", () => {
     const [after] = (await (await request("/api/schedules")).json()) as ScheduleRecord[];
     expect(after?.lastChatId).toBe(chatId);
     expect(after?.lastError).toBeNull();
+  });
+
+  it("stays quiet when the answer needs nothing, and sends a shorter one when it does", async () => {
+    let answer = "Nothing new today.";
+    let decision = '{"action": "drop", "reason": "Nothing needs them."}';
+    setModelOverride(
+      scriptedModel((prompt) =>
+        systemText(prompt).includes("You sort notifications")
+          ? { text: decision }
+          : { text: answer },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const { request, pushes } = await setup();
+    const schedule = (await (
+      await request("/api/schedules", json({ ...morning, onlyWhenNeeded: true }))
+    ).json()) as ScheduleRecord;
+    const runIt = () => request(`/api/schedules/${schedule.id}/run`, { method: "POST" });
+    const latest = async () =>
+      ((await (await request("/api/schedules")).json()) as ScheduleRecord[])[0];
+
+    await runIt();
+    await vi.waitFor(async () => expect((await latest())?.lastQuiet).toBe(true), {
+      timeout: 10_000,
+    });
+    expect(pushes).toHaveLength(0);
+
+    answer = "Your 9:00 with the dentist moved to 8:30.";
+    decision =
+      '{"action": "rewrite", "title": "Dentist moved", "message": "Now 8:30.", "reason": "A change they need."}';
+    await runIt();
+    await vi.waitFor(() => expect(pushes).toHaveLength(1), { timeout: 10_000 });
+    expect(pushes[0]).toMatchObject({ title: "Dentist moved", body: "Now 8:30." });
+    expect((await latest())?.lastQuiet).toBe(false);
   });
 
   it("finds the schedules that are due, and not the paused ones", async () => {

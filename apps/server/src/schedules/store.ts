@@ -16,6 +16,8 @@ type ScheduleRow = {
   last_run_at: string | null;
   last_chat_id: string | null;
   last_error: string | null;
+  only_when_needed: number;
+  last_quiet: number;
 };
 
 const toRecord = (row: ScheduleRow): ScheduleRecord => ({
@@ -31,6 +33,8 @@ const toRecord = (row: ScheduleRow): ScheduleRecord => ({
   lastRunAt: row.last_run_at,
   lastChatId: row.last_chat_id,
   lastError: row.last_error,
+  onlyWhenNeeded: Boolean(row.only_when_needed),
+  lastQuiet: Boolean(row.last_quiet),
 });
 
 /** When a schedule next runs after `after`, in its own time zone. */
@@ -61,8 +65,9 @@ export async function createSchedule(db: Db, input: ScheduleInput): Promise<Sche
   const id = newId("sch");
   await run(
     db,
-    `INSERT INTO schedules (id, name, prompt, repeat, time, weekday, timezone, enabled, next_run_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO schedules (id, name, prompt, repeat, time, weekday, timezone, enabled, next_run_at,
+       only_when_needed, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name,
@@ -73,6 +78,7 @@ export async function createSchedule(db: Db, input: ScheduleInput): Promise<Sche
       input.timezone,
       input.enabled ? 1 : 0,
       nextRunAt(input),
+      input.onlyWhenNeeded ? 1 : 0,
       nowIso(),
     ],
   );
@@ -87,7 +93,7 @@ export async function updateSchedule(
   const changed = await run(
     db,
     `UPDATE schedules SET name = ?, prompt = ?, repeat = ?, time = ?, weekday = ?, timezone = ?,
-       enabled = ?, next_run_at = ? WHERE id = ?`,
+       enabled = ?, next_run_at = ?, only_when_needed = ? WHERE id = ?`,
     [
       input.name,
       input.prompt,
@@ -97,6 +103,7 @@ export async function updateSchedule(
       input.timezone,
       input.enabled ? 1 : 0,
       nextRunAt(input),
+      input.onlyWhenNeeded ? 1 : 0,
       id,
     ],
   );
@@ -121,9 +128,14 @@ export async function dueSchedules(db: Db, now: Date): Promise<ScheduleRecord[]>
 export async function markStarted(db: Db, schedule: ScheduleRecord, chatId: string): Promise<void> {
   await run(
     db,
-    "UPDATE schedules SET last_run_at = ?, last_chat_id = ?, last_error = NULL, next_run_at = ? WHERE id = ?",
+    `UPDATE schedules SET last_run_at = ?, last_chat_id = ?, last_error = NULL, last_quiet = 0,
+       next_run_at = ? WHERE id = ?`,
     [nowIso(), chatId, nextRunAt(schedule), schedule.id],
   );
+}
+
+export async function markQuiet(db: Db, id: string): Promise<void> {
+  await run(db, "UPDATE schedules SET last_quiet = 1 WHERE id = ?", [id]);
 }
 
 export async function markFailed(db: Db, id: string, error: string): Promise<void> {

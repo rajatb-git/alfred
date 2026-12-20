@@ -58,6 +58,7 @@ const blank = (): ScheduleInput => ({
   weekday: 1,
   timezone: browserTimezone(),
   enabled: true,
+  onlyWhenNeeded: false,
 });
 
 function useSchedulesChanged() {
@@ -211,7 +212,8 @@ function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: 
             schedule.lastRunAt &&
             schedule.lastChatId && (
               <p className="text-muted-foreground mt-1 text-xs">
-                Last ran {timeAgo(schedule.lastRunAt)}.{" "}
+                Last ran {timeAgo(schedule.lastRunAt)}
+                {schedule.lastQuiet ? ". Nothing needed you, so no notification went." : "."}{" "}
                 <Button
                   variant="link"
                   className="h-auto p-0 text-xs"
@@ -265,6 +267,7 @@ function ScheduleForm({
   const [schedule, setSchedule] = useState(draft);
   const set = (change: Partial<ScheduleInput>) => setSchedule((s) => ({ ...s, ...change }));
   const switchId = useId();
+  const quietId = useId();
   const minute = Number(schedule.time.split(":")[1] ?? 0);
   return (
     <form
@@ -378,6 +381,14 @@ function ScheduleForm({
             onCheckedChange={(on) => set({ enabled: on })}
           />
           Runs on its schedule
+        </label>
+        <label htmlFor={quietId} className="flex items-center gap-2.5 text-sm">
+          <Switch
+            id={quietId}
+            checked={schedule.onlyWhenNeeded}
+            onCheckedChange={(on) => set({ onlyWhenNeeded: on })}
+          />
+          Only notify me when something needs me
         </label>
       </div>
       <div className="mt-4 flex items-center gap-2">

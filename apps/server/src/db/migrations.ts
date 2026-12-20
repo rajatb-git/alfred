@@ -149,6 +149,11 @@ export const MIGRATIONS: string[][] = [
       created_at TEXT NOT NULL
     )`,
   ],
+  // A scheduled prompt can stay quiet when its answer needs nothing from the owner.
+  [
+    `ALTER TABLE schedules ADD COLUMN only_when_needed INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE schedules ADD COLUMN last_quiet INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

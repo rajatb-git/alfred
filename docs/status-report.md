@@ -4,11 +4,15 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Decisions waiting on you
 
-1. **Scheduled prompts always send a notification.** Each run sends its answer, even when there's nothing new. Should a prompt be able to say "only tell me if something needs me", so Alfred stays quiet otherwise?
-2. **Scheduled prompts can trade.** A run uses every toolset that's on. Robinhood asks for no approval, so a prompt such as "rebalance if…" would place orders on its own. Is that what you want, or should scheduled runs leave Robinhood out?
-3. **Frigate snapshots.** Alfred's own notifications carry words only. The picture only comes through Home Assistant's app, when you turn that on for Frigate. Alfred could fetch the snapshot and serve it from its own address, so the picture shows in its own notifications too. Want that?
-4. **The Portfolio Dashboard's topic.** I guessed `portfolio/#`. If the dashboard publishes under another topic, change it in Settings, Notifications, or tell me and I'll change the preset.
-5. **Missed runs.** A scheduled prompt missed while Alfred was off runs once when it starts again. Would you rather skip missed runs?
+- Nothing right now.
+
+## Your answers (December 20)
+
+1. Quiet scheduled prompts: built. Each prompt has **Only notify me when something needs me**.
+2. Scheduled runs keep Robinhood, with no approval. No change.
+3. Frigate snapshots: built. Alfred's own notifications now show the picture.
+4. The Portfolio Dashboard preset listens to `portfolio-dashboard/#`.
+5. Missed runs still run once when Alfred starts. No change.
 
 ## Calls I made
 
@@ -24,9 +28,17 @@ What was built while you were away, and what's waiting on you. Newest work is at
 ## Known issues
 
 - Two browser tests are flaky. "An unsent message stays with its chat" and "the palette finds a chat" sometimes fail when the whole suite runs. They fail the same way on the code from before this work, so today's changes didn't cause it. They need a closer look.
+- The phone keyboard fix can't be checked in the test browser; it needs a look on your phone.
 - Push notifications need HTTPS, so they work at your domain but not at a plain `http://` address on your network.
 
 ## Built
+
+### After your answers
+
+- **Phone keyboard.** On Android the message box was hidden behind the keyboard and the whole page scrolled. The page now shrinks to fit above the keyboard, and no longer bounces behind the chat.
+- **Quiet scheduled prompts.** Alfred judges each answer and sends it only when something needs you, shortened if that helps. The list says when a run stayed quiet.
+- **Snapshots in notifications.** Alfred fetches Frigate's snapshot through Home Assistant, keeps it with its uploads, and the phone shows it in the notification. The picture is only served to a signed-in device.
+- **Portfolio Dashboard topic** changed to `portfolio-dashboard/#`.
 
 ### Infrastructure page and debug mode
 
@@ -111,13 +123,12 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 234 tests pass. Web: 84 tests pass.
+- Server: 235 tests pass. Web: 84 tests pass.
 - Browser tests: 52 in all. Each passes on its own; in a full run one of the two flaky tests above sometimes fails.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do
 
-1. Your answers to the decisions above.
-2. Look into the two flaky browser tests.
-3. Another tester round.
-4. Robinhood stays on hold.
+1. Look into the two flaky browser tests.
+2. Another tester round.
+3. Robinhood stays on hold.

@@ -36,7 +36,7 @@ const PRESETS: Record<"frigate" | "portfolio" | "other", SourceDraft> = {
   },
   portfolio: {
     name: "Portfolio Dashboard",
-    topic: "portfolio/#",
+    topic: "portfolio-dashboard/#",
     kind: "plain",
     rules: "",
     homeAssistant: false,
@@ -275,7 +275,7 @@ function SourceForm({
         </Field>
         <Field
           label="Topic"
-          hint="+ stands for one level and # at the end for everything below, as portfolio/#."
+          hint="+ stands for one level and # at the end for everything below, as portfolio-dashboard/#."
         >
           {(id) => (
             <Input
