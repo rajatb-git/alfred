@@ -6,7 +6,7 @@ import { makeDocx, makePdf, makePng, makeXlsx, uploadForm } from "../testing/fix
 import { createHarness } from "../testing/harness";
 import { FAKE_MODEL_INFO } from "../testing/mock-model";
 import { extractText } from "./extract";
-import { DOCUMENT_HEAD_CHARS, preprocessAttachments } from "./preprocess";
+import { preprocessAttachments } from "./preprocess";
 import { uploadRoutes } from "./routes";
 import { readAttachmentTool } from "./tools";
 
@@ -33,11 +33,11 @@ async function upload(
   return { res, record: res.ok ? ((await res.json()) as UploadRecord) : undefined };
 }
 
-const withFile = (record: UploadRecord): UIMessage => ({
+const withFile = (record: UploadRecord, question = "What's in this?"): UIMessage => ({
   id: "m1",
   role: "user",
   parts: [
-    { type: "text", text: "What's in this?" },
+    { type: "text", text: question },
     {
       type: "file",
       mediaType: record.mime,
@@ -180,7 +180,7 @@ describe("preprocessAttachments", () => {
     );
   });
 
-  it("sends the outline and start of a long document, and read_attachment reads page 2", async () => {
+  it("sends the outline and start of a document too long for the model, and read_attachment reads page 2", async () => {
     const h = await createHarness({ routes: [uploadRoutes] });
     const body = Array.from(
       { length: 45 },
@@ -189,7 +189,7 @@ describe("preprocessAttachments", () => {
     const pdf = makePdf([
       ["Introduction", ...body].join("\n"),
       ["Second page text", ...body].join("\n"),
-      ...Array.from({ length: 6 }, (_, i) => [`Chapter ${i + 3}`, ...body].join("\n")),
+      ...Array.from({ length: 28 }, (_, i) => [`Chapter ${i + 3}`, ...body].join("\n")),
     ]);
     const { record } = await upload(h, "report.pdf", PDF, pdf);
     const [message] = await preprocessAttachments([withFile(record!)], blind);
@@ -197,16 +197,44 @@ describe("preprocessAttachments", () => {
     expect(text).toContain('truncated="true"');
     expect(text).toContain("Page 1: Introduction");
     expect(text).toContain("Page 2: Second page text");
-    expect(text.length).toBeLessThan(DOCUMENT_HEAD_CHARS + 1500);
+    // Documents may fill 40% of the model's context, at about 3 characters a token.
+    expect(text.length).toBeLessThan(16_384 * 3 * 0.4 + 1000);
     expect(text).toContain(`Use read_attachment with id "${record!.id}" and a page number`);
 
     const page = await runTool({ id: record!.id, page: 2 });
-    expect(page).toMatchObject({ page: 2, pages: 8 });
+    expect(page).toMatchObject({ page: 2, pages: 30 });
     expect(String(page.text).startsWith("Second page text")).toBe(true);
 
-    expect(await runTool({ id: record!.id, page: 9 })).toEqual({
-      error: "Page 9 doesn't exist; the document has 8.",
+    expect(await runTool({ id: record!.id, page: 31 })).toEqual({
+      error: "Page 31 doesn't exist; the document has 30.",
     });
+  });
+
+  it("sends a long document whole when it fits, and otherwise the passages the question needs", async () => {
+    const h = await createHarness({ routes: [uploadRoutes] });
+    const filler = (lines: number) =>
+      Array.from({ length: lines }, (_, i) => `Line ${i}: minutes of the weekly meeting.`).join(
+        "\n",
+      );
+    const medium = await upload(h, "medium.txt", "text/plain", Buffer.from(filler(300)));
+    const [whole] = await preprocessAttachments([withFile(medium.record!)], blind);
+    expect((whole!.parts[1] as { text: string }).text).not.toContain("truncated");
+
+    const ending = "FINAL NOTE: the project lead is Priya Raman.";
+    const long = await upload(
+      h,
+      "long.txt",
+      "text/plain",
+      Buffer.from(`${filler(2000)}\n${ending}\n${filler(40)}`),
+    );
+    const question = "Who is the project lead named in the final note?";
+    const [message] = await preprocessAttachments([withFile(long.record!, question)], blind);
+    const text = (message!.parts[1] as { text: string }).text;
+    expect(text).toContain('truncated="true"');
+    expect(text).toContain("Line 0: minutes");
+    expect(text).toContain(ending);
+    expect(text.length).toBeLessThan(16_384 * 3 * 0.4 + 1000);
+    expect(text).toContain(`Use read_attachment with id "${long.record!.id}" and start/length`);
   });
 
   it("reads a text document by character range", async () => {
