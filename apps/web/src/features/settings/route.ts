@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 export const SETTINGS_SECTIONS = [
   "accounts",
   "connections",
+  "notifications",
   "models",
   "memory",
   "appearance",

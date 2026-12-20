@@ -4,6 +4,7 @@ import { createApp, VERSION } from "./app";
 import { currentSetupCode } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
 import { mcpManager } from "./mcp/manager";
+import { startListening } from "./notifications/listener";
 import { ROUTES } from "./routes";
 
 const services = await bootstrap(createAgents);
@@ -36,6 +37,10 @@ if (config.fakeServices) {
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);
+// Notifications from the MQTT broker, when one is set up in Settings.
+void startListening(services.db).catch((error) =>
+  console.error("[alfred] couldn't start listening for notifications:", error),
+);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);

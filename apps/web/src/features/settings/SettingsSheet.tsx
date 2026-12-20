@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BellIcon,
   BookmarkIcon,
   CpuIcon,
   InfoIcon,
@@ -21,6 +22,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
+import { NotificationsSettings } from "./NotificationsSettings";
 import {
   closeSettings,
   openSettings,
@@ -34,6 +36,7 @@ import { SignInSettings } from "./SignInSettings";
 const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
   accounts: { name: "Google accounts", Icon: UserRoundIcon, Page: AccountsSettings },
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
+  notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },

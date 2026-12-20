@@ -19,6 +19,7 @@ export const queryKeys = {
   google: ["google"] as const,
   mcp: ["mcp"] as const,
   home: ["home"] as const,
+  notifications: ["notifications"] as const,
   running: ["running"] as const,
   search: (q: string) => ["search", q] as const,
 };
