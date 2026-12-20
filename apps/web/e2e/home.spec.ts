@@ -28,6 +28,11 @@ test("connects Home Assistant, explains a bad token, and saves a good one", asyn
   await expect(page).toHaveURL(/\/settings\/connections$/);
 
   await page.getByRole("button", { name: "Connect Home Assistant" }).click();
+  // Empty, the browser asks for the address before anything is sent.
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  expect(
+    await page.getByLabel("Address").evaluate((el: HTMLInputElement) => el.validity.valid),
+  ).toBe(false);
   await page.getByLabel("Address").fill("http://homeassistant.local:8123/lovelace/0");
   await page.getByLabel("Long-lived access token").fill("wrong-token");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
@@ -35,6 +40,9 @@ test("connects Home Assistant, explains a bad token, and saves a good one", asyn
   const row = page.getByRole("region", { name: "Home" });
   await expect(row.getByText("homeassistant.local:8123")).toBeVisible();
   await expect(row.getByText(/Home Assistant turned the token down/)).toBeVisible();
+  const toast = page.getByRole("region", { name: /Notifications/ });
+  await expect(toast.getByText("Saved, but it isn't connected")).toBeVisible();
+  await expect(toast.getByText(/turned the token down/)).toBeVisible();
 
   await row.getByRole("button", { name: "Change the address or token" }).click();
   await expect(page.getByText("Leave it empty to keep the saved one.")).toBeVisible();

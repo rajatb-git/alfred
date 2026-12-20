@@ -52,7 +52,12 @@ function HomeForm({ home, onDone }: { home: HomeAssistantRecord | null; onDone: 
       client.setQueryData(homeKey, saved);
       client.setQueryData(homeStatusKey, status);
       if (status.ok) toast.success(`Connected to ${status.locationName ?? saved.name}`);
-      else toast.error("Saved, but Alfred couldn't reach Home Assistant yet.", { duration: 6000 });
+      else {
+        toast.error("Saved, but it isn't connected", {
+          description: status.error ?? "Alfred couldn't reach Home Assistant.",
+          duration: 6000,
+        });
+      }
       onDone();
     },
     onError: (error) => toast.error(error.message),
