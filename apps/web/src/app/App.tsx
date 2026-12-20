@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { StillWriting } from "@/features/chats/running";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { useShortcuts } from "@/features/command/useShortcuts";
@@ -33,6 +34,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
+  AfterMessages: StillWriting,
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
 

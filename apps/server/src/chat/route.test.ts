@@ -247,6 +247,22 @@ describe("POST /api/chat", () => {
       const { text } = await savedReply(h);
       expect(text?.length).toBeLessThan(words.length);
     });
+
+    it("lists the chats it is still writing in, until each reply is saved", async () => {
+      slowReply(5);
+      const h = await setup();
+      const before = await h.request("/api/chat/running");
+      expect(await before.json()).toEqual([]);
+      const { reader } = await startReply(h);
+      const during = await h.request("/api/chat/running");
+      expect(await during.json()).toEqual(["thread-1"]);
+      await reader.cancel();
+      await vi.waitFor(
+        async () => expect(await (await h.request("/api/chat/running")).json()).toEqual([]),
+        { timeout: 5000 },
+      );
+      expect((await savedReply(h)).text).toBe(words);
+    });
   });
 
   it("answers 503 with advice when no model is available", async () => {

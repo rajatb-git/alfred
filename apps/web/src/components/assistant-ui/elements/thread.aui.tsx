@@ -136,6 +136,8 @@ export type ThreadComponents = {
   ComposerExtra?: ComponentType | undefined;
   /** Rendered inside the composer's trigger root: `/` and `@` popovers. */
   ComposerPopovers?: ComponentType | undefined;
+  /** Rendered after the last message, such as a note that a reply is still being written. */
+  AfterMessages?: ComponentType | undefined;
   /** Rendered at the end of a finished reply's action bar, such as its timing. */
   MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
@@ -247,7 +249,7 @@ export const Thread: FC<ThreadProps> = ({ components = EMPTY_COMPONENTS, autoFoc
 };
 
 const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, autoFocus }) => {
-  const { Welcome = ThreadWelcome } = useContext(ThreadComponentsContext);
+  const { Welcome = ThreadWelcome, AfterMessages } = useContext(ThreadComponentsContext);
 
   return (
     <ThreadPrimitive.Root
@@ -282,6 +284,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
           <div data-slot="aui_message-group" className="mb-14 flex flex-col gap-y-6 empty:hidden">
             <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
             <ThreadReplyStatus />
+            {AfterMessages && <AfterMessages />}
           </div>
 
           <ThreadPrimitive.ViewportFooter

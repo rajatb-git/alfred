@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRunningChats } from "@/features/chats/running";
 import { cn } from "@/lib/utils";
 
 export const ThreadList: FC = () => {
@@ -298,7 +299,10 @@ const ThreadListSkeleton: FC = () => {
 };
 
 export const ThreadListItem: FC = () => {
-  const isRunning = useAuiState((s) => s.threadListItem.isRunning);
+  const isReceiving = useAuiState((s) => s.threadListItem.isRunning);
+  const chatId = useAuiState((s) => s.threadListItem.remoteId);
+  const { data: running } = useRunningChats();
+  const isRunning = isReceiving || Boolean(chatId && running?.includes(chatId));
   const [isRenaming, setIsRenaming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);

@@ -118,6 +118,9 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
     return createUIMessageStreamResponse({ stream: toBrowser });
   });
 
+  // The chats with a reply still being written, so a page opened mid-reply can say so.
+  app.get("/api/chat/running", (c) => c.json([...running.keys()]));
+
   app.post("/api/chat/:id/stop", (c) => {
     running.get(c.req.param("id"))?.abort();
     return c.body(null, 204);
