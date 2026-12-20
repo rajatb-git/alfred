@@ -86,6 +86,11 @@ test("a reply stopped before its first word looks the same after a reload", asyn
   await page.reload();
   await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
   expect(await reply.innerText()).toBe(before);
+
+  // Nothing to copy, but it can be tried again.
+  await expect(reply.getByRole("button", { name: "Copy reply" })).toHaveCount(0);
+  await reply.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Sorry to keep you waiting. Here I am.")).toBeVisible();
 });
 
 test("the Think switch stays as it was after a reload", async ({ page }) => {
@@ -177,6 +182,36 @@ test("a chat brought back with Undo goes back to its place in the list", async (
   await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
   await page.reload();
   await expect(items.first()).toContainText("About Newer chat on");
+});
+
+test("an archived chat can be brought back, with Undo or from the archived list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "Tuck this chat away");
+  await expect(page.getByText("You said: Tuck this chat away.")).toBeVisible();
+  const items = page.locator('[data-slot="aui_thread-list-item"]');
+  const chat = items.filter({ hasText: "About Tuck this chat" });
+  const archive = async () => {
+    // The list settles after an Undo, which can close a menu opened at that moment.
+    await expect(async () => {
+      await chat.hover();
+      await chat.getByRole("button", { name: /^More options for About Tuck this/ }).click();
+      await page.getByRole("menuitem", { name: "Archive" }).click({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(chat).toHaveCount(0);
+  };
+
+  await archive();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(chat).toHaveCount(1);
+
+  await archive();
+  await page.getByText(/^Archived chats \(\d+\)$/).click();
+  await page.getByRole("button", { name: "Restore About Tuck this chat" }).click();
+  await expect(chat).toHaveCount(1);
+  await page.reload();
+  await expect(chat).toHaveCount(1);
 });
 
 test("search finds a chat by what was said in it, in the sidebar and the palette", async ({

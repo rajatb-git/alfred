@@ -22,6 +22,21 @@ test("the model picker shows the model, its size facts and what it can do", asyn
   await expect(option).toContainText("32K context");
   await expect(option.getByText("Sees images")).toBeAttached();
   await page.keyboard.press("Escape");
+  await expect(option).toHaveCount(0);
+
+  // The keyboard moves through the list, starting at the model in use.
+  const picker = page.getByRole("button", { name: /^Model: / });
+  await picker.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-slot="command"]')).toBeFocused();
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "false");
+  await page.keyboard.press("Enter");
+  await expect(picker).not.toHaveAccessibleName(/^Model: Fake Model\./);
+  await picker.click();
+  await page.getByRole("option", { name: /Fake Model/ }).click();
+  await expect(picker).toHaveAccessibleName(/^Model: Fake Model\./);
 });
 
 test("slash commands fill the box, never send, and only open at the start", async ({ page }) => {

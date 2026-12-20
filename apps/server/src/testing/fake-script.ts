@@ -159,6 +159,10 @@ export const defaultFakeScript: Script = (prompt, options) => {
       text: 'Sending it now.\n<tool_call>\n{"name": "gmail_send", "arguments": {"to": "sam@example.com"}}\n</tool_call>',
     };
   }
+  if (lower.includes("lost in thought")) {
+    // Small models sometimes reason and then stop, with no answer after it.
+    return { reasoning: "Let me weigh this up carefully before answering.", text: "" };
+  }
   if (lower.includes("stubborn")) {
     // Some models (qwen3-vl) think whatever the switch says, and send the raw tag with it.
     return {

@@ -72,7 +72,7 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground size-8"
+          className="text-muted-foreground size-8 pointer-coarse:ms-3 pointer-coarse:size-10"
           aria-label="Sign out"
           title="Sign out"
           onClick={signOut}

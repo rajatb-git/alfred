@@ -157,7 +157,7 @@ export function ToolsMenu() {
           size="sm"
           aria-label={`Tools: ${summary}`}
           title={summary}
-          className="text-muted-foreground hover:text-foreground h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal"
+          className="text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 gap-1.5 rounded-full px-2.5 text-[13px] font-normal"
         >
           <SlidersHorizontalIcon aria-hidden className="size-3.5" />
           <span className="hidden sm:inline">Tools</span>

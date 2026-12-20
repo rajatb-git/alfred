@@ -1,6 +1,8 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
+  BellIcon,
   BookmarkIcon,
+  CalendarClockIcon,
   CheckIcon,
   CpuIcon,
   InfoIcon,
@@ -11,6 +13,7 @@ import {
   PaletteIcon,
   PanelLeftIcon,
   PlugIcon,
+  ServerIcon,
   SquareIcon,
   SquarePenIcon,
   SunIcon,
@@ -207,11 +210,32 @@ export function CommandPalette() {
                 Connections
               </CommandItem>
               <CommandItem
-                value="models ollama default model settings"
+                value="notifications alerts mqtt broker frigate portfolio phone push settings"
+                onSelect={() => run(() => openSettings("notifications"))}
+              >
+                <BellIcon />
+                Notifications
+              </CommandItem>
+              <CommandItem
+                value="scheduled prompts schedule routine daily morning brief settings"
+                onSelect={() => run(() => openSettings("schedules"))}
+              >
+                <CalendarClockIcon />
+                Scheduled prompts
+              </CommandItem>
+              <CommandItem
+                value="models ollama default model context size settings"
                 onSelect={() => run(() => openSettings("models"))}
               >
                 <CpuIcon />
                 Models
+              </CommandItem>
+              <CommandItem
+                value="infrastructure system storage disk memory processor debug mode settings"
+                onSelect={() => run(() => openSettings("infrastructure"))}
+              >
+                <ServerIcon />
+                Infrastructure
               </CommandItem>
               <CommandItem
                 value="memory facts remember forget settings"

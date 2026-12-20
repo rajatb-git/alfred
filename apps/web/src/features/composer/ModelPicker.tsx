@@ -7,7 +7,7 @@ import {
   RotateCwIcon,
   WrenchIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -52,6 +52,8 @@ export function CapabilityMarks({ model, className }: { model: ModelInfo; classN
 /** The composer's model choice: which Ollama model the next message goes to. */
 export function ModelPicker() {
   const [open, setOpen] = useState(false);
+  // The list takes the keyboard on opening, so the arrow keys move through the models.
+  const list = useRef<HTMLDivElement>(null);
   const { data, isPending, isFetching } = useModels();
   const current = useCurrentModel();
   const setModelId = useChatSettings((s) => s.setModelId);
@@ -84,7 +86,7 @@ export function ModelPicker() {
           size="sm"
           aria-label={`Model: ${label}. Choose a model`}
           className={cn(
-            "text-muted-foreground hover:text-foreground h-7 max-w-[11rem] gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
+            "text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 max-w-[11rem] gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
             unreachable && "text-rose hover:text-rose",
           )}
         >
@@ -93,7 +95,18 @@ export function ModelPicker() {
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={10} className="w-80 p-0">
+      <PopoverContent
+        align="start"
+        side="top"
+        sideOffset={10}
+        className="w-80 p-0"
+        onOpenAutoFocus={(event) => {
+          if (!list.current) return;
+          event.preventDefault();
+          const input = list.current.querySelector<HTMLElement>("[cmdk-input]");
+          (input ?? list.current).focus();
+        }}
+      >
         {unreachable ? (
           <div className="space-y-3 p-4 text-sm">
             <p className="text-foreground font-medium">Alfred can't reach Ollama</p>
@@ -124,7 +137,13 @@ export function ModelPicker() {
             </Button>
           </div>
         ) : (
-          <Command loop>
+          <Command
+            loop
+            ref={list}
+            tabIndex={-1}
+            className="outline-none"
+            defaultValue={current ? `${current.name} ${current.family ?? ""}` : undefined}
+          >
             {models.length > 6 && <CommandInput placeholder="Find a model" />}
             <CommandList className="max-h-80">
               <CommandEmpty>No model by that name.</CommandEmpty>

@@ -51,6 +51,7 @@ import {
   type FC,
   type PropsWithChildren,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -250,8 +251,41 @@ export const Thread: FC<ThreadProps> = ({ components = EMPTY_COMPONENTS, autoFoc
   );
 };
 
+/**
+ * Opens a chat at its last message. Replies grow a little as they draw, after the first scroll,
+ * so it follows them to the end for a moment, unless the owner scrolls first.
+ */
+function useOpenAtEnd() {
+  const aui = useAui();
+  const viewport = useRef<HTMLDivElement>(null);
+  const threadId = useAuiState((s) => s.threads.mainThreadId);
+  const loaded = useAuiState((s) => !s.thread.isLoading && s.thread.messages.length > 0);
+  useEffect(() => {
+    const element = viewport.current;
+    const content = element?.firstElementChild;
+    // A reply starting is placed by the viewport itself.
+    if (!element || !content || !loaded || aui.thread().getState().isRunning) return;
+    const toEnd = () => element.scrollTo({ top: element.scrollHeight, behavior: "instant" });
+    toEnd();
+    const observer = new ResizeObserver(toEnd);
+    observer.observe(content);
+    const stop = () => observer.disconnect();
+    const timer = window.setTimeout(stop, 1500);
+    element.addEventListener("wheel", stop, { once: true });
+    element.addEventListener("touchstart", stop, { once: true });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      element.removeEventListener("wheel", stop);
+      element.removeEventListener("touchstart", stop);
+    };
+  }, [aui, threadId, loaded]);
+  return viewport;
+}
+
 const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, autoFocus }) => {
   const { Welcome = ThreadWelcome, AfterMessages } = useContext(ThreadComponentsContext);
+  const viewport = useOpenAtEnd();
 
   return (
     <ThreadPrimitive.Root
@@ -264,6 +298,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
       }}
     >
       <ThreadPrimitive.Viewport
+        ref={viewport}
         turnAnchor="top"
         data-slot="aui_thread-viewport"
         className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth"
@@ -653,7 +688,7 @@ const ComposerAction: FC = () => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full"
+                className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full pointer-coarse:size-9"
                 aria-label="Start voice input"
               >
                 <MicIcon className="aui-composer-dictate-icon size-4" />
@@ -668,7 +703,7 @@ const ComposerAction: FC = () => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="aui-composer-stop-dictation text-destructive size-7 rounded-full"
+                className="aui-composer-stop-dictation text-destructive size-7 rounded-full pointer-coarse:size-9"
                 aria-label="Stop voice input"
               >
                 <SquareIcon className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current motion-reduce:animate-none" />
@@ -692,7 +727,7 @@ const ComposerAction: FC = () => {
               type="button"
               variant="default"
               size="icon"
-              className="aui-composer-send size-7 rounded-full"
+              className="aui-composer-send size-7 rounded-full pointer-coarse:size-9"
               aria-label="Send message"
             >
               <ArrowUpIcon className="aui-composer-send-icon size-4" />
@@ -707,7 +742,7 @@ const ComposerAction: FC = () => {
               type="button"
               variant="default"
               size="icon"
-              className="aui-composer-resume size-7 rounded-full"
+              className="aui-composer-resume size-7 rounded-full pointer-coarse:size-9"
               aria-label="Resume generating"
             >
               <PlayIcon className="aui-composer-resume-icon size-4" />
@@ -725,7 +760,7 @@ const ComposerAction: FC = () => {
               type="button"
               variant="default"
               size="icon"
-              className="aui-composer-cancel size-7 rounded-full"
+              className="aui-composer-cancel size-7 rounded-full pointer-coarse:size-9"
               aria-label={isSending ? "Cancel sending" : "Stop generating"}
             >
               <SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" />
@@ -931,6 +966,9 @@ const AssistantMessage: FC = () => {
         <AuiIf condition={isStoppedReply}>
           <span className="text-muted-foreground me-2 text-xs">Stopped</span>
         </AuiIf>
+        <AuiIf condition={isThoughtOnly}>
+          <span className="text-muted-foreground me-2 text-xs">No answer came back</span>
+        </AuiIf>
         <BranchPicker />
         <AssistantActionBar />
       </div>
@@ -943,6 +981,12 @@ const isStoppedReply = (s: AssistantState) =>
   (s.message.status?.type === "incomplete" && s.message.status.reason === "cancelled") ||
   (s.message.metadata.custom as { stopped?: boolean } | undefined)?.stopped === true;
 
+/** A finished reply with reasoning and nothing after it: small models do this now and then. */
+const isThoughtOnly = (s: AssistantState) =>
+  s.message.status?.type === "complete" &&
+  s.message.parts.length > 0 &&
+  s.message.parts.every((part) => part.type === "reasoning");
+
 // Earlier messages keep their actions in the page, so the keyboard can reach them, but show them
 // only on hover or focus; the latest message always shows its own.
 const EARLIER_ACTIONS =
@@ -951,9 +995,26 @@ const EARLIER_ACTIONS =
 const AssistantActionBar: FC = () => {
   const { MessageFooterExtra } = useContext(ThreadComponentsContext);
   const isLast = useAuiState((s) => s.message.isLast);
-  // Nothing to copy, rate or read aloud in a reply that has no parts.
+  // Nothing to copy, rate or read aloud in a reply that has no parts, but it can be tried again,
+  // once it's done.
   const empty = useAuiState((s) => s.message.parts.length === 0);
-  if (empty) return null;
+  const writingElsewhere = useWritingElsewhere();
+  if (empty) {
+    if (writingElsewhere) return null;
+    return (
+      <ActionBarPrimitive.Root
+        hideWhenRunning
+        autohide="never"
+        className="text-muted-foreground flex"
+      >
+        <ActionBarPrimitive.Reload asChild>
+          <TooltipIconButton tooltip="Try again">
+            <RefreshCwIcon />
+          </TooltipIconButton>
+        </ActionBarPrimitive.Reload>
+      </ActionBarPrimitive.Root>
+    );
+  }
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
