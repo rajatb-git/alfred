@@ -30,7 +30,7 @@ What was built while you were away, and what's waiting on you. Newest work is at
 ## Known issues
 
 - The test boxes ran out of memory with three testers on one Ollama: the 2B vision model at 32,768 tokens of context took about 6 GB. On your server, if Ollama gets killed, lower **Context size** in Settings, Models.
-- The smallest model (0.6B) often answers without using a tool, or makes up a link. Alfred shows such links as plain site names, but it can't make a weak model reliable. Pick a larger model for real use.
+- The smallest model (0.6B) often answers without using a tool, or makes up a link. Alfred can't make a weak model reliable; pick a larger model for real use.
 
 - "Get holdings didn't work" in your screenshot: the cause isn't known yet. Expand that row and send me what it says.
 - Robinhood's "Mismatching Redirect URI": Robinhood gives every agent the same shared sign-in client, and only Robinhood can add your address to the addresses it allows. Nothing in Alfred can fix it. I can draft the request to Robinhood if you want.
