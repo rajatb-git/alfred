@@ -20,12 +20,17 @@ What was built while you were away, and what's waiting on you. Newest work is at
 - A Frigate event is judged when it starts and once more when it changes; the end of an event isn't sent.
 - If the model can't answer within a minute, or Ollama is down, a notification is sent as it came, so nothing is lost.
 - Schedules repeat every day, on weekdays, once a week or every hour, at a time in your browser's time zone. There's no free-form schedule.
-- Each run gets a new chat named after the prompt and the day, such as "Morning brief, Monday, December 21".
+- Each run gets a new chat named after the prompt, the day and the time, such as "Morning brief, Monday, December 21, 7:30 AM", so two runs on one day differ.
+- With one Google account connected, any account name Alfred uses means that account. With several, a wrong name still gets a list of the right ones.
+- A deleted chat can be brought back for 10 seconds, up from 6. Focus moves to Undo.
 - Debug mode is a switch on the Infrastructure page. The panel sits at the top right; its X turns debug mode off.
 - All slash commands and welcome suggestions fill the message box; nothing sends by itself.
 - New chats start with a model that uses tools and doesn't need vision, as it's quicker.
 
 ## Known issues
+
+- The test boxes ran out of memory with three testers on one Ollama: the 2B vision model at 32,768 tokens of context took about 6 GB. On your server, if Ollama gets killed, lower **Context size** in Settings, Models.
+- The smallest model (0.6B) often answers without using a tool, or makes up a link. Alfred shows such links as plain site names, but it can't make a weak model reliable. Pick a larger model for real use.
 
 - "Get holdings didn't work" in your screenshot: the cause isn't known yet. Expand that row and send me what it says.
 - Robinhood's "Mismatching Redirect URI": Robinhood gives every agent the same shared sign-in client, and only Robinhood can add your address to the addresses it allows. Nothing in Alfred can fix it. I can draft the request to Robinhood if you want.
@@ -33,6 +38,26 @@ What was built while you were away, and what's waiting on you. Newest work is at
 - Push notifications need HTTPS, so they work at your domain but not at a plain `http://` address on your network.
 
 ## Built
+
+### Tester round 3
+
+Three testers used Alfred for an afternoon, with the small Ollama models. What they found, and what changed:
+
+- **Archived chats.** Archiving showed no undo and the chat vanished for good. It now says "Chat archived" with Undo, and the sidebar has an **Archived chats** list to open or restore them.
+- **Waiting messages.** A message sent while Alfred was still answering got lost if you switched chats or reloaded. It now stays in the "Sends when this reply is done" list and goes out when the reply ends, wherever you were.
+- **A reply running in another tab** now says how long it has run and how many tools it has used, instead of an endless wait.
+- **Frigate events.** Events from Frigate's `events` topic were read as empty. Alfred now reads them as well as its reviews.
+- **Notifications.** The "not sent" reason no longer reads "Not sent: Not sent", and says what Alfred decided. A broker that can't be reached says to check the address and port. Frigate and Portfolio Dashboard presets hide once added.
+- **Debug panel** folds to a small chip showing CPU and memory.
+- **Command palette** opens every Settings page, including Notifications, Scheduled prompts and Infrastructure.
+- **Model picker** works with the keyboard.
+- **Phone.** A chat opens at its last message, and buttons are bigger to tap.
+- **Empty replies.** A reply that stopped before any words shows Try again. A reply that only thought says "No answer came back".
+- **Keyboard.** Deleting a chat puts focus on Undo. Closing Settings goes back to the message box. Enter in chat search opens the chat when there's one match.
+- **Wording.** Titles keep apostrophes ("What's new"). Search snippets no longer show `**`. Schedules say "next today at 7:30 AM" or "tomorrow", and say when they notify only when something needs you. Infrastructure explains its load numbers (averages over 1, 5 and 15 minutes) and says "1 chat".
+- **Google.** With one account, Alfred no longer fails when it guesses a wrong account name.
+- **Not a bug:** times showed in UTC because the test browser was set to UTC. Alfred uses your browser's time zone.
+- **Not changed:** how the 0.6B model behaves, and what the model picker shows while another tab is answering.
 
 ### After your screenshots
 
@@ -131,12 +156,11 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 236 tests pass. Web: 85 tests pass.
-- Browser tests: all 53 pass in a full run.
+- Server: 238 tests pass. Web: 86 tests pass.
+- Browser tests: all 57 pass in a full run.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do
 
 1. "Get holdings didn't work", once you send the error.
-2. Another tester round.
-3. Robinhood stays on hold.
+2. Robinhood stays on hold.
