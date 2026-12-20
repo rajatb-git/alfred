@@ -1,6 +1,14 @@
 import { TOOL } from "@alfred/shared";
 import { describe, expect, it } from "vitest";
-import { canonicalUrl, citedUrls, collectSources, isCitationLabel, plainText } from "./sources";
+import {
+  canonicalUrl,
+  citationOf,
+  citedUrls,
+  collectSources,
+  isCitationLabel,
+  plainText,
+  tidyCitations,
+} from "./sources";
 
 describe("web sources", () => {
   it("spells each page one way", () => {
@@ -68,5 +76,66 @@ describe("web sources", () => {
         "## Title\n\nA **bold** [link](https://x.example) and `code`.\n\n\n\n- item\n> quote",
       ),
     ).toBe("Title\n\nA bold link and code.\n\n• item\nquote");
+  });
+
+  describe("citations a small model gets wrong", () => {
+    const sources = collectSources([
+      {
+        type: "tool-call",
+        toolName: TOOL.webSearch,
+        result: {
+          query: "q",
+          results: [
+            { n: 1, title: "One", url: "https://a.example/one", snippet: "" },
+            { n: 2, title: "Two", url: "https://b.example/two", snippet: "" },
+          ],
+          sources: [],
+        },
+      },
+    ]);
+
+    it("keeps a proper citation as it is", () => {
+      expect(citationOf("https://a.example/one", "1", sources)).toEqual({
+        n: "1",
+        href: "https://a.example/one",
+      });
+    });
+
+    it("numbers [n](url) from the search result it links to", () => {
+      expect(citationOf("https://b.example/two", "n", sources)).toEqual({
+        n: "2",
+        href: "https://b.example/two",
+      });
+    });
+
+    it("turns [n](2) and [2](2) into a citation of source 2", () => {
+      const two = { n: "2", href: "https://b.example/two" };
+      expect(citationOf("2", "n", sources)).toEqual(two);
+      expect(citationOf("2", "2", sources)).toEqual(two);
+    });
+
+    it("leaves ordinary links alone, and drops a number that names no source", () => {
+      expect(citationOf("https://b.example/two", "the second page", sources)).toBeUndefined();
+      expect(citationOf("https://elsewhere.example/", "n", sources)).toBeUndefined();
+      expect(citationOf("7", "7", sources)).toBe("broken");
+    });
+
+    it("lists the pages a sloppy reply cites, once each", () => {
+      const text =
+        "A [n](https://a.example/one), B [n](2), C [1](https://a.example/one), D [n](9).";
+      expect(citedUrls(text, sources)).toEqual([
+        { n: 1, url: "https://a.example/one" },
+        { n: 2, url: "https://b.example/two" },
+      ]);
+    });
+
+    it("cites a page once where the reply repeats it back to back", () => {
+      expect(tidyCitations("Warm [1](https://a.example/one) [1](https://a.example/one), ok.")).toBe(
+        "Warm [1](https://a.example/one), ok.",
+      );
+      expect(tidyCitations("A [1](https://a.example/one), [2](https://b.example/two).")).toBe(
+        "A [1](https://a.example/one), [2](https://b.example/two).",
+      );
+    });
   });
 });

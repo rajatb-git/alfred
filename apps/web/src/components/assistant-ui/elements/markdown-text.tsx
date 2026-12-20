@@ -19,6 +19,7 @@ import remarkMath from "remark-math";
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { MarkdownLink } from "@/features/tools/web/Citation";
+import { tidyCitations } from "@/features/tools/web/sources";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
 import { canPreload, hostOf } from "../utils/href";
@@ -85,7 +86,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       <MarkdownTextPrimitive
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={REHYPE_PLUGINS}
-        preprocess={normaliseMath}
+        preprocess={prepareText}
         className="aui-md"
         components={markdownComponents}
         componentsByLanguage={stableComponentsByLanguage}
@@ -96,6 +97,8 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 };
 
 export const MarkdownText = memo(MarkdownTextImpl);
+
+const prepareText = (text: string) => tidyCitations(normaliseMath(text));
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();

@@ -59,6 +59,10 @@ function citedAnswer(value: Record<string, unknown>): string {
   if (!sources.length) return "I couldn't find anything useful.";
   const [first, second] = sources;
   const cite = (s: Cited, i: number) => `[${s.n ?? i + 1}](${s.url})`;
+  // The slips small models make with citations, for the tidy-up to fix.
+  if (second && String(value.query).includes("sloppy")) {
+    return `A starter wants a daily feed [n](${first!.url}) [n](${first!.url}), and it slows down below 20 °C [n](2) [1](${first!.url}) [1](${first!.url}), or so says [n](9).`;
+  }
   return second
     ? `A starter wants a daily feed at room temperature ${cite(first!, 0)}, and it slows right down below 20 °C ${cite(second, 1)}.`
     : `Here's what I found: ${first!.title} ${cite(first!, 0)}.`;

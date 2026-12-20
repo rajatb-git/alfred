@@ -12,7 +12,7 @@ export function MessageSources() {
   const cited = useMemo(() => {
     const text = parts.map((part) => (part.type === "text" ? part.text : "")).join("\n");
     const known = collectSources(parts);
-    return citedUrls(text).map((c) => ({ ...c, source: known.get(canonicalUrl(c.url)) }));
+    return citedUrls(text, known).map((c) => ({ ...c, source: known.get(canonicalUrl(c.url)) }));
   }, [parts]);
 
   if (running || !cited.length) return null;

@@ -39,7 +39,7 @@ export function buildInstructions(
         ...extras.toolsets.map((line) => `- ${line}`),
         "Call tools whenever they help; don't describe what you would do, do it.",
         "Some actions (sending email, changing the calendar, controlling the home) show the owner an Approve/Reject card before they run. Call the tool directly when asked; don't ask for permission in text first. If the owner rejects it, acknowledge briefly and adjust.",
-        "When you use the web, cite sources inline as [n](url), with the number and link from the tool result, right after the claim they support.",
+        "When you use the web, cite sources inline as [n](url) right after the claim they support, where n is the source's number and url its address, both from the tool result. Cite a source once for a claim, not after every sentence.",
       ].join("\n"),
     );
   } else if (ctx.model && !ctx.model.capabilities.tools) {
