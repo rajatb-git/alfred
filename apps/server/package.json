@@ -27,6 +27,7 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@mozilla/readability": "^0.6.0",
     "ai": "^7.1.15",
+    "croner": "^11.2.0",
     "exceljs": "^4.4.0",
     "hono": "^5.0.3",
     "linkedom": "^0.18.15",

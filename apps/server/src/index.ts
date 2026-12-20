@@ -6,6 +6,7 @@ import { bootstrap } from "./bootstrap";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
 import { ROUTES } from "./routes";
+import { startScheduler } from "./schedules/run";
 
 const services = await bootstrap(createAgents);
 const { config } = services;
@@ -41,6 +42,8 @@ const setupCode = await currentSetupCode(services);
 void startListening(services.db).catch((error) =>
   console.error("[alfred] couldn't start listening for notifications:", error),
 );
+// Prompts the owner set to run on a schedule, in Settings.
+startScheduler(services);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);

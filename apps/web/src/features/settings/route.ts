@@ -5,6 +5,7 @@ export const SETTINGS_SECTIONS = [
   "accounts",
   "connections",
   "notifications",
+  "schedules",
   "models",
   "memory",
   "appearance",

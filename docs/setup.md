@@ -313,6 +313,17 @@ Home Assistant's Frigate integration. Alfred's own notifications carry the words
 If Alfred can't reach the model (Ollama is down, or busy for more than a minute), it sends
 the notification as it came, so nothing is lost.
 
+## Scheduled prompts
+
+Settings, Scheduled prompts runs a prompt on a schedule: every day, on weekdays, once a
+week or every hour. Each run starts a new chat with all of Alfred's tools and sends the
+answer as a notification; a tap on it opens the chat. Anything that would wait for your OK
+in a chat waits here too, and the notification says so.
+
+Times follow the time zone of the browser you saved the prompt from. **Run now** runs a
+prompt straight away, to try it. A run missed while Alfred was off happens once when it
+starts again.
+
 ## Backups
 
 Everything Alfred knows is in `/var/lib/alfred` (with Docker, the `alfred-data`

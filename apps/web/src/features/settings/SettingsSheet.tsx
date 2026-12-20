@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BellIcon,
   BookmarkIcon,
+  CalendarClockIcon,
   CpuIcon,
   InfoIcon,
   KeyRoundIcon,
@@ -30,6 +31,7 @@ import {
   type SettingsSection,
   useSettingsRoute,
 } from "./route";
+import { SchedulesSettings } from "./SchedulesSettings";
 import { SignInSettings } from "./SignInSettings";
 
 /** Each settings page: its name in the menu, its icon and what it shows. */
@@ -37,6 +39,7 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   accounts: { name: "Google accounts", Icon: UserRoundIcon, Page: AccountsSettings },
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
   notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
+  schedules: { name: "Scheduled prompts", Icon: CalendarClockIcon, Page: SchedulesSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },

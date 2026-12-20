@@ -56,6 +56,9 @@ importers:
       ai:
         specifier: ^7.1.15
         version: 7.1.15(zod@4.6.7)
+      croner:
+        specifier: ^11.2.0
+        version: 11.2.0
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
@@ -3259,6 +3262,10 @@ packages:
 
   croner@10.0.1:
     resolution: {integrity: sha512-ixNtAJndqh173VQ4KodSdJEI6nuioBWI0V1ITNKhZZsO0pEMoDxz539T4FTTbSZ/xIOSuDnzxLVRqBVSvPNE2g==}
+    engines: {node: '>=18.0'}
+
+  croner@11.2.0:
+    resolution: {integrity: sha512-+Aq6/3KuXdJLKVS7sjykUMyqgfIOogCJwcaqhB/6QU/toTrOnEWNhr5EPblhms5Wx+rlOr63N9m7al6lQR0NrQ==}
     engines: {node: '>=18.0'}
 
   cross-spawn@7.1.2:
@@ -9205,6 +9212,8 @@ snapshots:
       readable-stream: 4.8.0
 
   croner@10.0.1: {}
+
+  croner@11.2.0: {}
 
   cross-spawn@7.1.2:
     dependencies:

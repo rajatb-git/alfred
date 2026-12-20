@@ -10,6 +10,7 @@ import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
 import { notificationRoutes } from "./notifications/routes";
 import { pushRoutes } from "./push/routes";
+import { scheduleRoutes } from "./schedules/routes";
 import { threadRoutes } from "./threads/routes";
 import { uploadRoutes } from "./uploads/routes";
 import { webRoutes } from "./web/routes";
@@ -30,4 +31,5 @@ export const ROUTES: ProtectedRoutes[] = [
   sessionRoutes,
   pushRoutes,
   notificationRoutes,
+  scheduleRoutes,
 ];

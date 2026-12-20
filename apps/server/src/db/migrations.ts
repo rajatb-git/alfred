@@ -131,6 +131,24 @@ export const MIGRATIONS: string[][] = [
       reason TEXT NOT NULL
     )`,
   ],
+  // Prompts the owner set to run on a schedule, and how the last run went.
+  [
+    `CREATE TABLE schedules (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      repeat TEXT NOT NULL,
+      time TEXT NOT NULL,
+      weekday INTEGER NOT NULL,
+      timezone TEXT NOT NULL,
+      enabled INTEGER NOT NULL,
+      next_run_at TEXT,
+      last_run_at TEXT,
+      last_chat_id TEXT,
+      last_error TEXT,
+      created_at TEXT NOT NULL
+    )`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {
