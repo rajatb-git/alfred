@@ -80,6 +80,7 @@ import {
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWritingElsewhere } from "@/features/chats/running";
 import { useComposerDraft } from "@/features/composer/drafts";
 import { VisionWarning } from "@/features/composer/VisionWarning";
 import { MessageSources } from "@/features/tools/web/MessageSources";
@@ -832,6 +833,12 @@ const AssistantMessage: FC = () => {
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
   const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`;
 
+  // While the server writes this reply without this page (after a reload), the notice under the
+  // chat shows it as it comes; the copy saved part way would only repeat it.
+  const isLastMessage = useAuiState((s) => s.message.isLast);
+  const writingElsewhere = useWritingElsewhere();
+  if (isLastMessage && writingElsewhere) return null;
+
   return (
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
@@ -945,6 +952,9 @@ const EARLIER_ACTIONS =
 const AssistantActionBar: FC = () => {
   const { MessageFooterExtra } = useContext(ThreadComponentsContext);
   const isLast = useAuiState((s) => s.message.isLast);
+  // Nothing to copy, rate or read aloud in a reply that has no parts.
+  const empty = useAuiState((s) => s.message.parts.length === 0);
+  if (empty) return null;
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning

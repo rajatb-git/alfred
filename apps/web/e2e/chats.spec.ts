@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { send, signIn } from "./helpers";
+import { composer, send, signIn } from "./helpers";
 
 test("each chat has its own address, which opens it again", async ({ page }) => {
   await signIn(page);
@@ -25,6 +25,56 @@ test("a reply keeps being written through a reload, and shows when it's done", a
   await expect(notice).toBeVisible();
   await expect(page.getByText("word119")).toBeVisible({ timeout: 20_000 });
   await expect(notice).toHaveCount(0);
+});
+
+test("after a reload mid-reply: the words keep coming, waiting messages come back, and the shortcut stops it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "A slow answer to watch after a reload");
+  await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+  await send(page, "And a follow-up for later");
+  await expect(page.getByRole("list", { name: "Waiting to send" })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.reload();
+
+  // The reply shows as it's written, with no actions under it until it's done.
+  const notice = page.getByText("Alfred is still writing this reply");
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(/word2\d/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy reply" })).toHaveCount(0);
+  // The waiting message is back in the box.
+  await expect(composer(page)).toHaveValue("And a follow-up for later");
+
+  await page.keyboard.press("Control+.");
+  await expect(notice).toHaveCount(0);
+  await expect(
+    page.locator('[data-role="assistant"]').last().getByText("Stopped", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("word119")).toHaveCount(0);
+});
+
+test("a reply stopped before its first word looks the same after a reload", async ({ page }) => {
+  await signIn(page);
+  await send(page, "take your time over this one");
+  await page.getByRole("button", { name: "Stop generating" }).click();
+  const reply = page.locator('[data-role="assistant"]').last();
+  await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
+  const before = await reply.innerText();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.reload();
+  await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
+  expect(await reply.innerText()).toBe(before);
+});
+
+test("the Think switch stays as it was after a reload", async ({ page }) => {
+  await signIn(page);
+  const think = page.getByRole("button", { name: "Think before answering" });
+  const was = await think.getAttribute("aria-pressed");
+  await think.click();
+  await page.reload();
+  await expect(think).not.toHaveAttribute("aria-pressed", was ?? "");
+  await think.click();
 });
 
 test("stopping a reply stops it on the server too", async ({ page }) => {

@@ -39,6 +39,8 @@ const SAVE_EVERY_MS = 2000;
 
 /** The replies being written, by chat, so the Stop button can end one. */
 const running = new Map<string, AbortController>();
+/** The text written so far of each reply in progress, for a page opened part way through. */
+const writtenSoFar = new Map<string, string>();
 
 export const chatRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/chat", async (c) => {
@@ -146,6 +148,12 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
   // The chats with a reply still being written, so a page opened mid-reply can say so.
   app.get("/api/chat/running", (c) => c.json([...running.keys()]));
 
+  // What a reply in progress has written so far; a page that reloaded mid-reply shows it.
+  app.get("/api/chat/:id/writing", (c) => {
+    const id = c.req.param("id");
+    return c.json({ writing: running.has(id), text: writtenSoFar.get(id) ?? "" });
+  });
+
   app.post("/api/chat/:id/stop", (c) => {
     running.get(c.req.param("id"))?.abort();
     return c.body(null, 204);
@@ -177,6 +185,7 @@ async function saveReply(
   try {
     for await (const message of readUIMessageStream({ message: continuing, stream })) {
       latest = message;
+      writtenSoFar.set(threadId, textOf(message));
       if (Date.now() - savedAt < SAVE_EVERY_MS) continue;
       savedAt = Date.now();
       await save(message);
@@ -184,12 +193,16 @@ async function saveReply(
   } catch (error) {
     console.error("[alfred] couldn't follow the reply to save it:", error);
   }
+  writtenSoFar.delete(threadId);
   if (!latest) return;
   // A reply stopped part way says so, so the chat can show it after a reload.
   const metadata = { ...(latest.metadata as AlfredMessageMetadata), stopped: true };
   if (stopSignal.aborted) latest = { ...latest, metadata };
   await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
 }
+
+const textOf = (message: UIMessage) =>
+  message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 export function friendlyError(error: unknown, ollamaUrl: string): string {
   const message = error instanceof Error ? error.message : String(error);

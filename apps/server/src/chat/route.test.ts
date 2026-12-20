@@ -265,6 +265,26 @@ describe("POST /api/chat", () => {
       );
       expect((await savedReply(h)).text).toBe(words);
     });
+
+    it("shows a page that comes back what the reply has written so far", async () => {
+      slowReply(20);
+      const h = await setup();
+      const { reader } = await startReply(h);
+      await reader.cancel();
+      await vi.waitFor(async () => {
+        const body = await (await h.request("/api/chat/thread-1/writing")).json();
+        expect(body.writing).toBe(true);
+        expect(body.text).toMatch(/^word0 word1 word2/);
+      });
+      await vi.waitFor(
+        async () =>
+          expect(await (await h.request("/api/chat/thread-1/writing")).json()).toEqual({
+            writing: false,
+            text: "",
+          }),
+        { timeout: 5000 },
+      );
+    });
   });
 
   it("stops after two tool calls the model filled in wrong, instead of trying all night", async () => {

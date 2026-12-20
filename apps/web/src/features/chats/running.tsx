@@ -1,7 +1,7 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2Icon, SquareIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { queryClient, queryKeys } from "@/lib/query";
@@ -26,21 +26,35 @@ export function useRunningChats() {
   });
 }
 
+// Chats this page has sent in: it receives their replies itself, so never needs the notice.
+const sentHere = new Set<string>();
+
 /**
- * Shown under a chat whose reply the server is still writing, when this page isn't the one
- * receiving it: after a reload, or on another device. The reply appears when it's done.
+ * Whether the server is writing the open chat's reply while this page isn't receiving it:
+ * after a reload, or on another device.
+ */
+export function useWritingElsewhere(): boolean {
+  const chatId = useAuiState((s) => s.threadListItem.remoteId);
+  const receiving = useAuiState((s) => s.thread.isRunning);
+  const { data: running = [] } = useRunningChats();
+  if (receiving && chatId) sentHere.add(chatId);
+  return Boolean(chatId && running.includes(chatId) && !receiving && !sentHere.has(chatId));
+}
+
+/**
+ * Shown under a chat whose reply the server is still writing when this page isn't receiving it.
+ * It shows the words as they come, and the finished reply takes its place when it's done.
  */
 export function StillWriting() {
   const aui = useAui();
   const chatId = useAuiState((s) => s.threadListItem.remoteId);
-  const receiving = useAuiState((s) => s.thread.isRunning);
-  const { data: running = [] } = useRunningChats();
-  // A chat this page has sent in is one it receives the reply for, so it never needs the notice.
-  const [sentHere] = useState(() => new Set<string>());
-  if (receiving && chatId) sentHere.add(chatId);
-  const writing = Boolean(
-    chatId && running.includes(chatId) && !receiving && !sentHere.has(chatId),
-  );
+  const writing = useWritingElsewhere();
+  const soFar = useQuery({
+    queryKey: ["writing", chatId],
+    queryFn: () => api<{ text: string }>(`/api/chat/${encodeURIComponent(chatId ?? "")}/writing`),
+    enabled: writing,
+    refetchInterval: 1000,
+  });
 
   // Check again on opening a chat, as it may be one another page is waiting on.
   useEffect(() => {
@@ -60,12 +74,17 @@ export function StillWriting() {
   return (
     <div
       role="status"
-      className="border-border bg-muted/40 text-muted-foreground mx-2 flex items-center gap-3 rounded-md border p-3 text-sm"
+      className="border-border bg-muted/40 text-muted-foreground mx-2 flex items-start gap-3 rounded-md border p-3 text-sm"
     >
-      <Loader2Icon className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
-      <span className="min-w-0 flex-1">
-        Alfred is still writing this reply. It will appear here when it's done.
-      </span>
+      <Loader2Icon className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+      <div className="min-w-0 flex-1">
+        <p>Alfred is still writing this reply. It will appear here when it's done.</p>
+        {soFar.data?.text && (
+          <p className="text-foreground mt-2 leading-relaxed whitespace-pre-wrap">
+            {soFar.data.text}
+          </p>
+        )}
+      </div>
       <Button
         variant="outline"
         size="sm"
