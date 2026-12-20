@@ -89,6 +89,16 @@ test("adds to the calendar after approval, and books from free time", async ({ p
   await expect(event.getByText("Added to the calendar")).toBeVisible();
   await expect(page.getByText("It's in your calendar")).toBeVisible();
 
+  await send(page, "pencil in something");
+  await expect(page.getByText("Not added: Give the event a title.")).toBeVisible();
+  await send(page, "pencil in the dentist");
+  const dentist = page.getByRole("region", { name: "New event" }).last();
+  await expect(dentist.getByText("Dentist")).toBeVisible();
+  // No account named, so the card says which one it goes in.
+  await expect(dentist.getByText(/^(Home|Work|alex@\S+)$/)).toBeVisible();
+  await dentist.getByRole("button", { name: "Don't add" }).click();
+  await expect(dentist.getByText("Not added")).toBeVisible();
+
   await send(page, "cancel climbing");
   const removal = page.getByRole("region", { name: "Delete event" });
   await expect(removal.getByText("Climbing")).toBeVisible();
@@ -121,6 +131,14 @@ test("keeps the to-do list, and deletes a to-do only after approval", async ({ p
   await expect(
     page.getByRole("button", { name: /^Ticked off “Book the boiler service”/ }),
   ).toBeVisible();
+
+  await send(page, "tick off something");
+  await expect(
+    page.getByText(
+      "Couldn't change the to-do: Alfred asked for this the wrong way, so nothing was done. It can try again.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Which to-do do you mean?")).toBeVisible();
 
   await send(page, "delete the wrapping paper");
   const removal = page.getByRole("region", { name: "Delete to-do" });

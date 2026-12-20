@@ -1,5 +1,6 @@
 import { TOOL } from "@alfred/shared";
-import type { Toolkit } from "@assistant-ui/react";
+import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
+import { createElement } from "react";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
 import { EmailListCard } from "./google/EmailListCard";
@@ -35,7 +36,7 @@ import { WebSearchCard } from "./web/WebSearchCard";
  * entries only carry their renderers. Standalone cards sit in the message, outside the folded
  * "tool calls" group.
  */
-export const alfredToolkit: Toolkit = {
+const toolkit: Toolkit = {
   [TOOL.webSearch]: { type: "backend", display: "standalone", render: WebSearchCard },
   [TOOL.readPage]: { type: "backend", display: "standalone", render: ReadPageCard },
   [TOOL.deepResearch]: { type: "backend", display: "standalone", render: ResearchCard },
@@ -79,3 +80,29 @@ export const alfredToolkit: Toolkit = {
   [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
   [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
 };
+
+/**
+ * Mastra answers a tool call the model filled in wrong with `{ error: true, message }`, the message
+ * written for the model. The cards show `error` as a sentence, so this gives them one.
+ */
+export function readableResult(result: unknown): unknown {
+  if (!result || typeof result !== "object" || (result as { error?: unknown }).error !== true) {
+    return result;
+  }
+  return {
+    ...result,
+    error: "Alfred asked for this the wrong way, so nothing was done. It can try again.",
+  };
+}
+
+type Entry = Toolkit[string] & { render?: ToolCallMessagePartComponent };
+
+/** Every card, given its tool result with Mastra's "filled in wrong" made readable. */
+const ReadableCard: ToolCallMessagePartComponent = (props) => {
+  const render = (toolkit[props.toolName] as Entry | undefined)?.render;
+  return render ? createElement(render, { ...props, result: readableResult(props.result) }) : null;
+};
+
+export const alfredToolkit: Toolkit = Object.fromEntries(
+  Object.entries(toolkit).map(([name, entry]) => [name, { ...entry, render: ReadableCard }]),
+);

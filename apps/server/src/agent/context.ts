@@ -20,6 +20,13 @@ export function makeRequestContext(ctx: AlfredContext): RequestContext {
   return requestContext;
 }
 
+/** Alfred's context from the plain copy of the request context an approval hook gets. */
+export function contextInView(
+  view: Record<string, unknown> | undefined,
+): AlfredContext | undefined {
+  return view?.[KEY] as AlfredContext | undefined;
+}
+
 export function readContext(requestContext: RequestContext | undefined): AlfredContext {
   const ctx = requestContext?.get(KEY) as AlfredContext | undefined;
   if (!ctx) throw new Error("Alfred request context is missing");

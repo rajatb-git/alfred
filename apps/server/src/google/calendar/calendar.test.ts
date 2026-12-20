@@ -305,6 +305,23 @@ describe("Calendar tools", () => {
     });
   });
 
+  it("turns down an untitled event, or one that ends as it starts, before asking the owner", async () => {
+    const hook = calendarCreateEventTool.beforeApproval!;
+    const ctx = {
+      toolCallId: "c1",
+      toolName: "calendar_create_event",
+      requestContext: { alfred: { timezone: "Europe/London", now: new Date() } },
+    };
+    const refused = (error: string) => ({ proceed: false, output: { error } });
+    expect(await hook({ summary: " ", start: "2026-07-01T14:00" }, ctx)).toEqual(
+      refused("Give the event a title."),
+    );
+    expect(
+      await hook({ summary: "Call", start: "2026-07-01T14:00", end: "2026-07-01T14:00" }, ctx),
+    ).toEqual(refused("The event has to end after it starts."));
+    expect(await hook({ summary: "Call", start: "2026-07-01T14:00" }, ctx)).toBeUndefined();
+  });
+
   it("moves an event and keeps its length", async () => {
     let patch: Record<string, unknown> | undefined;
     google.on("GET", /\/calendars\/primary\/events\/w3$/, () =>

@@ -11,7 +11,7 @@ import { TOOL } from "@alfred/shared";
 import type { RequestContext } from "@mastra/core/request-context";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { readContext } from "../../agent/context";
+import { contextInView, readContext } from "../../agent/context";
 import { registerToolset } from "../../agent/toolsets";
 import { randomToken } from "../../lib/ids";
 import { mapLimit } from "../../lib/map-limit";
@@ -450,6 +450,18 @@ export const calendarCreateEventTool = createTool({
     calendarId: z.string().optional().describe("Default: the account's main calendar"),
   }),
   requireApproval: true,
+  // An untitled event, or one with times that don't work, is sent back before the owner is asked.
+  beforeApproval: (input, { requestContext }) => {
+    const timeZone = input.timezone ?? contextInView(requestContext)?.timezone ?? "UTC";
+    let error = input.summary.trim() ? undefined : "Give the event a title.";
+    try {
+      eventTimes(input.start, input.end, input.durationMinutes, timeZone);
+    } catch (problem) {
+      if (!(problem instanceof CalendarInputError)) throw problem;
+      error ??= problem.message;
+    }
+    return error ? { proceed: false, output: { error } } : undefined;
+  },
   execute: async (input, { requestContext, abortSignal }): Promise<CalendarChangeResult> => {
     const { timeZone: ownerZone } = situation(requestContext);
     try {
