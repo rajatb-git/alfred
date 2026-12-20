@@ -43,11 +43,18 @@ function useThreadAdapters() {
       withFormat: (format) => {
         const save = async (item: Parameters<typeof format.encode>[0]) => {
           const { remoteId } = await aui.threadListItem.initialize();
+          const id = format.getId(item.message);
+          const content = format.encode(item) as { metadata?: object };
+          // The stop button's "cancelled" lives only in this page, so the saved reply records it.
+          const status = aui.thread.getState().messages.find((m) => m.id === id)?.status;
+          if (status?.type === "incomplete" && status.reason === "cancelled") {
+            content.metadata = { ...content.metadata, stopped: true };
+          }
           const record: MessageRecord = {
-            id: format.getId(item.message),
+            id,
             parent_id: item.parentId,
             format: format.format,
-            content: format.encode(item),
+            content,
           };
           await api(`/api/threads/${encodeURIComponent(remoteId)}/messages`, jsonBody(record));
         };

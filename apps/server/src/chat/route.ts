@@ -112,9 +112,11 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
       },
     });
     const [toBrowser, toSave] = stream.tee();
-    void saveReply(s.db, body.id, body.messages as UIMessage[], toSave).finally(() => {
-      if (running.get(body.id) === controller) running.delete(body.id);
-    });
+    void saveReply(s.db, body.id, body.messages as UIMessage[], toSave, controller.signal).finally(
+      () => {
+        if (running.get(body.id) === controller) running.delete(body.id);
+      },
+    );
     return createUIMessageStreamResponse({ stream: toBrowser });
   });
 
@@ -130,12 +132,14 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
 /**
  * Saves the reply as it's written, every couple of seconds and when it ends, in the format the
  * browser saves it in. The browser saves it too when it's there to; this is for when it isn't.
+ * A reply stopped part way is marked `stopped`.
  */
 async function saveReply(
   db: Db,
   threadId: string,
   sent: UIMessage[],
   stream: ReadableStream<UIMessageChunk>,
+  stopSignal: AbortSignal,
 ) {
   const last = sent.at(-1);
   // After an approval, the reply carries on in the message that asked for it.
@@ -157,8 +161,11 @@ async function saveReply(
   } catch (error) {
     console.error("[alfred] couldn't follow the reply to save it:", error);
   }
-  if (latest)
-    await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
+  if (!latest) return;
+  // A reply stopped part way says so, so the chat can show it after a reload.
+  const metadata = { ...(latest.metadata as AlfredMessageMetadata), stopped: true };
+  if (stopSignal.aborted) latest = { ...latest, metadata };
+  await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
 }
 
 export function friendlyError(error: unknown, ollamaUrl: string): string {

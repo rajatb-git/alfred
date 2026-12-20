@@ -74,6 +74,8 @@ export type AlfredMessageMetadata = {
   contextLength?: number;
   /** Tokens the conversation fills after this reply: the last step's prompt and answer. */
   contextTokens?: number;
+  /** The reply was stopped before it finished. */
+  stopped?: boolean;
 };
 
 export type ThreadStatus = "regular" | "archived";

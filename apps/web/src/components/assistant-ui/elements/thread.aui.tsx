@@ -909,12 +909,20 @@ const AssistantMessage: FC = () => {
         data-slot="aui_assistant-message-footer"
         className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
       >
+        <AuiIf condition={isStoppedReply}>
+          <span className="text-muted-foreground me-2 text-xs">Stopped</span>
+        </AuiIf>
         <BranchPicker />
         <AssistantActionBar />
       </div>
     </MessagePrimitive.Root>
   );
 };
+
+/** Stopped with the stop button: "cancelled" while the page is open, `stopped` once saved. */
+const isStoppedReply = (s: AssistantState) =>
+  (s.message.status?.type === "incomplete" && s.message.status.reason === "cancelled") ||
+  (s.message.metadata.custom as { stopped?: boolean } | undefined)?.stopped === true;
 
 const AssistantActionBar: FC = () => {
   const { MessageFooterExtra } = useContext(ThreadComponentsContext);

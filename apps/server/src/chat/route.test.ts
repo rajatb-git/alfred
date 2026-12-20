@@ -233,6 +233,7 @@ describe("POST /api/chat", () => {
       });
       const { reply } = await savedReply(h);
       expect(reply).toMatchObject({ id: messageId, parent_id: "u1", format: "ai-sdk/v6" });
+      expect((reply?.content as UIMessage).metadata).not.toHaveProperty("stopped");
     });
 
     it("stops the reply only when asked, and keeps what it wrote", async () => {
@@ -244,8 +245,9 @@ describe("POST /api/chat", () => {
       expect(stop.status).toBe(204);
       while (!(await reader.read()).done) {}
       await vi.waitFor(async () => expect((await savedReply(h)).reply).toBeDefined());
-      const { text } = await savedReply(h);
+      const { reply, text } = await savedReply(h);
       expect(text?.length).toBeLessThan(words.length);
+      expect((reply?.content as UIMessage).metadata).toMatchObject({ stopped: true });
     });
 
     it("lists the chats it is still writing in, until each reply is saved", async () => {

@@ -36,3 +36,16 @@ test("stopping a reply stops it on the server too", async ({ page }) => {
     expect(await (await page.request.get("/api/chat/running")).json()).toEqual([]);
   }).toPass({ timeout: 5_000 });
 });
+
+test("a stopped reply says so, before and after a reload", async ({ page }) => {
+  await signIn(page);
+  await send(page, "A slow answer to cut short");
+  await expect(page.getByText("word3", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Stop generating" }).click();
+  const reply = page.locator('[data-role="assistant"]').last();
+  await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.reload();
+  await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(page.getByText("word119")).toHaveCount(0);
+});
