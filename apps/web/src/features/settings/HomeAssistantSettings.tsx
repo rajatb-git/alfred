@@ -71,7 +71,12 @@ function HomeForm({ home, onDone }: { home: HomeAssistantRecord | null; onDone: 
     });
   };
   return (
-    <form onSubmit={submit} className="border-border bg-background/30 mt-4 rounded-xl border p-4">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="border-border bg-background/30 mt-4 rounded-xl border p-4"
+    >
       <p className="text-foreground text-sm font-medium">
         {home ? `Change ${home.name}` : "Connect Home Assistant"}
       </p>

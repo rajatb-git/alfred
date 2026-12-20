@@ -147,6 +147,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
       text: "Having thought it over: yes, that plan holds up.",
     };
   }
+  if (lower.includes("take your time")) {
+    return { text: "Sorry to keep you waiting. Here I am.", waitMs: 4500 };
+  }
   if (lower.includes("slow")) {
     return { text: Array.from({ length: 120 }, (_, i) => `word${i}`).join(" "), pauseMs: 40 };
   }

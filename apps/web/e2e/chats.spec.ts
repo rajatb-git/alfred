@@ -49,3 +49,59 @@ test("a stopped reply says so, before and after a reload", async ({ page }) => {
   await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
   await expect(page.getByText("word119")).toHaveCount(0);
 });
+
+test("a deleted chat can be brought back with Undo, until the page is left", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Keep this chat after all");
+  await expect(page.getByText("You said: Keep this chat after all.")).toBeVisible();
+  const chat = page
+    .locator('[data-slot="aui_thread-list-item"]')
+    .filter({ hasText: "About Keep this" });
+  const remove = async () => {
+    await chat.hover();
+    await chat.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  };
+
+  await remove();
+  await expect(chat).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(chat).toHaveCount(1);
+  // It was open, so it opens again.
+  await expect(page.getByText("You said: Keep this chat after all.")).toBeVisible();
+
+  // Leaving the page doesn't keep a chat waiting to be deleted.
+  await remove();
+  await expect(page.getByText("Chat deleted")).toBeVisible();
+  await page.reload();
+  await expect(async () => {
+    const threads = (await (await page.request.get("/api/threads")).json()) as { title: string }[];
+    expect(threads.map((thread) => thread.title)).not.toContain("About Keep this chat");
+  }).toPass({ timeout: 3_000 });
+  await expect(chat).toHaveCount(0);
+});
+
+test("search finds a chat by what was said in it, in the sidebar and the palette", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "Write down the marmalade recipe from grandma");
+  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
+  await page.getByRole("button", { name: "New chat" }).first().click();
+
+  // The title is "About Write down the"; the word is only in the messages.
+  await page.getByRole("searchbox", { name: "Search chats" }).fill("marmalade");
+  const hit = page
+    .locator('[data-slot="aui_thread-list-item"]')
+    .filter({ hasText: "About Write down" });
+  await expect(hit).toHaveCount(1);
+  await expect(hit).toContainText("marmalade recipe");
+  await page.getByRole("searchbox", { name: "Search chats" }).fill("");
+
+  await page.keyboard.press("Control+K");
+  const palette = page.getByRole("dialog", { name: "Search chats and commands" });
+  await palette.getByRole("combobox").fill("marmalade");
+  await expect(palette.getByRole("option", { name: /About Write down/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
+});

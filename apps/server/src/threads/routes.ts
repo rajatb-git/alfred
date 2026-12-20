@@ -84,7 +84,10 @@ export const threadRoutes: ProtectedRoutes = (app, s) => {
       ? body.messages
       : (await listMessages(s.db, id)).map((record) => record.content as never);
     const modelId = body.modelId || (await resolveDefaultModelId());
-    const title = modelId ? await generateTitle(messages, modelId) : fallbackTitle(messages);
+    const taken = (await listThreads(s.db))
+      .filter((thread) => thread.id !== id && thread.title)
+      .map((thread) => thread.title as string);
+    const title = modelId ? await generateTitle(messages, modelId, taken) : fallbackTitle(messages);
     if (await getThread(s.db, id)) await updateThread(s.db, id, { title });
     return c.json({ title });
   });

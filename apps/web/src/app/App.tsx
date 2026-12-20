@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { StillWriting } from "@/features/chats/running";
+import { Waiting } from "@/features/chats/Waiting";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { useShortcuts } from "@/features/command/useShortcuts";
@@ -36,6 +37,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
   AfterMessages: StillWriting,
+  Indicator: Waiting,
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
 

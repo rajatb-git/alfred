@@ -191,14 +191,18 @@ function LabelEditor({ account, onDone }: { account: GoogleAccountRecord; onDone
     save.mutate(value.trim() || null);
   };
   return (
-    <form onSubmit={submit} className="mt-1.5 flex items-center gap-2">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="mt-1.5 flex items-center gap-2"
+    >
       <input
         // biome-ignore lint/a11y/noAutofocus: the editor opens because the owner asked to type.
         autoFocus
         value={value}
         maxLength={40}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && onDone()}
         aria-label={`Label for ${account.email}`}
         placeholder="Home, Work…"
         className="border-border focus-visible:border-ring bg-background/60 h-8 w-40 rounded-md border px-2 text-sm outline-none"

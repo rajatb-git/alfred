@@ -79,6 +79,12 @@ export function SettingsSheet() {
             event.preventDefault();
           }
         }}
+        // Escape in a form that can be cancelled closes the form, which listens for it, not settings.
+        onEscapeKeyDown={(event) => {
+          if ((event.target as Element | null)?.closest("[data-escape-cancels]")) {
+            event.preventDefault();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();

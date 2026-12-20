@@ -22,6 +22,33 @@ const toMetadata = (thread: ThreadRecord): RemoteThreadMetadata => ({
 const patchThread = (id: string, patch: { title?: string | null; status?: string }) =>
   api(`/api/threads/${encodeURIComponent(id)}`, jsonBody(patch, "PATCH"));
 
+/** How long a deleted chat can still be brought back with Undo before the server deletes it. */
+export const UNDO_DELETE_MS = 6000;
+const deleting = new Map<string, ReturnType<typeof setTimeout>>();
+
+function deleteNow(remoteId: string) {
+  clearTimeout(deleting.get(remoteId));
+  deleting.delete(remoteId);
+  return fetch(`/api/threads/${encodeURIComponent(remoteId)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+    keepalive: true,
+  });
+}
+
+/** Keeps a chat that is waiting to be deleted. False when it's too late. */
+export function undoDelete(remoteId: string): boolean {
+  if (!deleting.has(remoteId)) return false;
+  clearTimeout(deleting.get(remoteId));
+  deleting.delete(remoteId);
+  return true;
+}
+
+// Leaving the page doesn't save a chat from being deleted.
+window.addEventListener("pagehide", () => {
+  for (const remoteId of [...deleting.keys()]) void deleteNow(remoteId);
+});
+
 /** The text of the first few messages, which is all the title model needs. */
 export function titleTranscript(messages: readonly ThreadMessage[]) {
   return messages.slice(0, 4).map((message) => ({
@@ -97,7 +124,13 @@ export const threadListAdapter: RemoteThreadListAdapter = {
   rename: (remoteId, title) => patchThread(remoteId, { title }),
   archive: (remoteId) => patchThread(remoteId, { status: "archived" }),
   unarchive: (remoteId) => patchThread(remoteId, { status: "regular" }),
-  delete: (remoteId) => api(`/api/threads/${encodeURIComponent(remoteId)}`, { method: "DELETE" }),
+  // The chat leaves the list at once; the server deletes it once Undo has had its chance.
+  delete: async (remoteId) => {
+    deleting.set(
+      remoteId,
+      setTimeout(() => void deleteNow(remoteId), UNDO_DELETE_MS),
+    );
+  },
   async generateTitle(remoteId, messages) {
     const { modelId } = useChatSettings.getState();
     const { title } = await api<{ title: string }>(

@@ -79,13 +79,17 @@ function FactEditor({ fact, onDone }: { fact: MemoryFact; onDone: () => void }) 
     save.mutate(next);
   };
   return (
-    <form onSubmit={submit} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center"
+    >
       <Input
         autoFocus
         value={text}
         maxLength={MAX_LENGTH}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && onDone()}
         aria-label="Change this memory"
         className="h-8 flex-1"
       />

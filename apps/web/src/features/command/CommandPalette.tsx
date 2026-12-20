@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { signOut } from "@/features/auth/useAuth";
+import { useChatSearch } from "@/features/chats/search";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -60,13 +61,16 @@ export function CommandPalette() {
   const { resolved } = useAppearance();
   const setTheme = useAppearanceStore((s) => s.setTheme);
 
-  const chats = useMemo(() => {
-    const byId = new Map(threadItems.map((t) => [t.id, t]));
-    return threadIds.map((id) => ({ id, title: byId.get(id)?.title || "New chat" }));
-  }, [threadIds, threadItems]);
-
   // Run after the dialog closes, so focus lands where the action wants it.
   const [query, setQuery] = useState("");
+  const snippets = useChatSearch(query);
+  const chats = useMemo(() => {
+    const byId = new Map(threadItems.map((t) => [t.id, t]));
+    return threadIds.map((id) => {
+      const title = byId.get(id)?.title || "New chat";
+      return { id, title, snippet: snippets.get(byId.get(id)?.remoteId ?? "") };
+    });
+  }, [threadIds, threadItems, snippets]);
   const run = (action: () => void) => {
     setOpen(false);
     setQuery("");
@@ -101,7 +105,7 @@ export function CommandPalette() {
             className="h-12 text-base"
           />
           <CommandList className="max-h-[60vh] p-1.5">
-            <CommandEmpty>Nothing matches that. Try a word from the chat's title.</CommandEmpty>
+            <CommandEmpty>Nothing matches that. Try another word from the chat.</CommandEmpty>
             <CommandGroup heading="Chat">
               <CommandItem
                 value="new chat"
@@ -135,16 +139,25 @@ export function CommandPalette() {
 
             {chats.length > 0 && (
               <CommandGroup heading="Chats">
-                {/* Only the most recent show before typing; any can be found by title. */}
+                {/* Only the most recent show before typing; any can be found by what it says. */}
                 {(query ? chats : chats.slice(0, RECENT)).map((chat) => (
                   <CommandItem
                     key={chat.id}
-                    value={`chat ${chat.id}`}
+                    // cmdk filters again when a value changes, not its keywords, so the line
+                    // that matched (which arrives after the typing) goes in the value.
+                    value={`chat ${chat.id} ${chat.snippet ?? ""}`}
                     keywords={[chat.title]}
                     onSelect={() => run(() => aui.threads.switchToThread(chat.id))}
                   >
                     <MessageSquareIcon />
-                    <span className="truncate">{chat.title}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{chat.title}</span>
+                      {chat.snippet && chat.snippet !== chat.title && (
+                        <span className="text-muted-foreground block truncate text-xs">
+                          {chat.snippet}
+                        </span>
+                      )}
+                    </span>
                     {chat.id === currentThread && (
                       <span className="text-muted-foreground ms-auto text-xs">Open now</span>
                     )}

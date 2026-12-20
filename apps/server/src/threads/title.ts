@@ -45,22 +45,35 @@ export function fallbackTitle(messages: LooseMessage[]): string {
   return text.length > 48 ? `${text.slice(0, 47)}…` : text;
 }
 
-export async function generateTitle(messages: LooseMessage[], modelId: string): Promise<string> {
+/**
+ * A title for the chat, made to differ from `taken`, the titles other chats already have. One
+ * that matches another chat's anyway gives way to the first message.
+ */
+export async function generateTitle(
+  messages: LooseMessage[],
+  modelId: string,
+  taken: string[] = [],
+): Promise<string> {
   const transcript = messages
     .slice(0, 4)
     .map((message) => `${message.role}: ${textOf(message).slice(0, 600)}`)
     .join("\n");
+  const others = taken.length
+    ? `\n\nOther chats are already called: ${taken.slice(0, 30).join("; ")}. Pick a title none of them has.`
+    : "";
   try {
     const { text } = await generateText({
       model: createChatModel(modelId),
       system:
-        "You write short titles for chat conversations. Reply with only the title: 2 to 6 words, no quotes, no punctuation at the end.",
-      prompt: `Conversation:\n${transcript}\n\nTitle:`,
+        "You write short titles for chat conversations. Name the particular subject, with the people, places or things in it, not the kind of request: 'Lisbon weekend in March', not 'Travel planning'. Reply with only the title: 2 to 6 words, no quotes, no punctuation at the end.",
+      prompt: `Conversation:\n${transcript}${others}\n\nTitle:`,
       maxOutputTokens: 400,
       providerOptions: { ollama: { think: false } },
       abortSignal: AbortSignal.timeout(60_000),
     });
-    return cleanTitle(text) || fallbackTitle(messages);
+    const title = cleanTitle(text);
+    const clash = taken.some((other) => other.toLowerCase() === title.toLowerCase());
+    return title && !clash ? title : fallbackTitle(messages);
   } catch {
     return fallbackTitle(messages);
   }

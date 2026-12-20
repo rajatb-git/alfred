@@ -95,7 +95,12 @@ function GenericForm({ onDone }: { onDone: () => void }) {
     });
   };
   return (
-    <form onSubmit={submit} className="border-border bg-background/30 mt-4 rounded-xl border p-4">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="border-border bg-background/30 mt-4 rounded-xl border p-4"
+    >
       <p className="text-foreground text-sm font-medium">Connect an MCP server</p>
       <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
         Any server that speaks MCP over HTTP. Alfred lists its tools and asks before running ones
@@ -195,7 +200,12 @@ function EditForm({ server, onDone }: { server: McpServerRecord; onDone: () => v
     });
   };
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="mt-3 space-y-3"
+    >
       <Field label="Name">
         {(id) => (
           <Input

@@ -45,6 +45,17 @@ test("read aloud says so when the browser has no voice to read with", async ({ p
   await expect(page.getByText("This browser has no voice to read aloud with")).toBeVisible();
 });
 
+test("a reply that takes a while to start says what it's waiting for", async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  await send(page, "Please take your time");
+  await expect(page.getByText(/^Waiting for Fake Model to answer, \d+ s$/)).toBeVisible();
+  await page.clock.fastForward(15_000);
+  await expect(page.getByText(/loads into memory first/)).toBeVisible();
+  await expect(page.getByText("Sorry to keep you waiting. Here I am.")).toBeVisible();
+  await expect(page.getByText(/Waiting for Fake Model/)).toHaveCount(0);
+});
+
 test("messages sent while Alfred answers wait their turn, and can be taken back", async ({
   page,
 }) => {

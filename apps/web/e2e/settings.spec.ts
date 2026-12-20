@@ -120,3 +120,19 @@ test("the Ollama address can be changed in Settings, Models", async ({ page }) =
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Ollama is answering at ${original}`)).toBeVisible();
 });
+
+test("Escape in a Settings form closes the form, and only then Settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/connections");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Connect an MCP server" }).click();
+  const name = settings.getByLabel("Name");
+  await name.fill("Half typed");
+  await name.press("Escape");
+  await expect(name).toBeHidden();
+  await expect(settings).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Connect an MCP server" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+});

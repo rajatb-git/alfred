@@ -19,30 +19,41 @@ import {
 } from "lucide-react";
 import {
   type ComponentPropsWithoutRef,
+  createContext,
   type FC,
   Fragment,
   forwardRef,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRunningChats } from "@/features/chats/running";
+import { useChatSearch } from "@/features/chats/search";
 import { cn } from "@/lib/utils";
+import { UNDO_DELETE_MS, undoDelete } from "@/runtime/thread-list-adapter";
+
+/** While searching, the chats whose messages match, as chat id to the line that matched. */
+const SearchSnippets = createContext<Map<string, string>>(new Map());
 
 export const ThreadList: FC = () => {
   const [search, setSearch] = useState("");
   const hasThreads = useAuiState((s) => s.threads.threadIds.length > 0);
+  const snippets = useChatSearch(hasThreads ? search : "");
 
   return (
     <ThreadListRoot>
       <ThreadListNew />
       {hasThreads && <ThreadListSearch value={search} onValueChange={setSearch} />}
-      <ThreadListItems searchQuery={hasThreads ? search : ""} />
+      <SearchSnippets.Provider value={snippets}>
+        <ThreadListItems searchQuery={hasThreads ? search : ""} />
+      </SearchSnippets.Provider>
     </ThreadListRoot>
   );
 };
@@ -157,7 +168,7 @@ const useStartOfToday = () =>
 export type ThreadListGroup = { label: string; indices: number[] };
 
 /**
- * Filters the thread list by title and buckets the matches by last activity
+ * Filters the thread list by title and by what was said, and buckets the matches by last activity
  * (Today, Yesterday, Earlier). `groups` is null when no thread carries a date
  * or while the local day start is unknown during server render and hydration,
  * in which case `filteredIndices` keeps the runtime order.
@@ -167,6 +178,7 @@ export const useThreadListGroups = (searchQuery = "") => {
   const threadItems = useAuiState((s) => s.threads.threadItems);
 
   const query = searchQuery.trim().toLowerCase();
+  const snippets = useContext(SearchSnippets);
   const startOfToday = useStartOfToday();
 
   return useMemo(() => {
@@ -174,10 +186,14 @@ export const useThreadListGroups = (searchQuery = "") => {
     const dates = threadIds.map((id) => itemsById.get(id)?.lastMessageAt);
     const filteredIndices = threadIds
       .map((id, index) => ({ id, index }))
-      .filter(
-        ({ id }) =>
-          !query || (itemsById.get(id)?.title || "New Chat").toLowerCase().includes(query),
-      )
+      .filter(({ id }) => {
+        const item = itemsById.get(id);
+        return (
+          !query ||
+          (item?.title || "New Chat").toLowerCase().includes(query) ||
+          snippets.has(item?.remoteId ?? "")
+        );
+      })
       .map(({ index }) => index);
     if (startOfToday === undefined || !filteredIndices.some((index) => dates[index])) {
       return { threadIds, filteredIndices, groups: null };
@@ -200,7 +216,7 @@ export const useThreadListGroups = (searchQuery = "") => {
       }
     }
     return { threadIds, filteredIndices, groups: result };
-  }, [threadIds, threadItems, query, startOfToday]);
+  }, [threadIds, threadItems, query, snippets, startOfToday]);
 };
 
 const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searchQuery = "" }) => {
@@ -210,7 +226,7 @@ const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searchQuery = "" }
   if (query && filteredIndices.length === 0) {
     return (
       <div data-slot="aui_thread-list-empty" className="text-muted-foreground px-2.5 py-4 text-sm">
-        No chats by that name
+        No chats mention that
       </div>
     );
   }
@@ -301,6 +317,8 @@ const ThreadListSkeleton: FC = () => {
 export const ThreadListItem: FC = () => {
   const isReceiving = useAuiState((s) => s.threadListItem.isRunning);
   const chatId = useAuiState((s) => s.threadListItem.remoteId);
+  const title = useAuiState((s) => s.threadListItem.title);
+  const snippet = useContext(SearchSnippets).get(chatId ?? "");
   const { data: running } = useRunningChats();
   const isRunning = isReceiving || Boolean(chatId && running?.includes(chatId));
   const [isRenaming, setIsRenaming] = useState(false);
@@ -316,7 +334,7 @@ export const ThreadListItem: FC = () => {
   return (
     <ThreadListItemPrimitive.Root
       data-slot="aui_thread-list-item"
-      className="group hover:bg-muted focus-visible:bg-muted data-active:bg-muted has-focus-visible:bg-muted has-data-[state=open]:bg-muted relative flex h-8 items-center rounded-md transition-colors focus-visible:outline-none"
+      className="group hover:bg-muted focus-visible:bg-muted data-active:bg-muted has-focus-visible:bg-muted has-data-[state=open]:bg-muted relative flex min-h-8 items-center rounded-md transition-colors focus-visible:outline-none"
     >
       {isRenaming ? (
         <ThreadListItemRename
@@ -329,7 +347,7 @@ export const ThreadListItem: FC = () => {
         <ThreadListItemPrimitive.Trigger
           ref={triggerRef}
           data-slot="aui_thread-list-item-trigger"
-          className="focus-visible:ring-ring/50 flex h-full min-w-0 flex-1 items-center rounded-md px-2.5 text-start text-sm outline-none group-hover:pe-9 group-has-focus-visible:pe-9 group-has-data-[state=open]:pe-9 group-data-active:pe-9 focus-visible:ring-1"
+          className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center self-stretch rounded-md px-2.5 py-1.5 text-start text-sm outline-none group-hover:pe-9 group-has-focus-visible:pe-9 group-has-data-[state=open]:pe-9 group-data-active:pe-9 focus-visible:ring-1"
         >
           {isRunning && (
             <Loader2Icon
@@ -338,8 +356,13 @@ export const ThreadListItem: FC = () => {
               className="text-muted-foreground me-1.5 size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
             />
           )}
-          <span data-slot="aui_thread-list-item-title" className="min-w-0 flex-1 truncate">
-            <ThreadListItemPrimitive.Title fallback="New Chat" />
+          <span className="min-w-0 flex-1">
+            <span data-slot="aui_thread-list-item-title" className="block truncate">
+              <ThreadListItemPrimitive.Title fallback="New Chat" />
+            </span>
+            {snippet && snippet !== title && (
+              <span className="text-muted-foreground block truncate text-xs">{snippet}</span>
+            )}
           </span>
           {isRunning && <span className="sr-only">Running</span>}
         </ThreadListItemPrimitive.Trigger>
@@ -417,6 +440,27 @@ const ThreadListItemRename: FC<{
 };
 
 const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
+  const aui = useAui();
+  const onDelete = () => {
+    const { id, remoteId, title } = aui.threadListItem().getState();
+    const wasOpen = aui.threads().getState().mainThreadId === id;
+    void aui.threadListItem().delete();
+    if (!remoteId) return;
+    toast("Chat deleted", {
+      description: title,
+      duration: UNDO_DELETE_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (!undoDelete(remoteId)) return;
+          void aui
+            .threads()
+            .reload()
+            .then(() => wasOpen && aui.threads().switchToThread(remoteId));
+        },
+      },
+    });
+  };
   return (
     <ThreadListItemMorePrimitive.Root sharedFocusGroup>
       <ThreadListItemMorePrimitive.Trigger asChild>
@@ -454,15 +498,14 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
             Archive
           </ThreadListItemMorePrimitive.Item>
         </ThreadListItemPrimitive.Archive>
-        <ThreadListItemPrimitive.Delete asChild>
-          <ThreadListItemMorePrimitive.Item
-            data-slot="aui_thread-list-item-more-item"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          >
-            <TrashIcon className="size-4" />
-            Delete
-          </ThreadListItemMorePrimitive.Item>
-        </ThreadListItemPrimitive.Delete>
+        <ThreadListItemMorePrimitive.Item
+          data-slot="aui_thread-list-item-more-item"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
+          onSelect={onDelete}
+        >
+          <TrashIcon className="size-4" />
+          Delete
+        </ThreadListItemMorePrimitive.Item>
       </ThreadListItemMorePrimitive.Content>
     </ThreadListItemMorePrimitive.Root>
   );
