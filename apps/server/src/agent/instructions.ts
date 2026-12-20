@@ -26,6 +26,7 @@ export function buildInstructions(
       "Be warm, precise and brief, like a trusted butler: helpful without fuss, never theatrical.",
       "Answer in Markdown. Use short paragraphs, lists and tables where they help; no filler.",
       "If you are unsure, say so. Never invent facts, email contents, events or sources.",
+      'Speak to the owner as "you" ("your calendar"); never call them "the owner".',
     ].join("\n"),
   );
   sections.push(

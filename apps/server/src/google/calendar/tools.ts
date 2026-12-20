@@ -15,7 +15,16 @@ import { contextInView, readContext } from "../../agent/context";
 import { registerToolset } from "../../agent/toolsets";
 import { randomToken } from "../../lib/ids";
 import { mapLimit } from "../../lib/map-limit";
-import { addDays, DAY_MS, isoDate, localStamp, parseWhen, type When } from "../../lib/zoned-time";
+import {
+  addDays,
+  DAY_MS,
+  isoDate,
+  localParts,
+  localStamp,
+  parseWhen,
+  type When,
+  zonedToUtc,
+} from "../../lib/zoned-time";
 import { services } from "../../services";
 import { describeAccounts, listAccounts } from "../accounts";
 import {
@@ -53,7 +62,9 @@ function situation(requestContext?: RequestContext): { timeZone: string; now: nu
 
 /**
  * The range a request asks about. A bare date as the end means the whole of that day,
- * so "2026-12-21 to 2026-12-21" is one day, and no end means a week.
+ * so "2026-12-21 to 2026-12-21" is one day, and no end means a week. An end at or before
+ * the start on the same day (a small model asking about "today" as 14:00 to 14:00) means that
+ * whole day.
  */
 function rangeOf(
   timeMin: string | undefined,
@@ -67,8 +78,15 @@ function rangeOf(
     const when = parseWhen(timeMax, timeZone);
     end = when.date ? parseWhen(isoDate(addDays(when.date, 1)), timeZone).ms : when.ms;
   }
-  if (end <= start)
-    throw new CalendarInputError("The end of the range has to come after its start.");
+  if (end <= start) {
+    const { year, month, day } = localParts(start, timeZone);
+    const endDay = localParts(end, timeZone);
+    if (endDay.year !== year || endDay.month !== month || endDay.day !== day) {
+      throw new CalendarInputError("The end of the range has to come after its start.");
+    }
+    const date = { year, month, day };
+    return { start: zonedToUtc(date, timeZone), end: zonedToUtc(addDays(date, 1), timeZone) };
+  }
   if (end - start > MAX_RANGE_DAYS * DAY_MS) {
     throw new CalendarInputError(`Ask about ${MAX_RANGE_DAYS} days at most at a time.`);
   }

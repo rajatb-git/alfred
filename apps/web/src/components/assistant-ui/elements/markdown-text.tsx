@@ -18,6 +18,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
+import { catchWrittenToolCalls } from "@/features/messages/written-tool-calls";
 import { MarkdownLink } from "@/features/tools/web/Citation";
 import { tidyCitations } from "@/features/tools/web/sources";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
@@ -99,7 +100,8 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 export const MarkdownText = memo(MarkdownTextImpl);
 
 // Some models send their thinking with the raw <think> tags still in it.
-const prepareText = (text: string) => tidyCitations(normaliseMath(text.replace(/<\/?think>/g, "")));
+const prepareText = (text: string) =>
+  catchWrittenToolCalls(tidyCitations(normaliseMath(text.replace(/<\/?think>/g, ""))));
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();

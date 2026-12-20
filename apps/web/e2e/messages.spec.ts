@@ -58,6 +58,16 @@ test("thinking with Think off says so, without the raw tag", async ({ page }) =>
   await expect(reply.getByText("<think>")).toHaveCount(0);
 });
 
+test("a tool call the model writes out says nothing was done", async ({ page }) => {
+  await signIn(page);
+  await send(page, "write it out please");
+  const reply = page.locator('[data-role="assistant"]').last();
+  await expect(
+    reply.getByText(/wrote out a call to gmail_send instead of making it/),
+  ).toBeVisible();
+  await expect(reply.getByText(/tool_call/)).toHaveCount(0);
+});
+
 test("a reply that takes a while to start says what it's waiting for", async ({ page }) => {
   await page.clock.install();
   await signIn(page);

@@ -141,6 +141,12 @@ export const defaultFakeScript: Script = (prompt, options) => {
   const link = /^read (https?:\/\/\S+)/i.exec(text);
   if (link) return { toolCalls: [{ toolName: TOOL.readPage, input: { url: link[1] } }] };
   if (lower.includes("markdown")) return { text: MARKDOWN_SAMPLE };
+  if (lower.includes("write it out")) {
+    // Small models sometimes write a tool call into the reply instead of making it.
+    return {
+      text: 'Sending it now.\n<tool_call>\n{"name": "gmail_send", "arguments": {"to": "sam@example.com"}}\n</tool_call>',
+    };
+  }
   if (lower.includes("stubborn")) {
     // Some models (qwen3-vl) think whatever the switch says, and send the raw tag with it.
     return {

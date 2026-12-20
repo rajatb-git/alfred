@@ -201,6 +201,18 @@ describe("Calendar tools", () => {
     });
   });
 
+  it("reads a range that ends where it starts, or before, as that whole day", async () => {
+    for (const timeMax of ["2026-12-21T14:00", "2026-12-21T09:00"]) {
+      const result = await run<CalendarEventsResult>(calendarListEventsTool, {
+        timeMin: "2026-12-21T14:00",
+        timeMax,
+      });
+      expect(result.timeMin).toBe("2026-12-21T00:00:00.000Z");
+      expect(result.timeMax).toBe("2026-12-22T00:00:00.000Z");
+      expect(result.events).toHaveLength(7);
+    }
+  });
+
   it("lists one account by its label, a week from now by default", async () => {
     const result = await run<CalendarEventsResult>(calendarListEventsTool, { account: "work" });
     expect(result.timeMin).toBe("2026-12-21T08:00:00.000Z");
