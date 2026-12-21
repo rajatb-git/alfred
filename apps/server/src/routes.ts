@@ -14,6 +14,7 @@ import { scheduleRoutes } from "./schedules/routes";
 import { systemRoutes } from "./system/routes";
 import { threadRoutes } from "./threads/routes";
 import { uploadRoutes } from "./uploads/routes";
+import { voiceKeyRoutes } from "./voice/routes";
 import { webRoutes } from "./web/routes";
 
 /** Every protected route group, in registration order. Tasks add their groups here. */
@@ -34,4 +35,5 @@ export const ROUTES: ProtectedRoutes[] = [
   notificationRoutes,
   scheduleRoutes,
   systemRoutes,
+  voiceKeyRoutes,
 ];

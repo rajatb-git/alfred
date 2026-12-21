@@ -161,27 +161,31 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
 
 test("a chat brought back with Undo goes back to its place in the list", async ({ page }) => {
   await signIn(page);
-  await send(page, "Older chat to bring back");
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  // Its own title, so a repeat run doesn't find the chat an earlier run brought back.
+  const tag = String(Date.now()).slice(-6);
+  await send(page, `Older ${tag} chat to bring back`);
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.getByRole("button", { name: "New chat" }).first().click();
   await send(page, "Newer chat on top");
   await expect(page.getByText("You said: Newer chat on top.")).toBeVisible();
   const items = page.locator('[data-slot="aui_thread-list-item"]');
-  const older = items.filter({ hasText: "About Older chat to" });
+  const older = items.filter({ hasText: `About Older ${tag} chat` });
   await expect(items.first()).toContainText("About Newer chat on");
 
   // Deleted while open, so Undo opens it again too.
   await older.click();
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await older.hover();
-  await older.getByRole("button", { name: /^More options for About Older chat to/ }).click();
+  await older
+    .getByRole("button", { name: new RegExp(`^More options for About Older ${tag} chat`) })
+    .click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(older).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(older).toHaveCount(1);
   await expect(items.first()).toContainText("About Newer chat on");
-  await expect(items.nth(1)).toContainText("About Older chat to");
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  await expect(items.nth(1)).toContainText(`About Older ${tag} chat`);
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.reload();
   await expect(items.first()).toContainText("About Newer chat on");
 });

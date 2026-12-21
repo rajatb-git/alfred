@@ -39,6 +39,20 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### Alfred as your voice assistant
+
+Home Assistant's voice assistant can now hand what you say to Alfred and speak the answer, in place of Google Home. Setup is in `docs/setup.md`, "Alfred as your voice assistant".
+
+- **The integration** is in `home-assistant/custom_components/alfred`. Copy it into Home Assistant, add **Alfred**, and pick it as the conversation agent. Keep **Prefer handling commands locally** on, so lights and switches stay instant.
+- **A voice key** comes from Settings, Connections, **Voice assistant**. It's shown once, stored hashed, and **Remove the key** cuts Home Assistant off.
+- **Approvals by voice.** When something needs your OK (locks, the alarm, garage doors, sending mail), Alfred says what it's about to do and asks. The assistant keeps listening: "yes" does it, anything else doesn't. Anyone near the speaker can say yes.
+- **Spoken answers** are one to three short sentences of plain speech. Each conversation is a chat starting with "Voice:".
+- **Not checked on a real device:** how the speaker reads longer answers, and how long a slow model can take before Home Assistant gives up (the integration waits 3 minutes).
+
+### For the next chat
+
+`CLAUDE.md` and `docs/development-plan.md` now say what's built, what's left, which services to connect next, and your simple-code rule, so a new chat can pick up from here.
+
 ### A reply that gets stuck
 
 - If a reply has started but nothing new arrives for 90 seconds, a note under it says the model may be stuck, or still reading a long chat, with **Stop this reply**. Then use Try again, or pick another model. It stays quiet while a tool is working, since tools keep their own time.
@@ -170,8 +184,8 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 238 tests pass. Web: 86 tests pass.
-- Browser tests: all 61 pass in a full run.
+- Server: 246 tests pass. Web: 86 tests pass. Home Assistant integration: 3 tests pass.
+- Browser tests: 60 of 62 passed in the last full run; the two that failed (one clashed with the new voice section, one found an earlier run's chat) are fixed and pass. A new full run is under way.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

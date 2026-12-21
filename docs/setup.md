@@ -263,6 +263,30 @@ put in it is all Alfred can trade with.
 5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
    OK. Choose **When it matters** instead if you'd like to approve each order.
 
+## Alfred as your voice assistant
+
+Home Assistant's voice assistant can send what you say to Alfred and speak Alfred's answer,
+in place of a smart speaker's own assistant. Alfred can then use everything it's connected to:
+mail, calendar, tasks, the portfolio, the web and your home.
+
+1. In Alfred, open Settings, Connections, **Voice assistant**, and press **Make a key**. Copy
+   the key; Alfred shows it only once.
+2. Copy the `home-assistant/custom_components/alfred` folder from this repository into Home
+   Assistant's `config/custom_components` folder (with the File editor or Samba add-on, or
+   `scp`), so you have `config/custom_components/alfred/manifest.json`. Restart Home Assistant.
+3. In Home Assistant, Settings, Devices & services, **Add integration**, pick **Alfred**, and
+   enter Alfred's address (as Settings shows it) and the key.
+4. In Settings, Voice assistants, open your assistant and set **Conversation agent** to
+   **Alfred**. Leave **Prefer handling commands locally** on: Home Assistant then switches
+   lights and the like itself, at once, and passes everything else to Alfred.
+
+Each conversation shows up in Alfred as a chat starting with "Voice:". Answers are kept short
+and plain, as they're spoken. When something needs your OK (locks, the alarm, garage doors,
+sending mail), Alfred asks out loud and the voice assistant listens for your answer: a plain
+"yes" does it, anything else doesn't. Anyone who can talk to the voice assistant can say yes.
+
+To stop it, press **Remove the key** in Alfred, or remove the integration in Home Assistant.
+
 ## Alfred on your phone
 
 Android only lets a native app be the default assistant, so Alfred can't take over the

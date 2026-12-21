@@ -14,3 +14,4 @@ playwright-report/
 .vite/
 deploy/alfred.env
 deploy/Caddyfile
+__pycache__/

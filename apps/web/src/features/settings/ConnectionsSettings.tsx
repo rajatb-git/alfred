@@ -46,6 +46,7 @@ import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
 import { Field, FormButtons, PageHeading, Section } from "./parts";
+import { VoiceSettings } from "./VoiceSettings";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -590,6 +591,7 @@ export function ConnectionsSettings() {
       </PageHeading>
 
       <HomeAssistantSettings />
+      <VoiceSettings />
 
       <Section title="MCP servers">
         <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">

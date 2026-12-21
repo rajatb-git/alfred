@@ -30,4 +30,6 @@ export const SETTING = {
   pushKeys: "push.keys",
   /** The MQTT broker, the sources Alfred listens to and their rules. */
   notifications: "notifications",
+  /** The hashed key Home Assistant's Alfred integration signs in with. */
+  voiceKey: "voice.key",
 } as const;

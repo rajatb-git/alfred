@@ -82,6 +82,7 @@ const writingSince = new Map<string, number>();
 export async function startReply(
   s: Services,
   body: ParsedChatRequest,
+  options: { voice?: boolean } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -104,6 +105,7 @@ export async function startReply(
     toolsets: body.toolsets,
     timezone,
     now: new Date(),
+    voice: options.voice,
   });
 
   // Only the Stop button ends it, through the stop route below.

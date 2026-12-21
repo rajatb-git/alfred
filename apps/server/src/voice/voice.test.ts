@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAlfredAgent } from "../agent/alfred";
+import { buildInstructions } from "../agent/instructions";
+import { setHomeFetch } from "../home/connection";
+import { homeRoutes } from "../home/routes";
+import { setModelOverride } from "../models/registry";
+import { createFakeHomeAssistant, type FakeHomeAssistant } from "../testing/fake-home-assistant";
+import { defaultFakeScript } from "../testing/fake-script";
+import { createHarness, json } from "../testing/harness";
+import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
+import { getThread } from "../threads/store";
+import "../tools";
+import { describeAction, saidYes, voiceKeyRoutes } from "./routes";
+
+const TOKEN = "ha-long-lived-token";
+let home: FakeHomeAssistant;
+
+beforeEach(() => {
+  home = createFakeHomeAssistant({ token: TOKEN });
+  setHomeFetch(home.fetch);
+  setModelOverride(scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+});
+
+afterEach(() => {
+  setHomeFetch(null);
+  setModelOverride(null);
+});
+
+async function setup() {
+  const h = await createHarness({
+    agents: { alfred: createAlfredAgent() },
+    routes: [homeRoutes, voiceKeyRoutes],
+  });
+  const connected = await h.request("/api/home", {
+    ...json({ url: "http://homeassistant.local:8123", token: TOKEN }),
+    method: "PUT",
+  });
+  expect(connected.status).toBe(200);
+  const { key } = (await (await h.request("/api/voice-key", { method: "POST" })).json()) as {
+    key: string;
+  };
+  // Home Assistant has no session, only the key.
+  const say = async (text: string, conversationId = "01JVOICE") => {
+    const res = await h.anonymous("/api/voice/turn", {
+      ...json({ text, conversationId, timezone: "America/Chicago" }),
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    });
+    expect(res.status).toBe(200);
+    return (await res.json()) as { speech: string; continueConversation: boolean };
+  };
+  return { h, key, say };
+}
+
+describe("the voice key", () => {
+  it("lets Home Assistant in with it and only with it, until it's removed", async () => {
+    const { h, key } = await setup();
+    const check = (authorization?: string) =>
+      h.anonymous("/api/voice/check", { headers: authorization ? { authorization } : {} });
+    expect((await check()).status).toBe(401);
+    expect((await check("Bearer alfred_wrong")).status).toBe(401);
+    expect((await check(`Bearer ${key}`)).status).toBe(204);
+    expect((await (await h.request("/api/voice-key")).json()).createdAt).toBeTruthy();
+
+    await h.request("/api/voice-key", { method: "DELETE" });
+    expect((await check(`Bearer ${key}`)).status).toBe(401);
+    // The key can't make or read keys; that needs a signed-in session.
+    expect((await h.anonymous("/api/voice-key", { method: "POST" })).status).toBe(401);
+  });
+});
+
+describe("talking to Alfred through Home Assistant", () => {
+  it("answers in a chat of its own, and does what it can straight away", async () => {
+    const { h, say } = await setup();
+    const reply = await say("turn on the lounge lamp");
+    expect(reply.speech.length).toBeGreaterThan(0);
+    expect(reply.speech).not.toMatch(/[*#`]/);
+    expect(home.entity("light.lounge_lamp")?.state).toBe("on");
+    expect((await getThread(h.services.db, "voice-01JVOICE"))?.title).toBe(
+      "Voice: turn on the lounge lamp",
+    );
+  });
+
+  it("asks out loud before unlocking, and a yes unlocks", async () => {
+    const { say } = await setup();
+    const asked = await say("unlock the front door");
+    expect(asked).toEqual({ speech: expect.stringMatching(/\?$/), continueConversation: true });
+    expect(home.entity("lock.front_door")?.state).toBe("locked");
+
+    await say("Yes please");
+    expect(home.entity("lock.front_door")?.state).toBe("unlocked");
+    expect(home.calls.filter((call) => call.service === "unlock")).toHaveLength(1);
+  });
+
+  it("anything but a plain yes leaves the door locked", async () => {
+    const { say } = await setup();
+    await say("unlock the front door", "01JNO");
+    const after = await say("no, leave it", "01JNO");
+    expect(home.entity("lock.front_door")?.state).toBe("locked");
+    expect(after.continueConversation).toBe(false);
+  });
+
+  it("refuses a conversation id that isn't one", async () => {
+    const { h, key } = await setup();
+    const res = await h.anonymous("/api/voice/turn", {
+      ...json({ text: "hello", conversationId: "../../etc" }),
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("spoken words", () => {
+  it("hears a plain yes as yes, and everything else as no", () => {
+    for (const yes of ["yes", "Yeah", "ok go ahead", "Sure.", "do it"]) {
+      expect(saidYes(yes)).toBe(true);
+    }
+    for (const no of ["no", "yes, but not now", "don't", "what was that", "wait"]) {
+      expect(saidYes(no)).toBe(false);
+    }
+  });
+
+  it("names what's waiting for an OK", () => {
+    expect(
+      describeAction({
+        type: "tool-home_call_service",
+        input: { domain: "lock", service: "unlock", entity_id: "lock.front_door" },
+      }),
+    ).toBe("unlock the front door");
+    expect(describeAction({ type: "tool-gmail_send" })).toBe("go ahead with gmail send");
+  });
+
+  it("tells the model its answer is spoken", () => {
+    const text = buildInstructions(
+      {
+        threadId: "t",
+        modelId: FAKE_MODEL_INFO.id,
+        think: false,
+        toolsets: [],
+        timezone: "UTC",
+        now: new Date(),
+        voice: true,
+      },
+      { facts: [], toolsets: [] },
+    );
+    expect(text).toMatch(/read aloud/);
+    expect(text).toMatch(/They answer yes or no out loud/);
+  });
+});
