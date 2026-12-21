@@ -39,6 +39,8 @@ test("connects Home Assistant, explains a bad token, and saves a good one", asyn
 
   const row = page.getByRole("region", { name: "Home" });
   await expect(row.getByText("homeassistant.local:8123")).toBeVisible();
+  // The form is gone, so focus moves to the new connection's options.
+  await expect(row.getByRole("button", { name: "Options for Home" })).toBeFocused();
   await expect(row.getByText(/Home Assistant turned the token down/)).toBeVisible();
   const toast = page.getByRole("region", { name: /Notifications/ });
   await expect(toast.getByText("Saved, but it isn't connected")).toBeVisible();

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
@@ -82,6 +83,7 @@ export function SchedulesSettings() {
   });
   const changed = useSchedulesChanged();
   const [editing, setEditing] = useState<{ id?: string; draft: ScheduleInput } | null>(null);
+  const addRef = useFocusOnClose<HTMLButtonElement>(editing !== null && !editing.id);
 
   const save = useMutation({
     mutationFn: ({ id, draft }: { id?: string; draft: ScheduleInput }) =>
@@ -155,7 +157,12 @@ export function SchedulesSettings() {
             onSave={(draft) => save.mutate({ draft })}
           />
         ) : (
-          <Button variant="outline" className="mt-3" onClick={() => setEditing({ draft: blank() })}>
+          <Button
+            ref={addRef}
+            variant="outline"
+            className="mt-3"
+            onClick={() => setEditing({ draft: blank() })}
+          >
             Add a scheduled prompt
           </Button>
         )}
@@ -281,7 +288,12 @@ function ScheduleForm({
         onSave(schedule);
       }}
       data-escape-cancels
-      onKeyDown={(e) => e.key === "Escape" && onCancel()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        // Escape is easy to press by accident, so a half-written prompt isn't thrown away unasked.
+        const changed = JSON.stringify(schedule) !== JSON.stringify(draft);
+        if (!changed || window.confirm("Throw away this scheduled prompt?")) onCancel();
+      }}
       className="border-border bg-background/30 mt-3 rounded-xl border p-4"
     >
       <div className="space-y-3.5">
