@@ -44,7 +44,9 @@ export function useComposerDraft(): (text: string) => void {
   const save = useDrafts((s) => s.save);
   const saveWaiting = useDrafts((s) => s.saveWaiting);
   const queue = useAuiState((s) => s.composer.queue);
-  const runningKnown = useRunningChats().isFetched;
+  // Waits for the chat list too: until it's in, a reloaded chat's address still shows a new chat.
+  const listLoading = useAuiState((s) => s.threads.isLoading);
+  const runningKnown = useRunningChats().isFetched && !listLoading;
   const writingElsewhere = useWritingElsewhere();
   // The chat whose saved text was last put back, so it's put back once per opening.
   const restored = useRef<string | null>(null);

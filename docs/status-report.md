@@ -39,6 +39,15 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### Alfred on your phone
+
+Android only lets a native app be the default assistant, so this makes the home-screen app quick to reach instead. Setup steps are in `docs/setup.md`, "Alfred on your phone".
+
+- **Shortcuts.** Touch and hold Alfred's icon: **Talk to Alfred** opens a new chat and starts listening; **New chat** opens one ready to type. Either can be dragged onto the home screen.
+- **Sharing.** Alfred is in Android's share menu. Shared text, links, photos and documents land in a new chat's message box; nothing sends until you do.
+- **Deleted chats** now stay deleted even when the phone closes Alfred before it can tell the server.
+- **Not checked on a real phone:** the test browser can't install the app or use a microphone. Whether listening starts by itself, or needs one tap on the microphone, needs a look on your phone. An app added to the home screen before this version needs removing and adding again to get the shortcuts and sharing.
+
 ### Tester round 3
 
 Three testers used Alfred for an afternoon, with the small Ollama models. What they found, and what changed:
@@ -157,7 +166,7 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 ## Checks
 
 - Server: 238 tests pass. Web: 86 tests pass.
-- Browser tests: all 57 pass in a full run.
+- Browser tests: all 60 pass in a full run.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

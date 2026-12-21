@@ -263,6 +263,22 @@ put in it is all Alfred can trade with.
 5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
    OK. Choose **When it matters** instead if you'd like to approve each order.
 
+## Alfred on your phone
+
+Android only lets a native app be the default assistant, so Alfred can't take over the
+power button. Installed to the home screen, it comes close:
+
+1. Open Alfred in Chrome at its HTTPS address, then **Add to home screen** from Chrome's
+   menu. If Alfred is already there from before this version, remove it and add it again,
+   so Android picks up the shortcuts and sharing.
+2. **Talk to Alfred:** touch and hold Alfred's icon. **Talk to Alfred** opens a new chat
+   and starts listening; **New chat** opens one ready to type. Drag either one onto the
+   home screen to keep it a tap away. The first time, allow the microphone when asked.
+3. **Share to Alfred:** in any app, Share, then Alfred. Text, links, photos and documents
+   land in a new chat's message box, for you to add a question and send.
+4. **Side button:** if your phone can open an app from the side button (on Samsung,
+   Settings, Advanced features, Side button, Double press), pick Alfred there.
+
 ## Notifications
 
 Alfred sends its own notifications to its app on your phone. It can also listen to the

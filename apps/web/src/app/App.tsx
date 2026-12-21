@@ -14,6 +14,7 @@ import { formatShortcut } from "@/features/command/shortcuts";
 import { useShortcuts } from "@/features/command/useShortcuts";
 import { ComposerControls } from "@/features/composer/ComposerControls";
 import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
+import { useLaunchAction } from "@/features/composer/launch";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
@@ -48,6 +49,7 @@ function Layout() {
   const toggleSidebar = useUi((st) => st.toggleSidebar);
   useShortcuts();
   useModelFollowsChat();
+  useLaunchAction();
   return (
     <>
       <div className="study-backdrop" />

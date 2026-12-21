@@ -26,14 +26,24 @@ const patchThread = (id: string, patch: { title?: string | null; status?: string
 export const UNDO_DELETE_MS = 10_000;
 const deleting = new Map<string, ReturnType<typeof setTimeout>>();
 
-function deleteNow(remoteId: string) {
+// Chats waiting to be deleted are noted here too. If the page closes before it can tell the
+// server, as a phone often closes an app without warning, they're deleted when Alfred next opens.
+const LEFT_TO_DELETE = "alfred-left-to-delete";
+const leftToDelete = (): string[] => JSON.parse(localStorage.getItem(LEFT_TO_DELETE) ?? "[]");
+const setLeftToDelete = (ids: string[]) =>
+  localStorage.setItem(LEFT_TO_DELETE, JSON.stringify(ids));
+
+async function deleteNow(remoteId: string) {
   clearTimeout(deleting.get(remoteId));
   deleting.delete(remoteId);
-  return fetch(`/api/threads/${encodeURIComponent(remoteId)}`, {
+  const response = await fetch(`/api/threads/${encodeURIComponent(remoteId)}`, {
     method: "DELETE",
     credentials: "same-origin",
     keepalive: true,
-  });
+  }).catch(() => null);
+  if (response && (response.ok || response.status === 404)) {
+    setLeftToDelete(leftToDelete().filter((id) => id !== remoteId));
+  }
 }
 
 /** Keeps a chat that is waiting to be deleted. False when it's too late. */
@@ -41,6 +51,7 @@ export function undoDelete(remoteId: string): boolean {
   if (!deleting.has(remoteId)) return false;
   clearTimeout(deleting.get(remoteId));
   deleting.delete(remoteId);
+  setLeftToDelete(leftToDelete().filter((id) => id !== remoteId));
   return true;
 }
 
@@ -111,6 +122,12 @@ function useThreadAdapters() {
 export const threadListAdapter: RemoteThreadListAdapter = {
   storeKey: "alfred",
   async list() {
+    // Finish deleting what an earlier page left waiting, so it doesn't come back in the list.
+    await Promise.all(
+      leftToDelete()
+        .filter((id) => !deleting.has(id))
+        .map(deleteNow),
+    );
     const threads = await api<ThreadRecord[]>("/api/threads");
     return { threads: threads.map(toMetadata) };
   },
@@ -126,6 +143,7 @@ export const threadListAdapter: RemoteThreadListAdapter = {
   unarchive: (remoteId) => patchThread(remoteId, { status: "regular" }),
   // The chat leaves the list at once; the server deletes it once Undo has had its chance.
   delete: async (remoteId) => {
+    setLeftToDelete([...leftToDelete(), remoteId]);
     deleting.set(
       remoteId,
       setTimeout(() => void deleteNow(remoteId), UNDO_DELETE_MS),
