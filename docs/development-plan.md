@@ -58,6 +58,9 @@ Waiting on the owner, or needs their devices:
 
 Known gaps in the code:
 
+- The browser test "a deleted chat can be brought back with Undo, until the page is left"
+  (`apps/web/e2e/chats.spec.ts`) sometimes fails in a full run: the chat isn't gone from
+  the server within 3 seconds of the reload. It passes on its own.
 - Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
 - Small models (under about 4B) often skip tools or make up links. Not fixable in code.
 

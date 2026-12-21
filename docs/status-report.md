@@ -185,7 +185,7 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 ## Checks
 
 - Server: 246 tests pass. Web: 86 tests pass. Home Assistant integration: 3 tests pass.
-- Browser tests: 60 of 62 passed in the last full run; the two that failed (one clashed with the new voice section, one found an earlier run's chat) are fixed and pass. A new full run is under way.
+- Browser tests: 61 of 62 pass in a full run. The one that failed, a deleted chat staying deleted after a reload, passes on its own every time (4 of 4); in a busy full run the server took longer than the test's 3 seconds. Not fixed yet.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do
