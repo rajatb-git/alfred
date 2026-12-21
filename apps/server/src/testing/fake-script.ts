@@ -176,6 +176,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
       text: "Having thought it over: yes, that plan holds up.",
     };
   }
+  if (lower.includes("get stuck")) {
+    return { text: "Let me look into that", hang: true };
+  }
   if (lower.includes("take your time")) {
     return { text: "Sorry to keep you waiting. Here I am.", waitMs: 4500 };
   }

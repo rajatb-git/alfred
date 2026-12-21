@@ -39,6 +39,11 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### A reply that gets stuck
+
+- If a reply has started but nothing new arrives for 90 seconds, a note under it says the model may be stuck, or still reading a long chat, with **Stop this reply**. Then use Try again, or pick another model. It stays quiet while a tool is working, since tools keep their own time.
+- From the last tester round: Escape on a half-written scheduled prompt now asks before throwing it away, and after connecting Home Assistant the keyboard focus stays in place.
+
 ### Alfred on your phone
 
 Android only lets a native app be the default assistant, so this makes the home-screen app quick to reach instead. Setup steps are in `docs/setup.md`, "Alfred on your phone".
@@ -166,7 +171,7 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 ## Checks
 
 - Server: 238 tests pass. Web: 86 tests pass.
-- Browser tests: all 60 pass in a full run.
+- Browser tests: all 61 pass in a full run.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

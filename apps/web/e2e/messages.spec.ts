@@ -222,3 +222,20 @@ test.describe("on a phone", () => {
       .toBeLessThanOrEqual(2);
   });
 });
+
+test("a reply that stops moving says the model may be stuck, and can be stopped", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await send(page, "Please get stuck on this one");
+  await expect(page.getByText("Let me look into that")).toBeVisible();
+  const note = page.getByText(/^Nothing new from Fake Model for/);
+  await expect(note).toHaveCount(0);
+
+  await page.clock.fastForward("01:40");
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "Stop this reply" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop generating" })).toHaveCount(0);
+});
