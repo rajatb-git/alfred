@@ -1,0 +1,100 @@
+# Development plan
+
+Where Alfred stands, what's left, and what to build next. Keep this file current: when
+you finish something, move it to "Built"; when the owner decides something, write it
+down here. The coding rules are in `CLAUDE.md` at the root, simple code first.
+
+## Built
+
+Each line is working, tested, and described for the owner in `docs/status-report.md`.
+
+- **Chat app.** assistant-ui with every feature it offers: branches, editing, reload,
+  copy, read aloud, dictation, feedback, attachments, thread list with search, archive
+  and undo-delete, command palette, keyboard shortcuts, slash commands, mentions,
+  model picker, Think switch, context meter, timing and tokens per second, queued
+  messages, drafts per chat, code highlighting, maths, PWA install.
+- **Models.** Ollama, address and context size set in the app, speed notes per model,
+  waits that say why, stuck-reply note with Stop after 90 seconds.
+- **Sign-in.** One owner password, sessions, rate limit, setup code on first run.
+- **Uploads and vision.** Images, PDF, Office files, text; extraction and image prep.
+- **Web research.** SearXNG, Brave or Tavily, page reading with SSRF guard, deep research
+  with sources.
+- **Google.** Several accounts: Gmail, Calendar, Tasks. Actions ask first. Keep was
+  dropped.
+- **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
+- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
+  Robinhood sign-in is built but on hold (see below).
+- **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
+- **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
+- **Notifications.** MQTT from Frigate, the Portfolio Dashboard or any topic; Alfred
+  judges each by plain-word rules plus its own judgement, rewrites it and sends it by
+  Web Push to the phone (Home Assistant delivery optional), with Frigate snapshots.
+- **Scheduled prompts.** Daily, weekdays, weekly or hourly; Run now; quiet mode that
+  notifies only when something needs the owner.
+- **Infrastructure page and debug panel.** CPU, memory, Alfred's own use, Ollama models.
+- **Phone.** Home-screen shortcuts (Talk to Alfred, New chat), Android share target,
+  keyboard-safe layout.
+- **Voice.** Alfred as Home Assistant's conversation agent, replacing Google Home:
+  `home-assistant/custom_components/alfred`, a voice key in Settings, Connections,
+  short spoken replies, and spoken yes or no for approvals. Server route is
+  `apps/server/src/voice/routes.ts`; setup is in `docs/setup.md`.
+- **Deploy.** Install script, systemd unit, Docker Compose, Caddy example.
+- **Tests.** Server and web unit tests, Playwright browser tests on a fake model, and
+  three rounds of tester agents with their findings fixed.
+
+## Remaining
+
+Waiting on the owner, or needs their devices:
+
+1. **"Get holdings didn't work"** on the Portfolio Dashboard. Cause unknown; needs the
+   expanded error text from the tool row.
+2. **Robinhood is on hold.** Robinhood's shared sign-in client rejects Alfred's redirect
+   address, and only Robinhood can allow it. Don't work on it unless the owner raises it.
+3. **Phone check.** Shortcuts and sharing are untested on a real Android phone; whether
+   Talk to Alfred starts listening by itself is unknown.
+4. **Voice check.** The integration is untested on a real Home Assistant Voice device:
+   speech length, the yes-or-no turn, and how long a slow model can take before HA gives
+   up (the integration waits 180 seconds).
+
+Known gaps in the code:
+
+- Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
+- Small models (under about 4B) often skip tools or make up links. Not fixable in code.
+
+## What to build next
+
+New services to connect, in order of value to the owner. None is started; ask the owner
+before starting one.
+
+Recommended first: **Proxmox**, then **music**. Proxmox gives Alfred real control of the
+server it runs on; music is the main thing Google Home did that Alfred can't yet, now
+that Alfred is the voice assistant.
+
+1. **Proxmox.** "Is anything down?", "How full is the backup disk?", "Restart the Frigate
+   container", from chat or voice. Use its API with a read-only token for status; stops
+   and restarts ask first.
+2. **Music Assistant** (through Home Assistant): "Play some jazz in the kitchen" on the
+   home speakers, by voice.
+3. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
+   the car insurance renew?", "Find last year's property tax bill".
+4. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+   month?", next to the portfolio.
+5. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
+   and a notification when something is delivered.
+6. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
+   Docs (read and search, next to Gmail), Jellyfin or Plex (shows and films).
+
+Other work:
+
+7. **A small Android app** so Alfred can be the phone's default assistant (Android only
+   allows native apps there). Large; only if the shortcuts aren't enough.
+8. **Another tester round** after any of the above, with the owner's real model.
+
+## How to pick this up
+
+1. Read `CLAUDE.md`, then this file, then the top of `docs/status-report.md`.
+2. Run the checks in `CLAUDE.md` to see a clean start.
+3. For a new feature, follow the pattern of the closest existing one (a folder in
+   `apps/server/src/`, a Settings section in `apps/web/src/features/settings/`, a fake in
+   `apps/server/src/testing/`, an e2e spec), and keep it as simple as the rest.
+4. When done: update `docs/status-report.md` for the owner and this file.
