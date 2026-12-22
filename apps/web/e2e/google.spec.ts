@@ -55,6 +55,8 @@ test("reads mail, and sends only what the owner approves", async ({ page }) => {
   await send(page, "what's in my inbox");
   await expect(page.getByText("You have 3 unread conversations")).toBeVisible();
   await expect(page.getByRole("link", { name: /Q1 budget draft/ })).toBeVisible();
+  // The mail tools load when they're needed, and stay for the rest of the chat.
+  await expect(page.getByText("Used the mail tools")).toBeVisible();
 
   await send(page, "reply to mum");
   const reply = page.getByRole("region", { name: "Reply" });
@@ -64,6 +66,7 @@ test("reads mail, and sends only what the owner approves", async ({ page }) => {
   await reply.getByRole("button", { name: "Send", exact: true }).click();
   await expect(reply.getByText("Sent", { exact: true })).toBeVisible();
   await expect(reply.getByRole("link", { name: "Open in Gmail" })).toBeVisible();
+  await expect(page.getByText("Used the mail tools")).toHaveCount(1);
 
   await send(page, "email sam about the budget");
   const draft = page.getByRole("region", { name: "New email" });
@@ -146,4 +149,21 @@ test("keeps the to-do list, and deletes a to-do only after approval", async ({ p
   await expect(removal.getByText("Buy wrapping paper")).toBeVisible();
   await removal.getByRole("button", { name: "Keep it" }).click();
   await expect(removal.getByText("Kept")).toBeVisible();
+});
+
+test("finds a file in Drive across accounts, and reads it", async ({ page }) => {
+  await signIn(page);
+  await withAccounts(page);
+
+  await send(page, "Find my files about car");
+  const found = page.getByRole("region", { name: "Drive files for “car”" });
+  await expect(found.getByRole("link", { name: "Car insurance 2026.pdf" })).toHaveAttribute(
+    "href",
+    "https://drive.google.com/file/d/d-insurance/view",
+  );
+  await expect(found.getByRole("link", { name: "Company car policy" })).toBeVisible();
+  await expect(found.getByText(/^PDF, changed /)).toBeVisible();
+
+  await send(page, "Read the insurance file");
+  await expect(page.getByText(/It says: Harbour Mutual\. Your car insurance renews/)).toBeVisible();
 });

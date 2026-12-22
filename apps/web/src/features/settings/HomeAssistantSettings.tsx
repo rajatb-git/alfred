@@ -193,7 +193,14 @@ function StatusLine({
   );
 }
 
-function HomeRow({ home }: { home: HomeAssistantRecord }) {
+function HomeRow({
+  home,
+  focusRef,
+}: {
+  home: HomeAssistantRecord;
+  /** Takes focus once it's just been connected, as the form that connected it is gone. */
+  focusRef: (element: HTMLButtonElement | null) => void;
+}) {
   const client = useQueryClient();
   const status = useHomeStatus(true);
   const [editing, setEditing] = useState(false);
@@ -230,7 +237,10 @@ function HomeRow({ home }: { home: HomeAssistantRecord }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground size-8 shrink-0"
-            ref={optionsRef}
+            ref={(element) => {
+              optionsRef(element);
+              focusRef(element);
+            }}
             aria-label={`Options for ${home.name}`}
           >
             <MoreHorizontalIcon />
@@ -285,7 +295,7 @@ export function HomeAssistantSettings() {
       {home.isPending ? (
         <div className="bg-muted/40 mt-3 h-16 animate-pulse rounded-xl motion-reduce:animate-none" />
       ) : home.data ? (
-        <HomeRow home={home.data} />
+        <HomeRow home={home.data} focusRef={addRef} />
       ) : (
         <AnimatePresence mode="wait" initial={false}>
           {adding ? (

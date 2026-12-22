@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Alfred",
+        "description": "Make a voice key in Alfred's Settings, Connections, Voice assistant, and paste it here with Alfred's address.",
+        "data": {
+          "url": "Alfred's address",
+          "api_key": "Voice key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach Alfred at that address.",
+      "invalid_auth": "Alfred turned that key down. Make a new one in Alfred's Settings."
+    },
+    "abort": {
+      "already_configured": "Alfred at this address is already set up."
+    }
+  }
+}

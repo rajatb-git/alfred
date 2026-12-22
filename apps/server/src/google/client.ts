@@ -101,6 +101,8 @@ export type RequestOptions = {
   body?: unknown;
   /** Sent as it is, for uploads. */
   raw?: { contentType: string; data: string };
+  /** Answer with the bytes of a file, as a Buffer, rather than JSON. */
+  bytes?: boolean;
   signal?: AbortSignal;
 };
 
@@ -136,6 +138,7 @@ export function clientFor(account: GoogleAccountRecord): GoogleClient {
       if (res.status === 401) res = await send(await accessToken(account, true));
       if (!res.ok) throw await failure(res, account);
       if (res.status === 204) return undefined as T;
+      if (options.bytes) return Buffer.from(await res.arrayBuffer()) as T;
       const text = await res.text();
       return (text ? JSON.parse(text) : undefined) as T;
     },

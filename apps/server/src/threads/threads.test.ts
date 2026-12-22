@@ -64,11 +64,11 @@ describe("threads API", () => {
     const { id } = await (await h.request("/api/threads", json({ title: "Groceries" }))).json();
     await h.request(
       `/api/threads/${id}/messages`,
-      json(message("m1", null, "user", "Remind me about the dentist appointment on Tuesday")),
+      json(message("m1", null, "user", "Remind me about the **dentist** appointment on Tuesday")),
     );
     const hits = await (await h.request("/api/threads/search?q=dentist")).json();
     expect(hits).toHaveLength(1);
-    expect(hits[0].snippet).toContain("dentist");
+    expect(hits[0].snippet).toBe("Remind me about the dentist appointment on Tuesday");
     expect(await (await h.request("/api/threads/search?q=100%25")).json()).toEqual([]);
   });
 
@@ -134,6 +134,7 @@ describe("cleanTitle", () => {
     expect(
       cleanTitle("<think>hmm</think>\nTitle: “Quarterly budget review for the whole team.”"),
     ).toBe("Quarterly budget review for the whole");
+    expect(cleanTitle("'What's new in my inbox'")).toBe("What's new in my inbox");
   });
 });
 

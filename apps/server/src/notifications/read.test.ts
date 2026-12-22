@@ -51,4 +51,26 @@ describe("readFrigate", () => {
     expect(seen.size).toBe(0);
     expect(readFrigate("not json", seen)).toBeNull();
   });
+
+  it("reads Frigate's events too, which name one object", () => {
+    const seen: FrigateSeen = new Map();
+    const event = (type: string, label: string) =>
+      JSON.stringify({
+        type,
+        after: {
+          id: "1700000000.1-abc",
+          camera: "driveway",
+          label,
+          sub_label: ["Alex", 0.9],
+          current_zones: ["front_yard"],
+          has_snapshot: true,
+        },
+      });
+    expect(readFrigate(event("new", "person"), seen)).toEqual({
+      title: "Driveway: person",
+      message: "In front yard. Recognised: Alex.",
+      image: "/api/frigate/notifications/1700000000.1-abc/snapshot.jpg",
+    });
+    expect(readFrigate(event("update", "person"), seen)).toBeNull();
+  });
 });

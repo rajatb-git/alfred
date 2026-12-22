@@ -5,7 +5,7 @@ import { chatRoutes } from "../chat/route";
 import { setModelOverride } from "../models/registry";
 import { createFakeMcpServer, type FakeMcpServer } from "../testing/fake-mcp-server";
 import { createHarness, json } from "../testing/harness";
-import { FAKE_MODEL_INFO, lastIsToolResult, scriptedModel } from "../testing/mock-model";
+import { FAKE_MODEL_INFO, type ScriptStep, scriptedModel } from "../testing/mock-model";
 import { readChunks, userMessage } from "../testing/stream";
 import "../tools";
 import { setMcpFetch } from "./http";
@@ -124,12 +124,12 @@ describe("signing in to an MCP server", () => {
       ...json({ approval: "never" }),
       method: "PATCH",
     });
+    const script: ScriptStep[] = [
+      { toolCalls: [{ toolName: "use_tools", input: { groups: [server.name.toLowerCase()] } }] },
+      { toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Buy 1 VOO" } }] },
+    ];
     setModelOverride(
-      scriptedModel((prompt) =>
-        lastIsToolResult(prompt)
-          ? { text: "Done." }
-          : { toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Buy 1 VOO" } }] },
-      ),
+      scriptedModel(() => script.shift() ?? { text: "Done." }),
       [FAKE_MODEL_INFO],
     );
     const chunks = await readChunks(

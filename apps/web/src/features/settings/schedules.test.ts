@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSchedule } from "./SchedulesSettings";
+import { describeSchedule, nextLine } from "./SchedulesSettings";
 
 describe("describeSchedule", () => {
   it("says when each kind of schedule runs", () => {
@@ -16,5 +16,16 @@ describe("describeSchedule", () => {
     expect(describeSchedule({ repeat: "hour", time: "00:00", weekday: 1 })).toBe(
       "Every hour, on the hour",
     );
+  });
+});
+
+describe("nextLine", () => {
+  it("says today, tomorrow, or the weekday", () => {
+    const now = new Date(2026, 11, 21, 6, 0); // a Monday
+    expect(nextLine(new Date(2026, 11, 21, 7, 30).toISOString(), now)).toMatch(
+      /^today at 7:30\sAM$/,
+    );
+    expect(nextLine(new Date(2026, 11, 22, 7, 30).toISOString(), now)).toMatch(/^tomorrow at 7:30/);
+    expect(nextLine(new Date(2026, 11, 24, 7, 30).toISOString(), now)).toMatch(/^on Thu at 7:30/);
   });
 });

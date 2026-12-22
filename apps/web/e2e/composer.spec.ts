@@ -22,6 +22,21 @@ test("the model picker shows the model, its size facts and what it can do", asyn
   await expect(option).toContainText("32K context");
   await expect(option.getByText("Sees images")).toBeAttached();
   await page.keyboard.press("Escape");
+  await expect(option).toHaveCount(0);
+
+  // The keyboard moves through the list, starting at the model in use.
+  const picker = page.getByRole("button", { name: /^Model: / });
+  await picker.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-slot="command"]')).toBeFocused();
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "false");
+  await page.keyboard.press("Enter");
+  await expect(picker).not.toHaveAccessibleName(/^Model: Fake Model\./);
+  await picker.click();
+  await page.getByRole("option", { name: /Fake Model/ }).click();
+  await expect(picker).toHaveAccessibleName(/^Model: Fake Model\./);
 });
 
 test("slash commands fill the box, never send, and only open at the start", async ({ page }) => {
@@ -81,9 +96,11 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   page,
 }) => {
   await signIn(page);
-  await send(page, "Sketch the garden shed");
-  await expect(page.getByText("You said: Sketch the garden shed.")).toBeVisible();
-  const chat = page.getByRole("button", { name: "About Sketch the garden", exact: true });
+  // Its own title, so a repeat run doesn't open an earlier chat of the same name.
+  const tag = String(Date.now()).slice(-6);
+  await send(page, `Sketch shed ${tag} garden`);
+  await expect(page.getByText(`You said: Sketch shed ${tag} garden.`)).toBeVisible();
+  const chat = page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true });
   await expect(chat).toBeVisible();
   await composer(page).fill("Half a thought about paint");
 
@@ -93,16 +110,19 @@ test("an unsent message stays with its chat, through switching chats and a reloa
   await chat.click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");
 
+  // A reload opens the same chat, with its own unsent text.
   await page.reload();
+  await expect(composer(page)).toHaveValue("Half a thought about paint");
+  await page.keyboard.press("Control+Shift+O");
   await expect(composer(page)).toHaveValue("An idea for a new chat");
-  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
+  await page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true }).click();
   await expect(composer(page)).toHaveValue("Half a thought about paint");
 
   // Once sent, it's gone from the box for good.
   await composer(page).press("Enter");
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "About Sketch the garden", exact: true }).click();
+  await page.getByRole("button", { name: `About Sketch shed ${tag}`, exact: true }).click();
   await expect(page.getByText("You said: Half a thought about paint.")).toBeVisible();
   await expect(composer(page)).toHaveValue("");
 });

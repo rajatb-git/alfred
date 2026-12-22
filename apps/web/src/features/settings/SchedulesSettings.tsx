@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
@@ -43,12 +44,16 @@ export function describeSchedule(schedule: Pick<ScheduleInput, "repeat" | "time"
   return `Every day at ${at}`;
 }
 
-const nextLine = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+/** When a schedule runs next: "today at 7:30 AM", "tomorrow at …", or "on Mon at …". */
+export function nextLine(iso: string, now = new Date()) {
+  const next = new Date(iso);
+  const time = next.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (next.toDateString() === now.toDateString()) return `today at ${time}`;
+  if (next.toDateString() === tomorrow.toDateString()) return `tomorrow at ${time}`;
+  return `on ${next.toLocaleDateString(undefined, { weekday: "short" })} at ${time}`;
+}
 
 const blank = (): ScheduleInput => ({
   name: "",
@@ -78,6 +83,7 @@ export function SchedulesSettings() {
   });
   const changed = useSchedulesChanged();
   const [editing, setEditing] = useState<{ id?: string; draft: ScheduleInput } | null>(null);
+  const addRef = useFocusOnClose<HTMLButtonElement>(editing !== null && !editing.id);
 
   const save = useMutation({
     mutationFn: ({ id, draft }: { id?: string; draft: ScheduleInput }) =>
@@ -151,7 +157,12 @@ export function SchedulesSettings() {
             onSave={(draft) => save.mutate({ draft })}
           />
         ) : (
-          <Button variant="outline" className="mt-3" onClick={() => setEditing({ draft: blank() })}>
+          <Button
+            ref={addRef}
+            variant="outline"
+            className="mt-3"
+            onClick={() => setEditing({ draft: blank() })}
+          >
             Add a scheduled prompt
           </Button>
         )}
@@ -202,8 +213,9 @@ function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: 
           <p className="text-muted-foreground text-xs">
             {describeSchedule(schedule)}
             {schedule.enabled
-              ? schedule.nextRunAt && `, next on ${nextLine(schedule.nextRunAt)}`
+              ? schedule.nextRunAt && `, next ${nextLine(schedule.nextRunAt)}`
               : ", paused"}
+            {schedule.onlyWhenNeeded && ". Notifies you only when something needs you"}
           </p>
           <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">{schedule.prompt}</p>
           {schedule.lastError ? (
@@ -276,7 +288,12 @@ function ScheduleForm({
         onSave(schedule);
       }}
       data-escape-cancels
-      onKeyDown={(e) => e.key === "Escape" && onCancel()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        // Escape is easy to press by accident, so a half-written prompt isn't thrown away unasked.
+        const changed = JSON.stringify(schedule) !== JSON.stringify(draft);
+        if (!changed || window.confirm("Throw away this scheduled prompt?")) onCancel();
+      }}
       className="border-border bg-background/30 mt-3 rounded-xl border p-4"
     >
       <div className="space-y-3.5">

@@ -75,9 +75,16 @@ function toGmail(mail: Mail, format: string | null): GmailMessage {
   };
 }
 
-/** Gmail's search, just well enough: is:, from:, to:, subject:, label:, has:attachment and words. */
+/** Gmail's search, just well enough: is:, from:, to:, subject:, label:, has:attachment, {} and words. */
 function matches(mail: Mail, query: string): boolean {
   const haystack = `${mail.from} ${mail.to} ${mail.subject} ${mail.text}`.toLowerCase();
+  // {a b} is any of them.
+  const either = /\{([^}]*)\}/.exec(query);
+  if (either) {
+    const options = either[1]!.match(/(?:[^\s"]+:)?"[^"]*"|\S+/g) ?? [];
+    const rest = query.replace(either[0], "");
+    return matches(mail, rest) && options.some((option) => matches(mail, option));
+  }
   for (const token of query.toLowerCase().match(/(?:[^\s"]+:)?"[^"]*"|\S+/g) ?? []) {
     const [op, ...rest] = token.includes(":") ? token.split(":") : ["", token];
     const value = rest.join(":").replace(/"/g, "");
@@ -178,6 +185,28 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           text: "Your parcel from Ridgeline Outdoor arrives today between 13:00 and 15:00. You don't need to be in: we'll leave it in your safe place.",
           labels: ["INBOX", "CATEGORY_UPDATES"],
           messageId: "<parcel@parcelpost.example>",
+        },
+        {
+          id: "m-mug-ordered",
+          threadId: "t-mug",
+          from: "Clay & Kiln <orders@clayandkiln.example>",
+          to: HOME,
+          subject: "Your order is confirmed",
+          at: ago(60 * 24 * 3),
+          text: "Thank you, Alex. We're packing your two stoneware mugs. Order CK-20418.",
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<mug-1@clayandkiln.example>",
+        },
+        {
+          id: "m-mug-delivered",
+          threadId: "t-mug",
+          from: "Clay & Kiln <orders@clayandkiln.example>",
+          to: HOME,
+          subject: "Your package was delivered",
+          at: ago(60 * 22),
+          text: "Your two stoneware mugs were left by the front door. Order CK-20418.",
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<mug-2@clayandkiln.example>",
         },
       ],
     ],
@@ -603,6 +632,64 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
     return new Response(null, { status: 204 });
   });
 
+  // Drive: what each account keeps, with the text a search looks through.
+  const doc = "application/vnd.google-apps.";
+  const drive = [
+    {
+      email: HOME,
+      id: "d-insurance",
+      name: "Car insurance 2026.pdf",
+      mimeType: "application/pdf",
+      text: "Harbour Mutual. Your car insurance renews on 14 March 2027. The premium is £412.",
+    },
+    {
+      email: HOME,
+      id: "d-photo",
+      name: "Car in the snow.jpg",
+      mimeType: "image/jpeg",
+      text: "",
+    },
+    {
+      email: WORK,
+      id: "d-plan",
+      name: "Company car policy",
+      mimeType: `${doc}document`,
+      text: `# Company car policy\n\nPrivate use is fine.${"\n\nMore rules.".repeat(1000)}\n\nThe end.`,
+    },
+    {
+      email: WORK,
+      id: "d-form",
+      name: "Lunch orders",
+      mimeType: `${doc}form`,
+      text: "",
+    },
+  ].map((file) => ({
+    ...file,
+    modifiedTime: new Date(ago(60 * 24 * 3)).toISOString(),
+    webViewLink: `https://drive.google.com/file/d/${file.id}/view`,
+  }));
+  google.on("GET", /^\/drive\/v3\/files$/, ({ url, email }) => {
+    const words = /fullText contains '(.*)'$/.exec(url.searchParams.get("q") ?? "")?.[1] ?? "";
+    return {
+      files: drive.filter(
+        (file) =>
+          file.email === email &&
+          words
+            .toLowerCase()
+            .split(/\s+/)
+            .every((word) => `${file.name} ${file.text}`.toLowerCase().includes(word)),
+      ),
+    };
+  });
+  google.on("GET", /^\/drive\/v3\/files\/[^/]+(\/export)?$/, async ({ url, email }) => {
+    const file = drive.find((f) => f.email === email && f.id === url.pathname.split("/")[4]);
+    if (!file) return google.json(404, { error: { message: "Not found" } });
+    if (url.pathname.endsWith("/export")) return new Response(file.text);
+    if (url.searchParams.get("alt") !== "media") return file;
+    const { makePdf } = await import("./fixtures");
+    return new Response(new Uint8Array(makePdf([file.text])));
+  });
+
   let connected = 0;
   /** Who the next "Connect" signs in as: the account asked for, or the next pretend one. */
   const nextIdentity = (hint?: string) => {
@@ -619,8 +706,8 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
 }
 
 /**
- * Fake mode's Google: "Connect" signs straight in as the pretend owner, and Gmail and
- * Calendar answer from the pretend world. FAKE_TIMEZONE sets the world's zone.
+ * Fake mode's Google: "Connect" signs straight in as the pretend owner, and Google's
+ * services answer from the pretend world. FAKE_TIMEZONE sets the world's zone.
  */
 export function installFakeGoogle(config: Config) {
   const world = createFakeGoogleWorld({ timeZone: process.env.FAKE_TIMEZONE || "Europe/London" });

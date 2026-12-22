@@ -189,3 +189,29 @@ export type TaskChangeResult = {
   deleted?: boolean;
   error?: string;
 };
+
+/** A file in Google Drive, as a card or the model sees it. */
+export type DriveFileView = {
+  id: string;
+  account: string;
+  name: string;
+  /** What it is, such as "Google Doc", "PDF" or "Folder". */
+  kind: string;
+  /** When it last changed, as 2026-12-22. */
+  modified?: string;
+  link?: string;
+};
+
+export type DriveSearchResult = {
+  files: DriveFileView[];
+  errors?: { account: string; error: string }[];
+  error?: string;
+};
+
+export type DriveReadResult = {
+  file?: DriveFileView;
+  text?: string;
+  /** Where to go on from, when there's more. */
+  next?: number;
+  error?: string;
+};

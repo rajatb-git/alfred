@@ -113,7 +113,15 @@ function entityIcon(id: string, state?: string, garage = /garage/i.test(id)): Re
 }
 
 /** A one-line card with nothing to open. */
-function Line({ icon, busy, children }: { icon: ReactNode; busy?: boolean; children: ReactNode }) {
+export function Line({
+  icon,
+  busy,
+  children,
+}: {
+  icon: ReactNode;
+  busy?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="my-1">
       <ToolRow icon={icon} busy={busy} open={false} onToggle={() => {}} disabled>
@@ -124,7 +132,7 @@ function Line({ icon, busy, children }: { icon: ReactNode; busy?: boolean; child
 }
 
 /** While a tool runs, or once it was stopped before it answered. */
-function Waiting({
+export function Waiting({
   icon,
   status,
   children,
@@ -141,7 +149,7 @@ function Waiting({
   );
 }
 
-function Problem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+export function Problem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <Line icon={icon}>
       <span className="text-rose">{children}</span>

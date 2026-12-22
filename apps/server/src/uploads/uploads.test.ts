@@ -181,7 +181,8 @@ describe("preprocessAttachments", () => {
   });
 
   it("sends the outline and start of a document too long for the model, and read_attachment reads page 2", async () => {
-    const h = await createHarness({ routes: [uploadRoutes] });
+    // The sizes below are measured against a 16,384-token context.
+    const h = await createHarness({ routes: [uploadRoutes], env: { OLLAMA_NUM_CTX: "16384" } });
     const body = Array.from(
       { length: 45 },
       (_, i) => `Line ${i} of a long report, written out in full.`,
@@ -211,7 +212,8 @@ describe("preprocessAttachments", () => {
   });
 
   it("sends a long document whole when it fits, and otherwise the passages the question needs", async () => {
-    const h = await createHarness({ routes: [uploadRoutes] });
+    // The sizes below are measured against a 16,384-token context.
+    const h = await createHarness({ routes: [uploadRoutes], env: { OLLAMA_NUM_CTX: "16384" } });
     const filler = (lines: number) =>
       Array.from({ length: lines }, (_, i) => `Line ${i}: minutes of the weekly meeting.`).join(
         "\n",

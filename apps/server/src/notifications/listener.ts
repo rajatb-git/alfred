@@ -44,7 +44,7 @@ function readable(error: Error & { code?: unknown }, url: string): string {
     error.code === "ENOTFOUND" ||
     error.code === "EHOSTUNREACH"
   ) {
-    return `Alfred couldn't reach the broker at ${host}.`;
+    return `Alfred couldn't reach the broker at ${host}. Check the address and port, and that the broker is running; Alfred tries again every 10 seconds.`;
   }
   return error.message;
 }

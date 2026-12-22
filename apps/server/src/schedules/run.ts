@@ -40,13 +40,16 @@ export async function runSchedule(
   schedule: ScheduleRecord,
 ): Promise<{ chatId: string; done: Promise<void> }> {
   const chatId = newId("thr");
-  const day = new Date().toLocaleDateString("en-US", {
+  // With the time, so two runs on one day (hourly, or Run now) tell apart.
+  const when = new Date().toLocaleString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZone: schedule.timezone,
   });
-  await createThread(s.db, { id: chatId, title: `${schedule.name}, ${day}` });
+  await createThread(s.db, { id: chatId, title: `${schedule.name}, ${when}` });
   const question: UIMessage = {
     id: newId("msg"),
     role: "user",

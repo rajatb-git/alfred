@@ -1,0 +1,111 @@
+# Development plan
+
+Where Alfred stands, what's left, and what to build next. Keep this file current: when
+you finish something, move it to "Built"; when the owner decides something, write it
+down here. The coding rules are in `CLAUDE.md` at the root, simple code first.
+
+## Built
+
+Each line is working, tested, and described for the owner in `docs/status-report.md`.
+
+- **Chat app.** assistant-ui with every feature it offers: branches, editing, reload,
+  copy, read aloud, dictation, feedback, attachments, thread list with search, archive
+  and undo-delete, command palette, keyboard shortcuts, slash commands, mentions,
+  model picker, Think switch, context meter, timing and tokens per second, queued
+  messages, drafts per chat, code highlighting, maths, PWA install.
+- **Models.** Ollama, address and context size set in the app, speed notes per model,
+  waits that say why, stuck-reply note with Stop after 90 seconds.
+- **Sign-in.** One owner password, sessions, rate limit, setup code on first run.
+- **Uploads and vision.** Images, PDF, Office files, text; extraction and image prep.
+- **Web research.** SearXNG, Brave or Tavily, page reading with SSRF guard, deep research
+  with sources.
+- **Google.** Several accounts: Gmail, Calendar, Tasks, Drive (search and read only). Actions ask first. Keep was
+  dropped.
+- **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
+- **Proxmox.** Status, storage and backups; starting and backing up run, shutting down,
+  stopping and rebooting ask, with a warning for the container Alfred runs in. It trusts
+  only the certificate it saw when connecting (`proxmox/connection.ts`). Creating, deleting,
+  moving, snapshots and the console were left out on purpose.
+- **Packages.** The default model reads shipping emails every half hour (`packages/check.ts`);
+  "What's arriving today?" is answered from the list, and a push goes out on delivery. Off
+  until switched on in Settings, Packages.
+- **Manuals.** Alfred keeps the manuals of things the owner has, found online by exact model or
+  added in Settings, and answers from the matching pages (`manuals/tools.ts`).
+- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
+  Robinhood sign-in is built but on hold (see below).
+- **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
+  calendar, to-dos, home and every other service load with `use_tools` in the chats that need
+  them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
+- **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
+- **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
+- **Notifications.** MQTT from Frigate, the Portfolio Dashboard or any topic; Alfred
+  judges each by plain-word rules plus its own judgement, rewrites it and sends it by
+  Web Push to the phone (Home Assistant delivery optional), with Frigate snapshots.
+- **Scheduled prompts.** Daily, weekdays, weekly or hourly; Run now; quiet mode that
+  notifies only when something needs the owner.
+- **Infrastructure page and debug panel.** CPU, memory, Alfred's own use, Ollama models.
+- **Phone.** Home-screen shortcuts (Talk to Alfred, New chat), Android share target,
+  keyboard-safe layout.
+- **Voice.** Alfred as Home Assistant's conversation agent, replacing Google Home:
+  `home-assistant/custom_components/alfred`, a voice key in Settings, Connections,
+  short spoken replies, and spoken yes or no for approvals. Server route is
+  `apps/server/src/voice/routes.ts`; setup is in `docs/setup.md`.
+- **Deploy.** Install script, systemd unit, Docker Compose, Caddy example.
+- **Tests.** Server and web unit tests, Playwright browser tests on a fake model, and
+  three rounds of tester agents with their findings fixed.
+
+## Remaining
+
+Waiting on the owner, or needs their devices:
+
+1. **"Get holdings didn't work"** on the Portfolio Dashboard. Cause unknown; needs the
+   expanded error text from the tool row.
+2. **Robinhood is on hold.** Robinhood's shared sign-in client rejects Alfred's redirect
+   address, and only Robinhood can allow it. Don't work on it unless the owner raises it.
+3. **Phone check.** Shortcuts and sharing are untested on a real Android phone; whether
+   Talk to Alfred starts listening by itself is unknown.
+4. **Voice check.** The integration is untested on a real Home Assistant Voice device:
+   speech length, the yes-or-no turn, and how long a slow model can take before HA gives
+   up (the integration waits 180 seconds).
+5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
+   tried on the owner's real one.
+6. **Drive and packages check.** Both were built against published APIs and pretend data; not
+   yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
+
+Known gaps in the code:
+
+- The browser test "a deleted chat can be brought back with Undo, until the page is left"
+  (`apps/web/e2e/chats.spec.ts`) failed once in a full run on December 21: the chat wasn't
+  gone from the server within 3 seconds of the reload. It hasn't failed since.
+- Scans with no text layer can't be read, whether a manual or a file in Drive.
+- Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
+- Very small models (under about 2B) often skip tools, make up links, and don't load tool
+  groups. A small Gemma 4 (`gemma4:e2b`) does all of it well, and is a good real-model check.
+
+## What to build next
+
+New services to connect, in order of value to the owner. None is started; ask the owner
+before starting one.
+
+Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
+through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
+Google Drive took its place. Don't suggest either again.
+
+1. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+   month?", next to the portfolio.
+2. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
+
+Other work:
+
+3. **A small Android app** so Alfred can be the phone's default assistant (Android only
+   allows native apps there). Large; only if the shortcuts aren't enough.
+4. **Another tester round** after any of the above, with the owner's real model.
+
+## How to pick this up
+
+1. Read `CLAUDE.md`, then this file, then the top of `docs/status-report.md`.
+2. Run the checks in `CLAUDE.md` to see a clean start.
+3. For a new feature, follow the pattern of the closest existing one (a folder in
+   `apps/server/src/`, a Settings section in `apps/web/src/features/settings/`, a fake in
+   `apps/server/src/testing/`, an e2e spec), and keep it as simple as the rest.
+4. When done: update `docs/status-report.md` for the owner and this file.

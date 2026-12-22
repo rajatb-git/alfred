@@ -6,7 +6,11 @@ export const BUILTIN_TOOLSETS = [
   "gmail",
   "calendar",
   "tasks",
+  "drive",
   "home",
+  "proxmox",
+  "packages",
+  "manuals",
   "files",
   "memory",
 ] as const;
@@ -39,6 +43,8 @@ export type ModelsResponse = {
   reachable: boolean;
   error?: string;
   ollamaUrl: string;
+  /** Tokens Ollama holds for a chat: instructions, tools and the conversation. */
+  numCtx: number;
   models: ModelInfo[];
   defaultModelId: string | null;
   /** How quick each model has been in recent replies, by model id; missing until it has replied. */

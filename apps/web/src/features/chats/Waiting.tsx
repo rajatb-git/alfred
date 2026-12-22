@@ -1,6 +1,7 @@
-import { useAuiState } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useCurrentModel } from "@/features/models/useModels";
 import { api } from "@/lib/api";
 import { useRunningChats } from "./running";
@@ -90,6 +91,54 @@ export function Waiting() {
           {waitReason(model?.name ?? "The model", loaded.data?.loaded, model?.id, otherChats)}
         </p>
       )}
+    </div>
+  );
+}
+
+/** How long a reply can go without anything new before Alfred says it may be stuck. */
+const STUCK_AFTER_S = 90;
+
+/**
+ * Under a reply that has started but has had nothing new for a while: says the model may be
+ * stuck, and offers to stop it. Not while a tool is at work, as tools keep their own time.
+ */
+export function StuckReply() {
+  const aui = useAui();
+  const model = useCurrentModel();
+  const running = useAuiState((s) => s.thread.isRunning);
+  // Changes whenever the reply grows or a tool starts or finishes; "" while there's no reply yet.
+  const progress = useAuiState((s) => {
+    const last = s.thread.messages.at(-1);
+    if (last?.role !== "assistant" || last.content.length === 0) return "";
+    const toolAtWork = last.content.some((p) => p.type === "tool-call" && p.result === undefined);
+    if (toolAtWork) return "";
+    return last.content
+      .map((p) => (p.type === "text" || p.type === "reasoning" ? p.text.length : p.type))
+      .join(",");
+  });
+  const [quiet, setQuiet] = useState(0);
+  useEffect(() => {
+    setQuiet(0);
+    if (!running || !progress) return;
+    const since = Date.now();
+    const timer = window.setInterval(() => setQuiet(Math.floor((Date.now() - since) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [running, progress]);
+
+  if (!running || !progress || quiet < STUCK_AFTER_S) return null;
+  const how = quiet < 120 ? `${quiet} s` : `${Math.floor(quiet / 60)} min`;
+  return (
+    <div
+      role="status"
+      className="border-border bg-muted/40 text-muted-foreground mx-2 rounded-md border p-3 text-sm"
+    >
+      <p>
+        Nothing new from {model?.name ?? "the model"} for {how}. It may be stuck, or still reading a
+        long chat. You can stop it, then try again or pick another model.
+      </p>
+      <Button variant="outline" size="sm" className="mt-2" onClick={() => aui.thread().cancelRun()}>
+        Stop this reply
+      </Button>
     </div>
   );
 }

@@ -120,7 +120,7 @@ explains each line; these are the ones to look at first.
 | `OLLAMA_URL`                                       | Where Ollama is, such as `http://192.168.1.50:11434`. An address set in Settings, Models wins over this one.                          |
 | `DEFAULT_MODEL`                                    | The model new chats start with. You can also pick it in the app.                                                                      |
 | `SEARXNG_URL`, `BRAVE_API_KEY` or `TAVILY_API_KEY` | Web search. One is enough.                                                                                                            |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar and Tasks. Settings, Accounts walks you through making them.                                                          |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar, Tasks and Drive. Settings, Accounts walks you through making them.                                                   |
 | `TRUST_PROXY`                                      | `1` only behind a reverse proxy. See below.                                                                                           |
 
 ### Web search
@@ -208,13 +208,67 @@ All of this happens in the app, under Settings:
 
 - **Accounts:** Google accounts, as many as you like. It walks you through making a
   Google client ID first.
+  Alfred can search and read each account's Google Drive too, but not change it. If you
+  connected Google before Drive was added, turn on the **Google Drive API** for the same
+  project in the [Google Cloud console](https://console.cloud.google.com/apis/library), then
+  press **Reconnect and tick it** under each account.
 - **Connections, Home Assistant:** its address and a long-lived access token. Make the
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
   your OK; everything else happens straight away.
+- **Connections, Proxmox:** your server's address and an API token. See
+  [Proxmox](#proxmox) below.
+- **Packages:** turn on **Track packages from my email** once a Google account is connected.
+  Alfred reads your shipping emails every half hour and notifies you when something is
+  delivered, on each device that has notifications on.
+- **Manuals:** add the manual of something you own as a PDF or a web address. Or ask in a
+  chat: "Save the manual for my Breville BES500 espresso machine". Finding one online needs a
+  search engine (SearXNG, Brave or Tavily) set up.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.
+
+### Proxmox
+
+Alfred can say what's running, how full the storage is and when each machine was last
+backed up, start a machine, and back one up. Shutting down, stopping and rebooting wait for
+your OK.
+
+1. In Proxmox, open your server, then **Shell**, and make a user for Alfred with only the
+   permissions it needs:
+
+   ```bash
+   pveum role add Alfred --privs "Sys.Audit VM.Audit VM.PowerMgmt VM.Backup Datastore.Audit Datastore.AllocateSpace"
+   ```
+
+   ```bash
+   pveum user add alfred@pve
+   ```
+
+   ```bash
+   pveum acl modify / --users alfred@pve --roles Alfred
+   ```
+
+   ```bash
+   pveum user token add alfred@pve alfred --privsep 0
+   ```
+
+   The last one prints the token's secret, once. Copy it.
+2. In Alfred, open Settings, Connections, **Connect Proxmox**. Enter the address you open
+   Proxmox at, the token ID `alfred@pve!alfred`, and the secret.
+
+Good to know:
+
+- **The certificate.** Proxmox makes its own, so Alfred remembers the one it sees when you
+  connect and trusts only that. Proxmox renews it about every two years; Alfred then says
+  the certificate changed, and saving the connection again trusts the new one.
+- **Backups.** Proxmox's permission to make backups also allows deleting them, and
+  restoring one over an existing machine. Alfred has no tool for either, but someone who
+  got hold of the token could.
+  To cut the token off, remove it in Proxmox under Datacenter, Permissions, API Tokens.
+- **Alfred's own container.** Before switching it off, Alfred warns that it will go quiet.
+  It knows its container by the name being the same as its hostname, so it can't tell when
+  it runs in Docker.
 
 ### Portfolio Dashboard
 
@@ -262,6 +316,46 @@ put in it is all Alfred can trade with.
    Robinhood signs Alfred out.
 5. Under **Ask before acting**, choose **Never** so Alfred trades without waiting for your
    OK. Choose **When it matters** instead if you'd like to approve each order.
+
+## Alfred as your voice assistant
+
+Home Assistant's voice assistant can send what you say to Alfred and speak Alfred's answer,
+in place of a smart speaker's own assistant. Alfred can then use everything it's connected to:
+mail, calendar, tasks, the portfolio, the web and your home.
+
+1. In Alfred, open Settings, Connections, **Voice assistant**, and press **Make a key**. Copy
+   the key; Alfred shows it only once.
+2. Copy the `home-assistant/custom_components/alfred` folder from this repository into Home
+   Assistant's `config/custom_components` folder (with the File editor or Samba add-on, or
+   `scp`), so you have `config/custom_components/alfred/manifest.json`. Restart Home Assistant.
+3. In Home Assistant, Settings, Devices & services, **Add integration**, pick **Alfred**, and
+   enter Alfred's address (as Settings shows it) and the key.
+4. In Settings, Voice assistants, open your assistant and set **Conversation agent** to
+   **Alfred**. Leave **Prefer handling commands locally** on: Home Assistant then switches
+   lights and the like itself, at once, and passes everything else to Alfred.
+
+Each conversation shows up in Alfred as a chat starting with "Voice:". Answers are kept short
+and plain, as they're spoken. When something needs your OK (locks, the alarm, garage doors,
+sending mail), Alfred asks out loud and the voice assistant listens for your answer: a plain
+"yes" does it, anything else doesn't. Anyone who can talk to the voice assistant can say yes.
+
+To stop it, press **Remove the key** in Alfred, or remove the integration in Home Assistant.
+
+## Alfred on your phone
+
+Android only lets a native app be the default assistant, so Alfred can't take over the
+power button. Installed to the home screen, it comes close:
+
+1. Open Alfred in Chrome at its HTTPS address, then **Add to home screen** from Chrome's
+   menu. If Alfred is already there from before this version, remove it and add it again,
+   so Android picks up the shortcuts and sharing.
+2. **Talk to Alfred:** touch and hold Alfred's icon. **Talk to Alfred** opens a new chat
+   and starts listening; **New chat** opens one ready to type. Drag either one onto the
+   home screen to keep it a tap away. The first time, allow the microphone when asked.
+3. **Share to Alfred:** in any app, Share, then Alfred. Text, links, photos and documents
+   land in a new chat's message box, for you to add a question and send.
+4. **Side button:** if your phone can open an app from the side button (on Samsung,
+   Settings, Advanced features, Side button, Double press), pick Alfred there.
 
 ## Notifications
 

@@ -154,6 +154,34 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE schedules ADD COLUMN only_when_needed INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE schedules ADD COLUMN last_quiet INTEGER NOT NULL DEFAULT 0`,
   ],
+  // Parcels on their way, and the emails already read for them.
+  [
+    `CREATE TABLE packages (
+      id TEXT PRIMARY KEY,
+      sender TEXT NOT NULL,
+      items TEXT,
+      carrier TEXT,
+      tracking TEXT,
+      order_number TEXT,
+      status TEXT NOT NULL,
+      expected TEXT,
+      updated_at TEXT NOT NULL,
+      account TEXT NOT NULL,
+      thread_id TEXT NOT NULL
+    )`,
+    `CREATE TABLE package_emails (id TEXT PRIMARY KEY)`,
+  ],
+  // The manuals of things the owner has. Each file is an upload.
+  [
+    `CREATE TABLE manuals (
+      id TEXT PRIMARY KEY,
+      product TEXT NOT NULL,
+      model TEXT NOT NULL,
+      upload_id TEXT NOT NULL,
+      source_url TEXT,
+      created_at TEXT NOT NULL
+    )`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

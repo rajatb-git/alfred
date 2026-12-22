@@ -58,7 +58,7 @@ export function contextUse(meta: AlfredMessageMetadata | undefined): ContextUse 
   const base = `${count(used)} of ${count(total)} tokens of context used (${percent}%)`;
   const sentence =
     level === "full"
-      ? `${base}. Older messages will start to drop out; a new chat starts fresh.`
+      ? `${base}. The start of the chat may drop out, your question with it. Start a new chat, or raise the context size in Settings, Models.`
       : level === "filling"
         ? `${base}. Getting long; a new chat keeps answers sharp.`
         : `${base}.`;

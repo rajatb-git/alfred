@@ -8,12 +8,13 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { StillWriting } from "@/features/chats/running";
-import { Waiting } from "@/features/chats/Waiting";
+import { StuckReply, Waiting } from "@/features/chats/Waiting";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { useShortcuts } from "@/features/command/useShortcuts";
 import { ComposerControls } from "@/features/composer/ComposerControls";
 import { ComposerPopovers } from "@/features/composer/ComposerPopovers";
+import { useLaunchAction } from "@/features/composer/launch";
 import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
@@ -37,7 +38,12 @@ const THREAD_COMPONENTS: ThreadComponents = {
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
-  AfterMessages: StillWriting,
+  AfterMessages: () => (
+    <>
+      <StillWriting />
+      <StuckReply />
+    </>
+  ),
   Indicator: Waiting,
   composerPlaceholder: "Message Alfred, or type / for shortcuts",
 };
@@ -48,6 +54,7 @@ function Layout() {
   const toggleSidebar = useUi((st) => st.toggleSidebar);
   useShortcuts();
   useModelFollowsChat();
+  useLaunchAction();
   return (
     <>
       <div className="study-backdrop" />

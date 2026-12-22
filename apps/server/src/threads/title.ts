@@ -29,7 +29,9 @@ export function cleanTitle(raw: string): string {
       .find((line) => line.trim()) ?? "";
   const words = firstLine
     .replace(/^(title|topic)\s*:\s*/i, "")
-    .replace(/["'“”‘’`*#]/g, "")
+    // Quotes and markdown go; an apostrophe inside a word stays, as in "What's new".
+    .replace(/["“”`*#]/g, "")
+    .replace(/^['‘’]+|['‘’]+$/g, "")
     .replace(/[.!?:;,]+$/, "")
     .trim()
     .split(/\s+/)

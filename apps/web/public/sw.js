@@ -1,7 +1,22 @@
-// Alfred's service worker: shows the notifications Alfred sends, and opens the right page on a tap.
+// Alfred's service worker: shows the notifications Alfred sends, opens the right page on a tap,
+// and takes what other apps share to Alfred.
 // Plain JavaScript, served as it is from the site's root so it can cover every page.
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  // Only a share needs this worker to see a request. Everything else goes straight to the
+  // network, as if there were no worker, where the browser can do that.
+  if (event.addRoutes) {
+    event.waitUntil(
+      event
+        .addRoutes({
+          condition: { not: { requestMethod: "post", urlPattern: "/share" } },
+          source: "network",
+        })
+        .catch(() => undefined),
+    );
+  }
+});
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 // A picture, such as a camera snapshot, needs the owner signed in, so it's fetched here with the
@@ -21,6 +36,31 @@ async function pictureOf(address) {
     return undefined;
   }
 }
+
+// Sharing to Alfred from another app posts here. What was shared is kept in a cache, and a new
+// chat opens to pick it up (see launch.ts).
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "POST" || url.pathname !== "/share") return;
+  event.respondWith(
+    (async () => {
+      const form = await event.request.formData();
+      await caches.delete("alfred-share");
+      const cache = await caches.open("alfred-share");
+      // Apps often send the same link as both the text and the address, so each is kept once.
+      const parts = [
+        ...new Set(["title", "text", "url"].map((key) => form.get(key)).filter(Boolean)),
+      ];
+      await cache.put("/share/text", new Response(parts.join("\n\n")));
+      const files = form.getAll("files").filter((file) => file instanceof File && file.size > 0);
+      for (const [i, file] of files.entries()) {
+        const headers = { "content-type": file.type, "x-name": encodeURIComponent(file.name) };
+        await cache.put(`/share/file/${i}`, new Response(file, { headers }));
+      }
+      return Response.redirect("/?share", 303);
+    })(),
+  );
+});
 
 self.addEventListener("push", (event) => {
   let message = { title: "Alfred", body: "", url: "/" };

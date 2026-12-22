@@ -565,6 +565,7 @@ export const gmailModifyTool = createTool({
 
 registerToolset({
   id: "gmail",
+  summary: "the owner's email: search, read, draft, send, reply, label and archive",
   describe: async () => {
     const accounts = await describeAccounts(services().db);
     return accounts

@@ -1,6 +1,9 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
+  BellIcon,
   BookmarkIcon,
+  BookOpenTextIcon,
+  CalendarClockIcon,
   CheckIcon,
   CpuIcon,
   InfoIcon,
@@ -8,9 +11,11 @@ import {
   LogOutIcon,
   MessageSquareIcon,
   MoonIcon,
+  PackageIcon,
   PaletteIcon,
   PanelLeftIcon,
   PlugIcon,
+  ServerIcon,
   SquareIcon,
   SquarePenIcon,
   SunIcon,
@@ -143,11 +148,12 @@ export function CommandPalette() {
                 {/* Only the most recent show before typing; any can be found by what it says. */}
                 {(query ? chats : chats.slice(0, RECENT)).map((chat) => (
                   <CommandItem
-                    key={chat.id}
-                    // cmdk filters again when a value changes, not its keywords, so the line
-                    // that matched (which arrives after the typing) goes in the value.
-                    value={`chat ${chat.id} ${chat.snippet ?? ""}`}
-                    keywords={[chat.title]}
+                    // The line that matched arrives after the typing, and cmdk only filters
+                    // again when an item mounts, so it mounts afresh with it. The value stays
+                    // the same, so the highlighted chat stays highlighted and Enter opens it.
+                    key={`${chat.id} ${chat.snippet ?? ""}`}
+                    value={`chat ${chat.id}`}
+                    keywords={[chat.title, chat.snippet ?? ""]}
                     onSelect={() => run(() => aui.threads.switchToThread(chat.id))}
                   >
                     <MessageSquareIcon />
@@ -191,7 +197,7 @@ export function CommandPalette() {
 
             <CommandGroup heading="Settings">
               <CommandItem
-                value="google accounts gmail calendar settings"
+                value="google accounts gmail calendar drive settings"
                 onSelect={() => run(() => openSettings("accounts"))}
               >
                 <UserRoundIcon />
@@ -199,18 +205,53 @@ export function CommandPalette() {
                 <Keys id="settings" />
               </CommandItem>
               <CommandItem
-                value="connections home assistant mcp settings"
+                value="connections home assistant proxmox mcp settings"
                 onSelect={() => run(() => openSettings("connections"))}
               >
                 <PlugIcon />
                 Connections
               </CommandItem>
               <CommandItem
-                value="models ollama default model settings"
+                value="notifications alerts mqtt broker frigate portfolio phone push settings"
+                onSelect={() => run(() => openSettings("notifications"))}
+              >
+                <BellIcon />
+                Notifications
+              </CommandItem>
+              <CommandItem
+                value="scheduled prompts schedule routine daily morning brief settings"
+                onSelect={() => run(() => openSettings("schedules"))}
+              >
+                <CalendarClockIcon />
+                Scheduled prompts
+              </CommandItem>
+              <CommandItem
+                value="packages parcels deliveries tracking shipping settings"
+                onSelect={() => run(() => openSettings("packages"))}
+              >
+                <PackageIcon />
+                Packages
+              </CommandItem>
+              <CommandItem
+                value="manuals instructions appliances products settings"
+                onSelect={() => run(() => openSettings("manuals"))}
+              >
+                <BookOpenTextIcon />
+                Manuals
+              </CommandItem>
+              <CommandItem
+                value="models ollama default model context size settings"
                 onSelect={() => run(() => openSettings("models"))}
               >
                 <CpuIcon />
                 Models
+              </CommandItem>
+              <CommandItem
+                value="infrastructure system storage disk memory processor debug mode settings"
+                onSelect={() => run(() => openSettings("infrastructure"))}
+              >
+                <ServerIcon />
+                Infrastructure
               </CommandItem>
               <CommandItem
                 value="memory facts remember forget settings"

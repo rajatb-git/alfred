@@ -10,6 +10,7 @@ import {
 } from "@assistant-ui/react";
 import {
   ArchiveIcon,
+  ArchiveRestoreIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -50,7 +51,21 @@ export const ThreadList: FC = () => {
   return (
     <ThreadListRoot>
       <ThreadListNew />
-      {hasThreads && <ThreadListSearch value={search} onValueChange={setSearch} />}
+      {hasThreads && (
+        <ThreadListSearch
+          value={search}
+          onValueChange={setSearch}
+          // Enter opens the chat when the search leaves just one.
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || !search.trim()) return;
+            const list = event.currentTarget.closest('[data-slot="aui_thread-list-root"]');
+            const found = list?.querySelectorAll<HTMLElement>(
+              '[data-slot="aui_thread-list-item-trigger"]',
+            );
+            if (found?.length === 1) found[0]!.click();
+          }}
+        />
+      )}
       <SearchSnippets.Provider value={snippets}>
         <ThreadListItems searchQuery={hasThreads ? search : ""} />
       </SearchSnippets.Provider>
@@ -116,8 +131,47 @@ export const ThreadListItems: FC<ComponentPropsWithoutRef<"div"> & { searchQuery
       </AuiIf>
       <AuiIf condition={(s) => !s.threads.isLoading}>
         <ThreadListItemGroups searchQuery={searchQuery} />
+        <ArchivedChats />
       </AuiIf>
     </div>
+  );
+};
+
+/** Archived chats, folded away under the list, each with a way back. */
+const ArchivedChats: FC = () => {
+  const aui = useAui();
+  const archivedIds = useAuiState((s) => s.threads.archivedThreadIds);
+  const threadItems = useAuiState((s) => s.threads.threadItems);
+  if (!archivedIds.length) return null;
+  const titles = new Map(threadItems.map((item) => [item.id, item.title]));
+  return (
+    <details className="group/archived mt-3 px-2.5 text-sm">
+      <summary className="text-muted-foreground hover:text-foreground cursor-pointer py-1.5 text-xs select-none">
+        Archived chats ({archivedIds.length})
+      </summary>
+      <ul aria-label="Archived chats" className="mt-1 flex flex-col gap-0.5">
+        {archivedIds.map((id) => (
+          <li key={id} className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              className="h-8 min-w-0 flex-1 justify-start truncate px-2 font-normal"
+              onClick={() => aui.threads().switchToThread(id, { unarchive: true })}
+            >
+              <span className="truncate">{titles.get(id) || "New chat"}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0"
+              aria-label={`Restore ${titles.get(id) || "New chat"}`}
+              onClick={() => aui.threads().item({ id }).unarchive()}
+            >
+              <ArchiveRestoreIcon className="size-4" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 };
 
@@ -461,6 +515,20 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
         },
       },
     });
+    // The chat's row is gone, so focus Undo: Enter brings it back, and the toast stays while focused.
+    setTimeout(() =>
+      document
+        .querySelector<HTMLElement>('[data-sonner-toast][data-front="true"] [data-action]')
+        ?.focus(),
+    );
+  };
+  const onArchive = () => {
+    const { id, title } = aui.threadListItem().getState();
+    aui.threadListItem().archive();
+    toast("Chat archived", {
+      description: title,
+      action: { label: "Undo", onClick: () => aui.threads().item({ id }).unarchive() },
+    });
   };
   return (
     <ThreadListItemMorePrimitive.Root sharedFocusGroup>
@@ -469,7 +537,7 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
           variant="ghost"
           size="icon"
           data-slot="aui_thread-list-item-more"
-          className="data-[state=open]:bg-accent absolute end-1.5 top-1/2 size-6 -translate-y-1/2 p-0 opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-data-active:opacity-100 data-[state=open]:opacity-100"
+          className="data-[state=open]:bg-accent absolute end-1.5 top-1/2 size-6 -translate-y-1/2 p-0 opacity-0 pointer-coarse:size-8 pointer-coarse:opacity-100 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-data-active:opacity-100 data-[state=open]:opacity-100"
         >
           <MoreHorizontalIcon className="size-3.5" />
           <span className="sr-only">More options for {chatTitle}</span>
@@ -490,15 +558,14 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
           <PencilIcon className="size-4" />
           Rename
         </ThreadListItemMorePrimitive.Item>
-        <ThreadListItemPrimitive.Archive asChild>
-          <ThreadListItemMorePrimitive.Item
-            data-slot="aui_thread-list-item-more-item"
-            className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
-          >
-            <ArchiveIcon className="size-4" />
-            Archive
-          </ThreadListItemMorePrimitive.Item>
-        </ThreadListItemPrimitive.Archive>
+        <ThreadListItemMorePrimitive.Item
+          data-slot="aui_thread-list-item-more-item"
+          className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
+          onSelect={onArchive}
+        >
+          <ArchiveIcon className="size-4" />
+          Archive
+        </ThreadListItemMorePrimitive.Item>
         <ThreadListItemMorePrimitive.Item
           data-slot="aui_thread-list-item-more-item"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"

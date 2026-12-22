@@ -1,0 +1,160 @@
+import { TOOL } from "@alfred/shared";
+import type { UIMessage } from "ai";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { chatRoutes } from "../chat/route";
+import { clearAccessTokens } from "../google/client";
+import { setConsentOverride } from "../google/consent-override";
+import { setGoogleFetch } from "../google/http";
+import { googleRoutes } from "../google/routes";
+import { setModelOverride } from "../models/registry";
+import { installFakeGoogle } from "../testing/fake-google-world";
+import { createHarness, type Harness, json } from "../testing/harness";
+import { FAKE_MODEL_INFO, type ScriptStep, scriptedModel, systemText } from "../testing/mock-model";
+import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
+import "../tools";
+import { createAlfredAgent } from "./alfred";
+
+/** What the model was given at each step: its tools, what use_tools can load, and so on. */
+let steps: { tools: string[]; groups: string; system: string; last: string }[] = [];
+
+/** Plays these steps in order, then says "Done.". */
+function play(...script: ScriptStep[]) {
+  setModelOverride(
+    scriptedModel((prompt, options) => {
+      steps.push({
+        tools: (options.tools ?? []).map((tool) => tool.name),
+        groups: JSON.stringify(options.tools?.find((tool) => tool.name === TOOL.useTools)),
+        system: systemText(prompt),
+        last: JSON.stringify(prompt.at(-1)),
+      });
+      return script.shift() ?? { text: "Done." };
+    }),
+    [FAKE_MODEL_INFO],
+  );
+}
+
+const call = (toolName: string, input: unknown): ScriptStep => ({
+  toolCalls: [{ toolName, input }],
+});
+
+async function setup({ google = true } = {}) {
+  const h = await createHarness({
+    agents: { alfred: createAlfredAgent() },
+    routes: [chatRoutes, googleRoutes],
+  });
+  if (google) {
+    installFakeGoogle(h.services.config);
+    clearAccessTokens();
+    const { url } = await (await h.request("/api/google/connect")).json();
+    await h.request(url);
+  }
+  return h;
+}
+
+async function send(h: Harness, messages: UIMessage[]) {
+  const res = await h.request(
+    "/api/chat",
+    json({
+      id: "thread-tools",
+      messages,
+      modelId: FAKE_MODEL_INFO.id,
+      timezone: "Europe/London",
+      toolsets: ["web", "gmail", "calendar", "tasks", "home", "files", "memory"],
+    }),
+  );
+  return toAssistantMessage(await readChunks(res));
+}
+
+const some = (tools: string[], prefix: string) => tools.some((name) => name.startsWith(prefix));
+
+beforeEach(() => {
+  steps = [];
+});
+
+afterEach(() => {
+  setModelOverride(null);
+  setGoogleFetch(null);
+  setConsentOverride(null);
+});
+
+describe("tools on demand", () => {
+  it("offers only the small tools, and lists the rest in a line each", async () => {
+    const h = await setup();
+    play();
+    await send(h, [userMessage("thanks")]);
+    expect(steps[0]!.tools).toEqual(
+      expect.arrayContaining([TOOL.webSearch, TOOL.remember, TOOL.readAttachment, TOOL.useTools]),
+    );
+    expect(steps[0]!.tools).toContain("skill");
+    expect(some(steps[0]!.tools, "gmail_")).toBe(false);
+    expect(some(steps[0]!.tools, "calendar_")).toBe(false);
+    expect(steps[0]!.groups).toContain("- gmail: ");
+    expect(steps[0]!.system).not.toContain("Search before reading");
+    // Home Assistant isn't connected, so there's nothing to load.
+    expect(steps[0]!.groups).not.toContain("- home: ");
+  });
+
+  it("loads a group, with its notes, for the rest of the chat", async () => {
+    const h = await setup();
+    play(call(TOOL.useTools, { groups: ["gmail"] }));
+    const question = userMessage("anything new in my inbox?");
+    const answer = await send(h, [question]);
+    expect(steps[1]!.tools).toContain(TOOL.gmailSearch);
+    expect(some(steps[1]!.tools, "calendar_")).toBe(false);
+    expect(steps[1]!.last).toContain("Search before reading");
+
+    await send(h, [question, answer, userMessage("and the one from Mum?")]);
+    expect(steps[2]!.tools).toContain(TOOL.gmailSearch);
+    expect(some(steps[2]!.tools, "calendar_")).toBe(false);
+  });
+
+  it("doesn't run a tool called before its group is loaded, but has it ready next", async () => {
+    const h = await setup();
+    play(call(TOOL.gmailSearch, { query: "is:unread" }), call(TOOL.gmailSearch, { query: "x" }));
+    await send(h, [userMessage("anything new in my inbox?")]);
+    expect(steps[1]!.last).toContain("not found");
+    expect(steps[1]!.tools).toContain(TOOL.gmailSearch);
+    expect(steps[2]!.last).not.toContain("not found");
+  });
+
+  it("loads nothing when a group is named wrong, and says so", async () => {
+    const h = await setup();
+    play(call(TOOL.useTools, { groups: ["email"] }));
+    await send(h, [userMessage("anything new in my inbox?")]);
+    expect(steps[1]!.last).toMatch(/gmail.+calendar/);
+    expect(steps[1]!.tools).not.toContain(TOOL.gmailSearch);
+  });
+
+  it("still runs a tool the owner approves later", async () => {
+    const h = await setup();
+    const mail = { to: ["sam@example.com"], subject: "Hello", body: "Lunch?" };
+    play(call(TOOL.useTools, { groups: ["gmail"] }), call(TOOL.gmailSend, mail));
+    const question = userMessage("ask Sam to lunch");
+    const asked = await send(h, [question]);
+    const approved = {
+      ...asked,
+      parts: asked.parts.map((part) =>
+        "state" in part && part.state === "approval-requested"
+          ? {
+              ...part,
+              state: "approval-responded",
+              approval: { ...part.approval, approved: true },
+            }
+          : part,
+      ),
+    } as UIMessage;
+    expect(JSON.stringify(approved)).toContain("approval-responded");
+    await send(h, [question, approved]);
+    // The fake Gmail's id for the mail it sent.
+    expect(steps.at(-1)!.last).toContain('"id":"m-');
+  });
+
+  it("has nothing to load when nothing is connected", async () => {
+    const h = await setup({ google: false });
+    play();
+    await send(h, [userMessage("hello")]);
+    expect(steps[0]!.tools).toContain(TOOL.webSearch);
+    expect(steps[0]!.tools).not.toContain(TOOL.useTools);
+    expect(steps[0]!.system).not.toContain(TOOL.useTools);
+  });
+});

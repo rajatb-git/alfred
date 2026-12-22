@@ -23,6 +23,7 @@ test("a reply keeps being written through a reload, and shows when it's done", a
 
   const notice = page.getByText("Alfred is still writing this reply");
   await expect(notice).toBeVisible();
+  await expect(notice).toContainText(/\d+ s so far/);
   await expect(page.getByText("word119")).toBeVisible({ timeout: 20_000 });
   await expect(notice).toHaveCount(0);
 });
@@ -43,15 +44,35 @@ test("after a reload mid-reply: the words keep coming, waiting messages come bac
   await expect(notice).toBeVisible();
   await expect(page.getByText(/word2\d/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy reply" })).toHaveCount(0);
-  // The waiting message is back in the box.
-  await expect(composer(page)).toHaveValue("And a follow-up for later");
+  // The waiting message still waits; stopping the reply puts it back in the box.
+  await expect(page.getByRole("list", { name: "Waiting to send" })).toHaveText(
+    "And a follow-up for later",
+  );
+  await expect(composer(page)).toHaveValue("");
 
   await page.keyboard.press("Control+.");
   await expect(notice).toHaveCount(0);
+  await expect(composer(page)).toHaveValue("And a follow-up for later");
   await expect(
     page.locator('[data-role="assistant"]').last().getByText("Stopped", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("word119")).toHaveCount(0);
+});
+
+test("a message waiting through a reload sends once the reply is done", async ({ page }) => {
+  await signIn(page);
+  await send(page, "A slow answer to queue behind");
+  await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+  await send(page, "The waiting follow-up");
+  await expect(page.getByRole("list", { name: "Waiting to send" })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.reload();
+
+  await expect(page.getByText("Sends when this reply is done:")).toBeVisible();
+  await expect(page.getByText("You said: The waiting follow-up.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(composer(page)).toHaveValue("");
 });
 
 test("a reply stopped before its first word looks the same after a reload", async ({ page }) => {
@@ -65,6 +86,11 @@ test("a reply stopped before its first word looks the same after a reload", asyn
   await page.reload();
   await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
   expect(await reply.innerText()).toBe(before);
+
+  // Nothing to copy, but it can be tried again.
+  await expect(reply.getByRole("button", { name: "Copy reply" })).toHaveCount(0);
+  await reply.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Sorry to keep you waiting. Here I am.")).toBeVisible();
 });
 
 test("the Think switch stays as it was after a reload", async ({ page }) => {
@@ -115,7 +141,9 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
 
   await remove();
   await expect(chat).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
+  // Focus lands on Undo, so Enter brings the chat back.
+  await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(chat).toHaveCount(1);
   // It was open, so it opens again.
   await expect(page.getByText("You said: Keep this chat after all.")).toBeVisible();
@@ -133,29 +161,63 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
 
 test("a chat brought back with Undo goes back to its place in the list", async ({ page }) => {
   await signIn(page);
-  await send(page, "Older chat to bring back");
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  // Names of their own, as Alfred titles a second chat of the same name differently.
+  const tag = String(Date.now()).slice(-6);
+  await send(page, `Older ${tag} chat to bring back`);
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.getByRole("button", { name: "New chat" }).first().click();
-  await send(page, "Newer chat on top");
-  await expect(page.getByText("You said: Newer chat on top.")).toBeVisible();
+  await send(page, `Newer ${tag} chat on top`);
+  await expect(page.getByText(`You said: Newer ${tag} chat on top.`)).toBeVisible();
   const items = page.locator('[data-slot="aui_thread-list-item"]');
-  const older = items.filter({ hasText: "About Older chat to" });
-  await expect(items.first()).toContainText("About Newer chat on");
+  const older = items.filter({ hasText: `About Older ${tag} chat` });
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
 
   // Deleted while open, so Undo opens it again too.
   await older.click();
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await older.hover();
-  await older.getByRole("button", { name: /^More options for About Older chat to/ }).click();
+  await older
+    .getByRole("button", { name: new RegExp(`^More options for About Older ${tag} chat`) })
+    .click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(older).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(older).toHaveCount(1);
-  await expect(items.first()).toContainText("About Newer chat on");
-  await expect(items.nth(1)).toContainText("About Older chat to");
-  await expect(page.getByText("You said: Older chat to bring back.")).toBeVisible();
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
+  await expect(items.nth(1)).toContainText(`About Older ${tag} chat`);
+  await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.reload();
-  await expect(items.first()).toContainText("About Newer chat on");
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
+});
+
+test("an archived chat can be brought back, with Undo or from the archived list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "Tuck this chat away");
+  await expect(page.getByText("You said: Tuck this chat away.")).toBeVisible();
+  const items = page.locator('[data-slot="aui_thread-list-item"]');
+  const chat = items.filter({ hasText: "About Tuck this chat" });
+  const archive = async () => {
+    // The list settles after an Undo, which can close a menu opened at that moment.
+    await expect(async () => {
+      await chat.hover();
+      await chat.getByRole("button", { name: /^More options for About Tuck this/ }).click();
+      await page.getByRole("menuitem", { name: "Archive" }).click({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(chat).toHaveCount(0);
+  };
+
+  await archive();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(chat).toHaveCount(1);
+
+  await archive();
+  await page.getByText(/^Archived chats \(\d+\)$/).click();
+  await page.getByRole("button", { name: "Restore About Tuck this chat" }).click();
+  await expect(chat).toHaveCount(1);
+  await page.reload();
+  await expect(chat).toHaveCount(1);
 });
 
 test("search finds a chat by what was said in it, in the sidebar and the palette", async ({
@@ -173,7 +235,11 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
     .filter({ hasText: "About Write down" });
   await expect(hit).toHaveCount(1);
   await expect(hit).toContainText("marmalade recipe");
+  // One match, so Enter opens it.
+  await page.getByRole("searchbox", { name: "Search chats" }).press("Enter");
+  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
   await page.getByRole("searchbox", { name: "Search chats" }).fill("");
+  await page.getByRole("button", { name: "New chat" }).first().click();
 
   await page.keyboard.press("Control+K");
   const palette = page.getByRole("dialog", { name: "Search chats and commands" });

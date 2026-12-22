@@ -1,20 +1,29 @@
 import type { BuiltinToolsetId } from "@alfred/shared";
 import {
   BookMarkedIcon,
+  BookOpenTextIcon,
   CalendarDaysIcon,
+  FileTextIcon,
   GlobeIcon,
   HouseIcon,
   ListChecksIcon,
   type LucideIcon,
   MailIcon,
+  PackageIcon,
   PlugIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useHomeAssistant, useMcpServers } from "@/features/connections/queries";
+import {
+  useHomeAssistant,
+  useMcpServers,
+  usePackages,
+  useProxmox,
+} from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -71,7 +80,7 @@ function ToolRow({ row, disabled }: { row: Row; disabled: boolean }) {
   );
 }
 
-/** What Alfred may reach in this chat: the web, Google, the house, memory and each MCP server. */
+/** What Alfred may reach in this chat: the web, Google, the house, its other services, memory and each MCP server. */
 export function ToolsMenu() {
   const toolsets = useChatSettings((s) => s.toolsets);
   const toggleToolset = useChatSettings((s) => s.toggleToolset);
@@ -79,6 +88,8 @@ export function ToolsMenu() {
   const toggleMcp = useChatSettings((s) => s.toggleMcp);
   const { data: accounts = [] } = useGoogleAccounts();
   const { data: home } = useHomeAssistant();
+  const { data: proxmox } = useProxmox();
+  const { data: packages } = usePackages();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -125,6 +136,13 @@ export function ToolsMenu() {
       accounts.length ? undefined : connectGoogle,
     ),
     builtin(
+      "drive",
+      FileTextIcon,
+      "Drive",
+      `Search and read your files, ${accountCount}`,
+      accounts.length ? undefined : connectGoogle,
+    ),
+    builtin(
       "home",
       HouseIcon,
       "Home",
@@ -133,6 +151,23 @@ export function ToolsMenu() {
         ? undefined
         : { label: "Connect Home Assistant", open: () => openSettings("connections") },
     ),
+    builtin(
+      "proxmox",
+      ServerIcon,
+      "Proxmox",
+      "Your server's machines, storage and backups",
+      proxmox ? undefined : { label: "Connect Proxmox", open: () => openSettings("connections") },
+    ),
+    builtin(
+      "packages",
+      PackageIcon,
+      "Packages",
+      "What's on its way to you",
+      packages?.enabled
+        ? undefined
+        : { label: "Turn on package tracking", open: () => openSettings("packages") },
+    ),
+    builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
       .filter((s) => s.enabled)
@@ -157,7 +192,7 @@ export function ToolsMenu() {
           size="sm"
           aria-label={`Tools: ${summary}`}
           title={summary}
-          className="text-muted-foreground hover:text-foreground h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal"
+          className="text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 gap-1.5 rounded-full px-2.5 text-[13px] font-normal"
         >
           <SlidersHorizontalIcon aria-hidden className="size-3.5" />
           <span className="hidden sm:inline">Tools</span>

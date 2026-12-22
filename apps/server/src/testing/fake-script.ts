@@ -2,6 +2,8 @@ import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
+import { parcelsIn, thingsAnswer, thingsStep } from "./fake-script-packages-manuals";
+import { proxmoxAnswer, proxmoxStep } from "./fake-script-proxmox";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
 const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
@@ -96,10 +98,13 @@ export const defaultFakeScript: Script = (prompt, options) => {
     }
     return { text: '{"action":"send","reason":"It looks worth knowing."}' };
   }
+  if (systemText(prompt).includes("list the parcels"))
+    return { text: parcelsIn(lastUserText(prompt)) };
   if (systemText(prompt).includes("You plan web searches")) {
     return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
   }
-  if (lastIsToolResult(prompt)) {
+  // A group that has just been loaded: carry on with what the owner asked.
+  if (lastIsToolResult(prompt) && lastToolResult(prompt)?.toolName !== TOOL.useTools) {
     const result = lastToolResult(prompt);
     if (result?.toolName === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
     const declined = result?.text?.startsWith("The owner declined") ? result.text : undefined;
@@ -107,6 +112,10 @@ export const defaultFakeScript: Script = (prompt, options) => {
     if (google) return { text: google };
     const home = result && homeAnswer(result.toolName, result.value, declined);
     if (home) return { text: home };
+    const proxmox = result && proxmoxAnswer(result.toolName, result.value, declined);
+    if (proxmox) return { text: proxmox };
+    const things = result && thingsAnswer(result.toolName, result.value);
+    if (things) return { text: things };
     if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
     if (
       result?.toolName === TOOL.webSearch ||
@@ -138,10 +147,19 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
-  const home = homeStep(text, toolNames);
-  if (home) return home;
-  const google = googleStep(text);
-  if (google) return google;
+  const homeOn =
+    toolNames.includes(TOOL.homeStates) || JSON.stringify(options.tools).includes("- home: ");
+  const step =
+    thingsStep(text) || proxmoxStep(text) || (homeOn && homeStep(text)) || googleStep(text);
+  if (step) {
+    // Tools are named for their group, such as gmail_search.
+    const tool = step.toolCalls![0]!.toolName;
+    const load =
+      toolNames.includes(TOOL.useTools) && !toolNames.includes(tool) && !lastIsToolResult(prompt);
+    return load
+      ? { toolCalls: [{ toolName: TOOL.useTools, input: { groups: [tool.split("_")[0]] } }] }
+      : step;
+  }
   const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);
   if (search) return { toolCalls: [{ toolName: TOOL.webSearch, input: { query: search[1] } }] };
   const research = /^research (.+)/i.exec(text);
@@ -159,6 +177,10 @@ export const defaultFakeScript: Script = (prompt, options) => {
       text: 'Sending it now.\n<tool_call>\n{"name": "gmail_send", "arguments": {"to": "sam@example.com"}}\n</tool_call>',
     };
   }
+  if (lower.includes("lost in thought")) {
+    // Small models sometimes reason and then stop, with no answer after it.
+    return { reasoning: "Let me weigh this up carefully before answering.", text: "" };
+  }
   if (lower.includes("stubborn")) {
     // Some models (qwen3-vl) think whatever the switch says, and send the raw tag with it.
     return {
@@ -171,6 +193,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
       reasoning: "The owner wants me to reason first. I'll weigh it briefly, then answer.",
       text: "Having thought it over: yes, that plan holds up.",
     };
+  }
+  if (lower.includes("get stuck")) {
+    return { text: "Let me look into that", hang: true };
   }
   if (lower.includes("take your time")) {
     return { text: "Sorry to keep you waiting. Here I am.", waitMs: 4500 };

@@ -143,7 +143,9 @@ export async function upsertMessage(
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-function snippetAround(text: string, query: string, radius = 60): string {
+function snippetAround(raw: string, query: string, radius = 60): string {
+  // Markdown marks would show as they are, so they go.
+  const text = raw.replace(/\*\*|__|`+|^#+\s*/gm, "");
   const index = text.toLowerCase().indexOf(query.toLowerCase());
   if (index < 0) return text.slice(0, radius * 2);
   const start = Math.max(0, index - radius);

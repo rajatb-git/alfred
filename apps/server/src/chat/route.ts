@@ -9,15 +9,23 @@ import {
 import { handleChatStream } from "@mastra/ai-sdk";
 import {
   createUIMessageStreamResponse,
+  getToolName,
+  isToolUIPart,
   readUIMessageStream,
   type UIMessage,
   type UIMessageChunk,
 } from "ai";
 import { ALFRED_AGENT_ID } from "../agent/alfred";
-import { makeRequestContext, safeTimezone } from "../agent/context";
+import { makeRequestContext, readContext, safeTimezone } from "../agent/context";
+import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import type { Db } from "../db/client";
-import { findModel, ollamaProviderOptions, resolveDefaultModelId } from "../models/registry";
+import {
+  contextWindow,
+  findModel,
+  ollamaProviderOptions,
+  resolveDefaultModelId,
+} from "../models/registry";
 import type { Services } from "../services";
 import { createThread, getThread, upsertMessage } from "../threads/store";
 import "./declines";
@@ -65,8 +73,10 @@ const SAVE_EVERY_MS = 2000;
 
 /** The replies being written, by chat, so the Stop button can end one. */
 const running = new Map<string, AbortController>();
-/** The text written so far of each reply in progress, for a page opened part way through. */
-const writtenSoFar = new Map<string, string>();
+/** Each reply in progress so far, for a page opened part way through: its text, the tools it
+ * has used, and when it started. */
+const writtenSoFar = new Map<string, { text: string; tools: number }>();
+const writingSince = new Map<string, number>();
 
 /**
  * Starts Alfred's reply to a chat. The reply carries on when the browser goes away, as on a
@@ -75,6 +85,7 @@ const writtenSoFar = new Map<string, string>();
 export async function startReply(
   s: Services,
   body: ParsedChatRequest,
+  options: { voice?: boolean } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -97,12 +108,22 @@ export async function startReply(
     toolsets: body.toolsets,
     timezone,
     now: new Date(),
+    voice: options.voice,
   });
+
+  // Each step sees the small tools and the groups this chat has loaded, not every tool there is.
+  const research = researchFirst(body.messages as UIMessage[], body.toolsets);
+  const groups = await toolGroups(readContext(requestContext));
+  const earlierCalls = (body.messages as UIMessage[])
+    .flatMap((message) => message.parts)
+    .filter(isToolUIPart)
+    .map((part) => ({ toolName: getToolName(part), input: part.input }));
 
   // Only the Stop button ends it, through the stop route below.
   running.get(body.id)?.abort();
   const controller = new AbortController();
   running.set(body.id, controller);
+  writingSince.set(body.id, Date.now());
 
   const started = Date.now();
   let firstTokenAt: number | undefined;
@@ -119,7 +140,13 @@ export async function startReply(
       requestContext,
       maxSteps: MAX_STEPS,
       stopWhen: tooManyWrongCalls,
-      prepareStep: researchFirst(body.messages as UIMessage[], body.toolsets),
+      prepareStep: ({ stepNumber, steps, tools }) => {
+        // From the content, as steps from before an approval come back without their toolCalls.
+        const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
+        const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
+        const activeTools = Object.keys(tools ?? {}).filter((name) => !hidden.includes(name));
+        return research?.({ stepNumber }) ?? { activeTools };
+      },
       providerOptions: ollamaProviderOptions(model, body.think),
       abortSignal: controller.signal,
     },
@@ -137,7 +164,7 @@ export async function startReply(
         return {
           modelId,
           createdAt: started,
-          contextLength: model?.contextLength,
+          contextLength: contextWindow(model),
           think: Boolean(body.think),
         };
       }
@@ -147,7 +174,7 @@ export async function startReply(
           modelId,
           durationMs: Date.now() - started,
           firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
-          contextLength: model?.contextLength,
+          contextLength: contextWindow(model),
           contextTokens,
           usage: {
             inputTokens: usage?.inputTokens,
@@ -172,7 +199,10 @@ export async function startReply(
     toSave,
     controller.signal,
   ).finally(() => {
-    if (running.get(body.id) === controller) running.delete(body.id);
+    if (running.get(body.id) === controller) {
+      running.delete(body.id);
+      writingSince.delete(body.id);
+    }
   });
   return { stream: toBrowser, saved };
 }
@@ -192,7 +222,14 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
   // What a reply in progress has written so far; a page that reloaded mid-reply shows it.
   app.get("/api/chat/:id/writing", (c) => {
     const id = c.req.param("id");
-    return c.json({ writing: running.has(id), text: writtenSoFar.get(id) ?? "" });
+    const soFar = writtenSoFar.get(id);
+    const since = writingSince.get(id);
+    return c.json({
+      writing: running.has(id),
+      text: soFar?.text ?? "",
+      tools: soFar?.tools ?? 0,
+      seconds: since ? Math.floor((Date.now() - since) / 1000) : 0,
+    });
   });
 
   app.post("/api/chat/:id/stop", (c) => {
@@ -226,7 +263,12 @@ async function saveReply(
   try {
     for await (const message of readUIMessageStream({ message: continuing, stream })) {
       latest = message;
-      writtenSoFar.set(threadId, textOf(message));
+      writtenSoFar.set(threadId, {
+        text: textOf(message),
+        tools: message.parts.filter(
+          (part) => part.type.startsWith("tool-") || part.type === "dynamic-tool",
+        ).length,
+      });
       if (Date.now() - savedAt < SAVE_EVERY_MS) continue;
       savedAt = Date.now();
       await save(message);

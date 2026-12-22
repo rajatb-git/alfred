@@ -149,6 +149,51 @@ function OllamaAddressForm({ current, onDone }: { current: string; onDone: () =>
   );
 }
 
+const SIZES = [8192, 16384, 32768, 65536, 131072];
+
+/** How much of a chat the model holds at once. Too small and Ollama drops the start of it. */
+function ContextSize({ current }: { current: number }) {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (numCtx: number) =>
+      api<{ numCtx: number }>("/api/settings/context-size", jsonBody({ numCtx }, "PUT")),
+    onSuccess: ({ numCtx }) => {
+      toast.success(`Alfred now asks for ${numCtx.toLocaleString()} tokens of context`);
+      void client.invalidateQueries({ queryKey: queryKeys.models });
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const sizes = SIZES.includes(current) ? SIZES : [...SIZES, current].sort((a, b) => a - b);
+  return (
+    <Section title="Context size">
+      <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
+        How much the model holds at once: Alfred's instructions, the tools it has loaded and the
+        chat so far. Mail, calendar, home and MCP tools load only in the chats that need them. When
+        a chat doesn't fit, Ollama drops its start, your question included. Bigger needs more of the
+        graphics card's memory; a model that can't go so far uses its own limit.
+      </p>
+      <Field label="Tokens of context">
+        {(id) => (
+          <select
+            id={id}
+            value={current}
+            disabled={save.isPending}
+            onChange={(e) => save.mutate(Number(e.target.value))}
+            className="border-input bg-background/60 mt-1 h-9 w-full max-w-60 rounded-md border px-2 text-sm"
+          >
+            {sizes.map((size) => (
+              <option key={size} value={size}>
+                {size.toLocaleString()}
+                {size === 32768 ? " (suggested)" : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </Section>
+  );
+}
+
 export function ModelsSettings() {
   const { data, isPending, isFetching } = useModels();
   const checkAgain = useCheckOllamaAgain();
@@ -243,6 +288,8 @@ export function ModelsSettings() {
           )
         )}
       </Section>
+
+      {data && <ContextSize current={data.numCtx} />}
 
       <Section title="Add a model">
         <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">

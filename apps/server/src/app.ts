@@ -7,6 +7,7 @@ import { requireSession } from "./auth/middleware";
 import { authRoutes } from "./auth/routes";
 import type { Services } from "./services";
 import { serveWeb } from "./static";
+import { voiceRoutes } from "./voice/routes";
 
 export type AppEnv = { Bindings: HonoBindings; Variables: HonoVariables };
 
@@ -44,6 +45,8 @@ export async function createApp(
 
   app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
   app.route("/api/auth", authRoutes(s));
+  // Home Assistant's voice integration signs in with its own key.
+  app.route("/api/voice", voiceRoutes(s));
 
   const guard = requireSession(s);
   app.use("/api/*", guard);

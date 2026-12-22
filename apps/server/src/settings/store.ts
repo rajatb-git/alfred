@@ -22,10 +22,17 @@ export const SETTING = {
   defaultModel: "models.default",
   /** Set in Settings, Models; wins over OLLAMA_URL. */
   ollamaUrl: "models.ollamaUrl",
+  /** Set in Settings, Models; wins over OLLAMA_NUM_CTX. */
+  ollamaNumCtx: "models.numCtx",
   googleDefaultAccount: "google.defaultAccount",
   homeAssistant: "home.assistant",
+  proxmox: "proxmox",
+  /** Whether shipping emails are read, and how the last look went. */
+  packages: "packages",
   /** The keys that sign Web Push messages; the private one sealed. */
   pushKeys: "push.keys",
   /** The MQTT broker, the sources Alfred listens to and their rules. */
   notifications: "notifications",
+  /** The hashed key Home Assistant's Alfred integration signs in with. */
+  voiceKey: "voice.key",
 } as const;

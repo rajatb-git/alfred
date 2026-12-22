@@ -696,6 +696,7 @@ export const calendarRespondTool = createTool({
 
 registerToolset({
   id: "calendar",
+  summary: "the owner's calendars: what's on, free time, making and changing events",
   describe: async (ctx) => {
     const accounts = await describeAccounts(services().db);
     return accounts

@@ -194,6 +194,12 @@ describe("Google accounts", () => {
     expect(account!.status).toBe("needs_reconnect");
   });
 
+  it("uses the only account whatever name Alfred guesses", async () => {
+    const h = await setup();
+    await connect(h, "me@work.example");
+    expect((await resolveAccount(h.services.db, "primary")).email).toBe("me@work.example");
+  });
+
   it("finds accounts by label, email or name, and explains a miss", async () => {
     const h = await setup();
     await connect(h, "me@work.example");

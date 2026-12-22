@@ -18,7 +18,7 @@ export function ThinkToggle() {
       aria-label="Think before answering"
       title={think ? "Alfred thinks before answering" : "Answer straight away"}
       className={cn(
-        "text-muted-foreground hover:text-foreground h-7 min-w-0 gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
+        "text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 min-w-0 gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
         "data-[state=on]:bg-brass/15 data-[state=on]:text-brass",
       )}
     >

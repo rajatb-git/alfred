@@ -15,6 +15,8 @@ export type ScriptStep = {
   pauseMs?: number;
   /** A wait before anything streams, like a model loading into memory. */
   waitMs?: number;
+  /** Leaves the reply open after its text, like a model that stalls, until it's stopped. */
+  hang?: boolean;
 };
 
 export type Script = (
@@ -61,6 +63,12 @@ export function scriptedModel(script: Script, modelId = "fake-model:latest"): Mo
           toolName: call.toolName,
           input: JSON.stringify(call.input),
         });
+      }
+      if (step.hang) {
+        const open = simulateReadableStream({ chunks: parts, chunkDelayInMs: step.pauseMs ?? 0 });
+        return {
+          stream: open.pipeThrough(new TransformStream({ flush: () => new Promise(() => {}) })),
+        };
       }
       parts.push({
         type: "finish",

@@ -60,9 +60,25 @@ export function describeServer(entry: Gathered[number]): string {
 
 registerToolset({
   id: "mcp",
+  // Each server is a group to load; one with no tools to give is only mentioned.
   describe: async (ctx) => {
-    const entries = await gather(ctx);
-    return entries.length ? entries.map(describeServer).join("\n- ") : null;
+    const empty = (await gather(ctx)).filter((entry) => Object.keys(entry.tools).length === 0);
+    return empty.length ? empty.map(describeServer).join("\n- ") : null;
   },
+  groups: async (ctx) =>
+    (await gather(ctx))
+      .filter((entry) => Object.keys(entry.tools).length > 0)
+      .map((entry) => {
+        const { server } = entry;
+        const tools = Object.keys(entry.tools);
+        // The first few names say what the server is for, as MCP gives no short description.
+        const names = tools.slice(0, 8).map((tool) => tool.slice(server.id.length + 1));
+        return {
+          name: server.name.toLowerCase(),
+          summary: `${names.join(", ")}${tools.length > 8 ? " and more" : ""}`,
+          notes: describeServer(entry),
+          tools,
+        };
+      }),
   tools: async (ctx) => Object.assign({}, ...(await gather(ctx)).map((entry) => entry.tools)),
 });

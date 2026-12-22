@@ -60,6 +60,14 @@ test("thinking with Think off says so, without the raw tag", async ({ page }) =>
   await expect(reply.getByText("<think>")).toHaveCount(0);
 });
 
+test("a reply that only thought says no answer came back", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Got lost in thought there");
+  const reply = page.locator('[data-role="assistant"]').last();
+  await expect(reply.getByText("No answer came back")).toBeVisible();
+  await expect(reply.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
 test("a tool call the model writes out says nothing was done", async ({ page }) => {
   await signIn(page);
   await send(page, "write it out please");
@@ -193,4 +201,41 @@ test.describe("on a phone", () => {
     ).toBeVisible();
     await expect(composer(page)).toBeVisible();
   });
+
+  test("a chat opens at its last message", async ({ page }) => {
+    await signIn(page);
+    await send(page, "A slow first answer for the phone");
+    await expect(page.getByText(/word119/)).toBeVisible({ timeout: 20_000 });
+    await send(page, "Another slow answer for the phone");
+    await expect(page.getByText(/word119/).nth(1)).toBeVisible({ timeout: 20_000 });
+    const address = page.url();
+    await page.goto("/");
+    await page.goto(address);
+    await expect(page.getByText(/word119/).nth(1)).toBeAttached();
+    const viewport = page.locator('[data-slot="aui_thread-viewport"]');
+    await expect
+      .poll(() =>
+        viewport.evaluate(
+          (element) => element.scrollHeight - element.clientHeight - element.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(2);
+  });
+});
+
+test("a reply that stops moving says the model may be stuck, and can be stopped", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await send(page, "Please get stuck on this one");
+  await expect(page.getByText("Let me look into that")).toBeVisible();
+  const note = page.getByText(/^Nothing new from Fake Model for/);
+  await expect(note).toHaveCount(0);
+
+  await page.clock.fastForward("01:40");
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "Stop this reply" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop generating" })).toHaveCount(0);
 });

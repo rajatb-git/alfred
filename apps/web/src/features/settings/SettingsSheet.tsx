@@ -2,11 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BellIcon,
   BookmarkIcon,
+  BookOpenTextIcon,
   CalendarClockIcon,
   CpuIcon,
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
+  PackageIcon,
   PaletteIcon,
   PlugIcon,
   ServerIcon,
@@ -16,6 +18,7 @@ import { motion } from "motion/react";
 import { type ComponentType, useEffect } from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { AboutSettings } from "./AboutSettings";
@@ -23,9 +26,11 @@ import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { InfrastructureSettings } from "./InfrastructureSettings";
+import { ManualsSettings } from "./ManualsSettings";
 import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { NotificationsSettings } from "./NotificationsSettings";
+import { PackagesSettings } from "./PackagesSettings";
 import {
   closeSettings,
   openSettings,
@@ -42,6 +47,8 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
   notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
   schedules: { name: "Scheduled prompts", Icon: CalendarClockIcon, Page: SchedulesSettings },
+  packages: { name: "Packages", Icon: PackageIcon, Page: PackagesSettings },
+  manuals: { name: "Manuals", Icon: BookOpenTextIcon, Page: ManualsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },
@@ -93,6 +100,11 @@ export function SettingsSheet() {
           if ((event.target as Element | null)?.closest("[data-escape-cancels]")) {
             event.preventDefault();
           }
+        }}
+        // Settings opens from many places, so closing goes back to the message box.
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusComposerEnd();
         }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

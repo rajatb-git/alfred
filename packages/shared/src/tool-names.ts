@@ -1,5 +1,6 @@
 /** Tool names shared by the server (which defines them) and the web app (which renders them). */
 export const TOOL = {
+  useTools: "use_tools",
   webSearch: "web_search",
   readPage: "read_page",
   deepResearch: "deep_research",
@@ -24,6 +25,8 @@ export const TOOL = {
   tasksAdd: "tasks_add",
   tasksUpdate: "tasks_update",
   tasksDelete: "tasks_delete",
+  driveSearch: "drive_search",
+  driveRead: "drive_read",
   homeStates: "home_states",
   homeCallService: "home_call_service",
   homeListServices: "home_list_services",
@@ -34,6 +37,12 @@ export const TOOL = {
   homeDeleteAutomation: "home_delete_automation",
   homeCameraSnapshot: "home_camera_snapshot",
   homeNotify: "home_notify",
+  proxmoxStatus: "proxmox_status",
+  proxmoxPower: "proxmox_power",
+  proxmoxBackup: "proxmox_backup",
+  packagesList: "packages_list",
+  manualsFind: "manuals_find",
+  manualsSave: "manuals_save",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];

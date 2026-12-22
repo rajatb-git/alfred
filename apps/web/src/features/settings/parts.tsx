@@ -63,17 +63,19 @@ export function Field({
 export function FormButtons({
   busy,
   label,
+  busyLabel = "Connecting",
   onCancel,
 }: {
   busy: boolean;
   label: string;
+  busyLabel?: string;
   onCancel: () => void;
 }) {
   return (
     <div className="mt-4 flex items-center gap-2">
       <Button type="submit" disabled={busy}>
         {busy && <LoaderIcon className="animate-spin motion-reduce:animate-none" />}
-        {busy ? "Connecting" : label}
+        {busy ? busyLabel : label}
       </Button>
       <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
         Cancel
