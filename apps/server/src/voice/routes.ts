@@ -57,6 +57,7 @@ type ToolPart = {
     entity_id?: string | string[];
     guest?: string | number;
     action?: ProxmoxAction;
+    trip?: string;
   };
   approval?: { id: string; approved?: boolean; reason?: string };
 };
@@ -68,13 +69,14 @@ const waitingParts = (message: UIMessage | undefined) =>
 
 /** What an action waiting for an OK would do, in a few spoken words. */
 export function describeAction(part: ToolPart): string {
-  const { domain, service, entity_id, guest, action } = part.input ?? {};
+  const { domain, service, entity_id, guest, action, trip } = part.input ?? {};
   if (domain && service) {
     const things = [entity_id ?? []].flat().map((id) => id.split(".").at(-1) ?? id);
     const what = things.length ? ` the ${things.join(" and the ")}` : "";
     return `${service}${what}`.replace(/_/g, " ");
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
+  if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 

@@ -1,0 +1,87 @@
+import type { TripBooking, TripItem, TripRecord } from "@alfred/shared";
+
+// Midday, so a day is the same day on any clock.
+export const asDate = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00`);
+
+const isoDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((asDate(to).getTime() - asDate(from).getTime()) / 86_400_000);
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "Jun 2 to 9, 2027, 7 nights", as the browser writes dates. */
+export function dateRange({ startsOn, endsOn }: Pick<TripRecord, "startsOn" | "endsOn">): string {
+  const range = new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatRange(asDate(startsOn), asDate(endsOn));
+  const nights = daysBetween(startsOn, endsOn);
+  return nights ? `${range}, ${plural(nights, "night")}` : range;
+}
+
+/** "In 40 days", "Tomorrow", "Day 2 of 7" or "Over". */
+export function countdown(
+  { startsOn, endsOn }: Pick<TripRecord, "startsOn" | "endsOn">,
+  now = new Date(),
+): string {
+  const today = isoDay(now);
+  const left = daysBetween(today, startsOn);
+  if (left > 1) return `In ${left} days`;
+  if (left === 1) return "Tomorrow";
+  if (today > endsOn) return "Over";
+  return `Day ${1 - left} of ${daysBetween(startsOn, endsOn) + 1}`;
+}
+
+/** Every day of a trip, as 2027-06-02. */
+export function daysOf({ startsOn, endsOn }: Pick<TripRecord, "startsOn" | "endsOn">): string[] {
+  return Array.from({ length: Math.min(daysBetween(startsOn, endsOn) + 1, 60) }, (_, i) => {
+    const day = asDate(startsOn);
+    day.setDate(day.getDate() + i);
+    return isoDay(day);
+  });
+}
+
+export type DayEntry =
+  | { type: "booking"; time?: string; booking: TripBooking }
+  | { type: "checkout"; time?: string; booking: TripBooking }
+  | { type: "idea"; time?: undefined; idea: TripItem };
+
+/** What a day holds, in order: what has no time comes first, and ideas last. */
+export function entriesFor(trip: Pick<TripRecord, "bookings" | "page">, day: string): DayEntry[] {
+  const entries: DayEntry[] = [];
+  for (const booking of trip.bookings) {
+    if (booking.start.startsWith(day)) {
+      entries.push({ type: "booking", time: booking.start.slice(11) || undefined, booking });
+    }
+    // A stay or a car also has the day it's given back.
+    const returns = booking.kind === "stay" || booking.kind === "car";
+    if (returns && booking.end?.startsWith(day) && !booking.start.startsWith(day)) {
+      entries.push({ type: "checkout", time: booking.end.slice(11) || undefined, booking });
+    }
+  }
+  entries.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+  const ideas = trip.page.sections
+    .filter((section) => section.kind === "plan")
+    .flatMap((section) => section.items ?? [])
+    .filter((item) => item.day === day);
+  return [...entries, ...ideas.map((idea) => ({ type: "idea" as const, idea }))];
+}
+
+/** "9:40 AM" for "09:40", as the browser writes times. */
+export const clock = (time: string) =>
+  new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+const FAHRENHEIT = /-(US|BS|BZ|KY|LR|PW|FM|MH)\b/i;
+
+/** A temperature as it's read where the browser is from. */
+export const degrees = (celsius: number, language = navigator.language) =>
+  `${FAHRENHEIT.test(language) ? Math.round((celsius * 9) / 5 + 32) : celsius}°`;
+
+export const mapUrl = (place: string) =>
+  `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: place })}`;

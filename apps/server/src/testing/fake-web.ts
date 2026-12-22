@@ -47,6 +47,44 @@ const FAKE_MANUAL = [
 
 export const fakeWeb: Required<WebOverride> = {
   fetch: async (url) => {
+    const answer = (contentType: string, body: Buffer) => ({
+      url,
+      status: 200,
+      contentType,
+      body,
+      truncated: false,
+    });
+    const json = (value: unknown) => answer("application/json", Buffer.from(JSON.stringify(value)));
+    const { hostname, searchParams } = new URL(url);
+    if (hostname === "geocoding-api.open-meteo.com") {
+      return json({ results: [{ latitude: 38.7, longitude: -9.1, country: "Portugal" }] });
+    }
+    if (hostname.endsWith("open-meteo.com")) {
+      const time: string[] = [];
+      const last = searchParams.get("end_date")!;
+      for (let ms = Date.parse(searchParams.get("start_date")!); ms <= Date.parse(last); ) {
+        time.push(new Date(ms).toISOString().slice(0, 10));
+        ms += 86_400_000;
+      }
+      return json({
+        daily: {
+          time,
+          temperature_2m_max: time.map((_, i) => 24.4 + i),
+          temperature_2m_min: time.map(() => 15.2),
+          weather_code: time.map((_, i) => (i % 3 ? 1 : 61)),
+        },
+      });
+    }
+    if (hostname === "en.wikipedia.org") {
+      return json({
+        thumbnail: { source: "https://upload.wikimedia.org/thumb/lisbon.jpg/330px-lisbon.jpg" },
+        content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Lisbon" } },
+      });
+    }
+    if (hostname === "upload.wikimedia.org") {
+      const { makePng } = await import("./fixtures");
+      return answer("image/png", await makePng(1280, 640));
+    }
     if (url !== FAKE_MANUAL_URL) throw new FetchError("Couldn't reach that page.");
     const { makePdf } = await import("./fixtures");
     return {

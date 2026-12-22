@@ -1,0 +1,145 @@
+import type {
+  ReminderListResult,
+  ReminderRecord,
+  ReminderResult,
+  ScheduleRecord,
+} from "@alfred/shared";
+import { TOOL } from "@alfred/shared";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { readContext } from "../agent/context";
+import { registerToolset } from "../agent/toolsets";
+import { isoDate, localParts, localStamp, parseWhen } from "../lib/zoned-time";
+import { countSubscriptions } from "../push/push";
+import { createSchedule, deleteSchedule, listSchedules } from "../schedules/store";
+import { services } from "../services";
+import { addReminder, listReminders, removeReminder } from "./store";
+
+const NO_DEVICE =
+  "No phone or browser gets Alfred's notifications yet, so it would go nowhere. The owner can turn them on in Settings, Notifications.";
+
+/** The wall-clock time at an instant, as 2026-12-22T18:00. */
+function wallClock(ms: number, timezone: string): string {
+  const parts = localParts(ms, timezone);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${isoDate(parts)}T${two(parts.hour)}:${two(parts.minute)}`;
+}
+
+export const remindersAddTool = createTool({
+  id: TOOL.remindersAdd,
+  description:
+    "Remind the owner of something at a time, with a notification on their phone. It can repeat. Work the time out from now, which is in your instructions.",
+  inputSchema: z.object({
+    text: z
+      .string()
+      .min(2)
+      .max(300)
+      .describe('What to remind them of, such as "Take the bins out"'),
+    at: z.string().describe("The first time, on their clock, as 2026-12-22T18:00"),
+    unit: z
+      .enum(["day", "weekday", "week", "month", "year"])
+      .optional()
+      .describe("Only for one that repeats. weekday is Monday to Friday"),
+    every: z.number().int().min(1).max(100).optional().describe("2 with week is every two weeks"),
+  }),
+  execute: async (input, { requestContext }): Promise<ReminderResult> => {
+    const { db } = services();
+    const { timezone } = readContext(requestContext);
+    try {
+      const { ms, date } = parseWhen(input.at, timezone);
+      if (date) return { error: "Say what time of day, such as 2026-12-22T09:00." };
+      const { text, every, unit } = input;
+      const starts = wallClock(ms, timezone);
+      const reminder = await addReminder(db, { text, starts, timezone, every, unit });
+      if (!reminder) {
+        return { error: `That time has passed. It's ${wallClock(Date.now(), timezone)} now.` };
+      }
+      return {
+        reminder,
+        ...((await countSubscriptions(db)) ? {} : { warning: NO_DEVICE }),
+      };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+  },
+});
+
+export const remindersPromptTool = createTool({
+  id: TOOL.remindersPrompt,
+  description:
+    "Do something for the owner on a schedule and send them the answer: look something up, check mail or the calendar, or sum something up. Only when it needs you to do something; a plain reminder is reminders_add.",
+  inputSchema: z.object({
+    name: z.string().min(2).max(80),
+    prompt: z
+      .string()
+      .min(5)
+      .max(4000)
+      .describe("What to do each time, written as the owner would ask it in a new chat"),
+    repeat: z.enum(["day", "weekdays", "week", "hour"]),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 07:30"),
+    weekday: z.number().int().min(0).max(6).optional().describe("For week: 0 is Sunday"),
+  }),
+  execute: async (
+    input,
+    { requestContext },
+  ): Promise<{ prompt?: ScheduleRecord; warning?: string }> => {
+    const { db } = services();
+    const prompt = await createSchedule(db, {
+      ...input,
+      weekday: input.weekday ?? 1,
+      timezone: readContext(requestContext).timezone,
+      enabled: true,
+      onlyWhenNeeded: false,
+    });
+    return { prompt, ...((await countSubscriptions(db)) ? {} : { warning: NO_DEVICE }) };
+  },
+});
+
+const repeats = ({ every = 1, unit }: ReminderRecord) =>
+  unit ? `, then every ${every === 1 ? unit : `${every} ${unit}s`}` : "";
+
+export const remindersListTool = createTool({
+  id: TOOL.remindersList,
+  description: "List the owner's reminders and what Alfred does for them on a schedule.",
+  inputSchema: z.object({}),
+  execute: async (_input, { requestContext }): Promise<ReminderListResult> => {
+    const { db } = services();
+    const { timezone } = readContext(requestContext);
+    return {
+      reminders: (await listReminders(db)).map((reminder) => ({
+        ...reminder,
+        when: localStamp(reminder.nextAt, timezone) + repeats(reminder),
+      })),
+      prompts: (await listSchedules(db)).map(({ id, name, nextRunAt }) => ({
+        id,
+        name,
+        when: nextRunAt ? localStamp(nextRunAt, timezone) : "paused",
+      })),
+    };
+  },
+});
+
+export const remindersRemoveTool = createTool({
+  id: TOOL.remindersRemove,
+  description: "Remove a reminder or something done on a schedule, by its id from reminders_list.",
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }): Promise<{ removed: boolean; error?: string }> => {
+    const { db } = services();
+    const removed = (await removeReminder(db, id)) || (await deleteSchedule(db, id));
+    return removed ? { removed } : { removed, error: "There's no reminder with that id." };
+  },
+});
+
+registerToolset({
+  id: "reminders",
+  summary:
+    "reminders at a time or in some minutes, and anything to do or tell the owner every day, every Sunday evening or on any other schedule: add, list, remove",
+  describe: () =>
+    "reminders_*: reminders_add sends the owner a line of text at a time; reminders_prompt has you do something on a schedule and send the answer. Say back the day and time you set. To change one, remove it and add it again. A to-do without a time belongs in tasks instead.",
+  tools: () => ({
+    [TOOL.remindersAdd]: remindersAddTool,
+    [TOOL.remindersPrompt]: remindersPromptTool,
+    [TOOL.remindersList]: remindersListTool,
+    [TOOL.remindersRemove]: remindersRemoveTool,
+  }),
+});

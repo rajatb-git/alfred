@@ -1,7 +1,14 @@
-import type { ManualFindResult, ManualSaveResult } from "@alfred/shared";
+import type {
+  ManualFindResult,
+  ManualListResult,
+  ManualSaveResult,
+  UpkeepRecord,
+  UpkeepResult,
+} from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
-import { BookOpenTextIcon } from "lucide-react";
+import { BookOpenTextIcon, WrenchIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { shortDate } from "@/features/settings/parts";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { uploadUrl } from "@/runtime/attachment-adapter";
 
@@ -66,17 +73,70 @@ export const ManualSaveCard: ToolCallMessagePartComponent<
       <Waiting icon={icon} status={status}>{`Fetching the ${args?.model ?? ""} manual`}</Waiting>
     );
   }
-  const { manual } = result;
+  const { manual, suggestions = [] } = result;
   if (result.error || !manual) {
     return <Problem icon={icon}>This manual wasn't kept: {result.error}</Problem>;
   }
   return (
     <Line icon={icon}>
-      Saved the manual:{" "}
-      <FileLink href={uploadUrl(manual.uploadId)}>
-        {manual.product}, {manual.model}
-      </FileLink>
+      {manual.uploadId ? (
+        <>
+          Saved the manual:{" "}
+          <FileLink href={uploadUrl(manual.uploadId)}>
+            {manual.product}, {manual.model}
+          </FileLink>
+        </>
+      ) : (
+        `Saved: ${manual.product}, ${manual.model}`
+      )}
       {result.warning && <span className="text-rose"> {result.warning}</span>}
+      {suggestions.length > 0 && (
+        <span className="mt-1 block">
+          It asks for:{" "}
+          {suggestions
+            .map((s) => `${s.task}, ${everyWords(s)}${s.page ? ` (page ${s.page})` : ""}`)
+            .join("; ")}
+        </span>
+      )}
+    </Line>
+  );
+};
+
+/** "every 3 months", "every week". */
+export const everyWords = ({ every, unit }: Pick<UpkeepRecord, "every" | "unit">) =>
+  every === 1 ? `every ${unit}` : `every ${every} ${unit}s`;
+
+/** manuals_list: a quiet line, as the answer says what matters. */
+export const ManualListCard: ToolCallMessagePartComponent<
+  Record<string, never>,
+  ManualListResult
+> = ({ result, status }) => {
+  const icon = <BookOpenTextIcon />;
+  return result ? (
+    <Line icon={icon}>Looked at your things and their upkeep</Line>
+  ) : (
+    <Waiting icon={icon} status={status}>
+      Looking at your things
+    </Waiting>
+  );
+};
+
+/** manuals_upkeep and manuals_done: the task, and when it's next due. */
+export const UpkeepCard: ToolCallMessagePartComponent<
+  { product?: string; task?: string },
+  UpkeepResult
+> = ({ args, result, status }) => {
+  const icon = <WrenchIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>{`Noting the upkeep of ${args?.product ?? ""}`}</Waiting>
+    );
+  }
+  const { upkeep, product, error } = result;
+  if (error || !upkeep) return <Problem icon={icon}>{error ?? "That didn't work."}</Problem>;
+  return (
+    <Line icon={icon}>
+      {product}: {upkeep.task}, {everyWords(upkeep)}. Next due {shortDate(`${upkeep.due}T12:00:00`)}
     </Line>
   );
 };

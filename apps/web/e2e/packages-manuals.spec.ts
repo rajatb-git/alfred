@@ -50,8 +50,8 @@ test("saves a manual from the web, answers from its page, and deletes it", async
   await page.goto("/settings/manuals");
   await expect(page.getByText("Lumo EM500, 6 pages")).toBeVisible();
   // With only the model, Alfred looks online; there's none to find, and what was typed stays.
-  await page.getByRole("button", { name: "Add a manual" }).click();
-  await page.getByLabel("Product").fill("Grinder");
+  await page.getByRole("button", { name: "Add a product" }).click();
+  await page.getByLabel("Product", { exact: true }).fill("Grinder");
   await page.getByLabel("Make and model").fill("Lumo GR200");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("found no manual that names Lumo GR200");
@@ -64,9 +64,9 @@ test("saves a manual from the web, answers from its page, and deletes it", async
   await expect(page.getByRole("link", { name: "Grinder" })).toBeVisible();
 
   for (const model of ["Lumo GR200", "Lumo EM500"]) {
-    await page.getByRole("button", { name: `Delete the ${model} manual` }).click();
+    await page.getByRole("button", { name: `Delete ${model}` }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByRole("button", { name: `Delete the ${model} manual` })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Delete ${model}` })).toHaveCount(0);
   }
   await expect(page.getByText("None yet.")).toBeVisible();
 });

@@ -1,13 +1,16 @@
 import type { ManualFindResult, ManualRecord, ManualSaveResult } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setModelOverride } from "../models/registry";
 import { FAKE_MANUAL_URL, fakeWeb } from "../testing/fake-web";
 import { makePdf, uploadForm } from "../testing/fixtures";
 import { createHarness, json } from "../testing/harness";
+import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
 import { uploadRoutes } from "../uploads/routes";
 import { setWebOverride } from "../web/override";
+import { bestPages } from "./pages";
 import { manualRoutes } from "./routes";
 import { mentionsModel } from "./save";
-import { bestPages, manualsFindTool, manualsSaveTool } from "./tools";
+import { manualsFindTool, manualsSaveTool } from "./tools";
 
 // biome-ignore lint/suspicious/noExplicitAny: tools are called directly, as Mastra would
 const run = <T>(tool: { execute?: any }, input: unknown) => tool.execute(input, {}) as Promise<T>;
@@ -168,5 +171,39 @@ describe("telling models apart", () => {
     }));
     expect(bestPages(pages, "descale the machine").map((p) => p.page)).toEqual([1, 2]);
     expect(bestPages(pages, "descale")[0]?.page).toBe(2);
+  });
+});
+
+describe("what the manual says to do regularly", () => {
+  afterEach(() => setModelOverride(null));
+
+  it("suggests what the pages state, and drops an interval that was made up", async () => {
+    await setup();
+    const upkeep = [
+      { task: "Descale", every: 3, unit: "month", page: 4 },
+      { task: "Clean the grinder", every: 2, unit: "week", page: 4 },
+    ];
+    setModelOverride(
+      scriptedModel(() => ({ text: JSON.stringify({ upkeep }) })),
+      [FAKE_MODEL_INFO],
+    );
+    const { suggestions, manual } = await save(ESPRESSO);
+    expect(suggestions).toEqual([upkeep[0]]);
+    // It's known now, so asking again neither searches nor suggests.
+    expect(await save({ product: "Espresso machine", model: "Lumo EM500" })).toEqual({ manual });
+  });
+
+  it("keeps a product's dates even when there's no manual to find", async () => {
+    await setup();
+    const { manual, warning, error } = await save({
+      product: "Kettle",
+      model: "Lumo K20",
+      boughtOn: "2026-06-03",
+      warrantyUntil: "2028-06-03",
+    });
+    expect(error).toBeUndefined();
+    expect(warning).toMatch(/^Kept without a manual\./);
+    expect(manual).toMatchObject({ boughtOn: "2026-06-03", warrantyUntil: "2028-06-03" });
+    expect(manual?.uploadId).toBeUndefined();
   });
 });

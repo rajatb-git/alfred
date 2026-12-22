@@ -1,0 +1,87 @@
+import { generateText } from "ai";
+import { type Db, one } from "../../db/client";
+import { localStamp } from "../../lib/zoned-time";
+import { createChatModel, resolveDefaultModelId } from "../../models/registry";
+import { allGoogleClients, type GoogleClient, googleErrorMessage } from "../client";
+import { bodyText, type GmailMessage, header, timestampOf } from "./format";
+import { GMAIL } from "./tools";
+
+const BODY_CHARS = 5000;
+
+export type NewMail = { client: GoogleClient; message: GmailMessage; key: string };
+
+/**
+ * The emails matching a search, in every account, that a feature hasn't read yet, in the order
+ * they were sent. `table` holds the keys of the ones it has.
+ */
+export async function unreadMail(
+  db: Db,
+  table: "package_emails" | "trip_emails",
+  query: string,
+): Promise<{ mail: NewMail[]; problems: string[] }> {
+  const mail: NewMail[] = [];
+  const problems: string[] = [];
+  for (const client of await allGoogleClients()) {
+    try {
+      const list = await client.request<{ messages?: { id: string }[] }>(
+        "GET",
+        `${GMAIL}/messages`,
+        { query: { q: query, maxResults: 100 } },
+      );
+      for (const { id } of list.messages ?? []) {
+        const key = `${client.account.email} ${id}`;
+        if (await one(db, `SELECT id FROM ${table} WHERE id = ?`, [key])) continue;
+        const message = await client.request<GmailMessage>("GET", `${GMAIL}/messages/${id}`, {
+          query: { format: "full" },
+        });
+        mail.push({ client, message, key });
+      }
+    } catch (error) {
+      // The other accounts can still be read.
+      problems.push(`${client.account.email}: ${googleErrorMessage(error)}`);
+    }
+  }
+  mail.sort((a, b) => timestampOf(a.message).localeCompare(timestampOf(b.message)));
+  return { mail, problems };
+}
+
+/**
+ * Asks the default model about an email, and gives back the JSON it answers with. Undefined when
+ * the answer can't be read or takes too long, so one odd email doesn't hold up the rest.
+ */
+export async function askAboutEmail(
+  message: GmailMessage,
+  timezone: string,
+  system: string,
+): Promise<unknown> {
+  const modelId = await resolveDefaultModelId();
+  if (!modelId) throw new Error("There's no model to read emails with. Check Ollama.");
+  const timeout = AbortSignal.timeout(120_000);
+  let said: string;
+  try {
+    ({ text: said } = await generateText({
+      model: createChatModel(modelId),
+      system,
+      // Links are long, and say nothing to the model.
+      prompt: `Sent: ${localStamp(timestampOf(message), timezone)}
+From: ${header(message, "From")}
+Subject: ${header(message, "Subject")}
+
+${bodyText(message)
+  .replace(/https?:\/\/\S+/g, "")
+  .slice(0, BODY_CHARS)}`,
+      maxOutputTokens: 1500,
+      providerOptions: { ollama: { think: false } },
+      abortSignal: timeout,
+    }));
+  } catch {
+    if (timeout.aborted) return undefined;
+    throw new Error("The model couldn't be reached. Check that Ollama is running.");
+  }
+  try {
+    return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1));
+  } catch {
+    console.error("[alfred] couldn't read the model's answer about an email");
+    return undefined;
+  }
+}

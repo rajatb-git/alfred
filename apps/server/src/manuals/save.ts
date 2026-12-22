@@ -53,7 +53,7 @@ export async function saveManual(
   const already = saved.find(
     (m) =>
       m.model.toLowerCase() === model.toLowerCase() &&
-      ((url && m.sourceUrl === url) || m.uploadId === input.uploadId),
+      (url ? m.sourceUrl === url : m.uploadId === input.uploadId),
   );
   if (already) return { manual: already };
 

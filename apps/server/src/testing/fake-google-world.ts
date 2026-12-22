@@ -125,6 +125,7 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
     return zonedToUtc({ ...addDays(today, days), hour, minute }, timeZone);
   };
   const ago = (minutes: number) => start - minutes * 60_000;
+  const dateIn = (days: number) => isoDate(addDays(today, days));
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}${(counter++).toString(36)}`;
 
@@ -207,6 +208,28 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           text: "Your two stoneware mugs were left by the front door. Order CK-20418.",
           labels: ["CATEGORY_UPDATES"],
           messageId: "<mug-2@clayandkiln.example>",
+        },
+        {
+          id: "m-flights",
+          threadId: "t-flights",
+          from: "Atlantic Air <no-reply@atlanticair.example>",
+          to: HOME,
+          subject: "Your flight confirmation",
+          at: ago(60 * 24 * 5),
+          text: `Booking ATL7QX. ${dateIn(20)}: AA 41 London 09:40 to Lisbon 12:25. ${dateIn(25)}: AA 48 Lisbon 18:10 to London 20:50.`,
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<flights@atlanticair.example>",
+        },
+        {
+          id: "m-hotel",
+          threadId: "t-hotel",
+          from: "Casa Azul <stay@casaazul.example>",
+          to: HOME,
+          subject: "Your reservation at Casa Azul",
+          at: ago(60 * 24 * 4),
+          text: `Reservation CZ-55018. Check-in ${dateIn(20)} from 15:00, check-out ${dateIn(25)} by 11:00. Rua das Flores 12, Lisbon.`,
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<hotel@casaazul.example>",
         },
       ],
     ],

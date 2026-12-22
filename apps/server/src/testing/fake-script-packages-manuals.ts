@@ -1,4 +1,4 @@
-import type { ManualFindResult, PackagesListResult } from "@alfred/shared";
+import type { ManualFindResult, PackagesListResult, TripsListResult } from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
 import type { ScriptStep } from "./mock-model";
 
@@ -19,12 +19,44 @@ export function thingsStep(text: string): ScriptStep | undefined {
   if (/\bclean my espresso machine\b/.test(lower)) {
     return call(TOOL.manualsFind, { product: "espresso machine", question: "cleaning cycle" });
   }
+  if (/\bdescale (it|the espresso machine) every\b/.test(lower)) {
+    return call(TOOL.manualsUpkeep, {
+      product: "espresso machine",
+      task: "Descale",
+      every: 3,
+      unit: "month",
+    });
+  }
+  if (/\bi (just )?descaled\b/.test(lower)) {
+    return call(TOOL.manualsDone, { product: "espresso machine", task: "descale" });
+  }
+  // A long way off, so it never fires while the tests run.
+  const reminder = /\bremind me to (.+?)( every week)?$/i.exec(text);
+  if (reminder) {
+    return call(TOOL.remindersAdd, {
+      text: reminder[1],
+      at: `${new Date().getFullYear() + 1}-06-01T18:00`,
+      ...(reminder[2] ? { unit: "week" } : {}),
+    });
+  }
+  if (/\bwhat time is my flight\b/.test(lower)) return call(TOOL.tripsList, {});
+  if (/\bbuild (a|the) page for my lisbon trip\b/.test(lower)) {
+    return call(TOOL.tripsBuild, { trip: "Lisbon", wishes: "Easy days, good coffee" });
+  }
+  if (/\bportuguese phrases\b/.test(lower)) {
+    return call(TOOL.tripsSection, {
+      trip: "Lisbon",
+      title: "A few words of Portuguese",
+      kind: "facts",
+      items: [{ title: "Obrigado", text: "Thank you, if you're a man." }],
+    });
+  }
   return undefined;
 }
 
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|manuals)_/.test(toolName)) return undefined;
+  if (!/^(packages|manuals|reminders|trips)_/.test(toolName)) return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   if (toolName === TOOL.packagesList) {
     const due = (value as PackagesListResult).packages.filter((p) => p.arrives === "today");
@@ -32,6 +64,11 @@ export function thingsAnswer(toolName: string, value: Record<string, unknown>): 
       ? `Arriving today: ${due.map((p) => p.sender).join(", ")}.`
       : "Nothing today.";
   }
+  if (toolName === TOOL.tripsList) {
+    const flight = (value as unknown as TripsListResult).trips[0]?.bookings[0];
+    return flight ? `${flight.title} leaves at ${flight.start.slice(11)}.` : "No trips yet.";
+  }
+  if (toolName !== TOOL.manualsFind && toolName !== TOOL.manualsSave) return "That's done.";
   if (toolName === TOOL.manualsSave) return "I've kept it, so you can just ask me from now on.";
   const { pages } = value as ManualFindResult;
   return `Put the cleaning disc and a tablet in the basket (page ${pages[0]?.page}).`;
@@ -71,4 +108,75 @@ export function parcelsIn(prompt: string): string {
     });
   }
   return '{"packages": []}';
+}
+
+/** The fake model's reading of a booking email. */
+export function bookingsIn(prompt: string): string {
+  const [there = "", back = ""] = prompt.match(/\d{4}-\d\d-\d\d/g) ?? [];
+  if (prompt.includes("ATL7QX")) {
+    const flight = { kind: "flight", status: "booked", confirmation: "ATL7QX" };
+    return JSON.stringify({
+      bookings: [
+        {
+          ...flight,
+          title: "AA 41",
+          from: "London",
+          to: "Lisbon",
+          start: `${there}T09:40`,
+          end: `${there}T12:25`,
+        },
+        {
+          ...flight,
+          title: "AA 48",
+          from: "Lisbon",
+          to: "London",
+          start: `${back}T18:10`,
+          // The email says 20:50; a small model might not.
+          end: `${back}T21:15`,
+        },
+      ],
+    });
+  }
+  if (prompt.includes("CZ-55018")) {
+    return JSON.stringify({
+      bookings: [
+        {
+          kind: "stay",
+          status: "booked",
+          title: "Casa Azul",
+          place: "Rua das Flores 12, Lisbon",
+          city: "Lisbon",
+          start: `${there}T15:00`,
+          end: `${back}T11:00`,
+          confirmation: "CZ-55018",
+        },
+      ],
+    });
+  }
+  return '{"bookings": []}';
+}
+
+/** The fake model's part of a trip's page. */
+export function tripPart(prompt: string): string {
+  const day = /The days: (\d{4}-\d\d-\d\d)/.exec(prompt)?.[1];
+  const items = prompt.includes('"See and do"')
+    ? [
+        {
+          title: "Castelo de São Jorge",
+          text: "A castle with the whole city below it.",
+          source: 1,
+        },
+        { title: "Tram 28", text: "The slow way over the hills.", source: 99 },
+      ]
+    : prompt.includes('"Eat and drink"')
+      ? [{ title: "Time Out Market", text: "A bit of everything under one roof." }]
+      : prompt.includes('"Packing list"')
+        ? [{ title: "Walking shoes" }, { title: "Plug adapter" }]
+        : prompt.includes('"Ideas for each day"')
+          ? [
+              { title: "Settle in", text: "A walk down to the river.", day },
+              { title: "Not a day of this trip", day: "1999-01-01" },
+            ]
+          : [{ title: "Money", text: "Cards work nearly everywhere." }];
+  return JSON.stringify({ items });
 }

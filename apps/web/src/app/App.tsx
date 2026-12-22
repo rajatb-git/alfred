@@ -23,6 +23,8 @@ import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { DebugPanel } from "@/features/system/DebugPanel";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
+import { useTripsRoute } from "@/features/trips/route";
+import { TripsView } from "@/features/trips/TripsView";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
 import { Welcome } from "@/features/welcome/Welcome";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
@@ -52,6 +54,7 @@ function Layout() {
   const [open, setOpen] = useState(false);
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
+  const trips = useTripsRoute();
   useShortcuts();
   useModelFollowsChat();
   useLaunchAction();
@@ -104,7 +107,13 @@ function Layout() {
               <PanelLeftIcon />
             </Button>
           )}
-          <div className="min-h-0 flex-1">
+          {trips && (
+            <div className="min-h-0 flex-1">
+              <TripsView id={trips.id} />
+            </div>
+          )}
+          {/* Only hidden, so a reply goes on being written behind a trip's page. */}
+          <div className={trips ? "hidden" : "min-h-0 flex-1"}>
             <Thread components={THREAD_COMPONENTS} />
           </div>
         </main>

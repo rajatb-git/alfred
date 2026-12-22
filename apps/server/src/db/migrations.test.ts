@@ -50,4 +50,22 @@ describe("migrate", () => {
     const left = await db.execute("SELECT id FROM mcp_servers");
     expect(left.rows.map((r) => r.id)).toEqual(["mcp_2"]);
   });
+
+  it("keeps the manuals that were saved before products had upkeep", async () => {
+    const db = await openMemoryDatabase();
+    const upTo = MIGRATIONS.findIndex((statements) => statements.join().includes("manuals_new"));
+    for (const statements of MIGRATIONS.slice(0, upTo)) await db.batch(statements, "write");
+    await db.execute(`PRAGMA user_version = ${upTo}`);
+    await db.execute(
+      `INSERT INTO manuals (id, product, model, upload_id, source_url, created_at)
+       VALUES ('man_1', 'Espresso machine', 'Breville BES500', 'upl_1', NULL, '2026-12-22')`,
+    );
+    await migrate(db);
+    const { rows } = await db.execute("SELECT product, upload_id, warranty_until FROM manuals");
+    expect({ ...rows[0] }).toMatchObject({
+      product: "Espresso machine",
+      upload_id: "upl_1",
+      warranty_until: null,
+    });
+  });
 });

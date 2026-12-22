@@ -1,5 +1,6 @@
 import type { BuiltinToolsetId } from "@alfred/shared";
 import {
+  AlarmClockIcon,
   BookMarkedIcon,
   BookOpenTextIcon,
   CalendarDaysIcon,
@@ -8,6 +9,7 @@ import {
   HouseIcon,
   ListChecksIcon,
   type LucideIcon,
+  LuggageIcon,
   MailIcon,
   PackageIcon,
   PlugIcon,
@@ -168,6 +170,8 @@ export function ToolsMenu() {
         : { label: "Turn on package tracking", open: () => openSettings("packages") },
     ),
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
+    builtin("reminders", AlarmClockIcon, "Reminders", "Once, or as often as you like"),
+    builtin("trips", LuggageIcon, "Trips", "Bookings, plans and trip pages"),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
       .filter((s) => s.enabled)

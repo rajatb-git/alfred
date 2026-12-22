@@ -1,12 +1,10 @@
 import type { PackageRecord } from "@alfred/shared";
-import { generateText } from "ai";
 import { z } from "zod";
-import { type Db, one, run } from "../db/client";
-import { allGoogleClients, type GoogleClient, googleErrorMessage } from "../google/client";
+import { type Db, run } from "../db/client";
+import { type GoogleClient, googleErrorMessage } from "../google/client";
 import { bodyText, type GmailMessage, header, timestampOf } from "../google/gmail/format";
-import { GMAIL } from "../google/gmail/tools";
-import { isoDate, localParts, localStamp } from "../lib/zoned-time";
-import { createChatModel, resolveDefaultModelId } from "../models/registry";
+import { askAboutEmail, unreadMail } from "../google/gmail/new-mail";
+import { isoDate, localParts } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { savePackage } from "./store";
@@ -21,7 +19,6 @@ export type PackageSettings = {
 };
 
 const CHECK_EVERY_MS = 30 * 60_000;
-const BODY_CHARS = 5000;
 const DAY_MS = 86_400_000;
 
 const SUBJECTS = [
@@ -79,40 +76,9 @@ async function readEmail(
   message: GmailMessage,
   timezone: string,
 ): Promise<Omit<PackageRecord, "id">[]> {
-  const modelId = await resolveDefaultModelId();
-  if (!modelId) throw new Error("There's no model to read shipping emails with. Check Ollama.");
-  // Tracking links are long, and say nothing to the model.
-  const body = bodyText(message).replace(/https?:\/\/\S+/g, "");
+  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
+  if (!answer.success) return [];
   const updatedAt = timestampOf(message);
-  const timeout = AbortSignal.timeout(120_000);
-  let said: string;
-  try {
-    ({ text: said } = await generateText({
-      model: createChatModel(modelId),
-      system: SYSTEM,
-      prompt: `Sent: ${localStamp(updatedAt, timezone)}
-From: ${header(message, "From")}
-Subject: ${header(message, "Subject")}
-
-${body.slice(0, BODY_CHARS)}`,
-      maxOutputTokens: 1500,
-      providerOptions: { ollama: { think: false } },
-      abortSignal: timeout,
-    }));
-  } catch {
-    // One email the model can't finish is passed over, so it doesn't hold up the rest.
-    if (timeout.aborted) return [];
-    throw new Error("The model couldn't be reached. Check that Ollama is running.");
-  }
-  let answer: z.infer<typeof answerSchema>;
-  try {
-    answer = answerSchema.parse(
-      JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1)),
-    );
-  } catch {
-    console.error("[alfred] couldn't read the model's answer about a shipping email");
-    return [];
-  }
   // Small models fill gaps with made-up numbers, or words such as "Track package" and "N/A".
   const letters = (value: string) => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
   const email = letters(`${header(message, "Subject")} ${bodyText(message)}`);
@@ -128,11 +94,11 @@ ${body.slice(0, BODY_CHARS)}`,
   // Nor a day, when the email doesn't mention any.
   const namesADay =
     /\b(today|tonight|tomorrow|(mon|tues|wednes|thurs|fri|satur|sun)day|(mon|tue|wed|thu|fri|sat|sun)|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\d{1,2}[/.-]\d{1,2})\b/i.test(
-      `${header(message, "Subject")} ${body}`,
+      `${header(message, "Subject")} ${bodyText(message)}`,
     );
   const { year, month, day } = localParts(Date.parse(updatedAt), timezone);
   const sentOn = isoDate({ year, month, day });
-  return answer.packages
+  return answer.data.packages
     .filter((found) => found.kind === "goods")
     .map((found) => {
       const order = number(found.order);
@@ -156,31 +122,9 @@ ${body.slice(0, BODY_CHARS)}`,
 }
 
 async function lookThroughMail(db: Db, settings: PackageSettings): Promise<void> {
-  const unread: { client: GoogleClient; message: GmailMessage; key: string }[] = [];
-  const problems: string[] = [];
-  for (const client of await allGoogleClients()) {
-    try {
-      const list = await client.request<{ messages?: { id: string }[] }>(
-        "GET",
-        `${GMAIL}/messages`,
-        { query: { q: QUERY, maxResults: 100 } },
-      );
-      for (const { id } of list.messages ?? []) {
-        const key = `${client.account.email} ${id}`;
-        if (await one(db, "SELECT id FROM package_emails WHERE id = ?", [key])) continue;
-        const message = await client.request<GmailMessage>("GET", `${GMAIL}/messages/${id}`, {
-          query: { format: "full" },
-        });
-        unread.push({ client, message, key });
-      }
-    } catch (error) {
-      // The other accounts can still be read.
-      problems.push(`${client.account.email}: ${googleErrorMessage(error)}`);
-    }
-  }
   // In the order they were sent, so the newest one decides.
-  unread.sort((a, b) => timestampOf(a.message).localeCompare(timestampOf(b.message)));
-  for (const { client, message, key } of unread) {
+  const { mail, problems } = await unreadMail(db, "package_emails", QUERY);
+  for (const { client, message, key } of mail) {
     // An email that couldn't be read, with Ollama off, is tried again at the next look.
     const parcels = await readEmail(client, message, settings.timezone);
     await run(db, "INSERT OR IGNORE INTO package_emails (id) VALUES (?)", [key]);

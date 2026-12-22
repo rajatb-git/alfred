@@ -2,7 +2,13 @@ import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
-import { parcelsIn, thingsAnswer, thingsStep } from "./fake-script-packages-manuals";
+import {
+  bookingsIn,
+  parcelsIn,
+  thingsAnswer,
+  thingsStep,
+  tripPart,
+} from "./fake-script-packages-manuals";
 import { proxmoxAnswer, proxmoxStep } from "./fake-script-proxmox";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
@@ -100,6 +106,18 @@ export const defaultFakeScript: Script = (prompt, options) => {
   }
   if (systemText(prompt).includes("list the parcels"))
     return { text: parcelsIn(lastUserText(prompt)) };
+  if (systemText(prompt).includes("list the travel bookings")) {
+    return { text: bookingsIn(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("You write one part of a page about someone's trip")) {
+    return { text: tripPart(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("You open a page about someone's trip")) {
+    return { text: "Five easy days of hills, tiles and coffee. You land in time for lunch." };
+  }
+  if (systemText(prompt).includes("list the upkeep")) {
+    return { text: '{"upkeep": [{"task": "Descale", "every": 3, "unit": "month", "page": 4}]}' };
+  }
   if (systemText(prompt).includes("You plan web searches")) {
     return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
   }

@@ -28,10 +28,17 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
-import { ManualFindCard, ManualSaveCard } from "./manuals/ManualCards";
+import { ManualFindCard, ManualListCard, ManualSaveCard, UpkeepCard } from "./manuals/ManualCards";
 import { PackagesCard } from "./packages/PackagesCard";
 import { ProxmoxBackupCard, ProxmoxPowerCard, ProxmoxStatusCard } from "./proxmox/ProxmoxCards";
+import {
+  PromptCard,
+  ReminderCard,
+  ReminderListCard,
+  ReminderRemoveCard,
+} from "./reminders/ReminderCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
+import { TripCard, TripListCard, TripRemoveCard } from "./trips/TripCards";
 import { UseToolsCard } from "./UseToolsCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
@@ -95,6 +102,22 @@ const toolkit: Toolkit = {
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },
+  [TOOL.manualsList]: { type: "backend", display: "standalone", render: ManualListCard },
+  [TOOL.manualsUpkeep]: { type: "backend", display: "standalone", render: UpkeepCard },
+  [TOOL.manualsDone]: { type: "backend", display: "standalone", render: UpkeepCard },
+
+  [TOOL.remindersAdd]: { type: "backend", display: "standalone", render: ReminderCard },
+  [TOOL.remindersPrompt]: { type: "backend", display: "standalone", render: PromptCard },
+  [TOOL.remindersList]: { type: "backend", display: "standalone", render: ReminderListCard },
+  [TOOL.remindersRemove]: { type: "backend", display: "standalone", render: ReminderRemoveCard },
+
+  [TOOL.tripsList]: { type: "backend", display: "standalone", render: TripListCard },
+  [TOOL.tripsGet]: { type: "backend", display: "standalone", render: TripCard },
+  [TOOL.tripsSave]: { type: "backend", display: "standalone", render: TripCard },
+  [TOOL.tripsBook]: { type: "backend", display: "standalone", render: TripCard },
+  [TOOL.tripsBuild]: { type: "backend", display: "standalone", render: TripCard },
+  [TOOL.tripsSection]: { type: "backend", display: "standalone", render: TripCard },
+  [TOOL.tripsRemove]: { type: "backend", display: "standalone", render: TripRemoveCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },
   ...Object.fromEntries(
