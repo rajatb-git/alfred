@@ -27,6 +27,13 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
+import {
+  ManualFindCard,
+  ManualSaveCard,
+  PackagesCard,
+  PaperlessReadCard,
+  PaperlessSearchCard,
+} from "./papers/PaperCards";
 import { ProxmoxBackupCard, ProxmoxPowerCard, ProxmoxStatusCard } from "./proxmox/ProxmoxCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { UseToolsCard } from "./UseToolsCard";
@@ -86,6 +93,12 @@ const toolkit: Toolkit = {
   [TOOL.proxmoxStatus]: { type: "backend", display: "standalone", render: ProxmoxStatusCard },
   [TOOL.proxmoxPower]: { type: "backend", display: "standalone", render: ProxmoxPowerCard },
   [TOOL.proxmoxBackup]: { type: "backend", display: "standalone", render: ProxmoxBackupCard },
+
+  [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
+  [TOOL.paperlessSearch]: { type: "backend", display: "standalone", render: PaperlessSearchCard },
+  [TOOL.paperlessRead]: { type: "backend", display: "standalone", render: PaperlessReadCard },
+  [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
+  [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },
   ...Object.fromEntries(

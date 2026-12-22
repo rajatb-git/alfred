@@ -214,6 +214,14 @@ All of this happens in the app, under Settings:
   your OK; everything else happens straight away.
 - **Connections, Proxmox:** your server's address and an API token. See
   [Proxmox](#proxmox) below.
+- **Connections, Paperless:** the address you open Paperless-ngx at, and the API token from
+  **My Profile** in its menu. Alfred only searches and reads; it never changes anything there.
+- **Packages:** turn on **Track packages from my email** once a Google account is connected.
+  Alfred reads your shipping emails every half hour and notifies you when something is
+  delivered, on each device that has notifications on.
+- **Manuals:** add the manual of something you own as a PDF or a web address. Or ask in a
+  chat: "Save the manual for my Breville BES500 espresso machine". Finding one online needs a
+  search engine (SearXNG, Brave or Tavily) set up.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.

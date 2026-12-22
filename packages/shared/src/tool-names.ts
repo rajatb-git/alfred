@@ -38,6 +38,11 @@ export const TOOL = {
   proxmoxStatus: "proxmox_status",
   proxmoxPower: "proxmox_power",
   proxmoxBackup: "proxmox_backup",
+  packagesList: "packages_list",
+  paperlessSearch: "paperless_search",
+  paperlessRead: "paperless_read",
+  manualsFind: "manuals_find",
+  manualsSave: "manuals_save",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];

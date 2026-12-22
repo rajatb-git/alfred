@@ -39,6 +39,28 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### Manuals for the things you own
+
+Tell Alfred the product and exact model once: "Save the manual for my espresso machine, a Breville BES500". It searches the web, checks that the manual names your model, and keeps it. From then on, "How do I clean my espresso machine?" is answered from your copy, with links to the pages.
+
+- **Settings, Manuals** lists them. Add one there with just the make and model, or with your own PDF.
+- **The wrong model is refused**, as are web pages and leaflets that only mention it. Your own file is always kept, with a warning if it doesn't name the model.
+- **Tried for real:** a small Gemma 4 saved the real 72-page BES500 manual, then gave the cleaning cycle from page 17.
+- **Needs a search engine** (SearXNG, Brave or Tavily) to find manuals. Scanned manuals with no text can't be used.
+
+### Package tracking
+
+- Turn on **Track packages from my email** in Settings, Packages. Alfred reads your shipping emails every half hour, using your own model, and keeps a list.
+- "What's arriving today?" is answered from it. When something is delivered, you get a notification.
+- One order is followed over all its emails. Numbers and dates that aren't in the email are thrown away, as small models make them up.
+- **Tried on made-up emails** in the style of Amazon, UPS, Chewy and others with a small Gemma 4: it followed the orders and left out a restaurant meal, a refund, an advert and tickets. It took one grocery delivery for a package; the cross beside a package removes it.
+
+### Paperless
+
+- Settings, Connections, **Connect Paperless**: its address and the API token from My Profile.
+- "When does my car insurance renew?" searches your scans, reads the likeliest and links to it. Alfred never changes anything in Paperless.
+- **Not checked** on a real Paperless yet.
+
 ### Proxmox
 
 Alfred can look after the server it runs on, from chat or by voice: "Is anything down?", "How full is the backup disk?", "Restart the frigate container". Setup is in `docs/setup.md`, "Proxmox": four commands on the server, then the address and token in Settings, Connections.
@@ -205,8 +227,8 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 268 tests pass. Web: 87 tests pass. Home Assistant integration: 3 tests pass.
-- Browser tests: all 63 pass. A deleted chat staying deleted after a reload failed once in a full run on December 21, and hasn't since.
+- Server: 288 tests pass. Web: 88 tests pass. Home Assistant integration: 3 tests pass.
+- Browser tests: all 66 pass. A deleted chat staying deleted after a reload failed once in a full run on December 21, and hasn't since.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

@@ -8,6 +8,9 @@ export const BUILTIN_TOOLSETS = [
   "tasks",
   "home",
   "proxmox",
+  "packages",
+  "paperless",
+  "manuals",
   "files",
   "memory",
 ] as const;

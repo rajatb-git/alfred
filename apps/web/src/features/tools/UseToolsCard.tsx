@@ -6,6 +6,9 @@ const GROUP_NAMES: Record<string, string> = {
   gmail: "mail",
   tasks: "to-do",
   proxmox: "Proxmox",
+  packages: "package",
+  paperless: "Paperless",
+  manuals: "manual",
 };
 
 /** "Used the mail tools", or "Using" while they load. */

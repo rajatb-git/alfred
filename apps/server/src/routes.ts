@@ -5,10 +5,13 @@ import { feedbackRoutes } from "./feedback/routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
 import { homeRoutes } from "./home/routes";
+import { manualRoutes } from "./manuals/routes";
 import { mcpRoutes } from "./mcp/routes";
 import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
 import { notificationRoutes } from "./notifications/routes";
+import { packageRoutes } from "./packages/routes";
+import { paperlessRoutes } from "./paperless/routes";
 import { proxmoxRoutes } from "./proxmox/routes";
 import { pushRoutes } from "./push/routes";
 import { scheduleRoutes } from "./schedules/routes";
@@ -31,6 +34,9 @@ export const ROUTES: ProtectedRoutes[] = [
   googlePreviewRoutes,
   homeRoutes,
   proxmoxRoutes,
+  packageRoutes,
+  paperlessRoutes,
+  manualRoutes,
   mcpRoutes,
   sessionRoutes,
   pushRoutes,

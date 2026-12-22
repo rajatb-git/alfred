@@ -75,9 +75,16 @@ function toGmail(mail: Mail, format: string | null): GmailMessage {
   };
 }
 
-/** Gmail's search, just well enough: is:, from:, to:, subject:, label:, has:attachment and words. */
+/** Gmail's search, just well enough: is:, from:, to:, subject:, label:, has:attachment, {} and words. */
 function matches(mail: Mail, query: string): boolean {
   const haystack = `${mail.from} ${mail.to} ${mail.subject} ${mail.text}`.toLowerCase();
+  // {a b} is any of them.
+  const either = /\{([^}]*)\}/.exec(query);
+  if (either) {
+    const options = either[1]!.match(/(?:[^\s"]+:)?"[^"]*"|\S+/g) ?? [];
+    const rest = query.replace(either[0], "");
+    return matches(mail, rest) && options.some((option) => matches(mail, option));
+  }
   for (const token of query.toLowerCase().match(/(?:[^\s"]+:)?"[^"]*"|\S+/g) ?? []) {
     const [op, ...rest] = token.includes(":") ? token.split(":") : ["", token];
     const value = rest.join(":").replace(/"/g, "");
@@ -178,6 +185,28 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           text: "Your parcel from Ridgeline Outdoor arrives today between 13:00 and 15:00. You don't need to be in: we'll leave it in your safe place.",
           labels: ["INBOX", "CATEGORY_UPDATES"],
           messageId: "<parcel@parcelpost.example>",
+        },
+        {
+          id: "m-mug-ordered",
+          threadId: "t-mug",
+          from: "Clay & Kiln <orders@clayandkiln.example>",
+          to: HOME,
+          subject: "Your order is confirmed",
+          at: ago(60 * 24 * 3),
+          text: "Thank you, Alex. We're packing your two stoneware mugs. Order CK-20418.",
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<mug-1@clayandkiln.example>",
+        },
+        {
+          id: "m-mug-delivered",
+          threadId: "t-mug",
+          from: "Clay & Kiln <orders@clayandkiln.example>",
+          to: HOME,
+          subject: "Your package was delivered",
+          at: ago(60 * 22),
+          text: "Your two stoneware mugs were left by the front door. Order CK-20418.",
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<mug-2@clayandkiln.example>",
         },
       ],
     ],

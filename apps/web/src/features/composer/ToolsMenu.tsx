@@ -1,12 +1,15 @@
 import type { BuiltinToolsetId } from "@alfred/shared";
 import {
   BookMarkedIcon,
+  BookOpenTextIcon,
   CalendarDaysIcon,
+  FileTextIcon,
   GlobeIcon,
   HouseIcon,
   ListChecksIcon,
   type LucideIcon,
   MailIcon,
+  PackageIcon,
   PlugIcon,
   ServerIcon,
   SlidersHorizontalIcon,
@@ -15,7 +18,13 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useHomeAssistant, useMcpServers, useProxmox } from "@/features/connections/queries";
+import {
+  useHomeAssistant,
+  useMcpServers,
+  usePackages,
+  usePaperless,
+  useProxmox,
+} from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -72,7 +81,7 @@ function ToolRow({ row, disabled }: { row: Row; disabled: boolean }) {
   );
 }
 
-/** What Alfred may reach in this chat: the web, Google, the house, Proxmox, memory and each MCP server. */
+/** What Alfred may reach in this chat: the web, Google, the house, its other services, memory and each MCP server. */
 export function ToolsMenu() {
   const toolsets = useChatSettings((s) => s.toolsets);
   const toggleToolset = useChatSettings((s) => s.toggleToolset);
@@ -81,6 +90,8 @@ export function ToolsMenu() {
   const { data: accounts = [] } = useGoogleAccounts();
   const { data: home } = useHomeAssistant();
   const { data: proxmox } = useProxmox();
+  const { data: packages } = usePackages();
+  const { data: paperless } = usePaperless();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -142,6 +153,25 @@ export function ToolsMenu() {
       "Your server's machines, storage and backups",
       proxmox ? undefined : { label: "Connect Proxmox", open: () => openSettings("connections") },
     ),
+    builtin(
+      "packages",
+      PackageIcon,
+      "Packages",
+      "What's on its way to you",
+      packages?.enabled
+        ? undefined
+        : { label: "Turn on package tracking", open: () => openSettings("packages") },
+    ),
+    builtin(
+      "paperless",
+      FileTextIcon,
+      "Paperless",
+      "Your scanned documents",
+      paperless
+        ? undefined
+        : { label: "Connect Paperless", open: () => openSettings("connections") },
+    ),
+    builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
       .filter((s) => s.enabled)

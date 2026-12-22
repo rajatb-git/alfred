@@ -32,8 +32,8 @@ What that means here:
 pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScript, Biome.
 
 - `apps/server`: Mastra 1.x on Hono, libSQL, AI SDK UI messages. One folder per feature
-  (`google/`, `home/`, `proxmox/`, `mcp/`, `notifications/`, `schedules/`, `voice/`, `web/`,
-  `uploads/`, ...), each with its `routes.ts`, store and tools. `app.ts` mounts routes,
+  (`google/`, `home/`, `proxmox/`, `packages/`, `paperless/`, `manuals/`, `mcp/`,
+  `notifications/`, `schedules/`, `voice/`, `web/`, `uploads/`, ...), each with its `routes.ts`, store and tools. `app.ts` mounts routes,
   `routes.ts` lists the signed-in ones, `chat/route.ts` runs replies (`startReply` is
   reused by schedules and voice), `agent/instructions.ts` is the system prompt.
   A toolset registered with a `summary` is left out of the prompt until Alfred loads it
@@ -83,7 +83,7 @@ cd home-assistant && python -m pytest -q
 The fake model (`apps/server/src/testing/fake-script*.ts`, `mock-model.ts`) answers set
 phrases: "slow", "take your time", "think", "stubborn", "lost in thought", "get stuck"
 (a reply that never ends), "markdown", "write it out", "remember ...", plus Google
-phrases in `fake-script-google.ts` and home phrases in `fake-script-home.ts`. Server
+phrases in `fake-script-google.ts`, home phrases in `fake-script-home.ts`, and so on. Server
 tests that need the home or Google tools must `import "../tools"`. With
 `ALFRED_FAKE_MODEL=1` the whole app runs without Ollama, Google or Home Assistant.
 
@@ -92,7 +92,7 @@ tests that need the home or Google tools must `import "../tools"`. With
 - **Approvals.** Sending, replying to or changing mail, and changing the calendar, ask
   first. Deleting a Google task asks first. In Home Assistant only locks, the alarm,
   garage doors and automations that touch them ask. In Proxmox, shutting down, stopping and
-  rebooting ask; status, starting and backing up run. Other MCP servers: reads run,
+  rebooting ask; status, starting and backing up run. Paperless is only read. Other MCP servers: reads run,
   actions ask. Robinhood asks for nothing (the owner's choice). Over voice, the owner
   approves by saying yes or no.
 - **Secrets.** Never commit `.env*` (except `.env.example`), `deploy/alfred.env`,

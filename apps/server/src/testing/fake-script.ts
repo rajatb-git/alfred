@@ -2,6 +2,7 @@ import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
+import { papersAnswer, papersStep, parcelsIn } from "./fake-script-papers";
 import { proxmoxAnswer, proxmoxStep } from "./fake-script-proxmox";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
@@ -97,6 +98,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
     }
     return { text: '{"action":"send","reason":"It looks worth knowing."}' };
   }
+  if (systemText(prompt).includes("list the parcels"))
+    return { text: parcelsIn(lastUserText(prompt)) };
   if (systemText(prompt).includes("You plan web searches")) {
     return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
   }
@@ -111,6 +114,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
     if (home) return { text: home };
     const proxmox = result && proxmoxAnswer(result.toolName, result.value, declined);
     if (proxmox) return { text: proxmox };
+    const papers = result && papersAnswer(result.toolName, result.value);
+    if (papers) return { text: papers };
     if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
     if (
       result?.toolName === TOOL.webSearch ||
@@ -144,7 +149,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
   const homeOn =
     toolNames.includes(TOOL.homeStates) || JSON.stringify(options.tools).includes("- home: ");
-  const step = proxmoxStep(text) || (homeOn && homeStep(text)) || googleStep(text);
+  const step =
+    papersStep(text) || proxmoxStep(text) || (homeOn && homeStep(text)) || googleStep(text);
   if (step) {
     // Tools are named for their group, such as gmail_search.
     const tool = step.toolCalls![0]!.toolName;

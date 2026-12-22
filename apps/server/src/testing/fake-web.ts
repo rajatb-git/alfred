@@ -33,9 +33,38 @@ export const FAKE_PAGES: FakePage[] = [
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The manual of a pretend espresso machine; "Lumo EM500" is its model. */
+export const FAKE_MANUAL_URL = "https://lumo-coffee.example/manuals/em500.pdf";
+const FAKE_MANUAL = [
+  "Lumo EM500 espresso machine\nInstruction manual",
+  "Making espresso\nFill the tank. Wait for the light to stop flashing. Press 1 CUP.",
+  "Cleaning cycle\nThe CLEAN ME light shows after 200 cups.\n1. Put the cleaning disc and one tablet in the filter basket.\n2. Lock the portafilter in.\n3. Hold 1 CUP and 2 CUP for 5 seconds.",
+  "Descaling\nDescale every 3 months. Remove the water filter first.",
+  // As long as a real one, or it passes for a leaflet.
+  "Warranty terms and conditions apply.\n".repeat(60),
+  "Warranty terms and conditions apply.\n".repeat(60),
+];
+
 export const fakeWeb: Required<WebOverride> = {
-  search: async (_config, _query, options) => {
+  fetch: async (url) => {
+    if (url !== FAKE_MANUAL_URL) throw new FetchError("Couldn't reach that page.");
+    const { makePdf } = await import("./fixtures");
+    return {
+      url,
+      status: 200,
+      contentType: "application/pdf",
+      body: makePdf(FAKE_MANUAL),
+      truncated: false,
+    };
+  },
+  search: async (_config, query, options) => {
     await pause(120);
+    if (query.includes("EM500")) {
+      return [
+        { url: FAKE_PAGES[0]!.url, title: "The EM500, reviewed", snippet: "Is it any good?" },
+        { url: FAKE_MANUAL_URL, title: "EM500 instruction manual", snippet: "PDF" },
+      ];
+    }
     return FAKE_PAGES.slice(0, options?.count ?? 8).map(({ url, title, snippet }) => ({
       url,
       title,

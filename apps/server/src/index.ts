@@ -5,13 +5,14 @@ import { currentSetupCode } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
+import { startPackageChecks } from "./packages/check";
 import { ROUTES } from "./routes";
 import { startScheduler } from "./schedules/run";
 
 const services = await bootstrap(createAgents);
 const { config } = services;
 if (config.fakeServices) {
-  // Only for tests and demos: a pretend Google, Home Assistant, Proxmox and web, and with fakeModel,
+  // Only for tests and demos: a pretend Google, Home Assistant, Proxmox, Paperless and web, and with fakeModel,
   // answers from a script instead of Ollama.
   const [
     { setModelOverride },
@@ -22,6 +23,7 @@ if (config.fakeServices) {
     { installFakeGoogle },
     { installFakeHomeAssistant },
     { installFakeProxmox },
+    { installFakePaperless },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -31,6 +33,7 @@ if (config.fakeServices) {
     import("./testing/fake-google-world"),
     import("./testing/fake-home-assistant"),
     import("./testing/fake-proxmox"),
+    import("./testing/fake-paperless"),
   ]);
   if (config.fakeModel)
     setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
@@ -38,6 +41,7 @@ if (config.fakeServices) {
   installFakeGoogle(config);
   installFakeHomeAssistant();
   installFakeProxmox();
+  installFakePaperless();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);
@@ -47,6 +51,8 @@ void startListening(services.db).catch((error) =>
 );
 // Prompts the owner set to run on a schedule, in Settings.
 startScheduler(services);
+// Shipping emails, when package tracking is on in Settings.
+startPackageChecks(services.db);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);

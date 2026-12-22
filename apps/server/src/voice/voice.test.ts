@@ -131,11 +131,12 @@ describe("spoken words", () => {
 
   it("has the home ready from the first step, with how to use it", async () => {
     const { say } = await setup();
-    let first: { tools: string[]; system: string } | undefined;
+    let first: { tools: string[]; loadable: string; system: string } | undefined;
     setModelOverride(
       scriptedModel((prompt, options) => {
         first ??= {
           tools: (options.tools ?? []).map((tool) => tool.name),
+          loadable: JSON.stringify(options.tools),
           system: systemText(prompt),
         };
         return { text: "Good evening." };
@@ -145,7 +146,7 @@ describe("spoken words", () => {
     await say("good evening");
     expect(first!.tools).toContain("home_states");
     expect(first!.system).toContain("Look with home_states before acting");
-    expect(first!.tools).not.toContain("use_tools");
+    expect(first!.loadable).not.toContain("- home: ");
   });
 
   it("tells the model its answer is spoken", () => {

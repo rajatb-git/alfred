@@ -2,6 +2,7 @@ import { useAui, useAuiState } from "@assistant-ui/react";
 import {
   BellIcon,
   BookmarkIcon,
+  BookOpenTextIcon,
   CalendarClockIcon,
   CheckIcon,
   CpuIcon,
@@ -10,6 +11,7 @@ import {
   LogOutIcon,
   MessageSquareIcon,
   MoonIcon,
+  PackageIcon,
   PaletteIcon,
   PanelLeftIcon,
   PlugIcon,
@@ -203,7 +205,7 @@ export function CommandPalette() {
                 <Keys id="settings" />
               </CommandItem>
               <CommandItem
-                value="connections home assistant proxmox mcp settings"
+                value="connections home assistant proxmox paperless mcp settings"
                 onSelect={() => run(() => openSettings("connections"))}
               >
                 <PlugIcon />
@@ -222,6 +224,20 @@ export function CommandPalette() {
               >
                 <CalendarClockIcon />
                 Scheduled prompts
+              </CommandItem>
+              <CommandItem
+                value="packages parcels deliveries tracking shipping settings"
+                onSelect={() => run(() => openSettings("packages"))}
+              >
+                <PackageIcon />
+                Packages
+              </CommandItem>
+              <CommandItem
+                value="manuals instructions appliances products settings"
+                onSelect={() => run(() => openSettings("manuals"))}
+              >
+                <BookOpenTextIcon />
+                Manuals
               </CommandItem>
               <CommandItem
                 value="models ollama default model context size settings"

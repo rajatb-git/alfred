@@ -26,10 +26,16 @@ Each line is working, tested, and described for the owner in `docs/status-report
   stopping and rebooting ask, with a warning for the container Alfred runs in. It trusts
   only the certificate it saw when connecting (`proxmox/connection.ts`). Creating, deleting,
   moving, snapshots and the console were left out on purpose.
+- **Packages.** The default model reads shipping emails every half hour (`packages/check.ts`);
+  "What's arriving today?" is answered from the list, and a push goes out on delivery. Off
+  until switched on in Settings, Packages.
+- **Paperless-ngx.** Search and read scanned documents. Read-only.
+- **Manuals.** Alfred keeps the manuals of things the owner has, found online by exact model or
+  added in Settings, and answers from the matching pages (`manuals/tools.ts`).
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
-  calendar, to-dos, home, Proxmox and each MCP server load with `use_tools` in the chats that need
+  calendar, to-dos, home and every other service load with `use_tools` in the chats that need
   them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
 - **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
 - **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
@@ -64,12 +70,15 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
+6. **Paperless and packages check.** Both were built against published APIs and pretend data;
+   not yet tried on the owner's Paperless or mail.
 
 Known gaps in the code:
 
 - The browser test "a deleted chat can be brought back with Undo, until the page is left"
   (`apps/web/e2e/chats.spec.ts`) failed once in a full run on December 21: the chat wasn't
   gone from the server within 3 seconds of the reload. It hasn't failed since.
+- Scanned manuals with no text layer are refused, as Alfred can't search them.
 - Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
 - Very small models (under about 2B) often skip tools, make up links, and don't load tool
   groups. A small Gemma 4 (`gemma4:e2b`) does all of it well, and is a good real-model check.
@@ -82,20 +91,16 @@ before starting one.
 Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
 through Home Assistant. Don't suggest it again.
 
-1. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
-   the car insurance renew?", "Find last year's property tax bill".
-2. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+1. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-3. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
-   and a notification when something is delivered.
-4. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
+2. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
    Docs (read and search, next to Gmail), Jellyfin or Plex (shows and films).
 
 Other work:
 
-5. **A small Android app** so Alfred can be the phone's default assistant (Android only
+3. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-6. **Another tester round** after any of the above, with the owner's real model.
+4. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 

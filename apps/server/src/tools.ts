@@ -2,8 +2,12 @@
 import "./web/tools";
 import "./memory/tools";
 import "./uploads/tools";
-// Before the home, or small models take "turn off the homeassistant VM" for the house.
+// These come before the home, or small models take "turn off the homeassistant VM" and "clean my
+// espresso machine" for the house.
 import "./proxmox/tools";
+import "./manuals/tools";
+import "./paperless/tools";
+import "./packages/tools";
 import "./google/gmail/tools";
 import "./google/calendar/tools";
 import "./google/tasks/tools";

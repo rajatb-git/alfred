@@ -1,0 +1,226 @@
+import type { ManualRecord, ManualSaveResult, UploadRecord } from "@alfred/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PlusIcon, TrashIcon } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
+import { api, jsonBody } from "@/lib/api";
+import { queryKeys } from "@/lib/query";
+import { uploadUrl } from "@/runtime/attachment-adapter";
+import { Field, FormButtons, PageHeading, Section } from "./parts";
+
+function AddManual({ onDone }: { onDone: () => void }) {
+  const client = useQueryClient();
+  const [product, setProduct] = useState("");
+  const [model, setModel] = useState("");
+  const [url, setUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!file)
+        return api<ManualSaveResult>(
+          "/api/manuals",
+          jsonBody({ product, model, ...(url.trim() ? { url } : {}) }),
+        );
+      const form = new FormData();
+      form.append("file", file);
+      const upload = await api<UploadRecord>("/api/uploads", { method: "POST", body: form });
+      return api<ManualSaveResult>(
+        "/api/manuals",
+        jsonBody({ product, model, uploadId: upload.id }),
+      );
+    },
+    onSuccess: ({ manual, warning }) => {
+      void client.invalidateQueries({ queryKey: queryKeys.manuals });
+      if (warning) toast.warning(`Saved ${manual?.model}`, { description: warning });
+      else toast.success(`Saved ${manual?.model}`);
+      onDone();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate();
+  };
+  return (
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="border-border bg-background/30 mt-4 rounded-xl border p-4"
+    >
+      <div className="space-y-3.5">
+        <Field label="Product">
+          {(id) => (
+            <Input
+              id={id}
+              required
+              autoFocus
+              value={product}
+              maxLength={80}
+              onChange={(e) => setProduct(e.target.value)}
+              placeholder="Espresso machine"
+            />
+          )}
+        </Field>
+        <Field
+          label="Make and model"
+          hint="The exact model is on a label, often under or behind the product."
+        >
+          {(id) => (
+            <Input
+              id={id}
+              required
+              value={model}
+              maxLength={80}
+              onChange={(e) => setModel(e.target.value)}
+              placeholder="Breville BES500"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          )}
+        </Field>
+        <Field
+          label="Manual file"
+          hint="Leave this and the address empty, and Alfred looks for the manual online."
+        >
+          {(id) => (
+            <Input
+              id={id}
+              type="file"
+              accept=".pdf,.docx,.txt,.md,.html"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          )}
+        </Field>
+        <Field label="Or its web address" hint="The address of the PDF itself.">
+          {(id) => (
+            <Input
+              id={id}
+              disabled={Boolean(file)}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          )}
+        </Field>
+      </div>
+      {save.isError && (
+        <p role="alert" className="text-rose mt-3.5 text-sm leading-relaxed">
+          {save.error.message}
+        </p>
+      )}
+      <FormButtons
+        busy={save.isPending}
+        label="Save"
+        busyLabel={file || url.trim() ? "Saving" : "Looking for it"}
+        onCancel={onDone}
+      />
+    </form>
+  );
+}
+
+export function ManualsSettings() {
+  const client = useQueryClient();
+  const manuals = useQuery({
+    queryKey: queryKeys.manuals,
+    queryFn: () => api<ManualRecord[]>("/api/manuals"),
+  });
+  const [adding, setAdding] = useState(false);
+  const addRef = useFocusOnClose<HTMLButtonElement>(adding);
+  const [deleting, setDeleting] = useState<ManualRecord | null>(null);
+  const remove = useMutation({
+    mutationFn: (manual: ManualRecord) => api(`/api/manuals/${manual.id}`, { method: "DELETE" }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.manuals }),
+    onError: (error) => toast.error(error.message),
+  });
+
+  return (
+    <div>
+      <PageHeading title="Manuals">
+        Keep the manuals of the things you own, and ask Alfred how to clean, use or fix them. Give
+        the make and model once, here or in a chat, and Alfred finds the right manual.
+      </PageHeading>
+      {adding ? (
+        <AddManual onDone={() => setAdding(false)} />
+      ) : (
+        <Button ref={addRef} variant="outline" className="mt-5" onClick={() => setAdding(true)}>
+          <PlusIcon />
+          Add a manual
+        </Button>
+      )}
+      <Section title="Saved manuals">
+        {manuals.isError && (
+          <p className="text-rose mt-2 text-sm">Couldn't load manuals: {manuals.error.message}</p>
+        )}
+        {manuals.data?.length === 0 && (
+          <p className="text-muted-foreground mt-1 text-sm">None yet.</p>
+        )}
+        <ul className="mt-1">
+          {manuals.data?.map((manual) => (
+            <li
+              key={manual.id}
+              className="border-border/70 flex items-center gap-3 border-b py-2.5 last:border-b-0"
+            >
+              <div className="min-w-0 flex-1 text-sm">
+                <a
+                  href={uploadUrl(manual.uploadId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline-offset-4 hover:underline"
+                >
+                  {manual.product}
+                </a>
+                <p className="text-muted-foreground">
+                  {manual.pages ? `${manual.model}, ${manual.pages} pages` : manual.model}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground size-8 shrink-0"
+                aria-label={`Delete the ${manual.model} manual`}
+                onClick={() => setDeleting(manual)}
+              >
+                <TrashIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the {deleting?.model} manual?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Alfred deletes the file and can't answer from it any more.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => deleting && remove.mutate(deleting)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

@@ -2,11 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   BellIcon,
   BookmarkIcon,
+  BookOpenTextIcon,
   CalendarClockIcon,
   CpuIcon,
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
+  PackageIcon,
   PaletteIcon,
   PlugIcon,
   ServerIcon,
@@ -24,9 +26,11 @@ import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { InfrastructureSettings } from "./InfrastructureSettings";
+import { ManualsSettings } from "./ManualsSettings";
 import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { NotificationsSettings } from "./NotificationsSettings";
+import { PackagesSettings } from "./PackagesSettings";
 import {
   closeSettings,
   openSettings,
@@ -43,6 +47,8 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
   notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
   schedules: { name: "Scheduled prompts", Icon: CalendarClockIcon, Page: SchedulesSettings },
+  packages: { name: "Packages", Icon: PackageIcon, Page: PackagesSettings },
+  manuals: { name: "Manuals", Icon: BookOpenTextIcon, Page: ManualsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
   appearance: { name: "Appearance", Icon: PaletteIcon, Page: AppearanceSettings },
