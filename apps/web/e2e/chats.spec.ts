@@ -161,16 +161,16 @@ test("a deleted chat can be brought back with Undo, until the page is left", asy
 
 test("a chat brought back with Undo goes back to its place in the list", async ({ page }) => {
   await signIn(page);
-  // Its own title, so a repeat run doesn't find the chat an earlier run brought back.
+  // Names of their own, as Alfred titles a second chat of the same name differently.
   const tag = String(Date.now()).slice(-6);
   await send(page, `Older ${tag} chat to bring back`);
   await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.getByRole("button", { name: "New chat" }).first().click();
-  await send(page, "Newer chat on top");
-  await expect(page.getByText("You said: Newer chat on top.")).toBeVisible();
+  await send(page, `Newer ${tag} chat on top`);
+  await expect(page.getByText(`You said: Newer ${tag} chat on top.`)).toBeVisible();
   const items = page.locator('[data-slot="aui_thread-list-item"]');
   const older = items.filter({ hasText: `About Older ${tag} chat` });
-  await expect(items.first()).toContainText("About Newer chat on");
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
 
   // Deleted while open, so Undo opens it again too.
   await older.click();
@@ -183,11 +183,11 @@ test("a chat brought back with Undo goes back to its place in the list", async (
   await expect(older).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(older).toHaveCount(1);
-  await expect(items.first()).toContainText("About Newer chat on");
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
   await expect(items.nth(1)).toContainText(`About Older ${tag} chat`);
   await expect(page.getByText(`You said: Older ${tag} chat to bring back.`)).toBeVisible();
   await page.reload();
-  await expect(items.first()).toContainText("About Newer chat on");
+  await expect(items.first()).toContainText(`About Newer ${tag} chat`);
 });
 
 test("an archived chat can be brought back, with Undo or from the archived list", async ({

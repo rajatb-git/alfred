@@ -139,7 +139,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
-  const homeOn = toolNames.includes(TOOL.homeStates) || systemText(prompt).includes("- home: ");
+  const homeOn =
+    toolNames.includes(TOOL.homeStates) || JSON.stringify(options.tools).includes("- home: ");
   const step = (homeOn && homeStep(text)) || googleStep(text);
   if (step) {
     // Tools are named for their group, such as gmail_search.

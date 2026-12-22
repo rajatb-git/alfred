@@ -14,8 +14,8 @@ import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import "../tools";
 import { createAlfredAgent } from "./alfred";
 
-/** What the model was given at each step: the tools on offer, its instructions, the last message. */
-let steps: { tools: string[]; system: string; last: string }[] = [];
+/** What the model was given at each step: its tools, what use_tools can load, and so on. */
+let steps: { tools: string[]; groups: string; system: string; last: string }[] = [];
 
 /** Plays these steps in order, then says "Done.". */
 function play(...script: ScriptStep[]) {
@@ -23,6 +23,7 @@ function play(...script: ScriptStep[]) {
     scriptedModel((prompt, options) => {
       steps.push({
         tools: (options.tools ?? []).map((tool) => tool.name),
+        groups: JSON.stringify(options.tools?.find((tool) => tool.name === TOOL.useTools)),
         system: systemText(prompt),
         last: JSON.stringify(prompt.at(-1)),
       });
@@ -87,10 +88,10 @@ describe("tools on demand", () => {
     expect(steps[0]!.tools).toContain("skill");
     expect(some(steps[0]!.tools, "gmail_")).toBe(false);
     expect(some(steps[0]!.tools, "calendar_")).toBe(false);
-    expect(steps[0]!.system).toContain("- gmail: ");
+    expect(steps[0]!.groups).toContain("- gmail: ");
     expect(steps[0]!.system).not.toContain("Search before reading");
     // Home Assistant isn't connected, so there's nothing to load.
-    expect(steps[0]!.system).not.toContain("- home: ");
+    expect(steps[0]!.groups).not.toContain("- home: ");
   });
 
   it("loads a group, with its notes, for the rest of the chat", async () => {
@@ -116,11 +117,11 @@ describe("tools on demand", () => {
     expect(steps[2]!.last).not.toContain("not found");
   });
 
-  it("says which groups there are when one is named wrong", async () => {
+  it("loads nothing when a group is named wrong, and says so", async () => {
     const h = await setup();
     play(call(TOOL.useTools, { groups: ["email"] }));
     await send(h, [userMessage("anything new in my inbox?")]);
-    expect(steps[1]!.last).toContain("There's no group called email. Pick from gmail, calendar");
+    expect(steps[1]!.last).toMatch(/gmail.+calendar/);
     expect(steps[1]!.tools).not.toContain(TOOL.gmailSearch);
   });
 

@@ -36,6 +36,8 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
   `uploads/`, ...), each with its `routes.ts`, store and tools. `app.ts` mounts routes,
   `routes.ts` lists the signed-in ones, `chat/route.ts` runs replies (`startReply` is
   reused by schedules and voice), `agent/instructions.ts` is the system prompt.
+  A toolset registered with a `summary` is left out of the prompt until Alfred loads it
+  with `use_tools` (`agent/toolsets.ts`); give every new service one.
   `skills/` holds markdown-only skills.
 - `apps/web`: Vite, React 19, Tailwind v4, Motion, TanStack Query, zustand, sonner,
   assistant-ui, cmdk. `src/features/<feature>/` per feature, `src/runtime/` for the
@@ -67,6 +69,9 @@ Browser tests run against the built app and the fake model, one worker, shared s
 ```bash
 cd apps/web && pnpm exec vite build && E2E_PORT=4198 pnpm exec playwright test --trace off --reporter line
 ```
+
+Each run starts its own server and data folder, so parts can run at once on their own ports:
+add `--shard=1/3 --output=/tmp/pw1` with `E2E_PORT=4191`, and so on.
 
 The Home Assistant integration has its own tests. In a Python 3.13 virtualenv with
 `pytest-homeassistant-custom-component` installed:

@@ -30,7 +30,7 @@ What was built while you were away, and what's waiting on you. Newest work is at
 ## Known issues
 
 - The test boxes ran out of memory with three testers on one Ollama: the 2B vision model at 32,768 tokens of context took about 6 GB. On your server, if Ollama gets killed, lower **Context size** in Settings, Models.
-- The smallest model (0.6B) often answers without using a tool, or makes up a link. Alfred can't make a weak model reliable; pick a larger model for real use.
+- The smallest models (0.6B to 1.7B) often answer without using a tool, or make up a link. Alfred can't make a weak model reliable; pick a larger model for real use.
 
 - "Get holdings didn't work" in your screenshot: the cause isn't known yet. Expand that row and send me what it says.
 - Robinhood's "Mismatching Redirect URI": Robinhood gives every agent the same shared sign-in client, and only Robinhood can add your address to the addresses it allows. Nothing in Alfred can fix it. I can draft the request to Robinhood if you want.
@@ -38,6 +38,14 @@ What was built while you were away, and what's waiting on you. Newest work is at
 - Push notifications need HTTPS, so they work at your domain but not at a plain `http://` address on your network.
 
 ## Built
+
+### Tools only when they're needed
+
+- **Smaller messages.** With Google and Home Assistant connected, a plain message used to send the model about 8,900 tokens of instructions and tools. It now sends about 3,000. The Portfolio Dashboard and other MCP servers save more on top.
+- **How it works.** Web search, memory, attachments and skills are always there. Mail, calendar, to-dos, home and each MCP server are one line each until Alfred needs one; then he loads it, with its notes, and it stays for that chat. You see a quiet line, such as "Used the mail tools".
+- **The cost** is one short extra step the first time a chat uses each group.
+- **Voice** chats start with the home tools loaded, as that's what most of them are about.
+- **Tried on real models.** A small Gemma 4 (the family you run) loaded the right tools for 8 questions out of 8, and answered from the pretend inbox. A 1.7B Qwen didn't load anything and said it couldn't see the inbox, where it did use the mail tool before. So models under about 2B are now worse at mail, calendar and home.
 
 ### Alfred as your voice assistant
 
@@ -184,8 +192,8 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 246 tests pass. Web: 86 tests pass. Home Assistant integration: 3 tests pass.
-- Browser tests: 61 of 62 pass in a full run. The one that failed, a deleted chat staying deleted after a reload, passes on its own every time (4 of 4); in a busy full run the server took longer than the test's 3 seconds. Not fixed yet.
+- Server: 253 tests pass. Web: 87 tests pass. Home Assistant integration: 3 tests pass.
+- Browser tests: all 62 pass. A deleted chat staying deleted after a reload failed once in a full run on December 21, and hasn't since.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

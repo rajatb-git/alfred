@@ -24,6 +24,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
+- **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
+  calendar, to-dos, home and each MCP server load with `use_tools` in the chats that need
+  them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
 - **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
 - **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
 - **Notifications.** MQTT from Frigate, the Portfolio Dashboard or any topic; Alfred
@@ -59,10 +62,11 @@ Waiting on the owner, or needs their devices:
 Known gaps in the code:
 
 - The browser test "a deleted chat can be brought back with Undo, until the page is left"
-  (`apps/web/e2e/chats.spec.ts`) sometimes fails in a full run: the chat isn't gone from
-  the server within 3 seconds of the reload. It passes on its own.
+  (`apps/web/e2e/chats.spec.ts`) failed once in a full run on December 21: the chat wasn't
+  gone from the server within 3 seconds of the reload. It hasn't failed since.
 - Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
-- Small models (under about 4B) often skip tools or make up links. Not fixable in code.
+- Very small models (under about 2B) often skip tools, make up links, and don't load tool
+  groups. A small Gemma 4 (`gemma4:e2b`) does all of it well, and is a good real-model check.
 
 ## What to build next
 
@@ -73,7 +77,11 @@ Recommended first: **Proxmox**, then **music**. Proxmox gives Alfred real contro
 server it runs on; music is the main thing Google Home did that Alfred can't yet, now
 that Alfred is the voice assistant.
 
-1. **Proxmox.** "Is anything down?", "How full is the backup disk?", "Restart the Frigate
+1. **Proxmox** (next; design put to the owner on December 21, not yet approved). Same shape
+   as Home Assistant: address and token in Settings, Connections. Alfred remembers Proxmox's
+   own certificate when it connects and trusts only that one. Status, starting and backing
+   up run at once; shut down, stop and reboot ask, with a warning when it's the container
+   Alfred runs in. No creating, deleting, moving, snapshots or console. "Is anything down?", "How full is the backup disk?", "Restart the Frigate
    container", from chat or voice. Use its API with a read-only token for status; stops
    and restarts ask first.
 2. **Music Assistant** (through Home Assistant): "Play some jazz in the kitchen" on the

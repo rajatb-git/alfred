@@ -27,8 +27,9 @@ Keyword matching was ruled out: "what's on tomorrow?" names no tool.
 - **Loaded on demand:** Gmail, Calendar, Tasks, Home Assistant, and each MCP server on its
   own (Portfolio Dashboard, later Proxmox). The composer's toolset switches still decide
   what may be loaded; a switched-off group isn't listed.
-- **The list.** The instructions name each loadable group in one short line, such as
-  "mail: search, read, draft and send email". The full notes each group has today (which
+- **The list.** `use_tools` itself names each loadable group in one short line, such as
+  "gmail: search, read, draft and send email". (It was first in the instructions; a real
+  1.7B model never loaded anything from there.) The full notes each group has today (which
   accounts, what asks first, an MCP server's own instructions) come back as the result of
   `use_tools`, so they're in the chat only once it's loaded.
 - **`use_tools({ groups })`** takes one or more group names and answers with their notes.

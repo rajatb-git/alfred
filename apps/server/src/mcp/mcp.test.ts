@@ -144,14 +144,18 @@ describe("MCP tools in a chat", () => {
   it("runs a read straight away", async () => {
     const h = await setup();
     const { server } = await addNotebook(h);
-    const seen: { system: string; last: string }[] = [];
+    const seen: { system: string; tools: string; last: string }[] = [];
     const script: ScriptStep[] = [
       { toolCalls: [{ toolName: "use_tools", input: { groups: ["notebook"] } }] },
       { toolCalls: [{ toolName: `${server.id}_list_notes`, input: {} }] },
     ];
     setModelOverride(
-      scriptedModel((prompt) => {
-        seen.push({ system: systemText(prompt), last: JSON.stringify(prompt.at(-1)) });
+      scriptedModel((prompt, options) => {
+        seen.push({
+          system: systemText(prompt),
+          tools: JSON.stringify(options.tools),
+          last: JSON.stringify(prompt.at(-1)),
+        });
         return script.shift() ?? { text: "You have two notes." };
       }),
       [FAKE_MODEL_INFO],
@@ -160,7 +164,7 @@ describe("MCP tools in a chat", () => {
       await h.request("/api/chat", chatWith(server.id, [userMessage("what notes do I have")])),
     );
     expect(chunks.some((c) => c.type === "tool-approval-request")).toBe(false);
-    expect(seen[0]!.system).toContain("- notebook: list_notes, add_note");
+    expect(seen[0]!.tools).toContain("- notebook: list_notes, add_note");
     // The server's own instructions reach Alfred once it's loaded, as MCP has no other way.
     expect(seen[0]!.system).not.toContain("Notes are short reminders.");
     expect(seen[1]!.last).toContain("Notes are short reminders. Read them back word for word.");

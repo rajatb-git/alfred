@@ -1,7 +1,7 @@
 import { type BuiltinToolsetId, TOOL } from "@alfred/shared";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { type AlfredContext, readContext } from "./context";
+import type { AlfredContext } from "./context";
 
 // biome-ignore lint/suspicious/noExplicitAny: tools carry their own schemas
 export type ToolMap = Record<string, any>;
@@ -9,7 +9,7 @@ export type ToolMap = Record<string, any>;
 /** Tools that are left out of the prompt until Alfred loads them with use_tools. */
 export type ToolGroup = {
   name: string;
-  /** One short line for the list in Alfred's instructions. */
+  /** What it's for, in the short line Alfred picks it by. */
   summary: string;
   /** How to use the tools, given once they're loaded. */
   notes: string;
@@ -57,11 +57,12 @@ export async function buildTools(ctx: AlfredContext): Promise<ToolMap> {
     if (!enabled(provider, ctx)) continue;
     Object.assign(merged, await provider.tools(ctx));
   }
-  if ((await toolGroups(ctx)).length > 0) merged[TOOL.useTools] = useToolsTool;
+  const groups = await toolGroups(ctx);
+  if (groups.length > 0) merged[TOOL.useTools] = useToolsTool(groups);
   return merged;
 }
 
-/** Notes on the tools that are always there. The groups' own notes come with use_tools. */
+/** Notes on the tools that are always there. A group's own notes come with use_tools. */
 export async function describeToolsets(ctx: AlfredContext): Promise<string[]> {
   if (ctx.model && !ctx.model.capabilities.tools) return [];
   const lines: string[] = [];
@@ -69,6 +70,13 @@ export async function describeToolsets(ctx: AlfredContext): Promise<string[]> {
     if (!enabled(provider, ctx) || onDemand(provider, ctx) || !provider.describe) continue;
     const line = await provider.describe(ctx);
     if (line) lines.push(line);
+  }
+  const groups = await toolGroups(ctx);
+  if (groups.length > 0) {
+    const names = groups.map((group) => group.name).join(", ");
+    lines.push(
+      `use_tools: gets you more tools, for ${names}. When a message is about one of these, call use_tools first, then the tool you need. Never say you can't see or do something it covers.`,
+    );
   }
   return lines;
 }
@@ -106,21 +114,17 @@ export function unloadedTools(
     .flatMap((group) => group.tools);
 }
 
-export const useToolsTool = createTool({
-  id: TOOL.useTools,
-  description:
-    "Load groups of tools by name, from the list in your instructions. Their tools are ready on your next step and stay for the rest of the chat.",
-  inputSchema: z.object({
-    groups: z.array(z.string()).min(1).describe('Names from the list, such as ["calendar"]'),
-  }),
-  execute: async ({ groups }, { requestContext }) => {
-    const all = await toolGroups(readContext(requestContext));
-    const wrong = groups.filter((name) => !all.some((group) => group.name === name));
-    if (wrong.length > 0) {
-      return {
-        error: `There's no group called ${wrong.join(" or ")}. Pick from ${all.map((group) => group.name).join(", ")}.`,
-      };
-    }
-    return { notes: all.filter((g) => groups.includes(g.name)).map((group) => group.notes) };
-  },
-});
+/** The list is in the tool itself, as small models look there more than in their instructions. */
+const useToolsTool = (groups: ToolGroup[]) =>
+  createTool({
+    id: TOOL.useTools,
+    description: [
+      "Get the tools for one of these. Call this first when a message is about any of them:",
+      ...groups.map((group) => `- ${group.name}: ${group.summary}`),
+      "The tools are there on your next step, and stay for the rest of the chat.",
+    ].join("\n"),
+    inputSchema: z.object({ groups: z.array(z.enum(groups.map((group) => group.name))).min(1) }),
+    execute: async (input) => ({
+      notes: groups.filter((g) => input.groups.includes(g.name)).map((group) => group.notes),
+    }),
+  });

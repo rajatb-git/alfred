@@ -145,7 +145,7 @@ describe("spoken words", () => {
     await say("good evening");
     expect(first!.tools).toContain("home_states");
     expect(first!.system).toContain("Look with home_states before acting");
-    expect(first!.system).not.toContain("- home: ");
+    expect(first!.tools).not.toContain("use_tools");
   });
 
   it("tells the model its answer is spoken", () => {
@@ -159,7 +159,7 @@ describe("spoken words", () => {
         now: new Date(),
         voice: true,
       },
-      { facts: [], toolsets: [], groups: [] },
+      { facts: [], toolsets: [] },
     );
     expect(text).toMatch(/read aloud/);
     expect(text).toMatch(/They answer yes or no out loud/);
