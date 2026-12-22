@@ -12,7 +12,7 @@ import {
   googleErrorMessage,
 } from "../client";
 
-export const TASKS = "https://tasks.googleapis.com/tasks/v1";
+const TASKS = "https://tasks.googleapis.com/tasks/v1";
 
 type GoogleTaskList = { id: string; title: string };
 export type GoogleTask = {

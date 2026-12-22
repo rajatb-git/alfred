@@ -133,7 +133,7 @@ export function targetOf(call: ServiceCall, names: Record<string, string> = {}):
   return typeof area === "string" ? `${what} in ${humanise(area)}` : what;
 }
 
-export type ActionWords = {
+type ActionWords = {
   /** "Unlock Front door", for the card. */
   sentence: string;
   /** The approve button: "Unlock". */
@@ -243,7 +243,7 @@ export function whyItAsks(call: ServiceCall): string {
   return "This one waits for your OK.";
 }
 
-export type SeriesSummary = { now: string; low?: number; high?: number; changes: number };
+type SeriesSummary = { now: string; low?: number; high?: number; changes: number };
 
 /** A history series in one line's worth: where it is now, its range, and how often it changed. */
 export function summarise(points: { state: string }[]): SeriesSummary {

@@ -285,7 +285,7 @@ const workingHoursSchema = z.object({
     .describe("0 is Sunday; Monday to Friday by default"),
 });
 
-export async function findFreeTime(
+async function findFreeTime(
   input: {
     timeMin?: string;
     timeMax?: string;
@@ -403,7 +403,7 @@ export const calendarFindFreeTimeTool = createTool({
  * Start and end as Google wants them. A bare date makes an all-day event, and a bare end
  * date is the last day, not the day after as Google counts it.
  */
-export function eventTimes(
+function eventTimes(
   start: string,
   end: string | undefined,
   durationMinutes: number | undefined,

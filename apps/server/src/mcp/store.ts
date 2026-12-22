@@ -50,7 +50,7 @@ const toRecord = (row: Row): McpServerRecord => ({
 });
 
 /** A server's URL as Alfred will call it: http or https, with no credentials or fragment. */
-export function checkServerUrl(raw: string): string {
+function checkServerUrl(raw: string): string {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -112,7 +112,7 @@ export async function signatureOf(db: Db, id: string): Promise<string | undefine
   return JSON.stringify(settings);
 }
 
-export type NewServer = {
+type NewServer = {
   name: string;
   url: string;
   token?: string;
@@ -140,7 +140,7 @@ export async function createServer(db: Db, input: NewServer): Promise<McpServerR
   return (await getServer(db, id))!;
 }
 
-export type ServerPatch = {
+type ServerPatch = {
   name?: string;
   url?: string;
   /** A new token; null removes it. */

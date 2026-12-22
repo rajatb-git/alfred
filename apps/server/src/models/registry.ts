@@ -6,7 +6,7 @@ import { services } from "../services";
 import { getSetting, SETTING } from "../settings/store";
 import { fetchShow, fetchTags, isEmbeddingOnly, toModelInfo } from "./ollama";
 
-export type ModelList = { reachable: boolean; models: ModelInfo[]; error?: string };
+type ModelList = { reachable: boolean; models: ModelInfo[]; error?: string };
 
 const CACHE_MS = 30_000;
 let cache: { at: number; url: string; value: ModelList } | undefined;
@@ -114,13 +114,13 @@ export function createChatModel(modelId: string): LanguageModelV4 {
   return ollama(modelId);
 }
 
-/** Provider options for one request: context window and the Think switch. */
 /** How many tokens Ollama holds for a chat: the size set for Alfred, or less if the model can't. */
 export function contextWindow(model: ModelInfo | undefined): number {
   const { config } = services();
   return Math.min(config.ollamaNumCtx, model?.contextLength ?? config.ollamaNumCtx);
 }
 
+/** Provider options for one request: context window and the Think switch. */
 export function ollamaProviderOptions(model: ModelInfo | undefined, think: boolean | undefined) {
   const numCtx = contextWindow(model);
   const options: { think?: boolean; options: { num_ctx: number } } = {

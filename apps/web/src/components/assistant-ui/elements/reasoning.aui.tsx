@@ -16,7 +16,6 @@ import {
   type ReasoningRootProps,
   ReasoningText,
   ReasoningTrigger,
-  reasoningVariants,
 } from "./reasoning";
 
 export type { ReasoningRootProps } from "./reasoning";
@@ -60,7 +59,7 @@ const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, "ref">
 const ReasoningImpl: ReasoningMessagePartComponent = ({ unstable_redacted }) =>
   unstable_redacted ? null : <MarkdownText />;
 
-const ReasoningGroupImpl: ReasoningGroupComponent = ({ children, startIndex, endIndex }) => {
+const _ReasoningGroupImpl: ReasoningGroupComponent = ({ children, startIndex, endIndex }) => {
   const isReasoningStreaming = useAuiState((s) => {
     if (s.message.status?.type !== "running") return false;
     for (let index = startIndex; index <= endIndex; index++) {
@@ -94,23 +93,11 @@ Reasoning.Content = ReasoningContent;
 Reasoning.Text = ReasoningText;
 Reasoning.Fade = ReasoningFade;
 
-/**
- * @deprecated This wrapper targets the legacy `components.ReasoningGroup`
- * prop on `<MessagePrimitive.Parts>`. Use `<MessagePrimitive.GroupedParts>`
- * with a `groupBy` returning `"group-reasoning"` and compose `ReasoningRoot`
- * / `ReasoningTrigger` / `ReasoningContent` / `ReasoningText` directly.
- * See `thread.aui.tsx` for an example.
- */
-const ReasoningGroup = memo(ReasoningGroupImpl);
-ReasoningGroup.displayName = "ReasoningGroup";
-
 export {
   Reasoning,
   ReasoningContent,
   ReasoningFade,
-  ReasoningGroup,
   ReasoningRoot,
   ReasoningText,
   ReasoningTrigger,
-  reasoningVariants,
 };

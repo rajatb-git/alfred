@@ -2,7 +2,7 @@ import type { ModelInfo } from "@alfred/shared";
 
 type FetchLike = typeof fetch;
 
-export type OllamaTag = {
+type OllamaTag = {
   name: string;
   model?: string;
   size?: number;
@@ -15,13 +15,13 @@ export type OllamaTag = {
   };
 };
 
-export type OllamaShow = {
+type OllamaShow = {
   capabilities?: string[];
   model_info?: Record<string, unknown>;
   details?: OllamaTag["details"];
 };
 
-export class OllamaError extends Error {
+class OllamaError extends Error {
   override name = "OllamaError";
 }
 
@@ -69,7 +69,7 @@ export async function fetchShow(
 }
 
 /** Ollama reports the context window as `<architecture>.context_length`. */
-export function contextLengthOf(show: OllamaShow): number | undefined {
+function contextLengthOf(show: OllamaShow): number | undefined {
   for (const [key, value] of Object.entries(show.model_info ?? {})) {
     if (key.endsWith(".context_length") && typeof value === "number") return value;
   }

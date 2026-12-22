@@ -8,7 +8,7 @@ describe("buildMime", () => {
   it("builds text and HTML with an attachment that parse back exactly", async () => {
     const pdf = Buffer.from("%PDF-1.4 fake bytes \u0000\u0001\u00ff", "latin1");
     const raw = buildMime({
-      from: { name: "Rajat B", email: "owner@example.com" },
+      from: { name: "Alex M", email: "owner@example.com" },
       to: ["Sam Lee <sam@example.com>"],
       cc: ["ops@example.com"],
       subject: "Café plans — Friday",
@@ -17,7 +17,7 @@ describe("buildMime", () => {
     });
     const mail = await simpleParser(decode(raw));
     expect(mail.subject).toBe("Café plans — Friday");
-    expect(mail.from?.value[0]).toMatchObject({ name: "Rajat B", address: "owner@example.com" });
+    expect(mail.from?.value[0]).toMatchObject({ name: "Alex M", address: "owner@example.com" });
     expect(mail.to && "value" in mail.to && mail.to.value[0]).toMatchObject({
       name: "Sam Lee",
       address: "sam@example.com",

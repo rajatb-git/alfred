@@ -6,7 +6,7 @@ import {
 } from "@alfred/shared";
 
 /** What Alfred knows about a page it found or read: enough for a citation's preview. */
-export type KnownSource = {
+type KnownSource = {
   url: string;
   title: string;
   host: string;

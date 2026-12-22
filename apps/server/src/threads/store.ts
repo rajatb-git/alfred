@@ -97,7 +97,7 @@ export async function listMessages(db: Db, threadId: string): Promise<MessageRec
 }
 
 /** Plain text of a stored message, for search. */
-export function messageText(content: unknown): string {
+function messageText(content: unknown): string {
   const parts = (content as { parts?: unknown[] } | null)?.parts;
   if (!Array.isArray(parts)) return "";
   return parts

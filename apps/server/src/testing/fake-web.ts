@@ -4,7 +4,7 @@ import type { WebOverride } from "../web/override";
 type FakePage = { url: string; title: string; siteName: string; snippet: string; content: string };
 
 /** Three small pages about sourdough starters, served instead of the web in fake mode. */
-export const FAKE_PAGES: FakePage[] = [
+const FAKE_PAGES: FakePage[] = [
   {
     url: "https://bread-notes.example/keeping-a-starter",
     title: "Keeping a sourdough starter alive",

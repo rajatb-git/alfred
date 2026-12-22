@@ -1,9 +1,5 @@
 /** Where "Connect" sends the browser instead of Google's consent screen. Fake mode only. */
-export type ConsentOverride = (args: {
-  state: string;
-  redirectUri: string;
-  loginHint?: string;
-}) => string;
+type ConsentOverride = (args: { state: string; redirectUri: string; loginHint?: string }) => string;
 
 let override: ConsentOverride | null = null;
 

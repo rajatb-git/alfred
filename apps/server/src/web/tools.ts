@@ -16,7 +16,7 @@ import { webOverride } from "./override";
 import { readPage } from "./read-page";
 import { pickProvider, webSearch } from "./search";
 
-export const webSearchTool = createTool({
+const webSearchTool = createTool({
   id: TOOL.webSearch,
   description:
     "Search the web. Returns titles, links and snippets. Use it for current events, facts you're unsure of, prices, opening hours and anything after your training.",
@@ -56,7 +56,7 @@ export const webSearchTool = createTool({
   },
 });
 
-export const readPageTool = createTool({
+const readPageTool = createTool({
   id: TOOL.readPage,
   description:
     "Read a web page (or an online PDF) and get its main text as Markdown. Use it to check details beyond a search snippet, or when the owner gives a link.",
@@ -75,7 +75,7 @@ export const readPageTool = createTool({
   },
 });
 
-export const deepResearchTool = createTool({
+const deepResearchTool = createTool({
   id: TOOL.deepResearch,
   description:
     "Research a question in depth: plans several searches, reads the best pages and returns notes with numbered sources. Use it for questions that need several sources, comparisons or a report. Depth 1 is quick, 3 is thorough.",

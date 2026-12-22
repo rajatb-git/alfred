@@ -25,7 +25,7 @@ const emails = (n: number) => (n === 1 ? "1 email" : `${n} emails`);
 const quoted = (labels: string[]) => labels.map((l) => `‘${l}’`).join(", ");
 
 /** What the change does, in the words a person would use for it. */
-export function describeChange(args: Args): {
+function describeChange(args: Args): {
   heading: string;
   approve: string;
   working: string;

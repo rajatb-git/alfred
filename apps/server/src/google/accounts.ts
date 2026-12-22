@@ -43,7 +43,7 @@ export async function listAccounts(db: Db): Promise<GoogleAccountRecord[]> {
   return (await rows(db)).map(toRecord);
 }
 
-export async function getAccount(db: Db, id: string): Promise<GoogleAccountRecord | undefined> {
+async function getAccount(db: Db, id: string): Promise<GoogleAccountRecord | undefined> {
   const result = await db.execute({
     sql: "SELECT * FROM google_accounts WHERE id = ?",
     args: [id],

@@ -1,6 +1,6 @@
 /** Formatting shared by the Gmail and Calendar cards. Times show in the browser's zone. */
 
-export type Person = { name?: string; email: string };
+type Person = { name?: string; email: string };
 
 /** "Sam Okafor <sam@x.com>" or "sam@x.com" as a name and an address. */
 export function parsePerson(text: string): Person {
@@ -94,10 +94,6 @@ export function localDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-/** When an event or slot starts, as a Date; all-day ones at local midnight. */
-export const startDate = (iso: string, allDay?: boolean) =>
-  allDay ? localDate(iso) : new Date(iso);
-
 /**
  * Reads a time the way Alfred's server does: a bare date is that day, a time without an
  * offset is local, and anything with an offset is exact.
@@ -164,7 +160,7 @@ export function namesList(names: string[]): string {
 }
 
 /** A day count away from a local date, keeping local midnight across clock changes. */
-export const addLocalDays = (date: Date, days: number) =>
+const addLocalDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
 /** When an event runs. For all-day events `end` is the last day, as people say it. */

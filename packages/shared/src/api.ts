@@ -25,7 +25,6 @@ export const modelCapabilitiesSchema = z.object({
   tools: z.boolean(),
   thinking: z.boolean(),
 });
-export type ModelCapabilities = z.infer<typeof modelCapabilitiesSchema>;
 
 export const modelInfoSchema = z.object({
   id: z.string(),
@@ -67,7 +66,6 @@ export const chatRequestBodySchema = z.object({
   think: z.boolean().optional(),
   timezone: z.string().default("UTC"),
 });
-export type ChatRequestBody = z.input<typeof chatRequestBodySchema>;
 export type ParsedChatRequest = z.output<typeof chatRequestBodySchema>;
 
 /** Metadata the server attaches to each assistant message. */
@@ -252,14 +250,3 @@ export type SearchProviderStatus = {
   configured: boolean;
   url?: string;
 };
-
-export type AppInfo = {
-  version: string;
-  search: SearchProviderStatus;
-  google: GoogleStatus;
-  fakeModel: boolean;
-};
-
-export type FeedbackRating = "up" | "down";
-
-export type SuggestionsResponse = { suggestions: string[] };

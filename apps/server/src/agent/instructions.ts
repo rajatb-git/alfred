@@ -1,7 +1,7 @@
 import type { MemoryFact } from "@alfred/shared";
 import type { AlfredContext } from "./context";
 
-export function formatNow(now: Date, timezone: string): string {
+function formatNow(now: Date, timezone: string): string {
   const date = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     weekday: "long",

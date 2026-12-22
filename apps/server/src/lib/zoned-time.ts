@@ -4,7 +4,7 @@
  */
 
 export type LocalDate = { year: number; month: number; day: number };
-export type LocalParts = LocalDate & {
+type LocalParts = LocalDate & {
   hour: number;
   minute: number;
   second: number;

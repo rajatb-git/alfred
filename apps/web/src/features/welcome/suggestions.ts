@@ -2,7 +2,7 @@ import { type GoogleAccountRecord, RESEARCH_PROMPT } from "@alfred/shared";
 
 export type SuggestionIcon = "calendar" | "mail" | "home" | "research" | "photo" | "memory";
 
-export type WelcomeSuggestion = {
+type WelcomeSuggestion = {
   title: string;
   label: string;
   prompt: string;
@@ -10,7 +10,7 @@ export type WelcomeSuggestion = {
   custom: { icon: SuggestionIcon };
 };
 
-export type SuggestionContext = {
+type SuggestionContext = {
   accounts: Pick<GoogleAccountRecord, "email">[];
   /** Whether Home Assistant is connected. */
   home: boolean;

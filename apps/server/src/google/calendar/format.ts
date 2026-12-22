@@ -71,7 +71,7 @@ function plainDescription(text?: string): string | undefined {
   return trimmed.length > DESCRIPTION_CHARS ? `${trimmed.slice(0, DESCRIPTION_CHARS)}…` : trimmed;
 }
 
-export function meetLinkOf(event: GcalEvent): string | undefined {
+function meetLinkOf(event: GcalEvent): string | undefined {
   return (
     event.hangoutLink ??
     event.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video" && p.uri)?.uri

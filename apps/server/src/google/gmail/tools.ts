@@ -81,7 +81,7 @@ async function searchOne(
 }
 
 /** Searches the named account, or every account at once, newest first. */
-export async function searchMail(
+async function searchMail(
   query: string,
   options: { account?: string; max?: number; timeZone: string; signal?: AbortSignal },
 ): Promise<GmailSearchResult> {

@@ -13,14 +13,14 @@ const CHARS_PER_TOKEN = 3;
 /** A document too long for that goes in passages of this size: its start, and those the question needs. */
 const PASSAGE_CHARS = 1_500;
 /** Only the most recent images go to the model as pictures; older ones become a note. */
-export const MAX_IMAGES = 6;
+const MAX_IMAGES = 6;
 
 type Part = UIMessage["parts"][number];
 type FilePart = Extract<Part, { type: "file" }>;
 
 const UPLOAD_URL = /\/api\/uploads\/(upl_[0-9A-Za-z]+)\/content(?:$|[?#])/;
 
-export function uploadIdFromUrl(url: string): string | undefined {
+function uploadIdFromUrl(url: string): string | undefined {
   return UPLOAD_URL.exec(url)?.[1];
 }
 
@@ -34,7 +34,7 @@ const formatSize = (bytes: number) =>
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** Headings for text documents, or the first line of each page for PDFs. */
-export function outline(extracted: Extracted): string[] {
+function outline(extracted: Extracted): string[] {
   if (extracted.pages?.length) {
     return extracted.pages.slice(0, 60).map((page, i) => {
       const first = page.split("\n").find((line) => line.trim()) ?? "";
@@ -60,7 +60,7 @@ const COMMON_WORDS = new Set(
  * more from the start, up to `budget` characters, in the document's order. Small models rarely
  * ask for more of a document themselves, so Alfred picks what the question needs.
  */
-export function passagesFor(text: string, question: string, budget: number): string {
+function passagesFor(text: string, question: string, budget: number): string {
   const count = Math.ceil(text.length / PASSAGE_CHARS);
   const slots = Math.max(1, Math.floor(budget / PASSAGE_CHARS));
   const passage = (i: number) => text.slice(i * PASSAGE_CHARS, (i + 1) * PASSAGE_CHARS);
@@ -90,7 +90,7 @@ export function passagesFor(text: string, question: string, budget: number): str
   return lines.join("\n");
 }
 
-export function documentText(
+function documentText(
   record: UploadRecord,
   extracted: Extracted | undefined,
   budget: number,

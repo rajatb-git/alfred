@@ -1,7 +1,7 @@
 import type { ModelInfo } from "@alfred/shared";
 import type { UIMessage } from "ai";
 
-export type MessagePreparer = (
+type MessagePreparer = (
   messages: UIMessage[],
   model: ModelInfo | undefined,
 ) => Promise<UIMessage[]> | UIMessage[];

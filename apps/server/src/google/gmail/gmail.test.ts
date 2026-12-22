@@ -46,7 +46,7 @@ let h: Harness;
 async function connect(email: string, label?: string) {
   const account = await saveAccount(h.services.db, {
     email,
-    name: email.startsWith("me@work") ? "Rajat at Work" : "Rajat",
+    name: email.startsWith("me@work") ? "Alex at Work" : "Alex",
     scopes: [],
     refreshToken: `refresh-${email}`,
   });
@@ -328,7 +328,7 @@ describe("Gmail tools", () => {
     });
     const mail = await simpleParser(Buffer.from(draft!.message.raw, "base64url"));
     expect(mail.from?.value[0]).toMatchObject({
-      name: "Rajat at Work",
+      name: "Alex at Work",
       address: "me@work.example",
     });
     expect(mail.attachments[0]!.content.toString()).toBe("Agenda: budget");

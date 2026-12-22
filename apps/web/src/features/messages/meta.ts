@@ -5,7 +5,7 @@ const seconds = (ms: number) =>
 
 const count = (n: number) => new Intl.NumberFormat().format(n);
 
-export type ReplyTiming = {
+type ReplyTiming = {
   /** The short line under a reply, such as "2.4s, 38 tokens/s". */
   summary: string;
   /** Longer facts for the hover card, in reading order. */
@@ -37,7 +37,7 @@ export function replyTiming(meta: AlfredMessageMetadata | undefined): ReplyTimin
   return { summary, details };
 }
 
-export type ContextUse = {
+type ContextUse = {
   used: number;
   total: number;
   /** 0 to 1. */

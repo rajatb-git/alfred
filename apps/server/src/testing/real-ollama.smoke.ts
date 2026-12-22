@@ -8,7 +8,7 @@ import "../tools";
 
 const modelId = process.argv[2] ?? "qwen3:0.6b";
 const prompt =
-  process.argv[3] ?? "Remember that my name is Rajat. Then say hello in one short sentence.";
+  process.argv[3] ?? "Remember that my name is Alex. Then say hello in one short sentence.";
 const h = await createHarness({
   agents: { alfred: createAlfredAgent() },
   routes: [modelRoutes, chatRoutes],

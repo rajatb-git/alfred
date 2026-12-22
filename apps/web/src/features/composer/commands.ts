@@ -21,7 +21,7 @@ export type SlashCommand = {
   run: CommandRun;
 };
 
-export type CommandContext = {
+type CommandContext = {
   accounts: Pick<GoogleAccountRecord, "email" | "status">[];
   home: Pick<HomeAssistantRecord, "name"> | null;
   /** Whether the open chat has messages to summarize. */

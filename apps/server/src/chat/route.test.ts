@@ -102,12 +102,12 @@ describe("POST /api/chat", () => {
     );
     const h = await setup();
     await h.services.db.execute({
-      sql: "INSERT INTO memory_facts (id, fact, created_at) VALUES ('mem_1', 'The owner is called Rajat', '2026-01-01')",
+      sql: "INSERT INTO memory_facts (id, fact, created_at) VALUES ('mem_1', 'The owner is called Alex', '2026-01-01')",
       args: [],
     });
     await readChunks(await h.request("/api/chat", chat([userMessage("hi")])));
     expect(system).toContain("Europe/London");
-    expect(system).toContain("The owner is called Rajat [mem_1]");
+    expect(system).toContain("The owner is called Alex [mem_1]");
   });
 
   it("pauses an approval tool, runs it once when approved, and ignores a repeat", async () => {

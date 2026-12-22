@@ -61,7 +61,7 @@ window.addEventListener("pagehide", () => {
 });
 
 /** The text of the first few messages, which is all the title model needs. */
-export function titleTranscript(messages: readonly ThreadMessage[]) {
+function titleTranscript(messages: readonly ThreadMessage[]) {
   return messages.slice(0, 4).map((message) => ({
     role: message.role,
     content: message.content

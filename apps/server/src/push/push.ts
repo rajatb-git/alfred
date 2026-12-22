@@ -4,8 +4,10 @@ import { all, type Db, run } from "../db/client";
 import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 
-/** What a notification says, and the page a tap on it opens. */
-/** `image` is one of Alfred's own addresses; the service worker fetches it signed in. */
+/**
+ * What a notification says, and the page a tap on it opens. `image` is one of Alfred's own
+ * addresses; the service worker fetches it signed in.
+ */
 export type PushMessage = {
   title: string;
   body: string;
@@ -14,7 +16,7 @@ export type PushMessage = {
   image?: string;
 };
 
-export type PushSubscriptionInput = {
+type PushSubscriptionInput = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 };

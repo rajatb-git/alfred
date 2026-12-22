@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, jsonBody } from "@/lib/api";
 
 /** Whether this browser gets Alfred's notifications. */
-export type PushState = "checking" | "unsupported" | "blocked" | "off" | "on";
+type PushState = "checking" | "unsupported" | "blocked" | "off" | "on";
 
 async function currentSubscription() {
   const registration = await navigator.serviceWorker.ready;

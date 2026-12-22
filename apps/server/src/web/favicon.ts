@@ -4,7 +4,7 @@ import { parseHTML } from "linkedom";
 import sharp from "sharp";
 import { safeFetch } from "./http";
 
-export const FAVICON_SIZE = 32;
+const FAVICON_SIZE = 32;
 const HIT_TTL_MS = 7 * 24 * 3600 * 1000;
 const MISS_TTL_MS = 24 * 3600 * 1000;
 const MAX_ICON_BYTES = 300 * 1024;
@@ -184,7 +184,7 @@ async function fetchIcon(url: string): Promise<Buffer | undefined> {
 }
 
 /** Finds a site's icon: the icons its home page declares, then /favicon.ico. */
-export async function findFavicon(host: string): Promise<Buffer | undefined> {
+async function findFavicon(host: string): Promise<Buffer | undefined> {
   const home = `https://${host}/`;
   let candidates: string[] = [];
   try {

@@ -31,7 +31,7 @@ import { createThread, getThread, upsertMessage } from "../threads/store";
 import "./declines";
 import { prepareMessages } from "./prepare";
 
-export const MAX_STEPS = 12;
+const MAX_STEPS = 12;
 /** A small model can call a tool the wrong way again and again; two goes are enough. */
 const MAX_WRONG_CALLS = 2;
 
@@ -40,7 +40,7 @@ const MAX_WRONG_CALLS = 2;
 type FinishedStep = { toolResults?: readonly { output?: unknown }[] };
 
 /** True once the reply's tool calls have failed MAX_WRONG_CALLS times for being filled in wrong. */
-export function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] }): boolean {
+function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] }): boolean {
   const wrong = steps
     .flatMap((step) => step.toolResults ?? [])
     .filter((result) => {
@@ -54,7 +54,7 @@ export function tooManyWrongCalls({ steps }: { steps: readonly FinishedStep[] })
  * A message that starts the way /research does makes the reply's first step a deep research call,
  * with that the only tool on offer, since a small model often answers from memory instead.
  */
-export function researchFirst(messages: UIMessage[], toolsets: ToolsetId[]) {
+function researchFirst(messages: UIMessage[], toolsets: ToolsetId[]) {
   const last = messages.at(-1);
   const text =
     last?.role === "user" ? last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") : "";
@@ -288,7 +288,7 @@ async function saveReply(
 const textOf = (message: UIMessage) =>
   message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
-export function friendlyError(error: unknown, ollamaUrl: string): string {
+function friendlyError(error: unknown, ollamaUrl: string): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/ECONNREFUSED|fetch failed|ENOTFOUND|EHOSTUNREACH/i.test(message)) {
     return `Can't reach Ollama at ${ollamaUrl}. Is it running?`;

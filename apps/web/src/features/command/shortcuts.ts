@@ -1,6 +1,6 @@
 export type ShortcutId = "palette" | "new-chat" | "focus" | "sidebar" | "stop" | "settings";
 
-export type Shortcut = {
+type Shortcut = {
   id: ShortcutId;
   /** "mod" is ⌘ on a Mac and Ctrl elsewhere. */
   keys: { mod: true; shift?: boolean; key: string };

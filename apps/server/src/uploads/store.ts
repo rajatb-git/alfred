@@ -10,7 +10,7 @@ import { kindOf, normaliseMime } from "./kinds";
 
 const ID_PATTERN = /^upl_[0-9A-Za-z]{8,40}$/;
 
-export const isUploadId = (id: string): boolean => ID_PATTERN.test(id);
+const isUploadId = (id: string): boolean => ID_PATTERN.test(id);
 
 export const uploadsDir = (dataDir: string) => path.join(dataDir, "uploads");
 
@@ -44,7 +44,7 @@ const toRecord = (row: UploadRow): UploadRecord => ({
 });
 
 /** File names are shown and sent to the model; keep them printable and short. */
-export function cleanFileName(name: string): string {
+function cleanFileName(name: string): string {
   const base = path.basename(name.replace(/\\/g, "/"));
   const printable = Array.from(base)
     .filter((ch) => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) !== 127 && ch !== "<" && ch !== ">")

@@ -15,13 +15,11 @@
   --brass: #94712f;
   --brass-soft: #b38d47;
   --verdigris: #2f8676;
-  --parchment: #15313a;
   --rose: #b9405b;
 
   --background: #eef2f1;
   --foreground: #15313a;
   --card: rgb(255 255 255 / 0.62);
-  --card-foreground: #15313a;
   --popover: #f7f9f8;
   --popover-foreground: #15313a;
   --primary: #94712f;
@@ -33,7 +31,6 @@
   --accent: rgb(148 113 47 / 0.12);
   --accent-foreground: #15313a;
   --destructive: #b9405b;
-  --destructive-foreground: #fff;
   --success: #2f8676;
   --border: rgb(21 49 58 / 0.12);
   --input: rgb(21 49 58 / 0.16);
@@ -43,19 +40,14 @@
   --glass-strong: rgb(255 255 255 / 0.78);
   --glass-border: rgb(21 49 58 / 0.1);
   --user-bubble: rgb(148 113 47 / 0.12);
-  --user-bubble-border: rgb(148 113 47 / 0.25);
   --aurora-1: rgb(47 134 118 / 0.22);
   --aurora-2: rgb(179 141 71 / 0.2);
   --aurora-3: rgb(120 98 170 / 0.16);
 
   --sidebar: rgb(255 255 255 / 0.5);
-  --sidebar-foreground: #15313a;
   --sidebar-primary: #94712f;
-  --sidebar-primary-foreground: #fbf8f1;
   --sidebar-accent: rgb(21 49 58 / 0.06);
-  --sidebar-accent-foreground: #15313a;
   --sidebar-border: rgb(21 49 58 / 0.1);
-  --sidebar-ring: #b38d47;
 }
 
 .dark {
@@ -65,13 +57,11 @@
   --brass: #c9a45c;
   --brass-soft: #e0c17f;
   --verdigris: #5fb3a1;
-  --parchment: #ede6d6;
   --rose: #d9667a;
 
   --background: #132a30;
   --foreground: #ede6d6;
   --card: rgb(237 230 214 / 0.05);
-  --card-foreground: #ede6d6;
   --popover: #18323a;
   --popover-foreground: #ede6d6;
   --primary: #c9a45c;
@@ -83,7 +73,6 @@
   --accent: rgb(201 164 92 / 0.14);
   --accent-foreground: #ede6d6;
   --destructive: #d9667a;
-  --destructive-foreground: #1b0a0e;
   --success: #5fb3a1;
   --border: rgb(237 230 214 / 0.1);
   --input: rgb(237 230 214 / 0.14);
@@ -92,19 +81,14 @@
   --glass-strong: rgb(24 50 58 / 0.82);
   --glass-border: rgb(237 230 214 / 0.09);
   --user-bubble: rgb(201 164 92 / 0.12);
-  --user-bubble-border: rgb(201 164 92 / 0.24);
   --aurora-1: rgb(95 179 161 / 0.16);
   --aurora-2: rgb(201 164 92 / 0.12);
   --aurora-3: rgb(126 102 190 / 0.2);
 
   --sidebar: rgb(15 35 40 / 0.55);
-  --sidebar-foreground: #ede6d6;
   --sidebar-primary: #c9a45c;
-  --sidebar-primary-foreground: #1a1608;
   --sidebar-accent: rgb(237 230 214 / 0.06);
-  --sidebar-accent-foreground: #ede6d6;
   --sidebar-border: rgb(237 230 214 / 0.08);
-  --sidebar-ring: #c9a45c;
 }
 
 @theme inline {
@@ -115,7 +99,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -127,31 +110,22 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brass: var(--brass);
-  --color-brass-soft: var(--brass-soft);
   --color-verdigris: var(--verdigris);
   --color-rose: var(--rose);
-  --color-parchment: var(--parchment);
   --color-ink: var(--ink);
-  --color-plum: var(--plum);
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
   --color-glass-border: var(--glass-border);
   --color-user-bubble: var(--user-bubble);
-  --color-user-bubble-border: var(--user-bubble-border);
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 4px);
@@ -163,7 +137,6 @@
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-shimmer: shimmer 2.4s linear infinite;
-  --animate-breathe: breathe 5s ease-in-out infinite;
 
   @keyframes shimmer {
     from {
@@ -287,12 +260,6 @@
     border: 1px solid var(--glass-border);
     backdrop-filter: blur(24px) saturate(1.3);
     -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  }
-  .brass-text {
-    background: linear-gradient(100deg, var(--brass) 0%, var(--brass-soft) 45%, var(--brass) 90%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
   .shimmer-border {
     position: relative;

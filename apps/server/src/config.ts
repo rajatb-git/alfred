@@ -23,7 +23,6 @@ const envSchema = z.object({
   DATA_DIR: optionalString,
   WEB_DIST: optionalString,
   OLLAMA_URL: z.preprocess(emptyToUndefined, z.url().default("http://127.0.0.1:11434")),
-  OLLAMA_EMBED_MODEL: optionalString,
   DEFAULT_MODEL: optionalString,
   OLLAMA_NUM_CTX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(2048).default(32768)),
   SEARXNG_URL: optionalUrl,
@@ -53,7 +52,6 @@ export type Config = {
   dataDir: string;
   webDist: string;
   ollamaUrl: string;
-  ollamaEmbedModel?: string;
   /** Context window Alfred asks Ollama for (capped at what the model supports). */
   ollamaNumCtx: number;
   defaultModel?: string;
@@ -105,7 +103,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir,
     webDist,
     ollamaUrl: stripTrailingSlash(e.OLLAMA_URL),
-    ollamaEmbedModel: e.OLLAMA_EMBED_MODEL,
     ollamaNumCtx: e.OLLAMA_NUM_CTX,
     defaultModel: e.DEFAULT_MODEL,
     searxngUrl: e.SEARXNG_URL ? stripTrailingSlash(e.SEARXNG_URL) : undefined,

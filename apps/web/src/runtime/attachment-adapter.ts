@@ -22,7 +22,7 @@ export function attachmentKind(file: { name: string; type: string }): Kind {
 }
 
 /** The message part Alfred's server expects for an uploaded file. */
-export function uploadToContent(record: UploadRecord): CompleteAttachment["content"] {
+function uploadToContent(record: UploadRecord): CompleteAttachment["content"] {
   return [
     {
       type: "file",
@@ -42,7 +42,7 @@ export type UploadFn = (
 ) => Promise<UploadRecord>;
 
 /** Uploads with XMLHttpRequest, because fetch can't report upload progress. */
-export const xhrUpload: UploadFn = (file, onProgress, signal) =>
+const xhrUpload: UploadFn = (file, onProgress, signal) =>
   new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/uploads");
