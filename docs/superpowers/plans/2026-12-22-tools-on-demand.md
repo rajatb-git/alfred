@@ -31,6 +31,7 @@
 ### Task 1: Groups, `use_tools` and per-step filtering (server)
 
 **Files:**
+
 - Modify: `packages/shared/src/tool-names.ts` (add `useTools: "use_tools"`)
 - Modify: `apps/server/src/agent/toolsets.ts`, `agent/instructions.ts`, `agent/alfred.ts`, `chat/route.ts`
 - Modify: `google/gmail/tools.ts`, `google/calendar/tools.ts`, `google/tasks/tools.ts`, `home/tools.ts` (add `summary`), `mcp/tools.ts` (add `groups`)
@@ -46,7 +47,10 @@ export type ToolGroup = { name: string; summary: string; notes: string; tools: s
 //   summary?: string                                   loaded on demand, listed by this line
 //   groups?: (ctx) => Promise<ToolGroup[]>             MCP: one group per server
 export function toolGroups(ctx: AlfredContext): Promise<ToolGroup[]>;
-export function unloadedTools(groups: ToolGroup[], calls: { toolName: string; input: unknown }[]): string[];
+export function unloadedTools(
+  groups: ToolGroup[],
+  calls: { toolName: string; input: unknown }[],
+): string[];
 ```
 
 - A group is loaded when a call is `use_tools` naming it in `input.groups`, or is to one of its tools.
@@ -70,6 +74,7 @@ export function unloadedTools(groups: ToolGroup[], calls: { toolName: string; in
 ### Task 2: The quiet line, and what the app says (web)
 
 **Files:**
+
 - Create: `apps/web/src/features/tools/UseToolsCard.tsx`; Modify: `toolkit.ts`, `features/settings/ModelsSettings.tsx`
 - Test: `apps/web/src/features/tools/skill.test.ts`; e2e in `apps/web/e2e/google.spec.ts`
 

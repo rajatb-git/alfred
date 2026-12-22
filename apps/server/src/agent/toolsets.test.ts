@@ -9,13 +9,7 @@ import { googleRoutes } from "../google/routes";
 import { setModelOverride } from "../models/registry";
 import { installFakeGoogle } from "../testing/fake-google-world";
 import { createHarness, type Harness, json } from "../testing/harness";
-import {
-  FAKE_MODEL_INFO,
-  lastIsToolResult,
-  type ScriptStep,
-  scriptedModel,
-  systemText,
-} from "../testing/mock-model";
+import { FAKE_MODEL_INFO, type ScriptStep, scriptedModel, systemText } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import "../tools";
 import { createAlfredAgent } from "./alfred";
