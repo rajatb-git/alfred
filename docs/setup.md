@@ -206,12 +206,11 @@ too; with `TRUST_PROXY=1`, change its line in `docker-compose.yml` to
 
 All of this happens in the app, under Settings:
 
-- **Accounts:** Google accounts, as many as you like. It walks you through making a
-  Google client ID first.
-  Alfred can search and read each account's Google Drive too, but not change it. If you
-  connected Google before Drive was added, turn on the **Google Drive API** for the same
-  project in the [Google Cloud console](https://console.cloud.google.com/apis/library), then
-  press **Reconnect and tick it** under each account.
+- **Google accounts:** as many as you like. It walks you through making a Google client ID
+  first. Alfred can search and read each account's Drive, but not change it. If you connected
+  Google before Drive was added, turn on the **Google Drive API** for the same project in the
+  [Google Cloud console](https://console.cloud.google.com/apis/library), then press
+  **Reconnect and tick it** under each account.
 - **Connections, Home Assistant:** its address and a long-lived access token. Make the
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for

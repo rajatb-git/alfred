@@ -63,7 +63,7 @@ function phrase(name: string): string {
   return `"${clean.replace(/["\\]/g, "\\$&")}"`;
 }
 
-export const formatAddress = (a: Address) => (a.name ? `${phrase(a.name)} <${a.email}>` : a.email);
+const formatAddress = (a: Address) => (a.name ? `${phrase(a.name)} <${a.email}>` : a.email);
 
 /** Splits "A <a@x>, "B, C" <b@x>, c@x" style lists, respecting quotes and angle brackets. */
 export function parseAddressList(values: string[]): Address[] {

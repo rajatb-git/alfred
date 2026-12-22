@@ -1,3 +1,4 @@
+import type { ToolCallMessagePartProps } from "@assistant-ui/react";
 import { ChevronDownIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode } from "react";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /** Favicons load through Alfred's server, so the browser never tells a third party what was cited. */
-export const faviconUrl = (domain: string) => `/api/favicon/${encodeURIComponent(domain)}`;
+const faviconUrl = (domain: string) => `/api/favicon/${encodeURIComponent(domain)}`;
 
 export function SiteIcon({ url, className }: { url: string; className?: string }) {
   return (
@@ -86,6 +87,54 @@ export function ToolRow({
         />
       )}
     </button>
+  );
+}
+
+/** One line with nothing to open. Not a disabled ToolRow, as a button can't hold links. */
+export function Line({
+  icon,
+  busy,
+  children,
+}: {
+  icon: ReactNode;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="text-muted-foreground my-1 flex min-w-0 items-start gap-2.5 py-1.5 pe-1 text-sm">
+      <span className="text-brass mt-0.5 flex size-4 shrink-0 items-center justify-center [&_svg]:size-4">
+        {icon}
+      </span>
+      <span className={cn("min-w-0 flex-1", busy && "shimmer motion-reduce:animate-none")}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
+/** While a tool runs, or once it was stopped before it answered. */
+export function Waiting({
+  icon,
+  status,
+  children,
+}: {
+  icon: ReactNode;
+  status: ToolCallMessagePartProps["status"];
+  children: string;
+}) {
+  const stopped = status.type === "incomplete";
+  return (
+    <Line icon={icon} busy={!stopped}>
+      {stopped ? `Stopped: ${children.toLowerCase()}` : children}
+    </Line>
+  );
+}
+
+export function Problem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <Line icon={icon}>
+      <span className="text-rose">{children}</span>
+    </Line>
   );
 }
 

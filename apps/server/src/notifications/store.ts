@@ -9,7 +9,7 @@ import { all, type Db, run } from "../db/client";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 
 /** The settings as kept: the broker password sealed, and never sent to the browser. */
-export type SavedNotifications = Omit<NotificationSettingsRecord, "hasPassword"> & {
+type SavedNotifications = Omit<NotificationSettingsRecord, "hasPassword"> & {
   password?: string;
 };
 

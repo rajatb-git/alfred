@@ -1,9 +1,9 @@
 import sharp from "sharp";
 
 /** The longest side Alfred sends to vision models; larger images only cost time. */
-export const MAX_IMAGE_SIDE = 1568;
+const MAX_IMAGE_SIDE = 1568;
 
-export type PreparedImage = { data: Buffer; mime: "image/jpeg" | "image/png" };
+type PreparedImage = { data: Buffer; mime: "image/jpeg" | "image/png" };
 
 /** Rotates, shrinks to MAX_IMAGE_SIDE and re-encodes an image for a vision model. */
 export async function prepareImage(buf: Buffer): Promise<PreparedImage> {

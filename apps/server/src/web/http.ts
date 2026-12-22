@@ -1,7 +1,7 @@
 import { Agent, type Dispatcher, EnvHttpProxyAgent, fetch } from "undici";
 import { assertPublicUrl, guardedLookup, type Lookup, SsrfError } from "./ssrf";
 
-export const USER_AGENT =
+const USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Alfred/0.1";
 
 let dispatcher: Dispatcher | undefined;
@@ -26,7 +26,7 @@ function webDispatcher(): Dispatcher {
   return dispatcher;
 }
 
-export type FetchedPage = {
+type FetchedPage = {
   url: string;
   status: number;
   contentType: string;

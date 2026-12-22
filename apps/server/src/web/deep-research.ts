@@ -7,7 +7,7 @@ import { readPage } from "./read-page";
 import { canonicalUrl, webSearch } from "./search";
 import type { SearchResult } from "./types";
 
-export type Depth = 1 | 2 | 3;
+type Depth = 1 | 2 | 3;
 
 const PLAN: Record<Depth, { queries: number; pages: number; perQuery: number }> = {
   1: { queries: 3, pages: 4, perQuery: 6 },
@@ -15,9 +15,7 @@ const PLAN: Record<Depth, { queries: number; pages: number; perQuery: number }> 
   3: { queries: 8, pages: 12, perQuery: 8 },
 };
 
-export type { ResearchSource };
-
-export type ResearchNotes = {
+type ResearchNotes = {
   question: string;
   queries: string[];
   sources: ResearchSource[];
@@ -31,7 +29,7 @@ const STOPWORDS = new Set(
   ),
 );
 
-export function keywords(text: string): string[] {
+function keywords(text: string): string[] {
   return [
     ...new Set(
       text

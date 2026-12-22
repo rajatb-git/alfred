@@ -4,7 +4,7 @@ import { extractText, htmlToMarkdown } from "../uploads/extract";
 import { FetchError, safeFetch } from "./http";
 import type { Lookup } from "./ssrf";
 
-export type ReadPageResult = {
+type ReadPageResult = {
   url: string;
   title: string;
   byline?: string;

@@ -1,10 +1,7 @@
 import type { ProtectedRoutes } from "../app";
 import { cachedFavicon, normaliseHost } from "./favicon";
-import { searchStatus } from "./search";
 
 export const webRoutes: ProtectedRoutes = (app, s) => {
-  app.get("/api/web/status", (c) => c.json(searchStatus(s.config)));
-
   // Favicons come through Alfred, so the browser never tells a third party which sites were cited.
   // A site with no icon answers 204, not 404: the page shows its initial instead, and the browser
   // console isn't filled with failed loads.

@@ -24,10 +24,6 @@ export function searchStatus(config: Config): SearchProviderStatus {
 const CACHE_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; results: SearchResult[] }>();
 
-export function clearSearchCache(): void {
-  cache.clear();
-}
-
 /** Drops tracking parameters and fragments, so the same page found twice counts once. */
 export function canonicalUrl(raw: string): string {
   try {

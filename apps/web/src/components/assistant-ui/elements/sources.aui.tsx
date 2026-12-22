@@ -40,13 +40,6 @@ const sourceVariants = cva(
   },
 );
 
-/**
- * Favicons from DuckDuckGo's icon service. Not used by default: each lookup
- * sends the cited domain to DuckDuckGo. Pass it as `faviconUrl` to opt in.
- */
-export const duckDuckGoFaviconUrl = (domain: string) =>
-  `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`;
-
 const SourceIcon = forwardRef<
   HTMLSpanElement,
   ComponentProps<"span"> & {

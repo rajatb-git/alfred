@@ -21,7 +21,7 @@ export async function openMemoryDatabase(): Promise<Db> {
   return db;
 }
 
-export type Row = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 export async function all<T = Row>(db: Db, sql: string, args: unknown[] = []): Promise<T[]> {
   const result = await db.execute({ sql, args: args as never });

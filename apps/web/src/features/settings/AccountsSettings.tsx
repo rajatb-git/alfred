@@ -39,7 +39,7 @@ const SCOPES = {
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export function useGoogleStatus() {
+function useGoogleStatus() {
   return useQuery({
     queryKey: [...queryKeys.google, "status"],
     queryFn: () => api<GoogleStatus>("/api/google/status"),

@@ -2,7 +2,7 @@ import type { DriveFileView, DriveReadResult, DriveSearchResult } from "@alfred/
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { FileTextIcon } from "lucide-react";
 import { shortDate } from "@/features/settings/parts";
-import { Line, Problem, Waiting } from "@/features/tools/home/HomeCards";
+import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { AccountErrors, AccountTag } from "./parts";
 
 function FileName({ file }: { file: DriveFileView }) {

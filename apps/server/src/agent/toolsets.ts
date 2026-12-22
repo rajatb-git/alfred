@@ -7,7 +7,7 @@ import type { AlfredContext } from "./context";
 export type ToolMap = Record<string, any>;
 
 /** Tools that are left out of the prompt until Alfred loads them with use_tools. */
-export type ToolGroup = {
+type ToolGroup = {
   name: string;
   /** What it's for, in the short line Alfred picks it by. */
   summary: string;
@@ -16,7 +16,7 @@ export type ToolGroup = {
   tools: string[];
 };
 
-export type ToolsetProvider = {
+type ToolsetProvider = {
   id: BuiltinToolsetId | "mcp";
   /** One line for Alfred's instructions describing what this toolset is for. */
   describe?: (ctx: AlfredContext) => Promise<string | null> | string | null;

@@ -5,7 +5,7 @@ import { useChatSettings } from "@/stores/chat-settings";
 import { useModels } from "./useModels";
 
 /** The model a chat's last reply came from. */
-export function lastReplyModel(messages: readonly ThreadMessage[]): string | undefined {
+function lastReplyModel(messages: readonly ThreadMessage[]): string | undefined {
   const reply = messages.findLast((message) => message.role === "assistant");
   return (reply?.metadata.custom as AlfredMessageMetadata | undefined)?.modelId;
 }

@@ -45,8 +45,6 @@ export const TOOL = {
   manualsSave: "manuals_save",
 } as const;
 
-export type ToolName = (typeof TOOL)[keyof typeof TOOL];
-
 /** Data part names streamed by tools (as `data-<name>`). */
 export const DATA_PART = {
   researchProgress: "research-progress",

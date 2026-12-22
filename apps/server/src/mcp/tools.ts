@@ -17,7 +17,7 @@ type Gathered = {
 const gathered = new WeakMap<AlfredContext, Promise<Gathered>>();
 
 /** The saved, switched-on servers this chat asked for (`mcp:<id>` toolsets). */
-export function serversFor(ctx: AlfredContext, servers: McpServerRecord[]): McpServerRecord[] {
+function serversFor(ctx: AlfredContext, servers: McpServerRecord[]): McpServerRecord[] {
   const wanted = new Set(
     ctx.toolsets.filter((id) => id.startsWith("mcp:")).map((id) => id.slice("mcp:".length)),
   );
@@ -44,7 +44,7 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
   return pending;
 }
 
-export function describeServer(entry: Gathered[number]): string {
+function describeServer(entry: Gathered[number]): string {
   const { server, tools, instructions, error } = entry;
   const prefix = `${server.id}_*`;
   if (error) {

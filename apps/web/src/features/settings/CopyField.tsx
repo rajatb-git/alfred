@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * Copies text. Browsers only offer the clipboard API on https or localhost, and Alfred is often
  * opened over plain http on the LAN, so this falls back to selecting the text and copying that.
  */
-export async function copyText(text: string, fallback?: HTMLElement | null): Promise<boolean> {
+async function copyText(text: string, fallback?: HTMLElement | null): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);

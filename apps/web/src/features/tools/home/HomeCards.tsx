@@ -48,7 +48,7 @@ import {
   Skipped,
   stateOf,
 } from "@/features/tools/google/parts";
-import { Reveal, staggerItem, ToolRow } from "@/features/tools/web/parts";
+import { Line, Problem, Reveal, staggerItem, ToolRow, Waiting } from "@/features/tools/web/parts";
 import { cn } from "@/lib/utils";
 import {
   byArea,
@@ -68,8 +68,6 @@ import {
 } from "./format";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-type Status = ToolCallMessagePartProps["status"];
 
 /** The icon for an entity, matched to its state where that changes the picture. */
 function entityIcon(id: string, state?: string, garage = /garage/i.test(id)): ReactNode {
@@ -110,51 +108,6 @@ function entityIcon(id: string, state?: string, garage = /garage/i.test(id)): Re
     default:
       return <CircleDotIcon />;
   }
-}
-
-/** A one-line card with nothing to open. */
-export function Line({
-  icon,
-  busy,
-  children,
-}: {
-  icon: ReactNode;
-  busy?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="my-1">
-      <ToolRow icon={icon} busy={busy} open={false} onToggle={() => {}} disabled>
-        {children}
-      </ToolRow>
-    </div>
-  );
-}
-
-/** While a tool runs, or once it was stopped before it answered. */
-export function Waiting({
-  icon,
-  status,
-  children,
-}: {
-  icon: ReactNode;
-  status: Status;
-  children: string;
-}) {
-  const stopped = status.type === "incomplete";
-  return (
-    <Line icon={icon} busy={!stopped}>
-      {stopped ? `Stopped: ${children.toLowerCase()}` : children}
-    </Line>
-  );
-}
-
-export function Problem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <Line icon={icon}>
-      <span className="text-rose">{children}</span>
-    </Line>
-  );
 }
 
 /** A device as a chip: lit when it's on, rose when it needs a look. */
@@ -321,7 +274,7 @@ function ServiceLine({
 }: {
   call: ServiceArgs;
   result?: HomeServiceResult;
-  status: Status;
+  status: ToolCallMessagePartProps["status"];
 }) {
   const [open, setOpen] = useState(false);
   const names = Object.fromEntries((result?.states ?? []).map((s) => [s.id, s.name]));

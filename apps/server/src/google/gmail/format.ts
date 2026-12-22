@@ -26,16 +26,14 @@ export type GmailMessage = {
 };
 export type GmailThread = { id: string; messages?: GmailMessage[] };
 
-export const MESSAGE_BODY_CHARS = 6000;
-export const THREAD_BODY_CHARS = 16_000;
+const MESSAGE_BODY_CHARS = 6000;
+const THREAD_BODY_CHARS = 16_000;
 const OLD_MESSAGE_CHARS = 700;
 
 export function header(message: GmailMessage, name: string): string {
   const want = name.toLowerCase();
   return message.payload?.headers?.find((h) => h.name.toLowerCase() === want)?.value?.trim() ?? "";
 }
-
-/** The owner's local time, in a form that reads well aloud: "Sat 19 Dec 2026, 09:14". */
 
 export function timestampOf(message: GmailMessage): string {
   const ms = Number(message.internalDate);

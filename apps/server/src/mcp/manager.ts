@@ -23,7 +23,7 @@ type ListedTool = {
 };
 type Entry = { signature: string; client: MCPClient; listing?: Listing };
 
-export class McpConnectionError extends Error {
+class McpConnectionError extends Error {
   override name = "McpConnectionError";
   constructor(
     message: string,
@@ -80,7 +80,7 @@ export function explainMcpError(error: unknown, server: Pick<McpServerRecord, "u
 }
 
 /** One MCP client per saved server, rebuilt whenever its settings or token change. */
-export class McpManager {
+class McpManager {
   private entries = new Map<string, Entry>();
   private seq = 0;
   /** The last problem logged per server, so a server that stays down is logged once. */

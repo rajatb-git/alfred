@@ -2,13 +2,13 @@ import { useCallback, useState } from "react";
 import { settingsSectionOf } from "@/features/settings/route";
 
 /** The chat a path opens: "/chat/<id>". */
-export function chatIdOf(pathname: string): string | undefined {
+function chatIdOf(pathname: string): string | undefined {
   const match = /^\/chat\/([^/]+)\/?$/.exec(pathname);
   return match ? decodeURIComponent(match[1]) : undefined;
 }
 
 /** "/chat/<id>" for a saved chat, "/" for a new one. */
-export const chatPath = (chatId: string | undefined) =>
+const chatPath = (chatId: string | undefined) =>
   chatId ? `/chat/${encodeURIComponent(chatId)}` : "/";
 
 /**

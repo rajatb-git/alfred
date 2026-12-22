@@ -7,7 +7,7 @@ import { services } from "../services";
 import { preprocessAttachments } from "./preprocess";
 import { getUpload, readExtract } from "./store";
 
-export const MAX_READ_CHARS = 20_000;
+const MAX_READ_CHARS = 20_000;
 const DEFAULT_READ_CHARS = 8_000;
 
 export const readAttachmentTool = createTool({

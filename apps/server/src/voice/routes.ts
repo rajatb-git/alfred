@@ -79,7 +79,7 @@ export function describeAction(part: ToolPart): string {
 }
 
 /** The reply as Home Assistant should speak it, and whether to listen again for an answer. */
-export function spokenReply(message: UIMessage | undefined): {
+function spokenReply(message: UIMessage | undefined): {
   speech: string;
   continueConversation: boolean;
 } {

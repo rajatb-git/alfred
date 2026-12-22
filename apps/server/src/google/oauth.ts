@@ -3,13 +3,13 @@ import { isIP } from "node:net";
 import type { Config } from "../config";
 import { googleFetch } from "./http";
 
-export const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-export const TOKEN_URL = "https://oauth2.googleapis.com/token";
-export const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-export const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
+const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 
 /** The least that covers Alfred's Gmail, Calendar, Tasks and Drive tools. */
-export const GOOGLE_SCOPES = [
+const GOOGLE_SCOPES = [
   "openid",
   "email",
   "profile",
@@ -107,7 +107,7 @@ export function buildAuthUrl(input: {
   return url.toString();
 }
 
-export type TokenResponse = {
+type TokenResponse = {
   access_token: string;
   expires_in: number;
   refresh_token?: string;
@@ -179,7 +179,7 @@ export async function refreshAccessToken(
   return { accessToken: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 };
 }
 
-export type GoogleProfile = { email: string; name?: string; picture?: string };
+type GoogleProfile = { email: string; name?: string; picture?: string };
 
 export async function fetchProfile(accessToken: string): Promise<GoogleProfile> {
   const res = await googleFetch(USERINFO_URL, {

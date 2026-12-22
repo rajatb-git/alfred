@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import type { Note } from "./read";
 
-export type Decision = {
+type Decision = {
   action: "drop" | "send" | "rewrite";
   title?: string;
   message?: string;

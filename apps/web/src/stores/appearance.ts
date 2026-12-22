@@ -25,7 +25,7 @@ export const useAppearanceStore = create<AppearanceState>()(
 
 const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
-export function resolveTheme(theme: Theme): "dark" | "light" {
+function resolveTheme(theme: Theme): "dark" | "light" {
   if (theme === "system") return systemDark() ? "dark" : "light";
   return theme;
 }

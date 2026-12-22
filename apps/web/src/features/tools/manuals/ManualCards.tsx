@@ -2,7 +2,7 @@ import type { ManualFindResult, ManualSaveResult } from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { BookOpenTextIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Line, Problem, Waiting } from "@/features/tools/home/HomeCards";
+import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { uploadUrl } from "@/runtime/attachment-adapter";
 
 function FileLink({ href, children }: { href: string; children: ReactNode }) {

@@ -7,14 +7,14 @@ type ApprovalPart = { state?: string; approval?: { approved?: boolean; reason?: 
  * What the model reads when the owner declines a tool call. Left alone it would read the
  * owner's note as if the tool had returned it.
  */
-export function declineNote(reason?: string): string {
+function declineNote(reason?: string): string {
   const note = reason?.trim();
   return note
     ? `The owner declined this, so it wasn't done. Their note: "${note}"`
     : "The owner declined this, so it wasn't done.";
 }
 
-export function explainDeclines(messages: UIMessage[]): UIMessage[] {
+function explainDeclines(messages: UIMessage[]): UIMessage[] {
   return messages.map((message) => {
     if (message.role !== "assistant") return message;
     let changed = false;

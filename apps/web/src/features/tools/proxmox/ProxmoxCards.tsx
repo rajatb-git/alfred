@@ -18,7 +18,7 @@ import {
   Skipped,
   stateOf,
 } from "@/features/tools/google/parts";
-import { Line, Problem, Waiting } from "@/features/tools/home/HomeCards";
+import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";

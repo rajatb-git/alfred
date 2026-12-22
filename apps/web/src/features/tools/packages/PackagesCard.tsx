@@ -1,7 +1,7 @@
 import type { PackagesListResult } from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { PackageIcon } from "lucide-react";
-import { Line, Problem, Waiting } from "@/features/tools/home/HomeCards";
+import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { PackageList } from "./PackageList";
 
 /** packages_list: what's on its way, and what came. */

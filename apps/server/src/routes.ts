@@ -20,7 +20,7 @@ import { uploadRoutes } from "./uploads/routes";
 import { voiceKeyRoutes } from "./voice/routes";
 import { webRoutes } from "./web/routes";
 
-/** Every protected route group, in registration order. Tasks add their groups here. */
+/** Every protected route group, in registration order. */
 export const ROUTES: ProtectedRoutes[] = [
   modelRoutes,
   chatRoutes,

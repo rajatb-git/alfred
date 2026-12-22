@@ -117,7 +117,7 @@ function GenericToolCard({
 }
 
 /** Any tool from an MCP server. */
-export const McpToolCard: ToolCallMessagePartComponent<Args, unknown> = (props) => {
+const McpToolCard: ToolCallMessagePartComponent<Args, unknown> = (props) => {
   const parsed = parseMcpToolName(props.toolName);
   const server = useMcpServer(parsed?.serverId);
   if (!parsed) return null;

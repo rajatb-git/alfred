@@ -26,7 +26,7 @@ const dayWords = (date: Date) => {
 };
 
 /** The days a search covered: "for today", "from today to Sun 27 Dec". */
-export function rangeWords(timeMin: string, timeMax: string): string {
+function rangeWords(timeMin: string, timeMax: string): string {
   const from = new Date(timeMin);
   const to = new Date(new Date(timeMax).getTime() - 1);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return "";

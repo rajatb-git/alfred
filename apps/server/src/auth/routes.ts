@@ -27,7 +27,7 @@ const changePasswordBody = z.object({
 });
 
 export const LOGIN_MAX_FAILURES = 5;
-export const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 
 /**
  * Who is trying to sign in, for counting failures. X-Forwarded-For is only believed behind a

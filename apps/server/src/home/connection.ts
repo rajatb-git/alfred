@@ -32,7 +32,7 @@ export function homeRecord(home: SavedHome): HomeAssistantRecord {
 }
 
 /** The address people copy from the browser, such as .../lovelace/0, as Alfred calls it. */
-export function homeAddress(raw: string): string {
+function homeAddress(raw: string): string {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -48,9 +48,8 @@ export function homeAddress(raw: string): string {
   return url.origin;
 }
 
-/** Saves the address, name or token; the token can stay as it was once one is saved. */
 /**
- * Saves the connection and says how Home Assistant answered. A change that doesn't work never
+ * Saves the connection and says how Home Assistant answered. With no token given, the saved one stays. A change that doesn't work never
  * replaces a connection that does: that one is kept, and the change is refused with the reason.
  */
 export async function saveHome(

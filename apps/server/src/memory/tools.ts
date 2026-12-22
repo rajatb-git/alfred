@@ -5,7 +5,7 @@ import { registerToolset } from "../agent/toolsets";
 import { services } from "../services";
 import { addFact, deleteFact } from "./store";
 
-export const rememberTool = createTool({
+const rememberTool = createTool({
   id: TOOL.remember,
   description:
     "Save a lasting fact or preference about the owner so you remember it in future conversations.",
@@ -21,7 +21,7 @@ export const rememberTool = createTool({
   },
 });
 
-export const forgetTool = createTool({
+const forgetTool = createTool({
   id: TOOL.forget,
   description: "Forget a saved fact about the owner, by the id shown in brackets after it.",
   inputSchema: z.object({ id: z.string() }),

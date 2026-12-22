@@ -10,7 +10,7 @@ import {
 import { googleFetch } from "./http";
 import { GoogleReconnectError, refreshAccessToken } from "./oauth";
 
-export class GoogleApiError extends Error {
+class GoogleApiError extends Error {
   override name = "GoogleApiError";
   constructor(
     message: string,
@@ -112,7 +112,7 @@ export type GoogleClient = {
   request<T>(method: string, url: string, options?: RequestOptions): Promise<T>;
 };
 
-export function clientFor(account: GoogleAccountRecord): GoogleClient {
+function clientFor(account: GoogleAccountRecord): GoogleClient {
   return {
     account,
     async request<T>(method: string, url: string, options: RequestOptions = {}): Promise<T> {

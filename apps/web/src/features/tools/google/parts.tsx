@@ -128,10 +128,10 @@ type ApprovalProps = Pick<
   "approval" | "status" | "result" | "respondToApproval"
 >;
 
-export type Decision = "pending" | "approved" | "declined" | "none";
+type Decision = "pending" | "approved" | "declined" | "none";
 
 /** Where an action card stands: its approval, then how the action went. */
-export type CardState = Decision | "done" | "failed" | "skipped";
+type CardState = Decision | "done" | "failed" | "skipped";
 
 /** What assistant-ui records when the owner sends a new message instead of answering. */
 const MOVED_ON = "User cancelled tool call by sending a new message.";
@@ -147,10 +147,7 @@ export function Skipped() {
 }
 
 /** Where an approval gate stands: waiting on the owner, said yes, said no, or never asked. */
-export function decisionOf({
-  approval,
-  status,
-}: Pick<ApprovalProps, "approval" | "status">): Decision {
+function decisionOf({ approval, status }: Pick<ApprovalProps, "approval" | "status">): Decision {
   if (!approval) return "none";
   if (approval.approved === true) return "approved";
   if (approval.approved === false || approval.resolution) return "declined";
