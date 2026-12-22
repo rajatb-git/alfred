@@ -79,25 +79,23 @@ Known gaps in the code:
 New services to connect, in order of value to the owner. None is started; ask the owner
 before starting one.
 
-Recommended first: **music**. It's the main thing Google Home did that Alfred can't yet, now
-that Alfred is the voice assistant.
+Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
+through Home Assistant. Don't suggest it again.
 
-1. **Music Assistant** (through Home Assistant): "Play some jazz in the kitchen" on the
-   home speakers, by voice.
-2. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
+1. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
    the car insurance renew?", "Find last year's property tax bill".
-3. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+2. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-4. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
+3. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
    and a notification when something is delivered.
-5. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
+4. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
    Docs (read and search, next to Gmail), Jellyfin or Plex (shows and films).
 
 Other work:
 
-6. **A small Android app** so Alfred can be the phone's default assistant (Android only
+5. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-7. **Another tester round** after any of the above, with the owner's real model.
+6. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 
