@@ -26,6 +26,7 @@ export const SETTING = {
   ollamaNumCtx: "models.numCtx",
   googleDefaultAccount: "google.defaultAccount",
   homeAssistant: "home.assistant",
+  proxmox: "proxmox",
   /** The keys that sign Web Push messages; the private one sealed. */
   pushKeys: "push.keys",
   /** The MQTT broker, the sources Alfred listens to and their rules. */

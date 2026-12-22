@@ -19,6 +19,7 @@ export const queryKeys = {
   google: ["google"] as const,
   mcp: ["mcp"] as const,
   home: ["home"] as const,
+  proxmox: ["proxmox"] as const,
   notifications: ["notifications"] as const,
   schedules: ["schedules"] as const,
   system: ["system"] as const,

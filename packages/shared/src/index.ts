@@ -2,6 +2,7 @@ export * from "./api";
 export * from "./google";
 export * from "./home";
 export * from "./notifications";
+export * from "./proxmox";
 export * from "./schedules";
 export * from "./system";
 export * from "./tool-names";

@@ -2,7 +2,11 @@ import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { WrenchIcon } from "lucide-react";
 import { ToolRow } from "./web/parts";
 
-const GROUP_NAMES: Record<string, string> = { gmail: "mail", tasks: "to-do" };
+const GROUP_NAMES: Record<string, string> = {
+  gmail: "mail",
+  tasks: "to-do",
+  proxmox: "Proxmox",
+};
 
 /** "Used the mail tools", or "Using" while they load. */
 export function useToolsLine(groups: string[], done: boolean): string {

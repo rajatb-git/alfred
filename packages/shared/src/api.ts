@@ -7,6 +7,7 @@ export const BUILTIN_TOOLSETS = [
   "calendar",
   "tasks",
   "home",
+  "proxmox",
   "files",
   "memory",
 ] as const;

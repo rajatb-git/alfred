@@ -2,6 +2,7 @@ import type { LanguageModelV4Prompt } from "@ai-sdk/provider";
 import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
+import { proxmoxAnswer, proxmoxStep } from "./fake-script-proxmox";
 import { lastIsToolResult, lastUserText, type Script, systemText } from "./mock-model";
 
 const MARKDOWN_SAMPLE = `Here is a short tour of what I can format.
@@ -108,6 +109,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
     if (google) return { text: google };
     const home = result && homeAnswer(result.toolName, result.value, declined);
     if (home) return { text: home };
+    const proxmox = result && proxmoxAnswer(result.toolName, result.value, declined);
+    if (proxmox) return { text: proxmox };
     if (result?.toolName === TOOL.forget) return { text: "Done. I've let that go." };
     if (
       result?.toolName === TOOL.webSearch ||
@@ -141,7 +144,7 @@ export const defaultFakeScript: Script = (prompt, options) => {
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
   const homeOn =
     toolNames.includes(TOOL.homeStates) || JSON.stringify(options.tools).includes("- home: ");
-  const step = (homeOn && homeStep(text)) || googleStep(text);
+  const step = proxmoxStep(text) || (homeOn && homeStep(text)) || googleStep(text);
   if (step) {
     // Tools are named for their group, such as gmail_search.
     const tool = step.toolCalls![0]!.toolName;

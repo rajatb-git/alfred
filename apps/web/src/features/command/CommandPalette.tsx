@@ -203,7 +203,7 @@ export function CommandPalette() {
                 <Keys id="settings" />
               </CommandItem>
               <CommandItem
-                value="connections home assistant mcp settings"
+                value="connections home assistant proxmox mcp settings"
                 onSelect={() => run(() => openSettings("connections"))}
               >
                 <PlugIcon />

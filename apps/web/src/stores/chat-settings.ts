@@ -40,14 +40,16 @@ export const useChatSettings = create<ChatSettingsState>()(
     }),
     {
       name: "alfred.chat-settings",
-      version: 3,
-      // Version 2 added Google Tasks; version 3 added Home Assistant and took Google Keep away.
+      version: 4,
+      // Version 2 added Google Tasks; version 3 added Home Assistant and took Google Keep away;
+      // version 4 added Proxmox.
       migrate: (saved, version) => {
         const state = saved as ChatSettingsState;
         if (version < 2) state.toolsets = [...state.toolsets, "tasks"];
         if (version < 3) {
           state.toolsets = [...state.toolsets.filter((t) => (t as string) !== "keep"), "home"];
         }
+        if (version < 4) state.toolsets = [...state.toolsets, "proxmox"];
         return state;
       },
     },

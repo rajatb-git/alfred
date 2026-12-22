@@ -27,6 +27,7 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
+import { ProxmoxBackupCard, ProxmoxPowerCard, ProxmoxStatusCard } from "./proxmox/ProxmoxCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { UseToolsCard } from "./UseToolsCard";
 import { ReadPageCard } from "./web/ReadPageCard";
@@ -81,6 +82,10 @@ const toolkit: Toolkit = {
   },
   [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
   [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
+
+  [TOOL.proxmoxStatus]: { type: "backend", display: "standalone", render: ProxmoxStatusCard },
+  [TOOL.proxmoxPower]: { type: "backend", display: "standalone", render: ProxmoxPowerCard },
+  [TOOL.proxmoxBackup]: { type: "backend", display: "standalone", render: ProxmoxBackupCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },
   ...Object.fromEntries(

@@ -9,6 +9,7 @@ import { mcpRoutes } from "./mcp/routes";
 import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
 import { notificationRoutes } from "./notifications/routes";
+import { proxmoxRoutes } from "./proxmox/routes";
 import { pushRoutes } from "./push/routes";
 import { scheduleRoutes } from "./schedules/routes";
 import { systemRoutes } from "./system/routes";
@@ -29,6 +30,7 @@ export const ROUTES: ProtectedRoutes[] = [
   googleRoutes,
   googlePreviewRoutes,
   homeRoutes,
+  proxmoxRoutes,
   mcpRoutes,
   sessionRoutes,
   pushRoutes,

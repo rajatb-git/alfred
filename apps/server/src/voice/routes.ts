@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { BUILTIN_TOOLSETS, type ToolsetId } from "@alfred/shared";
+import { BUILTIN_TOOLSETS, type ProxmoxAction, TOOL, type ToolsetId } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -7,6 +7,8 @@ import type { ProtectedRoutes } from "../app";
 import { startReply } from "../chat/route";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
+import { getProxmox } from "../proxmox/connection";
+import { previewPower } from "../proxmox/tools";
 import { pushText } from "../schedules/run";
 import type { Services } from "../services";
 import { deleteSetting, getSetting, SETTING, setSetting } from "../settings/store";
@@ -49,7 +51,13 @@ export function saidYes(text: string): boolean {
 type ToolPart = {
   type: string;
   state?: string;
-  input?: { domain?: string; service?: string; entity_id?: string | string[] };
+  input?: {
+    domain?: string;
+    service?: string;
+    entity_id?: string | string[];
+    guest?: string | number;
+    action?: ProxmoxAction;
+  };
   approval?: { id: string; approved?: boolean; reason?: string };
 };
 
@@ -60,12 +68,13 @@ const waitingParts = (message: UIMessage | undefined) =>
 
 /** What an action waiting for an OK would do, in a few spoken words. */
 export function describeAction(part: ToolPart): string {
-  const { domain, service, entity_id } = part.input ?? {};
+  const { domain, service, entity_id, guest, action } = part.input ?? {};
   if (domain && service) {
     const things = [entity_id ?? []].flat().map((id) => id.split(".").at(-1) ?? id);
     const what = things.length ? ` the ${things.join(" and the ")}` : "";
     return `${service}${what}`.replace(/_/g, " ");
   }
+  if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 
@@ -82,7 +91,7 @@ export function spokenReply(message: UIMessage | undefined): {
   if (waiting.length > 0) {
     const question = text.endsWith("?")
       ? text
-      : `${text ? `${text} ` : ""}Should I ${describeAction(waiting[0]!)}?`;
+      : `${text ? `${text} ` : ""}Should I ${waiting.map(describeAction).join(", and ")}?`;
     return { speech: question, continueConversation: true };
   }
   if (!text) {
@@ -92,6 +101,18 @@ export function spokenReply(message: UIMessage | undefined): {
     };
   }
   return { speech: text, continueConversation: text.endsWith("?") };
+}
+
+/** Said before the question when an action would switch off the container Alfred runs in. */
+async function quietWarning(s: Services, message: UIMessage | undefined): Promise<string> {
+  const proxmox = await getProxmox(s.db);
+  if (!proxmox) return "";
+  for (const { type, input } of waitingParts(message)) {
+    if (type !== `tool-${TOOL.proxmoxPower}` || !input?.guest || !input.action) continue;
+    const preview = await previewPower(proxmox, input.guest, input.action).catch(() => null);
+    if (preview?.warning) return `${preview.warning} `;
+  }
+  return "";
 }
 
 /** The route Home Assistant calls. It signs in with the voice key, not a session. */
@@ -178,7 +199,9 @@ export function voiceRoutes(s: Services): Hono {
     if ("error" in reply) return c.json({ speech: reply.error, continueConversation: false });
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.
     void reply.stream.cancel();
-    return c.json(spokenReply(await reply.saved));
+    const message = await reply.saved;
+    const { speech, continueConversation } = spokenReply(message);
+    return c.json({ speech: (await quietWarning(s, message)) + speech, continueConversation });
   });
 
   return app;

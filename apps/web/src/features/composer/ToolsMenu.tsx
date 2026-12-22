@@ -8,13 +8,14 @@ import {
   type LucideIcon,
   MailIcon,
   PlugIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useHomeAssistant, useMcpServers } from "@/features/connections/queries";
+import { useHomeAssistant, useMcpServers, useProxmox } from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -71,7 +72,7 @@ function ToolRow({ row, disabled }: { row: Row; disabled: boolean }) {
   );
 }
 
-/** What Alfred may reach in this chat: the web, Google, the house, memory and each MCP server. */
+/** What Alfred may reach in this chat: the web, Google, the house, Proxmox, memory and each MCP server. */
 export function ToolsMenu() {
   const toolsets = useChatSettings((s) => s.toolsets);
   const toggleToolset = useChatSettings((s) => s.toggleToolset);
@@ -79,6 +80,7 @@ export function ToolsMenu() {
   const toggleMcp = useChatSettings((s) => s.toggleMcp);
   const { data: accounts = [] } = useGoogleAccounts();
   const { data: home } = useHomeAssistant();
+  const { data: proxmox } = useProxmox();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -132,6 +134,13 @@ export function ToolsMenu() {
       home
         ? undefined
         : { label: "Connect Home Assistant", open: () => openSettings("connections") },
+    ),
+    builtin(
+      "proxmox",
+      ServerIcon,
+      "Proxmox",
+      "Your server's machines, storage and backups",
+      proxmox ? undefined : { label: "Connect Proxmox", open: () => openSettings("connections") },
     ),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers

@@ -39,6 +39,19 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### Proxmox
+
+Alfred can look after the server it runs on, from chat or by voice: "Is anything down?", "How full is the backup disk?", "Restart the frigate container". Setup is in `docs/setup.md`, "Proxmox": four commands on the server, then the address and token in Settings, Connections.
+
+- **Runs straight away:** looking at machines, storage and backups, starting a machine, and backing one up.
+- **Asks first:** shutting down, stopping and rebooting, by a card in the chat or a spoken yes. For the container Alfred runs in, the question also warns that Alfred will go quiet.
+- **Never guesses.** If two machines share a name, or the name isn't there, nothing happens and Alfred lists the choices.
+- **Real results.** Alfred waits for Proxmox to finish and passes on its error, such as why a container wouldn't start.
+- **The certificate.** Alfred trusts only the one Proxmox showed when you connected, and never sends the token to anything else.
+- **Correction to the design:** I said the token couldn't delete anything. Proxmox's permission to make backups also allows deleting them and restoring one over an existing machine. Alfred has no tool for either.
+- **Tried on a real model.** A small Gemma 4 first took "Turn off the homeassistant VM" for the house. With clearer wording it picked the right tools for 17 questions out of 17, and asked before shutting that machine down.
+- **Not checked:** your real Proxmox server. It was built from Proxmox's own API reference and tested against a pretend one.
+
 ### Tools only when they're needed
 
 - **Smaller messages.** With Google and Home Assistant connected, a plain message used to send the model about 8,900 tokens of instructions and tools. It now sends about 3,000. The Portfolio Dashboard and other MCP servers save more on top.
@@ -192,8 +205,8 @@ Alfred keeps everything in a SQLite database, `alfred.db`, in its data folder, n
 
 ## Checks
 
-- Server: 253 tests pass. Web: 87 tests pass. Home Assistant integration: 3 tests pass.
-- Browser tests: all 62 pass. A deleted chat staying deleted after a reload failed once in a full run on December 21, and hasn't since.
+- Server: 268 tests pass. Web: 87 tests pass. Home Assistant integration: 3 tests pass.
+- Browser tests: all 63 pass. A deleted chat staying deleted after a reload failed once in a full run on December 21, and hasn't since.
 - Biome and TypeScript are clean, and the server build works.
 
 ## Still to do

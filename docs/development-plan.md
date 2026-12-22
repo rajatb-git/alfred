@@ -22,10 +22,14 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Google.** Several accounts: Gmail, Calendar, Tasks. Actions ask first. Keep was
   dropped.
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
+- **Proxmox.** Status, storage and backups; starting and backing up run, shutting down,
+  stopping and rebooting ask, with a warning for the container Alfred runs in. It trusts
+  only the certificate it saw when connecting (`proxmox/connection.ts`). Creating, deleting,
+  moving, snapshots and the console were left out on purpose.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
-  calendar, to-dos, home and each MCP server load with `use_tools` in the chats that need
+  calendar, to-dos, home, Proxmox and each MCP server load with `use_tools` in the chats that need
   them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
 - **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
 - **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
@@ -58,6 +62,8 @@ Waiting on the owner, or needs their devices:
 4. **Voice check.** The integration is untested on a real Home Assistant Voice device:
    speech length, the yes-or-no turn, and how long a slow model can take before HA gives
    up (the integration waits 180 seconds).
+5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
+   tried on the owner's real one.
 
 Known gaps in the code:
 
@@ -73,33 +79,25 @@ Known gaps in the code:
 New services to connect, in order of value to the owner. None is started; ask the owner
 before starting one.
 
-Recommended first: **Proxmox**, then **music**. Proxmox gives Alfred real control of the
-server it runs on; music is the main thing Google Home did that Alfred can't yet, now
+Recommended first: **music**. It's the main thing Google Home did that Alfred can't yet, now
 that Alfred is the voice assistant.
 
-1. **Proxmox** (next; design put to the owner on December 21, not yet approved). Same shape
-   as Home Assistant: address and token in Settings, Connections. Alfred remembers Proxmox's
-   own certificate when it connects and trusts only that one. Status, starting and backing
-   up run at once; shut down, stop and reboot ask, with a warning when it's the container
-   Alfred runs in. No creating, deleting, moving, snapshots or console. "Is anything down?", "How full is the backup disk?", "Restart the Frigate
-   container", from chat or voice. Use its API with a read-only token for status; stops
-   and restarts ask first.
-2. **Music Assistant** (through Home Assistant): "Play some jazz in the kitchen" on the
+1. **Music Assistant** (through Home Assistant): "Play some jazz in the kitchen" on the
    home speakers, by voice.
-3. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
+2. **Paperless-ngx.** Search and read scanned documents, bills and receipts: "When does
    the car insurance renew?", "Find last year's property tax bill".
-4. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+3. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-5. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
+4. **Package tracking** from shipping emails already in Gmail: "What's arriving today?",
    and a notification when something is delivered.
-6. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
+5. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
    Docs (read and search, next to Gmail), Jellyfin or Plex (shows and films).
 
 Other work:
 
-7. **A small Android app** so Alfred can be the phone's default assistant (Android only
+6. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-8. **Another tester round** after any of the above, with the owner's real model.
+7. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 

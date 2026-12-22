@@ -35,6 +35,9 @@ export const TOOL = {
   homeDeleteAutomation: "home_delete_automation",
   homeCameraSnapshot: "home_camera_snapshot",
   homeNotify: "home_notify",
+  proxmoxStatus: "proxmox_status",
+  proxmoxPower: "proxmox_power",
+  proxmoxBackup: "proxmox_backup",
 } as const;
 
 export type ToolName = (typeof TOOL)[keyof typeof TOOL];

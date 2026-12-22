@@ -3,6 +3,8 @@ import type {
   HomeAssistantStatus,
   McpServerRecord,
   McpServerStatus,
+  ProxmoxCheck,
+  ProxmoxRecord,
 } from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -59,6 +61,28 @@ export function useHomeStatus(connected: boolean) {
     queryKey: homeStatusKey,
     queryFn: () => api<HomeAssistantStatus>("/api/home/test", { method: "POST" }),
     enabled: connected,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export const proxmoxKey = queryKeys.proxmox;
+export const proxmoxStatusKey = [...queryKeys.proxmox, "status"] as const;
+
+/** The connected Proxmox server, or null. */
+export function useProxmox() {
+  return useQuery({
+    queryKey: proxmoxKey,
+    queryFn: async () => (await api<{ proxmox: ProxmoxRecord | null }>("/api/proxmox")).proxmox,
+    staleTime: 60_000,
+  });
+}
+
+/** Checks Proxmox answers. Cached, since each check is a round trip. */
+export function useProxmoxStatus() {
+  return useQuery({
+    queryKey: proxmoxStatusKey,
+    queryFn: () => api<ProxmoxCheck>("/api/proxmox/test", { method: "POST" }),
     staleTime: 5 * 60_000,
     retry: false,
   });

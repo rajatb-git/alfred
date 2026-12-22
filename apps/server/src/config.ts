@@ -69,7 +69,7 @@ export type Config = {
   trustProxy: boolean;
   uploadMaxBytes: number;
   fakeModel: boolean;
-  /** A pretend Google, Home Assistant and web, for tests and demos. On with fakeModel too. */
+  /** A pretend Google, Home Assistant, Proxmox and web, for tests and demos. On with fakeModel too. */
   fakeServices: boolean;
   logLevel: "debug" | "info" | "warn" | "error";
   secureCookies: boolean;

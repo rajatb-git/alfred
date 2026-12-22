@@ -212,9 +212,53 @@ All of this happens in the app, under Settings:
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
   your OK; everything else happens straight away.
+- **Connections, Proxmox:** your server's address and an API token. See
+  [Proxmox](#proxmox) below.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.
+
+### Proxmox
+
+Alfred can say what's running, how full the storage is and when each machine was last
+backed up, start a machine, and back one up. Shutting down, stopping and rebooting wait for
+your OK.
+
+1. In Proxmox, open your server, then **Shell**, and make a user for Alfred with only the
+   permissions it needs:
+
+   ```bash
+   pveum role add Alfred --privs "Sys.Audit VM.Audit VM.PowerMgmt VM.Backup Datastore.Audit Datastore.AllocateSpace"
+   ```
+
+   ```bash
+   pveum user add alfred@pve
+   ```
+
+   ```bash
+   pveum acl modify / --users alfred@pve --roles Alfred
+   ```
+
+   ```bash
+   pveum user token add alfred@pve alfred --privsep 0
+   ```
+
+   The last one prints the token's secret, once. Copy it.
+2. In Alfred, open Settings, Connections, **Connect Proxmox**. Enter the address you open
+   Proxmox at, the token ID `alfred@pve!alfred`, and the secret.
+
+Good to know:
+
+- **The certificate.** Proxmox makes its own, so Alfred remembers the one it sees when you
+  connect and trusts only that. Proxmox renews it about every two years; Alfred then says
+  the certificate changed, and saving the connection again trusts the new one.
+- **Backups.** Proxmox's permission to make backups also allows deleting them, and
+  restoring one over an existing machine. Alfred has no tool for either, but someone who
+  got hold of the token could.
+  To cut the token off, remove it in Proxmox under Datacenter, Permissions, API Tokens.
+- **Alfred's own container.** Before switching it off, Alfred warns that it will go quiet.
+  It knows its container by the name being the same as its hostname, so it can't tell when
+  it runs in Docker.
 
 ### Portfolio Dashboard
 
