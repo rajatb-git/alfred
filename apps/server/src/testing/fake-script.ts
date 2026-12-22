@@ -99,7 +99,8 @@ export const defaultFakeScript: Script = (prompt, options) => {
   if (systemText(prompt).includes("You plan web searches")) {
     return { text: '["sourdough starter feeding schedule", "starter fermentation temperature"]' };
   }
-  if (lastIsToolResult(prompt)) {
+  // A group that has just been loaded: carry on with what the owner asked.
+  if (lastIsToolResult(prompt) && lastToolResult(prompt)?.toolName !== TOOL.useTools) {
     const result = lastToolResult(prompt);
     if (result?.toolName === TOOL.remember) return { text: "Noted. I'll keep that in mind." };
     const declined = result?.text?.startsWith("The owner declined") ? result.text : undefined;
@@ -138,10 +139,17 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
-  const home = homeStep(text, toolNames);
-  if (home) return home;
-  const google = googleStep(text);
-  if (google) return google;
+  const homeOn = toolNames.includes(TOOL.homeStates) || systemText(prompt).includes("- home: ");
+  const step = (homeOn && homeStep(text)) || googleStep(text);
+  if (step) {
+    // Tools are named for their group, such as gmail_search.
+    const tool = step.toolCalls![0]!.toolName;
+    const load =
+      toolNames.includes(TOOL.useTools) && !toolNames.includes(tool) && !lastIsToolResult(prompt);
+    return load
+      ? { toolCalls: [{ toolName: TOOL.useTools, input: { groups: [tool.split("_")[0]] } }] }
+      : step;
+  }
   const search = /^(?:search|look up) (?:for )?(.+)/i.exec(text);
   if (search) return { toolCalls: [{ toolName: TOOL.webSearch, input: { query: search[1] } }] };
   const research = /^research (.+)/i.exec(text);

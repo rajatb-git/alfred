@@ -167,10 +167,10 @@ function ContextSize({ current }: { current: number }) {
   return (
     <Section title="Context size">
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
-        How much the model holds at once: Alfred's instructions, its tools and the chat so far. With
-        Google, Home Assistant and an MCP server on, the tools alone take 10,000 tokens or more.
-        When a chat doesn't fit, Ollama drops its start, your question included. Bigger needs more
-        of the graphics card's memory; a model that can't go so far uses its own limit.
+        How much the model holds at once: Alfred's instructions, the tools it has loaded and the
+        chat so far. Mail, calendar, home and MCP tools load only in the chats that need them. When
+        a chat doesn't fit, Ollama drops its start, your question included. Bigger needs more of the
+        graphics card's memory; a model that can't go so far uses its own limit.
       </p>
       <Field label="Tokens of context">
         {(id) => (

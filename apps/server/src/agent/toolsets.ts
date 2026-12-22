@@ -1,8 +1,20 @@
-import type { BuiltinToolsetId } from "@alfred/shared";
-import type { AlfredContext } from "./context";
+import { type BuiltinToolsetId, TOOL } from "@alfred/shared";
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { type AlfredContext, readContext } from "./context";
 
 // biome-ignore lint/suspicious/noExplicitAny: tools carry their own schemas
 export type ToolMap = Record<string, any>;
+
+/** Tools that are left out of the prompt until Alfred loads them with use_tools. */
+export type ToolGroup = {
+  name: string;
+  /** One short line for the list in Alfred's instructions. */
+  summary: string;
+  /** How to use the tools, given once they're loaded. */
+  notes: string;
+  tools: string[];
+};
 
 export type ToolsetProvider = {
   id: BuiltinToolsetId | "mcp";
@@ -10,6 +22,10 @@ export type ToolsetProvider = {
   describe?: (ctx: AlfredContext) => Promise<string | null> | string | null;
   /** Tools for this request; may be empty, for example when no account is connected. */
   tools: (ctx: AlfredContext) => Promise<ToolMap> | ToolMap;
+  /** Makes this a group Alfred loads when it needs it: what it's for, in one short line. */
+  summary?: string;
+  /** Groups of its own, for MCP, where each server is one. */
+  groups?: (ctx: AlfredContext) => Promise<ToolGroup[]>;
   /** Always on, whatever the composer toggles say. */
   always?: boolean;
 };
@@ -28,24 +44,83 @@ function enabled(provider: ToolsetProvider, ctx: AlfredContext): boolean {
   return ctx.toolsets.includes(provider.id);
 }
 
-/** Models that can't call tools get none (Ollama rejects tool definitions for them). */
+/** Most of what's said to the voice assistant is about the house, so there it's always loaded. */
+const onDemand = (provider: ToolsetProvider, ctx: AlfredContext) =>
+  Boolean(provider.summary) && !(ctx.voice && provider.id === "home");
+
+/** Every tool that's switched on. Which of them the model sees is decided at each step. */
 export async function buildTools(ctx: AlfredContext): Promise<ToolMap> {
+  // Models that can't call tools get none; Ollama rejects tool definitions for them.
   if (ctx.model && !ctx.model.capabilities.tools) return {};
   const merged: ToolMap = {};
   for (const provider of providers) {
     if (!enabled(provider, ctx)) continue;
     Object.assign(merged, await provider.tools(ctx));
   }
+  if ((await toolGroups(ctx)).length > 0) merged[TOOL.useTools] = useToolsTool;
   return merged;
 }
 
+/** Notes on the tools that are always there. The groups' own notes come with use_tools. */
 export async function describeToolsets(ctx: AlfredContext): Promise<string[]> {
   if (ctx.model && !ctx.model.capabilities.tools) return [];
   const lines: string[] = [];
   for (const provider of providers) {
-    if (!enabled(provider, ctx) || !provider.describe) continue;
+    if (!enabled(provider, ctx) || onDemand(provider, ctx) || !provider.describe) continue;
     const line = await provider.describe(ctx);
     if (line) lines.push(line);
   }
   return lines;
 }
+
+/** The groups Alfred can load in this chat: switched on, and connected. */
+export async function toolGroups(ctx: AlfredContext): Promise<ToolGroup[]> {
+  if (ctx.model && !ctx.model.capabilities.tools) return [];
+  const groups: ToolGroup[] = [];
+  for (const provider of providers) {
+    if (!enabled(provider, ctx)) continue;
+    if (provider.groups) groups.push(...(await provider.groups(ctx)));
+    if (!onDemand(provider, ctx)) continue;
+    const tools = Object.keys(await provider.tools(ctx));
+    if (tools.length === 0) continue;
+    const notes = (await provider.describe?.(ctx)) ?? "";
+    groups.push({ name: provider.id, summary: provider.summary ?? "", notes, tools });
+  }
+  return groups;
+}
+
+/**
+ * The tools to leave out for now: those of every group this chat hasn't used. A group counts as
+ * loaded once use_tools has named it or one of its tools has been called, even too early.
+ */
+export function unloadedTools(
+  groups: ToolGroup[],
+  calls: { toolName: string; input: unknown }[],
+): string[] {
+  const used = new Set(calls.map((call) => call.toolName));
+  const named = calls.flatMap((call) =>
+    call.toolName === TOOL.useTools ? ((call.input as { groups?: string[] })?.groups ?? []) : [],
+  );
+  return groups
+    .filter((group) => !named.includes(group.name) && !group.tools.some((tool) => used.has(tool)))
+    .flatMap((group) => group.tools);
+}
+
+export const useToolsTool = createTool({
+  id: TOOL.useTools,
+  description:
+    "Load groups of tools by name, from the list in your instructions. Their tools are ready on your next step and stay for the rest of the chat.",
+  inputSchema: z.object({
+    groups: z.array(z.string()).min(1).describe('Names from the list, such as ["calendar"]'),
+  }),
+  execute: async ({ groups }, { requestContext }) => {
+    const all = await toolGroups(readContext(requestContext));
+    const wrong = groups.filter((name) => !all.some((group) => group.name === name));
+    if (wrong.length > 0) {
+      return {
+        error: `There's no group called ${wrong.join(" or ")}. Pick from ${all.map((group) => group.name).join(", ")}.`,
+      };
+    }
+    return { notes: all.filter((g) => groups.includes(g.name)).map((group) => group.notes) };
+  },
+});

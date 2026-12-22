@@ -29,9 +29,8 @@ const service = (
     ...(data ? { data } : {}),
   });
 
-/** What the fake model does when the owner talks about the house and Home Assistant is on. */
-export function homeStep(text: string, tools: string[]): ScriptStep | undefined {
-  if (!tools.includes(TOOL.homeStates)) return undefined;
+/** What the fake model does when the owner talks about the house. */
+export function homeStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
 
   if (/\bgood ?night\b/.test(lower)) return service("script", "turn_on", "script.good_night");

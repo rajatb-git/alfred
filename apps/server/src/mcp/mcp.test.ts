@@ -6,12 +6,7 @@ import { chatRoutes } from "../chat/route";
 import { setModelOverride } from "../models/registry";
 import { createFakeMcpServer, type FakeMcpServer } from "../testing/fake-mcp-server";
 import { createHarness, json } from "../testing/harness";
-import {
-  FAKE_MODEL_INFO,
-  lastIsToolResult,
-  scriptedModel,
-  systemText,
-} from "../testing/mock-model";
+import { FAKE_MODEL_INFO, type ScriptStep, scriptedModel, systemText } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import "../tools";
 import { setMcpFetch } from "./http";
@@ -149,13 +144,15 @@ describe("MCP tools in a chat", () => {
   it("runs a read straight away", async () => {
     const h = await setup();
     const { server } = await addNotebook(h);
-    let system = "";
+    const seen: { system: string; last: string }[] = [];
+    const script: ScriptStep[] = [
+      { toolCalls: [{ toolName: "use_tools", input: { groups: ["notebook"] } }] },
+      { toolCalls: [{ toolName: `${server.id}_list_notes`, input: {} }] },
+    ];
     setModelOverride(
       scriptedModel((prompt) => {
-        system = systemText(prompt);
-        return lastIsToolResult(prompt)
-          ? { text: "You have two notes." }
-          : { toolCalls: [{ toolName: `${server.id}_list_notes`, input: {} }] };
+        seen.push({ system: systemText(prompt), last: JSON.stringify(prompt.at(-1)) });
+        return script.shift() ?? { text: "You have two notes." };
       }),
       [FAKE_MODEL_INFO],
     );
@@ -163,9 +160,10 @@ describe("MCP tools in a chat", () => {
       await h.request("/api/chat", chatWith(server.id, [userMessage("what notes do I have")])),
     );
     expect(chunks.some((c) => c.type === "tool-approval-request")).toBe(false);
-    expect(system).toContain(`${server.id}_*: tools from the MCP server "Notebook"`);
-    // The server's own instructions reach Alfred, since MCP has no other way to give them.
-    expect(system).toContain("Notes are short reminders. Read them back word for word.");
+    expect(seen[0]!.system).toContain("- notebook: list_notes, add_note");
+    // The server's own instructions reach Alfred once it's loaded, as MCP has no other way.
+    expect(seen[0]!.system).not.toContain("Notes are short reminders.");
+    expect(seen[1]!.last).toContain("Notes are short reminders. Read them back word for word.");
     const message = await toAssistantMessage(chunks);
     const part = message.parts.find((p) => p.type === `tool-${server.id}_list_notes`) as ToolPart;
     expect(part.state).toBe("output-available");
@@ -175,14 +173,12 @@ describe("MCP tools in a chat", () => {
   it("asks before an action, and runs it only once approved", async () => {
     const h = await setup();
     const { server } = await addNotebook(h);
+    const script: ScriptStep[] = [
+      { toolCalls: [{ toolName: "use_tools", input: { groups: ["notebook"] } }] },
+      { toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Book the MOT" } }] },
+    ];
     setModelOverride(
-      scriptedModel((prompt) =>
-        lastIsToolResult(prompt)
-          ? { text: "Added." }
-          : {
-              toolCalls: [{ toolName: `${server.id}_add_note`, input: { text: "Book the MOT" } }],
-            },
-      ),
+      scriptedModel(() => script.shift() ?? { text: "Added." }),
       [FAKE_MODEL_INFO],
     );
     const user = userMessage("note down the MOT");

@@ -597,6 +597,8 @@ export const homeNotifyTool = createTool({
 
 registerToolset({
   id: "home",
+  summary:
+    "the owner's home: lights, heating, locks, cameras, sensors, what happened, automations, and notifications to their phone",
   describe: async () => {
     const home = await getHome(services().db);
     if (!home) return null;

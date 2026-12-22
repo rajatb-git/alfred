@@ -1,5 +1,6 @@
 import type { MemoryFact } from "@alfred/shared";
 import type { AlfredContext } from "./context";
+import type { ToolGroup } from "./toolsets";
 
 export function formatNow(now: Date, timezone: string): string {
   const date = new Intl.DateTimeFormat("en-US", {
@@ -17,7 +18,7 @@ export function formatNow(now: Date, timezone: string): string {
 
 export function buildInstructions(
   ctx: AlfredContext,
-  extras: { facts: MemoryFact[]; toolsets: string[] },
+  extras: { facts: MemoryFact[]; toolsets: string[]; groups: ToolGroup[] },
 ): string {
   const sections: string[] = [];
   sections.push(
@@ -33,11 +34,17 @@ export function buildInstructions(
     `It is now ${formatNow(ctx.now, ctx.timezone)}. Interpret relative dates ("tomorrow at 3", "next Friday") in that time zone, and give times in it.`,
   );
 
-  if (extras.toolsets.length > 0) {
+  if (extras.toolsets.length > 0 || extras.groups.length > 0) {
     sections.push(
       [
         "You have these tools:",
         ...extras.toolsets.map((line) => `- ${line}`),
+        ...(extras.groups.length > 0
+          ? [
+              "You can also load these groups of tools. When a message needs one, call use_tools with its name first; its tools are there on your next step. Never say you can't do something a group covers.",
+              ...extras.groups.map((group) => `- ${group.name}: ${group.summary}`),
+            ]
+          : []),
         "Call tools whenever they help; don't describe what you would do, do it.",
         "Some actions (sending email, changing the calendar, controlling the home) show the owner an Approve/Reject card before they run. Call the tool directly when asked; don't ask for permission in text first. If the owner rejects it, acknowledge briefly and adjust.",
         "When you use the web, cite sources inline as [n](url) right after the claim they support, where n is the source's number and url its address, both from the tool result. Cite a source once for a claim, not after every sentence.",

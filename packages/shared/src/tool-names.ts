@@ -1,5 +1,6 @@
 /** Tool names shared by the server (which defines them) and the web app (which renders them). */
 export const TOOL = {
+  useTools: "use_tools",
   webSearch: "web_search",
   readPage: "read_page",
   deepResearch: "deep_research",

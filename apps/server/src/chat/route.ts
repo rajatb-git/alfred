@@ -9,12 +9,15 @@ import {
 import { handleChatStream } from "@mastra/ai-sdk";
 import {
   createUIMessageStreamResponse,
+  getToolName,
+  isToolUIPart,
   readUIMessageStream,
   type UIMessage,
   type UIMessageChunk,
 } from "ai";
 import { ALFRED_AGENT_ID } from "../agent/alfred";
-import { makeRequestContext, safeTimezone } from "../agent/context";
+import { makeRequestContext, readContext, safeTimezone } from "../agent/context";
+import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import type { Db } from "../db/client";
 import {
@@ -108,6 +111,14 @@ export async function startReply(
     voice: options.voice,
   });
 
+  // Each step sees the small tools and the groups this chat has loaded, not every tool there is.
+  const research = researchFirst(body.messages as UIMessage[], body.toolsets);
+  const groups = await toolGroups(readContext(requestContext));
+  const earlierCalls = (body.messages as UIMessage[])
+    .flatMap((message) => message.parts)
+    .filter(isToolUIPart)
+    .map((part) => ({ toolName: getToolName(part), input: part.input }));
+
   // Only the Stop button ends it, through the stop route below.
   running.get(body.id)?.abort();
   const controller = new AbortController();
@@ -129,7 +140,13 @@ export async function startReply(
       requestContext,
       maxSteps: MAX_STEPS,
       stopWhen: tooManyWrongCalls,
-      prepareStep: researchFirst(body.messages as UIMessage[], body.toolsets),
+      prepareStep: ({ stepNumber, steps, tools }) => {
+        // From the content, as steps from before an approval come back without their toolCalls.
+        const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
+        const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
+        const activeTools = Object.keys(tools ?? {}).filter((name) => !hidden.includes(name));
+        return research?.({ stepNumber }) ?? { activeTools };
+      },
       providerOptions: ollamaProviderOptions(model, body.think),
       abortSignal: controller.signal,
     },

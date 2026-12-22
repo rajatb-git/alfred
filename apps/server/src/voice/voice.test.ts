@@ -7,7 +7,7 @@ import { setModelOverride } from "../models/registry";
 import { createFakeHomeAssistant, type FakeHomeAssistant } from "../testing/fake-home-assistant";
 import { defaultFakeScript } from "../testing/fake-script";
 import { createHarness, json } from "../testing/harness";
-import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
+import { FAKE_MODEL_INFO, scriptedModel, systemText } from "../testing/mock-model";
 import { getThread } from "../threads/store";
 import "../tools";
 import { describeAction, saidYes, voiceKeyRoutes } from "./routes";
@@ -129,6 +129,25 @@ describe("spoken words", () => {
     expect(describeAction({ type: "tool-gmail_send" })).toBe("go ahead with gmail send");
   });
 
+  it("has the home ready from the first step, with how to use it", async () => {
+    const { say } = await setup();
+    let first: { tools: string[]; system: string } | undefined;
+    setModelOverride(
+      scriptedModel((prompt, options) => {
+        first ??= {
+          tools: (options.tools ?? []).map((tool) => tool.name),
+          system: systemText(prompt),
+        };
+        return { text: "Good evening." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await say("good evening");
+    expect(first!.tools).toContain("home_states");
+    expect(first!.system).toContain("Look with home_states before acting");
+    expect(first!.system).not.toContain("- home: ");
+  });
+
   it("tells the model its answer is spoken", () => {
     const text = buildInstructions(
       {
@@ -140,7 +159,7 @@ describe("spoken words", () => {
         now: new Date(),
         voice: true,
       },
-      { facts: [], toolsets: [] },
+      { facts: [], toolsets: [], groups: [] },
     );
     expect(text).toMatch(/read aloud/);
     expect(text).toMatch(/They answer yes or no out loud/);

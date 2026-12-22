@@ -239,6 +239,7 @@ export const tasksDeleteTool = createTool({
 
 registerToolset({
   id: "tasks",
+  summary: "the owner's to-do lists: see, add, tick off and change to-dos",
   describe: async () => {
     const accounts = await describeAccounts(services().db);
     return accounts
