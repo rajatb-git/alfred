@@ -1,4 +1,4 @@
-import type { ManualFindResult, PackagesListResult, PaperlessSearchResult } from "@alfred/shared";
+import type { ManualFindResult, PackagesListResult } from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
 import type { ScriptStep } from "./mock-model";
 
@@ -6,15 +6,10 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
   toolCalls: [{ toolName, input }],
 });
 
-/** What the fake model does when asked about parcels, scanned papers or manuals. */
-export function papersStep(text: string): ScriptStep | undefined {
+/** What the fake model does when asked about parcels or manuals. */
+export function thingsStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
   if (/\b(arriving|parcels?|packages?)\b/.test(lower)) return call(TOOL.packagesList, {});
-  const papers = /\bpapers about (.+?)\??$/.exec(lower);
-  if (papers) return call(TOOL.paperlessSearch, { query: papers[1] });
-  if (/\bread document (\d+)\b/.test(lower)) {
-    return call(TOOL.paperlessRead, { id: Number(/\d+/.exec(lower)![0]) });
-  }
   if (/\bsave the manual\b/.test(lower)) {
     return call(TOOL.manualsSave, {
       product: "Espresso machine",
@@ -28,8 +23,8 @@ export function papersStep(text: string): ScriptStep | undefined {
 }
 
 /** What the fake model says once one of those tools has answered. */
-export function papersAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|paperless|manuals)_/.test(toolName)) return undefined;
+export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
+  if (!/^(packages|manuals)_/.test(toolName)) return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   if (toolName === TOOL.packagesList) {
     const due = (value as PackagesListResult).packages.filter((p) => p.arrives === "today");
@@ -37,11 +32,6 @@ export function papersAnswer(toolName: string, value: Record<string, unknown>): 
       ? `Arriving today: ${due.map((p) => p.sender).join(", ")}.`
       : "Nothing today.";
   }
-  if (toolName === TOOL.paperlessSearch) {
-    const { documents, total } = value as PaperlessSearchResult;
-    return documents[0] ? `I found ${total}. The likeliest is ${documents[0].title}.` : "Nothing.";
-  }
-  if (toolName === TOOL.paperlessRead) return `It says: ${String(value.text).slice(0, 80)}`;
   if (toolName === TOOL.manualsSave) return "I've kept it, so you can just ask me from now on.";
   const { pages } = value as ManualFindResult;
   return `Put the cleaning disc and a tablet in the basket (page ${pages[0]?.page}).`;

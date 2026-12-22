@@ -197,7 +197,7 @@ export function CommandPalette() {
 
             <CommandGroup heading="Settings">
               <CommandItem
-                value="google accounts gmail calendar settings"
+                value="google accounts gmail calendar drive settings"
                 onSelect={() => run(() => openSettings("accounts"))}
               >
                 <UserRoundIcon />
@@ -205,7 +205,7 @@ export function CommandPalette() {
                 <Keys id="settings" />
               </CommandItem>
               <CommandItem
-                value="connections home assistant proxmox paperless mcp settings"
+                value="connections home assistant proxmox mcp settings"
                 onSelect={() => run(() => openSettings("connections"))}
               >
                 <PlugIcon />

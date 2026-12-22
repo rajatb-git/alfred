@@ -120,7 +120,7 @@ explains each line; these are the ones to look at first.
 | `OLLAMA_URL`                                       | Where Ollama is, such as `http://192.168.1.50:11434`. An address set in Settings, Models wins over this one.                          |
 | `DEFAULT_MODEL`                                    | The model new chats start with. You can also pick it in the app.                                                                      |
 | `SEARXNG_URL`, `BRAVE_API_KEY` or `TAVILY_API_KEY` | Web search. One is enough.                                                                                                            |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar and Tasks. Settings, Accounts walks you through making them.                                                          |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`         | Gmail, Calendar, Tasks and Drive. Settings, Accounts walks you through making them.                                                   |
 | `TRUST_PROXY`                                      | `1` only behind a reverse proxy. See below.                                                                                           |
 
 ### Web search
@@ -208,14 +208,16 @@ All of this happens in the app, under Settings:
 
 - **Accounts:** Google accounts, as many as you like. It walks you through making a
   Google client ID first.
+  Alfred can search and read each account's Google Drive too, but not change it. If you
+  connected Google before Drive was added, turn on the **Google Drive API** for the same
+  project in the [Google Cloud console](https://console.cloud.google.com/apis/library), then
+  press **Reconnect and tick it** under each account.
 - **Connections, Home Assistant:** its address and a long-lived access token. Make the
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
   your OK; everything else happens straight away.
 - **Connections, Proxmox:** your server's address and an API token. See
   [Proxmox](#proxmox) below.
-- **Connections, Paperless:** the address you open Paperless-ngx at, and the API token from
-  **My Profile** in its menu. Alfred only searches and reads; it never changes anything there.
 - **Packages:** turn on **Track packages from my email** once a Google account is connected.
   Alfred reads your shipping emails every half hour and notifies you when something is
   delivered, on each device that has notifications on.

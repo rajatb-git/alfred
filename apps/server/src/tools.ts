@@ -6,7 +6,7 @@ import "./uploads/tools";
 // espresso machine" for the house.
 import "./proxmox/tools";
 import "./manuals/tools";
-import "./paperless/tools";
+import "./google/drive/tools";
 import "./packages/tools";
 import "./google/gmail/tools";
 import "./google/calendar/tools";

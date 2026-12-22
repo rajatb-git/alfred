@@ -45,7 +45,6 @@ import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
-import { PaperlessSettings } from "./PaperlessSettings";
 import { ProxmoxSettings } from "./ProxmoxSettings";
 import { Field, FormButtons, PageHeading, Section } from "./parts";
 import { VoiceSettings } from "./VoiceSettings";
@@ -589,14 +588,13 @@ export function ConnectionsSettings() {
   return (
     <div>
       <PageHeading title="Connections">
-        Let Alfred run your home through Home Assistant, look after your Proxmox server, search
-        Paperless, and use tools from MCP servers.
+        Let Alfred run your home through Home Assistant, look after your Proxmox server, and use
+        tools from MCP servers.
       </PageHeading>
 
       <HomeAssistantSettings />
       <VoiceSettings />
       <ProxmoxSettings />
-      <PaperlessSettings />
 
       <Section title="MCP servers">
         <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">

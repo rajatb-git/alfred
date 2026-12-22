@@ -12,7 +12,7 @@ import { startScheduler } from "./schedules/run";
 const services = await bootstrap(createAgents);
 const { config } = services;
 if (config.fakeServices) {
-  // Only for tests and demos: a pretend Google, Home Assistant, Proxmox, Paperless and web, and with fakeModel,
+  // Only for tests and demos: a pretend Google, Home Assistant, Proxmox and web, and with fakeModel,
   // answers from a script instead of Ollama.
   const [
     { setModelOverride },
@@ -23,7 +23,6 @@ if (config.fakeServices) {
     { installFakeGoogle },
     { installFakeHomeAssistant },
     { installFakeProxmox },
-    { installFakePaperless },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -33,7 +32,6 @@ if (config.fakeServices) {
     import("./testing/fake-google-world"),
     import("./testing/fake-home-assistant"),
     import("./testing/fake-proxmox"),
-    import("./testing/fake-paperless"),
   ]);
   if (config.fakeModel)
     setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
@@ -41,7 +39,6 @@ if (config.fakeServices) {
   installFakeGoogle(config);
   installFakeHomeAssistant();
   installFakeProxmox();
-  installFakePaperless();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);

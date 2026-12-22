@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { usePackages } from "@/features/connections/queries";
-import { PackageList } from "@/features/tools/papers/PackageList";
+import { PackageList } from "@/features/tools/packages/PackageList";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";

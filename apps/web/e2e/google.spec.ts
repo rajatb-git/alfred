@@ -150,3 +150,20 @@ test("keeps the to-do list, and deletes a to-do only after approval", async ({ p
   await removal.getByRole("button", { name: "Keep it" }).click();
   await expect(removal.getByText("Kept")).toBeVisible();
 });
+
+test("finds a file in Drive across accounts, and reads it", async ({ page }) => {
+  await signIn(page);
+  await withAccounts(page);
+
+  await send(page, "Find my files about car");
+  const found = page.getByRole("region", { name: "Drive files for “car”" });
+  await expect(found.getByRole("link", { name: "Car insurance 2026.pdf" })).toHaveAttribute(
+    "href",
+    "https://drive.google.com/file/d/d-insurance/view",
+  );
+  await expect(found.getByRole("link", { name: "Company car policy" })).toBeVisible();
+  await expect(found.getByText(/^PDF, changed /)).toBeVisible();
+
+  await send(page, "Read the insurance file");
+  await expect(page.getByText(/It says: Harbour Mutual\. Your car insurance renews/)).toBeVisible();
+});

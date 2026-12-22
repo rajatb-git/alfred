@@ -1,7 +1,8 @@
-# Packages, Paperless and manuals
+# Packages, Google Drive and manuals
 
 Asked for by the owner on December 22, 2026: package tracking, Paperless, and a place for the
 manuals of things they own, so they don't have to find the exact model's manual each time.
+They then swapped Paperless for Google Drive.
 
 ## Packages
 
@@ -14,10 +15,13 @@ manuals of things they own, so they don't have to find the exact model's manual 
 - "What's arriving today?" is answered from the list. A push goes out when something is
   delivered, but not for emails from before it was switched on.
 
-## Paperless-ngx
+## Google Drive
 
-- Settings, Connections: address and API token (sealed). Nothing is saved until it works.
-- `paperless_search` (Paperless's own full-text search) and `paperless_read`. Read-only.
+- One more permission on the Google accounts, `drive.readonly`: look and download, never change.
+  Accounts connected before it need reconnecting, and Settings says so.
+- `drive_search` uses Drive's own search of names and contents, in every account.
+- `drive_read` exports Docs as Markdown, Sheets as Excel and Slides as text, downloads the rest,
+  and reads them the way uploads are read.
 
 ## Manuals
 

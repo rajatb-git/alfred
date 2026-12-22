@@ -39,6 +39,17 @@ What was built while you were away, and what's waiting on you. Newest work is at
 
 ## Built
 
+### Google Drive, in place of Paperless
+
+Paperless is taken out, as you don't use it. Alfred can now search and read the files in every connected Google account's Drive.
+
+- "When does my car insurance renew?" or "Find last year's property tax bill": Alfred searches the words inside your files, reads the likeliest and links to it.
+- It reads Google Docs, Sheets and Slides, PDFs, Word, Excel and text. Pictures and scans with no text can be found but not read.
+- **Read-only.** Alfred asks Google only for permission to look, so it can't change, add or delete a file.
+- **You need to do this once:** turn on the Google Drive API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Tried on a small Gemma 4:** it picked the right tools for 24 questions out of 27. It took car insurance and a boiler guarantee for questions about the house; saying "in my files" or "in Drive" is clearer.
+- **Not checked** on your real Drive yet.
+
 ### Manuals for the things you own
 
 Tell Alfred the product and exact model once: "Save the manual for my espresso machine, a Breville BES500". It searches the web, checks that the manual names your model, and keeps it. From then on, "How do I clean my espresso machine?" is answered from your copy, with links to the pages.
@@ -54,12 +65,6 @@ Tell Alfred the product and exact model once: "Save the manual for my espresso m
 - "What's arriving today?" is answered from it. When something is delivered, you get a notification.
 - One order is followed over all its emails. Numbers and dates that aren't in the email are thrown away, as small models make them up.
 - **Tried on made-up emails** in the style of Amazon, UPS, Chewy and others with a small Gemma 4: it followed the orders and left out a restaurant meal, a refund, an advert and tickets. It took one grocery delivery for a package; the cross beside a package removes it.
-
-### Paperless
-
-- Settings, Connections, **Connect Paperless**: its address and the API token from My Profile.
-- "When does my car insurance renew?" searches your scans, reads the likeliest and links to it. Alfred never changes anything in Paperless.
-- **Not checked** on a real Paperless yet.
 
 ### Proxmox
 

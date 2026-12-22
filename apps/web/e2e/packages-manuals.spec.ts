@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { send, signIn } from "./helpers";
 
-// The fake server has two pretend shops' shipping emails, a pretend Paperless with two documents
-// (a token of "wrong-token" is refused), and the manual of a "Lumo EM500" espresso machine online.
+// The fake server has two pretend shops' shipping emails, and the manual of a "Lumo EM500"
+// espresso machine online.
 
 test("tracks packages from shipping emails, and says what's arriving today", async ({ page }) => {
   await signIn(page);
@@ -34,30 +34,6 @@ test("tracks packages from shipping emails, and says what's arriving today", asy
   await expect(mugs).toHaveCount(0);
   await track.click();
   await expect(track).not.toBeChecked();
-});
-
-test("connects Paperless, finds a document and reads it", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/settings/connections");
-  await page.getByRole("button", { name: "Connect Paperless" }).click();
-  await page.getByLabel("Paperless address").fill("http://paperless.local:8000/dashboard");
-  await page.getByLabel("API token").fill("wrong-token");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Paperless turned the token down");
-  await page.getByLabel("API token").fill("good-token");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByText("Connected to Paperless, 2 documents")).toBeVisible();
-
-  await page.goto("/");
-  await send(page, "Find my papers about car insurance");
-  const found = page.getByRole("region", { name: "Paperless for “car insurance”" });
-  await expect(found.getByRole("link", { name: "Car insurance renewal 2026" })).toHaveAttribute(
-    "href",
-    "http://paperless.local:8000/documents/41/details",
-  );
-  await expect(found.getByText(/^Harbour Mutual, Insurance, /)).toBeVisible();
-  await send(page, "Read document 41");
-  await expect(page.getByText(/It says: Harbour Mutual\. Your car insurance renews/)).toBeVisible();
 });
 
 test("saves a manual from the web, answers from its page, and deletes it", async ({ page }) => {

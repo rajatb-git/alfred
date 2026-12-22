@@ -15,9 +15,15 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
   toolCalls: [{ toolName, input }],
 });
 
-/** What the fake model does when the owner asks about mail or the calendar. */
+/** What the fake model does when the owner asks about mail, the calendar, to-dos or files. */
 export function googleStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
+
+  const files = /\bfiles about (.+?)\??$/.exec(lower);
+  if (files) return call(TOOL.driveSearch, { query: files[1] });
+  if (/\bread the insurance file\b/.test(lower)) {
+    return call(TOOL.driveRead, { id: "d-insurance", account: HOME });
+  }
 
   // Tasks
   const addTask = /\badd (.+?) to my (?:tasks|to-?do list|to-?dos)\b/i.exec(text);
@@ -141,13 +147,13 @@ export function googleStep(text: string): ScriptStep | undefined {
 
 type Result = Record<string, unknown>;
 
-/** What the fake model says once a Gmail or Calendar tool has answered. */
+/** What the fake model says once one of Google's tools has answered. */
 export function googleAnswer(
   toolName: string,
   value: Result,
   declined: string | undefined,
 ): string | undefined {
-  const google = ["gmail_", "calendar_", "tasks_"].some((p) => toolName.startsWith(p));
+  const google = ["gmail_", "calendar_", "tasks_", "drive_"].some((p) => toolName.startsWith(p));
   if (!google) return undefined;
   if (declined) return "Understood. I've left it as it was.";
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
@@ -192,6 +198,12 @@ export function googleAnswer(
       return "Ticked off.";
     case TOOL.tasksDelete:
       return "Deleted.";
+    case TOOL.driveSearch: {
+      const found = (value.files as { name: string }[]) ?? [];
+      return found.length ? `The likeliest of ${found.length} is ${found[0]!.name}.` : "No files.";
+    }
+    case TOOL.driveRead:
+      return `It says: ${String(value.text).slice(0, 80)}`;
     case TOOL.calendarCreateEvent:
       return "It's in your calendar, and Sam has an invitation.";
     case TOOL.calendarUpdateEvent:

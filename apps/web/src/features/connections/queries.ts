@@ -4,8 +4,6 @@ import type {
   McpServerRecord,
   McpServerStatus,
   PackagesState,
-  PaperlessCheck,
-  PaperlessRecord,
   ProxmoxCheck,
   ProxmoxRecord,
 } from "@alfred/shared";
@@ -86,29 +84,6 @@ export function useProxmoxStatus() {
   return useQuery({
     queryKey: proxmoxStatusKey,
     queryFn: () => api<ProxmoxCheck>("/api/proxmox/test", { method: "POST" }),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-}
-
-export const paperlessKey = queryKeys.paperless;
-export const paperlessStatusKey = [...queryKeys.paperless, "status"] as const;
-
-/** The connected Paperless, or null. */
-export function usePaperless() {
-  return useQuery({
-    queryKey: paperlessKey,
-    queryFn: async () =>
-      (await api<{ paperless: PaperlessRecord | null }>("/api/paperless")).paperless,
-    staleTime: 60_000,
-  });
-}
-
-/** Checks Paperless answers. Cached, since each check is a round trip. */
-export function usePaperlessStatus() {
-  return useQuery({
-    queryKey: paperlessStatusKey,
-    queryFn: () => api<PaperlessCheck>("/api/paperless/test", { method: "POST" }),
     staleTime: 5 * 60_000,
     retry: false,
   });

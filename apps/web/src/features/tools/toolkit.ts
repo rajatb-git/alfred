@@ -2,6 +2,7 @@ import { TOOL } from "@alfred/shared";
 import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
 import { Component, createElement, type ReactNode } from "react";
 import { CalendarListCard } from "./google/CalendarListCard";
+import { DriveReadCard, DriveSearchCard } from "./google/DriveCards";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
 import { EmailListCard } from "./google/EmailListCard";
 import { EmailModifyCard } from "./google/EmailModifyCard";
@@ -27,13 +28,8 @@ import {
   HomeServicesCard,
   HomeStatesCard,
 } from "./home/HomeCards";
-import {
-  ManualFindCard,
-  ManualSaveCard,
-  PackagesCard,
-  PaperlessReadCard,
-  PaperlessSearchCard,
-} from "./papers/PaperCards";
+import { ManualFindCard, ManualSaveCard } from "./manuals/ManualCards";
+import { PackagesCard } from "./packages/PackagesCard";
 import { ProxmoxBackupCard, ProxmoxPowerCard, ProxmoxStatusCard } from "./proxmox/ProxmoxCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { UseToolsCard } from "./UseToolsCard";
@@ -74,6 +70,8 @@ const toolkit: Toolkit = {
   [TOOL.tasksAdd]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksUpdate]: { type: "backend", display: "standalone", render: TaskChangeCard },
   [TOOL.tasksDelete]: { type: "backend", display: "standalone", render: TaskDeleteCard },
+  [TOOL.driveSearch]: { type: "backend", display: "standalone", render: DriveSearchCard },
+  [TOOL.driveRead]: { type: "backend", display: "standalone", render: DriveReadCard },
 
   [TOOL.homeStates]: { type: "backend", display: "standalone", render: HomeStatesCard },
   [TOOL.homeCallService]: { type: "backend", display: "standalone", render: HomeServiceCard },
@@ -95,8 +93,6 @@ const toolkit: Toolkit = {
   [TOOL.proxmoxBackup]: { type: "backend", display: "standalone", render: ProxmoxBackupCard },
 
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
-  [TOOL.paperlessSearch]: { type: "backend", display: "standalone", render: PaperlessSearchCard },
-  [TOOL.paperlessRead]: { type: "backend", display: "standalone", render: PaperlessReadCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },
 

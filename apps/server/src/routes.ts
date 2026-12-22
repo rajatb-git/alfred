@@ -11,7 +11,6 @@ import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
 import { notificationRoutes } from "./notifications/routes";
 import { packageRoutes } from "./packages/routes";
-import { paperlessRoutes } from "./paperless/routes";
 import { proxmoxRoutes } from "./proxmox/routes";
 import { pushRoutes } from "./push/routes";
 import { scheduleRoutes } from "./schedules/routes";
@@ -35,7 +34,6 @@ export const ROUTES: ProtectedRoutes[] = [
   homeRoutes,
   proxmoxRoutes,
   packageRoutes,
-  paperlessRoutes,
   manualRoutes,
   mcpRoutes,
   sessionRoutes,

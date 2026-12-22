@@ -19,7 +19,7 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Uploads and vision.** Images, PDF, Office files, text; extraction and image prep.
 - **Web research.** SearXNG, Brave or Tavily, page reading with SSRF guard, deep research
   with sources.
-- **Google.** Several accounts: Gmail, Calendar, Tasks. Actions ask first. Keep was
+- **Google.** Several accounts: Gmail, Calendar, Tasks, Drive (search and read only). Actions ask first. Keep was
   dropped.
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
 - **Proxmox.** Status, storage and backups; starting and backing up run, shutting down,
@@ -29,7 +29,6 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Packages.** The default model reads shipping emails every half hour (`packages/check.ts`);
   "What's arriving today?" is answered from the list, and a push goes out on delivery. Off
   until switched on in Settings, Packages.
-- **Paperless-ngx.** Search and read scanned documents. Read-only.
 - **Manuals.** Alfred keeps the manuals of things the owner has, found online by exact model or
   added in Settings, and answers from the matching pages (`manuals/tools.ts`).
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
@@ -70,15 +69,15 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
-6. **Paperless and packages check.** Both were built against published APIs and pretend data;
-   not yet tried on the owner's Paperless or mail.
+6. **Drive and packages check.** Both were built against published APIs and pretend data; not
+   yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
 
 Known gaps in the code:
 
 - The browser test "a deleted chat can be brought back with Undo, until the page is left"
   (`apps/web/e2e/chats.spec.ts`) failed once in a full run on December 21: the chat wasn't
   gone from the server within 3 seconds of the reload. It hasn't failed since.
-- Scanned manuals with no text layer are refused, as Alfred can't search them.
+- Scans with no text layer can't be read, whether a manual or a file in Drive.
 - Push notifications need HTTPS, so they don't work at a plain `http://` LAN address.
 - Very small models (under about 2B) often skip tools, make up links, and don't load tool
   groups. A small Gemma 4 (`gemma4:e2b`) does all of it well, and is a good real-model check.
@@ -89,12 +88,12 @@ New services to connect, in order of value to the owner. None is started; ask th
 before starting one.
 
 Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
-through Home Assistant. Don't suggest it again.
+through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
+Google Drive took its place. Don't suggest either again.
 
 1. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-2. **Smaller wins:** Immich (find photos by person, place or thing), Google Drive and
-   Docs (read and search, next to Gmail), Jellyfin or Plex (shows and films).
+2. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
 
 Other work:
 

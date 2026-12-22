@@ -34,6 +34,7 @@ const SCOPES = {
   mail: "https://www.googleapis.com/auth/gmail.modify",
   calendar: "https://www.googleapis.com/auth/calendar.events",
   tasks: "https://www.googleapis.com/auth/tasks",
+  drive: "https://www.googleapis.com/auth/drive.readonly",
 };
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -124,7 +125,8 @@ function SetupSteps({ status }: { status: GoogleStatus }) {
           >
             Google Cloud console
           </a>
-          , create a project and turn on the Gmail API and the Google Calendar API.
+          , create a project and turn on the Gmail, Google Calendar, Google Tasks and Google Drive
+          APIs.
         </li>
         <li>
           Set up the OAuth consent screen as an external app, and add your Google addresses as test
@@ -255,6 +257,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
     !account.scopes.includes(SCOPES.mail) && "mail",
     !account.scopes.includes(SCOPES.calendar) && "calendar",
     !account.scopes.includes(SCOPES.tasks) && "tasks",
+    !account.scopes.includes(SCOPES.drive) && "Drive",
   ].filter(Boolean);
   const broken = account.status === "needs_reconnect";
 
@@ -299,8 +302,8 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
         )}
         {!broken && missing.length > 0 && (
           <p className="text-muted-foreground mt-2 text-sm">
-            Alfred can't use this account's {missing.join(" or ")}, because that permission wasn't
-            ticked when it was connected.{" "}
+            Alfred can't use this account's {missing.join(" or ")}, because it wasn't given that
+            permission when it was connected.{" "}
             <button
               type="button"
               className="text-foreground underline underline-offset-4"
@@ -354,8 +357,9 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {account.email}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Alfred stops using this account's mail and calendar, and gives its access back to
-              Google. Chats keep what they already showed. You can connect it again any time.
+              Alfred stops using this account's mail, calendar, to-dos and files, and gives its
+              access back to Google. Chats keep what they already showed. You can connect it again
+              any time.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -381,8 +385,8 @@ export function AccountsSettings() {
   return (
     <div>
       <PageHeading title="Google accounts">
-        Alfred reads mail, calendars and to-dos in these accounts. Sending, replying, changing
-        events and deleting always wait for your OK first.
+        Alfred reads mail, calendars, to-dos and Drive files in these accounts. Sending, replying,
+        changing events and deleting always wait for your OK first. It never changes your files.
       </PageHeading>
 
       {status.isError && (

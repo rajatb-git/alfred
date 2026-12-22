@@ -4,7 +4,6 @@ export * from "./home";
 export * from "./manuals";
 export * from "./notifications";
 export * from "./packages";
-export * from "./paperless";
 export * from "./proxmox";
 export * from "./schedules";
 export * from "./system";

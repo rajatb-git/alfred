@@ -22,7 +22,6 @@ import {
   useHomeAssistant,
   useMcpServers,
   usePackages,
-  usePaperless,
   useProxmox,
 } from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
@@ -91,7 +90,6 @@ export function ToolsMenu() {
   const { data: home } = useHomeAssistant();
   const { data: proxmox } = useProxmox();
   const { data: packages } = usePackages();
-  const { data: paperless } = usePaperless();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -138,6 +136,13 @@ export function ToolsMenu() {
       accounts.length ? undefined : connectGoogle,
     ),
     builtin(
+      "drive",
+      FileTextIcon,
+      "Drive",
+      `Search and read your files, ${accountCount}`,
+      accounts.length ? undefined : connectGoogle,
+    ),
+    builtin(
       "home",
       HouseIcon,
       "Home",
@@ -161,15 +166,6 @@ export function ToolsMenu() {
       packages?.enabled
         ? undefined
         : { label: "Turn on package tracking", open: () => openSettings("packages") },
-    ),
-    builtin(
-      "paperless",
-      FileTextIcon,
-      "Paperless",
-      "Your scanned documents",
-      paperless
-        ? undefined
-        : { label: "Connect Paperless", open: () => openSettings("connections") },
     ),
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),

@@ -25,6 +25,8 @@ export const TOOL = {
   tasksAdd: "tasks_add",
   tasksUpdate: "tasks_update",
   tasksDelete: "tasks_delete",
+  driveSearch: "drive_search",
+  driveRead: "drive_read",
   homeStates: "home_states",
   homeCallService: "home_call_service",
   homeListServices: "home_list_services",
@@ -39,8 +41,6 @@ export const TOOL = {
   proxmoxPower: "proxmox_power",
   proxmoxBackup: "proxmox_backup",
   packagesList: "packages_list",
-  paperlessSearch: "paperless_search",
-  paperlessRead: "paperless_read",
   manualsFind: "manuals_find",
   manualsSave: "manuals_save",
 } as const;
