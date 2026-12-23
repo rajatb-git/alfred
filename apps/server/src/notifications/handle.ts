@@ -13,7 +13,7 @@ import { addLogEntry, getNotifications } from "./store";
 /** Frigate reviews already notified, so one visit is one notification. */
 const frigateSeen: FrigateSeen = new Map();
 
-/** What a tap on one of these notifications opens. */
+/** What a tap opens when a notification has no page of its own. */
 const LOG_PAGE = "/settings/notifications";
 
 /**
@@ -80,7 +80,7 @@ export async function handleMessage(
   const push = await sendPush(db, {
     title: out.title || source.name,
     body: out.message,
-    url: LOG_PAGE,
+    url: out.url ?? LOG_PAGE,
     ...(picture ? { image: picture } : {}),
   });
   if (push.sent) places.push(`Alfred on ${push.sent === 1 ? "1 device" : `${push.sent} devices`}`);

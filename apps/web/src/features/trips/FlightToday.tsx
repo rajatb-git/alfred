@@ -1,4 +1,4 @@
-import type { TripBooking, TripFlight, TripRecord } from "@alfred/shared";
+import type { AirportWeather, TripBooking, TripFlight, TripRecord } from "@alfred/shared";
 import { CheckIcon, CopyIcon, PlaneIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Documents } from "./Documents";
-import { timeAt } from "./format";
+import { degrees, skyOf, timeAt } from "./format";
 import { useTripChange } from "./queries";
 
 type Status = NonNullable<TripFlight["status"]>;
@@ -36,6 +36,7 @@ function End({
   scheduled,
   terminal,
   gate,
+  weather,
 }: {
   label: string;
   airport?: TripFlight["origin"];
@@ -43,8 +44,10 @@ function End({
   scheduled?: string;
   terminal?: string;
   gate?: string;
+  weather?: AirportWeather;
 }) {
   const changed = Math.abs(minutesBetween(scheduled, time)) >= 5;
+  const sky = weather?.code === undefined ? undefined : skyOf(weather.code);
   return (
     <div className="min-w-0">
       <p className="text-muted-foreground text-sm">
@@ -66,6 +69,23 @@ function End({
         {terminal && gate && ", "}
         {gate && <strong className="text-xl whitespace-nowrap">gate {gate}</strong>}
       </p>
+      {sky && weather?.temperature !== undefined && (
+        <p className="text-muted-foreground mt-1 flex items-center gap-1.5">
+          <sky.Icon aria-hidden className="text-brass size-4 shrink-0" />
+          {degrees(weather.temperature)} {sky.word}
+        </p>
+      )}
+      {weather?.hazards.map((hazard) => (
+        <p key={hazard} className="text-rose">
+          {hazard}
+        </p>
+      ))}
+      {weather?.alerts.map(({ event, until }) => (
+        <p key={`${event} ${until}`} className="text-rose">
+          {event}
+          {until && ` until ${until}`}
+        </p>
+      ))}
     </div>
   );
 }
@@ -183,6 +203,7 @@ export function FlightToday({
           scheduled={status?.scheduledOut}
           terminal={status?.terminal}
           gate={status?.gate}
+          weather={flight?.weather?.from}
         />
         <End
           label="To"
@@ -191,6 +212,7 @@ export function FlightToday({
           scheduled={status?.scheduledIn}
           terminal={status?.arrivalTerminal}
           gate={status?.arrivalGate}
+          weather={flight?.weather?.to}
         />
       </div>
       {status?.bagBelt && (

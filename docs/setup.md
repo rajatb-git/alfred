@@ -229,11 +229,14 @@ All of this happens in the app, under Settings:
   **Please check** when they disagree or something is missing. **Build the page** has Alfred write a page for it. For that it
   sends the destination and dates to Open-Meteo for the weather, and the destination to
   Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
+- **Weather** needs nothing set up. Without a place in the question, it's for where Home Assistant
+  says you are, so your location (to about a kilometre) goes to Open-Meteo, and to the US
+  National Weather Service for alerts.
 - **On the day of a trip**, in the trip's **On the day** page. It works without any of these, but
   each adds something:
   - _Traffic and when to leave:_ connect Home Assistant, which needs your phone's app allowed to
     share its location, linked to you under People. Alfred looks there for the name in
-    `OWNER` in `apps/server/src/trips/traffic.ts`. Then, in your Google Cloud project, turn on the
+    `OWNER` in `apps/server/src/home/owner.ts`. Then, in your Google Cloud project, turn on the
     [Routes API](https://console.cloud.google.com/apis/library/routes.googleapis.com) and
     billing, make an API key limited to that API, and add it under **Connections, Travel
     time**. Google gives 5,000 of these lookups a month for free (December 2026) and charges
@@ -249,7 +252,8 @@ All of this happens in the app, under Settings:
     and its boarding passes, until you sign out. This needs https.
   - What leaves your server: the flight number and date go to FlightAware, the airline's code to
     adsbdb.com, the flight number or the plane's registration to adsb.lol, and the airport to
-    securitywaittimes.com. Where you are and where you're going go to Google. Your name, confirmation number and boarding passes go nowhere.
+    securitywaittimes.com. Where you are and where you're going go to Google. The airports go to Open-Meteo, the US
+    National Weather Service and aviationweather.gov for the weather. Your name, confirmation number and boarding passes go nowhere.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.

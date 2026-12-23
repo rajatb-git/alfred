@@ -25,6 +25,7 @@ type Daily = {
 };
 
 type Place = {
+  name?: string;
   latitude: number;
   longitude: number;
   timezone?: string;

@@ -40,6 +40,7 @@ export function thingsStep(text: string): ScriptStep | undefined {
     });
   }
   if (/\bwhat time is my flight\b/.test(lower)) return call(TOOL.tripsList, {});
+  if (/\bwhat's the weather\b/.test(lower)) return call(TOOL.weather, {});
   if (/\bany questions about my trips\b/.test(lower)) return call(TOOL.tripsList, {});
   if (/\bbuild (a|the) page for my lisbon trip\b/.test(lower)) {
     return call(TOOL.tripsBuild, { trip: "Lisbon", wishes: "Easy days, good coffee" });
@@ -57,8 +58,9 @@ export function thingsStep(text: string): ScriptStep | undefined {
 
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|manuals|reminders|trips)_/.test(toolName)) return undefined;
+  if (!/^(packages|manuals|reminders|trips|weather)_/.test(toolName)) return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
+  if (toolName === TOOL.weather) return `${value.now}.`;
   if (toolName === TOOL.packagesList) {
     const due = (value as PackagesListResult).packages.filter((p) => p.arrives === "today");
     return due.length

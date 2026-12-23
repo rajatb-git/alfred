@@ -10,4 +10,5 @@ export * from "./schedules";
 export * from "./system";
 export * from "./tool-names";
 export * from "./trips";
+export * from "./weather";
 export * from "./web";

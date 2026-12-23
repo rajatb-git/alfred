@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { type HomeFetch, setHomeFetch } from "../home/connection";
-import { OWNER } from "../trips/traffic";
+import { OWNER } from "../home/owner";
 
 type Entity = {
   entity_id: string;

@@ -22,6 +22,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Trips.** Bookings from your email, your calendar, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
 - **The day of a trip.** Open a trip and pick **On the day**: when to leave, your flight, the airport, your boarding passes, then the rest of the day.
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
+- **Weather.** Now, by the hour and 10 days ahead, for where you are or any town or airport, with US weather alerts.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
 - **Portfolio.** The Portfolio Dashboard, and three trading skills (stock analysis, market news, bubble risk).
@@ -41,7 +42,17 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: the day of a trip
+## Latest work: the weather
+
+- **Ask in a chat or out loud:** "Will it rain this evening?", "What's the weather in Lisbon tomorrow?", "Any storm warnings?" With no place named, it's for where Home Assistant says you are. Alerts come first, and are only known in the US.
+- **On a trip's day page:** the weather at both airports when you leave and land, and what could hold flights up, such as low clouds, snow, thunderstorms or strong gusts.
+- **Free, with no keys:** Open-Meteo, the US National Weather Service and aviationweather.gov.
+- **Tried for real:** the alerts and airport forecasts. Open-Meteo refused this test machine for the day, as others share its address, so the forecast itself was only tried against a pretend one.
+- **On a small Gemma 4** it first gave the weather for a town used as an example in the tool's own description. That example is gone.
+
+- **Fixed:** tapping a news alert from the Portfolio Dashboard opened Alfred's settings. It now opens the story in your browser. The dashboard always sent the link; Alfred threw it away. Its other alerts carry no link, so they still open the notification log.
+
+## Before that: the day of a trip
 
 - **When to leave:** the departure, less the time you want at the airport (2 hours, or 3 abroad, which you can change), less the drive with Google's traffic right now, from where Home Assistant says you are. A late flight moves it. **Navigate** opens Google Maps.
 - **Your flight:** on time or how late, terminal, gate and bag belt, with a FlightAware key. Where the plane is needs no key.
@@ -54,7 +65,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Not tried for real:** FlightAware and Google's traffic, only against pretend ones, and your phone.
 - **Not built:** maps of the inside of an airport.
 
-## Before that: reminders, upkeep and trips
+## Earlier: reminders, upkeep and trips
 
 - **Turn on notifications on your phone first** (Settings, Notifications), or reminders and upkeep reach nobody.
 - **Trips are checked against both your email and your calendar**, every half hour. Alfred asks you, on the trip's page, in a chat and with one notification, when:
@@ -72,5 +83,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 339 tests pass. Web: 92. Home Assistant integration: 3. Browser: 72.
+- Server: 345 tests pass. Web: 92. Home Assistant integration: 3. Browser: 74.
 - Biome and TypeScript are clean, and the server build works.

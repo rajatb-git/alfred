@@ -1,7 +1,7 @@
 import type { TripDrive } from "@alfred/shared";
 import { seal, unseal } from "../crypto/secret-box";
 import type { Db } from "../db/client";
-import { callHome, getHome } from "../home/connection";
+import { ownerPlace } from "../home/owner";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { milesBetween } from "./airports";
 import { LiveError, live } from "./live";
@@ -12,8 +12,6 @@ const TRAFFIC_SECONDS = 180;
 /** Farther than this isn't a drive, it's another trip. */
 const MAX_DRIVE_MILES = 400;
 const METERS_IN_MILE = 1609.34;
-/** The owner's name among Home Assistant's people. */
-export const OWNER = "Rajat Bansal";
 
 type Point = { latitude: number; longitude: number };
 /** Where to drive to: what to call it, and its place or address. */
@@ -72,12 +70,6 @@ export async function saveMapsKey(db: Db, key: string): Promise<string | undefin
   return undefined;
 }
 
-type Person = {
-  entity_id: string;
-  state: string;
-  attributes: { friendly_name?: string; latitude?: number; longitude?: number };
-};
-
 /** The drive from where Home Assistant says the owner is, with the traffic right now. */
 export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
   const params = new URLSearchParams({
@@ -92,35 +84,9 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
     navigateUrl: `https://www.google.com/maps/dir/?${params}`,
   };
 
-  const home = await getHome(db);
-  if (!home) {
-    const note = "Connect Home Assistant, so Alfred knows where you set off from.";
-    return { ...drive, note, inSettings: true };
-  }
-  let owner: Person | undefined;
-  try {
-    const states = (await (await callHome(home, "/api/states")).json()) as Person[];
-    owner = states.find(
-      ({ entity_id, attributes }) =>
-        entity_id.startsWith("person.") &&
-        attributes.friendly_name?.trim().toLowerCase() === OWNER.toLowerCase(),
-    );
-  } catch (error) {
-    return { ...drive, note: `Alfred can't tell where you are. ${(error as Error).message}` };
-  }
-  if (!owner) {
-    return { ...drive, note: `Home Assistant has nobody called ${OWNER}. Check your name there.` };
-  }
-  const { latitude, longitude } = owner.attributes;
-  if (latitude === undefined || longitude === undefined) {
-    return {
-      ...drive,
-      note: "Home Assistant doesn't know where you are. Turn on location in its app on your phone.",
-    };
-  }
-  const from = { latitude, longitude };
-  // The state is the zone they're in, such as home or Work.
-  if (!/^(not_home|unknown|unavailable)$/.test(owner.state)) drive.from = owner.state;
+  const from = await ownerPlace(db);
+  if ("problem" in from) return { ...drive, note: from.problem, inSettings: from.inSettings };
+  drive.from = from.name;
   if (to.point && milesBetween(from, to.point) > MAX_DRIVE_MILES) {
     const miles = Math.round(milesBetween(from, to.point));
     return { ...drive, note: `${to.name} is ${miles} miles from ${drive.from}.` };
@@ -131,7 +97,8 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
     return { ...drive, note: "Add a Google Maps key to see the traffic.", inSettings: true };
   }
   try {
-    const route = await routeNow(unseal(saved.key), from, to, TRAFFIC_SECONDS);
+    const { latitude, longitude } = from;
+    const route = await routeNow(unseal(saved.key), { latitude, longitude }, to, TRAFFIC_SECONDS);
     if (!route?.duration) return { ...drive, note: "Google Maps found no way there by car." };
     const minutes = (seconds: string) => Math.round(Number.parseFloat(seconds) / 60);
     return {

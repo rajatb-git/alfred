@@ -2,19 +2,20 @@ import type { TripAirport } from "@alfred/shared";
 import data from "./airports.json" with { type: "json" };
 
 /**
- * Every airport with scheduled flights: name, city, country, place and time zone. Made from
+ * Every airport with scheduled flights: name, city, country, place, time zone and ICAO code. Made from
  * OurAirports (public domain), with time zones from mwgg/Airports (MIT).
  */
 const AIRPORTS = data as unknown as Record<
   string,
-  [string, string, string, number, number, string]
+  [string, string, string, number, number, string, string]
 >;
 
 export function airportOf(code: string | undefined): TripAirport | undefined {
   const row = code ? AIRPORTS[code.toUpperCase()] : undefined;
   if (!row) return undefined;
-  const [name, city, country, latitude, longitude, timezone] = row;
-  return { code: code!.toUpperCase(), name, city, country, latitude, longitude, timezone };
+  const [name, city, country, latitude, longitude, timezone, icao] = row;
+  const place = { latitude, longitude, timezone, ...(icao ? { icao } : {}) };
+  return { code: code!.toUpperCase(), name, city, country, ...place };
 }
 
 /** The airport in a booking's "Chicago, IL (ORD)", or of a city that has only one. */

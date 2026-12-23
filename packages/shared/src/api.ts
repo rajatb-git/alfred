@@ -13,6 +13,7 @@ export const BUILTIN_TOOLSETS = [
   "manuals",
   "reminders",
   "trips",
+  "weather",
   "files",
   "memory",
 ] as const;

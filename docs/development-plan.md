@@ -19,6 +19,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Uploads and vision.** Images, PDF, Office files, text; extraction and image prep.
 - **Web research.** SearXNG, Brave or Tavily, page reading with SSRF guard, deep research
   with sources.
+- **Weather.** Where the owner is (from Home Assistant), or any town or airport: now, by the hour,
+  10 days, US alerts, and what an airport's own forecast warns of (`weather/`). Also shown for both
+  airports on a trip's day.
 - **Google.** Several accounts: Gmail, Calendar, Tasks, Drive (search and read only). Actions ask first. Keep was
   dropped.
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
@@ -104,6 +107,24 @@ before starting one.
 Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
 through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
 Google Drive took its place. Don't suggest either again.
+
+**Tools Alfred is missing**, found on December 23 by asking a small model everyday questions with
+every tool on. In order of value:
+
+- **Places and drive times.** "How long to drive to work?" and "a Thai restaurant near me" got
+  "where are you?". The place comes from `home/owner.ts` and drive times from the owner's Google
+  Maps key (`trips/traffic.ts`), both there already; finding places needs Google's Places API.
+- **Contacts**, read only, from Google: "What's Priya's number?", and mail by name rather than address.
+- **Sums and conversions**, worked out in code: tips, units, currencies and the time elsewhere. It
+  wouldn't split a tip, convert euros or say the time in Tokyo.
+- **Lists.** "Add eggs to the shopping list" became a reminder at midnight. Google Tasks can hold
+  lists already, so this is mostly telling the model where they go.
+- **YouTube:** what a video says, from its captions.
+- **Sports scores and schedules.**
+- **Cabs** (the owner asked on December 23): Uber gives access to book rides only on approval, and no
+  open way was found for Lyft. Buttons that open either app with the trip filled in need no access.
+
+**Services to connect:**
 
 1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
    owner said "not now" on December 22.

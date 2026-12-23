@@ -1,5 +1,8 @@
-/** A notification as Alfred reads it. `image` is a Home Assistant path, for Frigate snapshots. */
-export type Note = { title: string; message: string; image?: string };
+/**
+ * A notification as Alfred reads it. `image` is a Home Assistant path, for Frigate snapshots, and
+ * `url` the page it's about, such as a news story.
+ */
+export type Note = { title: string; message: string; image?: string; url?: string };
 
 const MAX_MESSAGE = 2000;
 
@@ -15,20 +18,22 @@ export function topicMatches(filter: string, topic: string): boolean {
   return want.length === have.length;
 }
 
-/** JSON with title and message uses them; other JSON or plain text becomes the message. */
+/** JSON with title, message and url uses them; other JSON or plain text becomes the message. */
 export function readPlain(payload: string): Note {
   let title = "";
   let message = payload.trim();
+  let url: string | undefined;
   try {
-    const parsed = JSON.parse(payload) as { title?: unknown; message?: unknown };
+    const parsed = JSON.parse(payload) as { title?: unknown; message?: unknown; url?: unknown };
     if (parsed && typeof parsed === "object") {
       if (typeof parsed.title === "string") title = parsed.title;
       if (typeof parsed.message === "string") message = parsed.message;
+      if (typeof parsed.url === "string" && /^https?:\/\//i.test(parsed.url)) url = parsed.url;
     }
   } catch {
     // Plain text, as it came.
   }
-  return { title, message: message.slice(0, MAX_MESSAGE) };
+  return { title, message: message.slice(0, MAX_MESSAGE), ...(url ? { url } : {}) };
 }
 
 /** A message from `frigate/reviews`, or from `frigate/events`, which names one object instead. */

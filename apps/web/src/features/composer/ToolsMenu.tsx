@@ -4,6 +4,7 @@ import {
   BookMarkedIcon,
   BookOpenTextIcon,
   CalendarDaysIcon,
+  CloudSunIcon,
   FileTextIcon,
   GlobeIcon,
   HouseIcon,
@@ -116,6 +117,7 @@ export function ToolsMenu() {
 
   const rows: Row[] = [
     builtin("web", GlobeIcon, "Web", "Search and read pages"),
+    builtin("weather", CloudSunIcon, "Weather", "Forecasts and US weather alerts"),
     builtin(
       "gmail",
       MailIcon,

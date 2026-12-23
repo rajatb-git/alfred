@@ -153,6 +153,8 @@ self.addEventListener("notificationclick", (event) => {
   const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
   event.waitUntil(
     (async () => {
+      // Another site, such as a news story, opens beside Alfred and not in its place.
+      if (new URL(url).origin !== self.location.origin) return self.clients.openWindow(url);
       const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const tab = open.find((client) => new URL(client.url).origin === self.location.origin);
       if (tab) {

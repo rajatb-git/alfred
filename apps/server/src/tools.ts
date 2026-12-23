@@ -2,6 +2,7 @@
 import "./web/tools";
 import "./memory/tools";
 import "./uploads/tools";
+import "./weather/tools";
 // These come before the home, or small models take "turn off the homeassistant VM" and "clean my
 // espresso machine" for the house.
 import "./proxmox/tools";

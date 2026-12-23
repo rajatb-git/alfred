@@ -138,6 +138,32 @@ describe("handling a message", () => {
     expect(log[0]?.sourceName).toBe("Source 1");
   });
 
+  it("opens the story when a news alert is tapped, in Alfred's and Home Assistant's", async () => {
+    const { db, sent, ha } = await setup([
+      { topic: "portfolio-dashboard/#", kind: "plain", homeAssistant: true },
+    ]);
+    // As the Portfolio Dashboard sends it.
+    const news = {
+      symbol: "AAPL",
+      headline: "Apple raises its outlook",
+      summary: "The company expects more.",
+      source: "Example News",
+      url: "https://news.example.com/apple-outlook",
+      publishedAt: "2026-12-23T12:00:00Z",
+      breaking: true,
+      matchedKeywords: ["outlook"],
+      title: "Breaking · AAPL",
+      message: "Apple raises its outlook",
+    };
+    await handleMessage(db, "portfolio-dashboard/news", JSON.stringify(news));
+    expect(JSON.parse(sent[0]!).url).toBe(news.url);
+    const call = ha.calls.find(({ domain }) => domain === "notify");
+    expect(call?.data).toMatchObject({ data: { clickAction: news.url, url: news.url } });
+    // One with no page of its own opens the log.
+    await handleMessage(db, "portfolio-dashboard/pnl", "Down 3% today");
+    expect(JSON.parse(sent[1]!).url).toBe("/settings/notifications");
+  });
+
   it("says why when nothing could be sent", async () => {
     const { db } = await setup(
       [{ topic: "portfolio/#", kind: "plain", homeAssistant: true }],

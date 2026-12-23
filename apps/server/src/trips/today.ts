@@ -8,6 +8,7 @@ import type {
 } from "@alfred/shared";
 import type { Db } from "../db/client";
 import { parseWhen } from "../lib/zoned-time";
+import { airportWeather } from "../weather/forecast";
 import { flightNow, hasFlightKey } from "./flights";
 import { live } from "./live";
 import { dayOf, TRAVEL } from "./store";
@@ -94,6 +95,22 @@ export async function tripToday(
   );
   const flights: TripFlight[] = await Promise.all(
     booked.filter((b) => b.kind === "flight").map((booking) => flightNow(db, booking)),
+  );
+  await Promise.all(
+    flights.map(async (flight) => {
+      const { origin, destination, status } = flight;
+      if (status?.state === "landed" || status?.state === "cancelled") return;
+      const leaves = Date.parse(status?.leaves ?? flight.leavesAt ?? "");
+      const booking = booked.find((b) => b.id === flight.bookingId)!;
+      const end = booking.end?.includes("T") ? booking.end : undefined;
+      const arrives = status?.arrives
+        ? Date.parse(status.arrives)
+        : end && destination && parseWhen(end, destination.timezone).ms;
+      flight.weather = {
+        from: origin && leaves > Date.now() ? await airportWeather(origin, leaves) : undefined,
+        to: destination && arrives ? await airportWeather(destination, arrives) : undefined,
+      };
+    }),
   );
   const flightOf = (booking: TripBooking) => flights.find((f) => f.bookingId === booking.id);
 

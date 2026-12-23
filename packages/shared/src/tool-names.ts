@@ -60,6 +60,7 @@ export const TOOL = {
   tripsAnswer: "trips_answer",
   tripsToday: "trips_today",
   tripsKeep: "trips_keep",
+  weather: "weather_get",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */

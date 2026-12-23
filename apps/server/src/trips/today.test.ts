@@ -7,6 +7,7 @@ import { saveAccount } from "../google/accounts";
 import { clearAccessTokens } from "../google/client";
 import { setGoogleFetch } from "../google/http";
 import { setHomeFetch } from "../home/connection";
+import { OWNER } from "../home/owner";
 import { homeRoutes } from "../home/routes";
 import { setModelOverride } from "../models/registry";
 import { setPushSend } from "../push/push";
@@ -27,7 +28,6 @@ import { tripRoutes } from "./routes";
 import { addBooking, listTrips, type NewBooking, saveTrip } from "./store";
 import { faaDelays } from "./today";
 import { tripsTodayTool } from "./tools";
-import { OWNER } from "./traffic";
 
 // Tuesday, 9 AM in Chicago.
 const NOW = new Date("2026-12-22T15:00:00Z");
@@ -146,6 +146,8 @@ describe("getting to the airport", () => {
       "Its gate is C18, terminal 1.",
       // 200 minutes on from 5 PM in Chicago, on Newark's clock.
       "It lands in Newark at Tuesday 9:20 PM.",
+      "Weather in Chicago when it leaves: 50°F, cloudy, low clouds or fog, gusts to 37 mph, snow possible, Winter Storm Warning until Tuesday 9:00 PM.",
+      "Weather in Newark when it lands: 50°F, rain, low clouds or fog, gusts to 37 mph, snow possible.",
       "Security lines at ORD: 22 minutes, 6 minutes with PreCheck (an estimate for this hour).",
       "Other flights at ORD: Departures are 16 minutes to 30 minutes late (snow).",
     ]);
@@ -415,7 +417,7 @@ describe("the flight itself", () => {
     const [after] = (await today()).flights;
     expect(after?.status?.state).toBe("flying");
     expect(after?.plane).toMatchObject({ inbound: false, percent: expect.any(Number) });
-    expect(asked.at(-1)).toContain("/v2/reg/N38451");
+    expect(asked.some((url) => url.includes("/v2/reg/N38451"))).toBe(true);
   });
 
   it("says why there's no status, and never makes one up", async () => {

@@ -1,4 +1,13 @@
 import type { TripBooking, TripItem, TripRecord } from "@alfred/shared";
+import {
+  CloudFogIcon,
+  CloudIcon,
+  CloudLightningIcon,
+  CloudRainIcon,
+  CloudSnowIcon,
+  CloudSunIcon,
+  SunIcon,
+} from "lucide-react";
 
 // Midday, so a day is the same day on any clock.
 export const asDate = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00`);
@@ -95,4 +104,17 @@ export function span(minutes: number): string {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
   if (!hours) return `${rest} min`;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/** The WMO weather codes that Open-Meteo uses, as a picture and a word. */
+export function skyOf(code: number) {
+  if (code === 0) return { Icon: SunIcon, word: "Clear" };
+  if (code <= 2) return { Icon: CloudSunIcon, word: "Some sun" };
+  if (code === 3) return { Icon: CloudIcon, word: "Cloudy" };
+  if (code <= 48) return { Icon: CloudFogIcon, word: "Fog" };
+  if (code >= 95) return { Icon: CloudLightningIcon, word: "Storms" };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+    return { Icon: CloudSnowIcon, word: "Snow" };
+  }
+  return { Icon: CloudRainIcon, word: "Rain" };
 }

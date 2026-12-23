@@ -1,3 +1,5 @@
+import type { AirportWeather } from "./weather";
+
 export type BookingKind =
   "flight" | "train" | "bus" | "boat" | "car" | "stay" | "food" | "activity";
 
@@ -153,6 +155,8 @@ export type TripAirport = {
   latitude: number;
   longitude: number;
   timezone: string;
+  /** The code pilots and forecasts use, such as KORD. */
+  icao?: string;
 };
 
 /** A flight on the day, with what's known of it right now. Times are exact instants. */
@@ -193,6 +197,8 @@ export type TripFlight = {
   checkInUrl?: string;
   /** Where the airline shows the booking, to change seats or add bags. */
   manageUrl?: string;
+  /** The weather when it leaves and when it lands. */
+  weather?: { from?: AirportWeather; to?: AirportWeather };
 };
 
 export type TripDrive = {

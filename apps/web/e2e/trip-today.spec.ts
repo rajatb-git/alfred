@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { send, signIn } from "./helpers";
 
 // A phone in Chicago. The fake FlightAware has the flight 40 minutes late, and by the
 // fake Google Maps it's 48 minutes to O'Hare from where the fake Home Assistant has the owner.
@@ -66,6 +66,8 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   const flight = page.getByRole("region", { name: "AA 41" });
   await expect(flight.getByText("Delayed 40 minutes")).toBeVisible();
   await expect(flight.getByText("gate C18")).toBeVisible();
+  // The weather at both airports, and what their own forecasts warn of.
+  await expect(flight.getByText("Low clouds or fog")).toHaveCount(2);
   await expect(flight.getByRole("link", { name: "Seats and bags" })).toHaveAttribute(
     "href",
     /aa\.com/,
@@ -126,6 +128,24 @@ test("gets the owner to their flight, and shows the boarding pass without signal
     },
     { id, homeWasOff },
   );
+});
+
+test("tells the weather where the owner is, alerts first", async ({ page }) => {
+  await signIn(page);
+  const wasOff = await page.evaluate(async () => {
+    const { home } = await (await fetch("/api/home")).json();
+    if (home) return false;
+    const headers = { "content-type": "application/json" };
+    const body = JSON.stringify({ url: "http://ha.local:8123", token: "good" });
+    await fetch("/api/home", { method: "PUT", headers, body });
+    return true;
+  });
+  await send(page, "What's the weather like?");
+  await expect(page.getByText(/^Winter Storm Warning until/)).toBeVisible();
+  const card = page.getByRole("region", { name: "Weather, home" });
+  await expect(card.getByRole("listitem")).toHaveCount(4);
+  await expect(card.getByRole("img", { name: "Rain" })).toBeVisible();
+  if (wasOff) await page.evaluate(() => fetch("/api/home", { method: "DELETE" }));
 });
 
 test("takes a Google Maps or FlightAware key only when it works", async ({ page }) => {

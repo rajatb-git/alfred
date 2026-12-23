@@ -46,6 +46,7 @@ import {
   TripTodayCard,
 } from "./trips/TripCards";
 import { UseToolsCard } from "./UseToolsCard";
+import { WeatherCard } from "./weather/WeatherCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -126,6 +127,7 @@ const toolkit: Toolkit = {
   [TOOL.tripsRemove]: { type: "backend", display: "standalone", render: TripRemoveCard },
   [TOOL.tripsAnswer]: { type: "backend", display: "standalone", render: TripAnswerCard },
   [TOOL.tripsToday]: { type: "backend", display: "standalone", render: TripTodayCard },
+  [TOOL.weather]: { type: "backend", display: "standalone", render: WeatherCard },
   [TOOL.tripsKeep]: { type: "backend", display: "standalone", render: TripTodayCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },

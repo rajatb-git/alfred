@@ -59,6 +59,66 @@ export const fakeWeb: Required<WebOverride> = {
     if (hostname === "geocoding-api.open-meteo.com") {
       return json({ results: [{ latitude: 38.7, longitude: -9.1, country: "Portugal" }] });
     }
+    // The forecast from now on: 50°F and cloudy, with rain from three hours on.
+    if (hostname === "api.open-meteo.com" && searchParams.has("current")) {
+      const from = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+      const hours = Array.from({ length: 96 }, (_, i) =>
+        new Date(from + (i - 24) * 3_600_000).toISOString().slice(0, 16),
+      );
+      const days = [0, 1, 2, 3].map((i) =>
+        new Date(from + i * 86_400_000).toISOString().slice(0, 10),
+      );
+      return json({
+        current: {
+          time: hours[24],
+          temperature_2m: 10,
+          apparent_temperature: 7,
+          weather_code: 3,
+          wind_speed_10m: 20,
+          wind_gusts_10m: 45,
+        },
+        hourly: {
+          time: hours,
+          temperature_2m: hours.map(() => 10),
+          weather_code: hours.map((_, i) => (i < 27 ? 3 : 61)),
+          precipitation_probability: hours.map((_, i) => (i < 27 ? 10 : 80)),
+        },
+        daily: {
+          time: days,
+          temperature_2m_max: days.map((_, i) => 12 + i),
+          temperature_2m_min: days.map(() => 4),
+          weather_code: days.map((_, i) => (i ? 1 : 61)),
+          precipitation_probability_max: days.map((_, i) => (i ? 5 : 80)),
+          wind_gusts_10m_max: days.map(() => 30),
+          sunrise: days.map((day) => `${day}T07:15`),
+          sunset: days.map((day) => `${day}T16:23`),
+        },
+      });
+    }
+    // An alert in Chicago, and none anywhere else in the US.
+    if (hostname === "api.weather.gov") {
+      const [latitude, longitude] = searchParams.get("point")!.split(",").map(Number);
+      if (longitude! > -60) return { ...json({ title: "Invalid Parameter" }), status: 400 };
+      const ends = new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 14);
+      const properties = {
+        event: "Winter Storm Warning",
+        ends: `${ends}00:00-06:00`,
+        instruction: "Travel only\nif you must.",
+      };
+      return json({ features: Math.abs(latitude! - 41.9) < 0.3 ? [{ properties }] : [] });
+    }
+    if (hostname === "aviationweather.gov") {
+      const now = Math.floor(Date.now() / 1000);
+      const sky = { timeFrom: now - 3600, timeTo: now + 2 * 86_400, visib: "6+", clouds: [] };
+      return json([
+        {
+          fcsts: [
+            { ...sky, wgst: 32, clouds: [{ cover: "OVC", base: 700 }] },
+            { ...sky, fcstChange: "PROB", wxString: "-SN" },
+          ],
+        },
+      ]);
+    }
     if (hostname.endsWith("open-meteo.com")) {
       const time: string[] = [];
       const last = searchParams.get("end_date")!;

@@ -1,4 +1,5 @@
 import type { TripRecord, TripToday } from "@alfred/shared";
+import { skyWord } from "../weather/forecast";
 
 /** The day in sentences: small models mix up bare times, and get time zones wrong. */
 export function inWords(today: TripToday, trip: TripRecord, zone: string): string[] {
@@ -30,7 +31,7 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
   } else if (drive?.note) words.push(`The drive time isn't known. ${drive.note}`);
 
   for (const flight of today.flights) {
-    const { number, origin, destination, status, plane } = flight;
+    const { number, origin, destination, status, plane, weather } = flight;
     const name = number ?? titleOf(flight.bookingId);
     if (status) {
       const { state, scheduledOut, leaves, arrives } = status;
@@ -54,6 +55,21 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
       const leaves = flight.leavesAt ? ` leaves at ${at(flight.leavesAt, origin?.timezone)}` : "";
       const why = flight.statusNote ?? "There's no FlightAware key in Settings, Connections.";
       words.push(`${name}${leaves}, by the booking. Whether it's on time isn't known: ${why}`);
+    }
+    for (const [there, airport] of [
+      [weather?.from, origin],
+      [weather?.to, destination],
+    ] as const) {
+      if (!there || !airport) continue;
+      const { temperature, code, hazards, alerts } = there;
+      const facts = [
+        temperature !== undefined && `${Math.round((temperature * 9) / 5 + 32)}°F`,
+        code !== undefined && skyWord(code),
+        ...hazards.map((hazard) => hazard.toLowerCase()),
+        ...alerts.map(({ event, until }) => `${event}${until ? ` until ${until}` : ""}`),
+      ].filter(Boolean);
+      const when = airport === origin ? "when it leaves" : "when it lands";
+      if (facts.length) words.push(`Weather in ${airport.city} ${when}: ${facts.join(", ")}.`);
     }
     if (plane) {
       const from = plane.inbound ? `${origin?.city}, still bringing others` : destination?.city;
