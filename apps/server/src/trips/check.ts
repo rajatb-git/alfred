@@ -8,6 +8,7 @@ import { sendPush } from "../push/push";
 import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { keepFromEmail } from "./documents";
+import { tellOfChanges } from "./flight-alerts";
 import { checkCalendar } from "./questions";
 import { fileBookings, listTrips, type MailBooking } from "./store";
 import { FORECAST_DAYS, refreshWeather } from "./weather";
@@ -21,6 +22,7 @@ export type TripSettings = {
 };
 
 const CHECK_EVERY_MS = 30 * 60_000;
+const FLIGHTS_EVERY_MS = 10 * 60_000;
 const WEATHER_EVERY_MS = 6 * 60 * 60_000;
 
 const SUBJECTS = [
@@ -225,4 +227,16 @@ export function startTrips(db: Db): void {
     );
   setInterval(check, CHECK_EVERY_MS).unref();
   check();
+
+  // FlightAware charges for each look, so a flight is looked at every half hour from a day before,
+  // and every ten minutes in its last four hours.
+  let looks = 0;
+  const checkFlights = () => {
+    const hoursAhead = looks++ % 3 === 0 ? 24 : 4;
+    void tellOfChanges(db, hoursAhead).catch((error) =>
+      console.error("[alfred] couldn't check the flights:", error),
+    );
+  };
+  setInterval(checkFlights, FLIGHTS_EVERY_MS).unref();
+  checkFlights();
 }

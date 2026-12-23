@@ -9,6 +9,8 @@ import { setGoogleFetch } from "../google/http";
 import { setHomeFetch } from "../home/connection";
 import { homeRoutes } from "../home/routes";
 import { setModelOverride } from "../models/registry";
+import { setPushSend } from "../push/push";
+import { pushRoutes } from "../push/routes";
 import { createFakeGoogle } from "../testing/fake-google";
 import { installFakeHomeAssistant } from "../testing/fake-home-assistant";
 import { fakeWeb } from "../testing/fake-web";
@@ -18,16 +20,19 @@ import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
 import { setWebOverride } from "../web/override";
 import { airportIn, milesBetween } from "./airports";
 import { checkTrips } from "./check";
+import { tellOfChanges } from "./flight-alerts";
 import { flightNumber } from "./flights";
 import { clearLive } from "./live";
 import { tripRoutes } from "./routes";
 import { addBooking, listTrips, type NewBooking, saveTrip } from "./store";
 import { faaDelays } from "./today";
 import { tripsTodayTool } from "./tools";
+import { OWNER } from "./traffic";
 
 // Tuesday, 9 AM in Chicago.
 const NOW = new Date("2026-12-22T15:00:00Z");
 let asked: string[] = [];
+let posted: string[] = [];
 
 /** The pretend services, with some answers of a test's own. */
 const web = (own: Record<string, unknown> = {}) =>
@@ -35,6 +40,7 @@ const web = (own: Record<string, unknown> = {}) =>
     ...fakeWeb,
     fetch: async (url, options) => {
       asked.push(url);
+      if (options?.body) posted.push(options.body);
       const host = Object.keys(own).find((name) => url.includes(name));
       const page = await fakeWeb.fetch(host ? "https://en.wikipedia.org/x" : url, options);
       return host ? { ...page, body: Buffer.from(JSON.stringify(own[host])) } : page;
@@ -44,6 +50,7 @@ const web = (own: Record<string, unknown> = {}) =>
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   asked = [];
+  posted = [];
   clearLive();
   web();
   installFakeHomeAssistant();
@@ -52,6 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
   setWebOverride({});
   setHomeFetch(null);
+  setPushSend(null);
   setGoogleFetch(null);
   setModelOverride(null);
 });
@@ -66,14 +74,20 @@ const flight: NewBooking = {
   confirmation: "HK4P2L",
 };
 
-async function setup(bookings: NewBooking[], options: { key?: boolean; home?: boolean } = {}) {
+async function setup(
+  bookings: NewBooking[],
+  options: { key?: boolean; home?: boolean; maps?: boolean } = {},
+) {
   const h = await createHarness({
     env: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
-    routes: [tripRoutes, homeRoutes],
+    routes: [tripRoutes, homeRoutes, pushRoutes],
   });
   const { db } = h.services;
   if (options.home ?? true) {
     await h.request("/api/home", { ...json({ url: "http://ha:8123", token: "x" }), method: "PUT" });
+  }
+  if (options.maps ?? true) {
+    await h.request("/api/travel-time", { ...json({ key: "good" }), method: "PUT" });
   }
   if (options.key ?? true) {
     await h.request("/api/flight-status", { ...json({ key: "good" }), method: "PUT" });
@@ -99,7 +113,7 @@ describe("getting to the airport", () => {
     expect(now.drive).toMatchObject({
       from: "home",
       minutes: 48,
-      usualMinutes: 34,
+      clearMinutes: 34,
       road: "I-90 W",
     });
     expect(now.drive?.navigateUrl).toContain("destination=41.9786%2C-87.9048");
@@ -126,7 +140,7 @@ describe("getting to the airport", () => {
     expect(today).toEqual([
       "Leave by Tuesday 2:52 PM.",
       "Be there for UA 1892 by Tuesday 3:40 PM, 120 minutes before it leaves.",
-      "The drive from home takes 48 minutes now (usually 34).",
+      "The drive from home takes 48 minutes now (34 with no traffic).",
       "UA 1892 is 40 minutes late.",
       "It leaves Chicago at Tuesday 5:40 PM, not Tuesday 5:00 PM.",
       "Its gate is C18, terminal 1.",
@@ -149,24 +163,67 @@ describe("getting to the airport", () => {
     expect(now.leadMinutes).toBe(90);
     // 5 PM is on Newark's clock, whatever zone the phone is in.
     expect(now.next?.at).toBe("2026-12-22T22:00:00.000Z");
-    // Home is in Chicago, so there's no drive to Newark to time.
-    expect(now.drive?.note).toMatch(/^That's 7\d\d miles from home/);
+    // They're in Chicago, so there's no drive to Newark to time.
+    expect(now.drive?.note).toMatch(/^Newark Liberty .* is 7\d\d miles from home/);
     expect(now.leaveBy).toBeUndefined();
   });
 
-  it("starts from last night's hotel, or from where the phone is", async () => {
-    const hotel: NewBooking = {
-      kind: "stay",
-      title: "Palmer House",
-      place: "17 E Monroe St",
-      city: "Chicago",
-      start: "2026-12-20T15:00",
-      end: "2026-12-22T11:00",
+  it("starts from where Home Assistant says the owner is, and from nobody else's place", async () => {
+    const { today } = await setup([flight]);
+    const attributes = { latitude: 41.9, longitude: -87.7 };
+    const sam = {
+      entity_id: "person.sam",
+      state: "home",
+      attributes: { ...attributes, friendly_name: "Sam" },
     };
-    const { today } = await setup([hotel, flight]);
-    expect((await today()).drive?.from).toBe("Palmer House");
-    expect((await today("&here=41.9,-87.7")).drive?.from).toBe("where you are");
-    expect((await today("&here=somewhere")).drive).toBeUndefined();
+    const owner = {
+      entity_id: "person.owner",
+      state: "Work",
+      attributes: { ...attributes, friendly_name: OWNER },
+    };
+    let people: object[] = [sam, owner];
+    setHomeFetch(async () => Response.json(people));
+    expect((await today()).drive).toMatchObject({ from: "Work", minutes: 48 });
+    expect(JSON.parse(posted.at(-1)!)).toMatchObject({
+      origin: { location: { latLng: { latitude: 41.9, longitude: -87.7 } } },
+      destination: { location: { latLng: { latitude: 41.9786, longitude: -87.9048 } } },
+      routingPreference: "TRAFFIC_AWARE",
+    });
+
+    people = [sam];
+    const lost = await today();
+    expect(lost.drive?.note).toMatch(/has nobody called/);
+    expect(lost.leaveBy).toBeUndefined();
+    people = [sam, { ...owner, attributes: { friendly_name: OWNER } }];
+    expect((await today()).drive?.note).toMatch(/doesn't know where you are/);
+  });
+
+  it("asks Google at most every three minutes, and passes on what it says is wrong", async () => {
+    const { h, today } = await setup([flight], { maps: false });
+    expect((await today()).drive?.note).toBe("Add a Google Maps key to see the traffic.");
+    const save = async (key: string) =>
+      h.request("/api/travel-time", { ...json({ key }), method: "PUT" });
+    expect((await (await save("wrong-key")).json()).error).toMatch(/turned the key down/);
+    expect((await save("good")).status).toBe(200);
+    posted = [];
+    await today();
+    await today();
+    expect(posted).toHaveLength(1);
+    vi.setSystemTime(new Date(NOW.getTime() + 4 * 60_000));
+    await today();
+    expect(posted).toHaveLength(2);
+
+    clearLive();
+    const message = "Routes API has not been used in project 1 before or it is disabled.";
+    setWebOverride({
+      fetch: async (url, options) => ({
+        ...(await fakeWeb.fetch(url, options)),
+        ...(url.includes("routes.googleapis.com")
+          ? { status: 403, body: Buffer.from(JSON.stringify({ error: { message } })) }
+          : {}),
+      }),
+    });
+    expect((await today()).drive?.note).toBe(`Google Maps said: ${message}`);
   });
 
   it("counts the time between two flights instead of a drive", async () => {
@@ -199,11 +256,84 @@ describe("getting to the airport", () => {
       start: "2026-12-22T19:00",
     };
     const { today, ids } = await setup([dinner], { home: false });
-    const now = await today("&here=38.7,-9.1");
+    const now = await today();
     expect(now.next?.bookingId).toBe(ids[0]);
     expect(now.drive?.note).toMatch(/Connect Home Assistant/);
     expect(now.drive?.navigateUrl).toContain("Av.+Almirante+Reis+1%2C+Lisbon");
-    expect((await today()).hasHome).toBe(false);
+  });
+});
+
+describe("telling of changes", () => {
+  it("notifies when the time or gate changes, once each, and stops when it's left", async () => {
+    const { h, db } = await setup([flight]);
+    const pushed: { title: string; body: string; url: string }[] = [];
+    setPushSend(async (_, payload) => {
+      pushed.push(JSON.parse(String(payload)));
+      return { statusCode: 201, body: "", headers: {} };
+    });
+    await h.request(
+      "/api/push/subscriptions",
+      json({ endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } }),
+    );
+    const look = async (status: object) => {
+      const origin = { code_iata: "ORD" };
+      const mine = {
+        scheduled_out: "2026-12-22T23:00:00Z",
+        origin,
+        terminal_origin: "1",
+        ...status,
+      };
+      web({ "aeroapi.flightaware.com": { flights: [mine] } });
+      clearLive();
+      pushed.length = 0;
+      await tellOfChanges(db, 24);
+      return pushed.map(({ title, body }) => `${title}. ${body}`);
+    };
+    // On time, and a gate that isn't news at the first look.
+    expect(await look({ gate_origin: "C18" })).toEqual([]);
+    expect(await look({ gate_origin: "C18" })).toEqual([]);
+    expect(await look({ gate_origin: "B4" })).toEqual([
+      "UA 1892 leaves from gate B4, terminal 1. It was gate C18, terminal 1. It leaves at 5:00 PM.",
+    ]);
+    // Six minutes isn't worth a notification, but two lots of six are.
+    expect(await look({ gate_origin: "B4", estimated_out: "2026-12-22T23:06:00Z" })).toEqual([]);
+    expect(await look({ gate_origin: "B4", estimated_out: "2026-12-22T23:12:00Z" })).toEqual([
+      "UA 1892 leaves at 5:12 PM. It was 5:00 PM. It leaves from gate B4, terminal 1.",
+    ]);
+    expect(await look({ gate_origin: "B9", estimated_out: "2026-12-23T00:30:00Z" })).toEqual([
+      "UA 1892 leaves at 6:30 PM. It was 5:12 PM. It leaves from gate B9, terminal 1. It was gate B4, terminal 1.",
+    ]);
+    // FlightAware loses the gate for a moment, then it's back.
+    expect(await look({ estimated_out: "2026-12-23T00:30:00Z" })).toEqual([]);
+    expect(await look({ gate_origin: "B9", estimated_out: "2026-12-23T00:30:00Z" })).toEqual([]);
+    expect(await look({ gate_origin: "B9", actual_out: "2026-12-23T00:55:00Z" })).toEqual([]);
+    asked = [];
+    expect(await look({ gate_origin: "A1", estimated_out: "2026-12-23T05:00:00Z" })).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("tells of a cancelled flight, and leaves far-off ones alone", async () => {
+    const later = { ...flight, title: "UA 5", start: "2026-12-24T17:00", confirmation: undefined };
+    const { h, db } = await setup([flight, later]);
+    const pushed: string[] = [];
+    setPushSend(async (_, payload) => {
+      pushed.push(JSON.parse(String(payload)).title);
+      return { statusCode: 201, body: "", headers: {} };
+    });
+    await h.request(
+      "/api/push/subscriptions",
+      json({ endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } }),
+    );
+    const origin = { code_iata: "ORD" };
+    const cancelled = { scheduled_out: "2026-12-22T23:00:00Z", origin, cancelled: true };
+    web({ "aeroapi.flightaware.com": { flights: [cancelled] } });
+    // Eight hours before, only the look that reaches a day ahead includes it.
+    await tellOfChanges(db, 4);
+    expect(asked.filter((url) => url.includes("/flights/"))).toEqual([]);
+    await tellOfChanges(db, 24);
+    await tellOfChanges(db, 24);
+    expect(pushed).toEqual(["UA 1892 is cancelled"]);
+    expect(asked.filter((url) => url.includes("/flights/UAL5?"))).toEqual([]);
   });
 });
 

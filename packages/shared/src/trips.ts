@@ -26,6 +26,8 @@ export type TripBooking = {
   /** How long before it leaves the owner wants to be there, when it isn't the usual. */
   leadMinutes?: number;
   documents?: TripDocument[];
+  /** What the owner was last notified of about this flight, for telling what's new. */
+  told?: { of: string; leaves: string; gate?: string; over: boolean };
 };
 
 /** A boarding pass, a receipt for a bag, or anything else to have at hand for a booking. */
@@ -197,13 +199,14 @@ export type TripDrive = {
   to: string;
   from: string;
   minutes?: number;
-  /** Without today's traffic. */
-  usualMinutes?: number;
+  /** With no traffic at all. */
+  clearMinutes?: number;
   miles?: number;
   road?: string;
   navigateUrl: string;
-  /** Why there's no time. */
+  /** Why there's no time, and whether Settings is where to put it right. */
   note?: string;
+  inSettings?: boolean;
 };
 
 /** How an airport is doing. */
@@ -242,6 +245,4 @@ export type TripToday = {
   leaveBy?: string;
   /** Whether a FlightAware key is saved. */
   hasFlightStatus: boolean;
-  /** Whether Alfred knows where the owner lives. */
-  hasHome: boolean;
 };

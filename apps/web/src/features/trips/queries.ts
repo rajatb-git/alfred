@@ -40,10 +40,10 @@ export function useTripChange() {
 }
 
 /** What a day of a trip needs right now. The server keeps answers, so asking often costs nothing. */
-export function useTripToday(id: string, day: string, here?: string) {
-  const query = new URLSearchParams({ day, zone: browserTimezone(), ...(here ? { here } : {}) });
+export function useTripToday(id: string, day: string) {
+  const query = new URLSearchParams({ day, zone: browserTimezone() });
   return useQuery({
-    queryKey: [...queryKeys.trips, id, day, here],
+    queryKey: [...queryKeys.trips, id, day],
     queryFn: () => api<TripToday>(`/api/trips/${id}/today?${query}`),
     refetchInterval: 60_000,
     placeholderData: (before) => (before?.day === day ? before : undefined),

@@ -25,10 +25,9 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
     );
   }
   if (drive?.minutes !== undefined) {
-    const usual = drive.usualMinutes ? ` (usually ${drive.usualMinutes})` : "";
+    const usual = drive.clearMinutes ? ` (${drive.clearMinutes} with no traffic)` : "";
     words.push(`The drive from ${drive.from} takes ${drive.minutes} minutes now${usual}.`);
   } else if (drive?.note) words.push(`The drive time isn't known. ${drive.note}`);
-  if (next && !drive && !today.hasHome) words.push("Alfred doesn't know where home is.");
 
   for (const flight of today.flights) {
     const { number, origin, destination, status, plane } = flight;

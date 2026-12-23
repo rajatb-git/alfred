@@ -7,7 +7,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Turn on Drive:** turn on the Google Drive API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
 - **Try these for real.** They've only been tested against pretend versions:
   - Google Drive, package tracking, trips from your email, and Proxmox;
-  - a trip's page for the day: the traffic needs the **Waze Travel Time** integration in Home Assistant, and gates and delays need a FlightAware key. Both are in `docs/setup.md`;
+  - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
   - shortcuts, sharing and the keyboard on your phone.
 - **"Get holdings didn't work":** the cause isn't known. Expand that row in the chat and send me what it says.
@@ -43,15 +43,16 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Latest work: the day of a trip
 
-- **When to leave:** the departure, less the time you want at the airport (2 hours, or 3 abroad, which you can change), less the drive with the traffic right now. It starts from last night's hotel, or home, or where your phone is. A late flight moves it. **Navigate** opens Google Maps.
+- **When to leave:** the departure, less the time you want at the airport (2 hours, or 3 abroad, which you can change), less the drive with Google's traffic right now, from where Home Assistant says you are. A late flight moves it. **Navigate** opens Google Maps.
 - **Your flight:** on time or how late, terminal, gate and bag belt, with a FlightAware key. Where the plane is needs no key.
+- **Notifications:** a new departure time (10 minutes or more), a new gate, or a cancelled flight, from a day before until it leaves. Alfred looks every half hour, and every 10 minutes in the last 4 hours.
 - **The airport, in the US:** delays the FAA has announced, and security lines. Only a few airports measure theirs (such as Newark, JFK, Phoenix and Portland); the rest are estimates for the hour, and the page says which. Elsewhere it says it doesn't know. **See how busy it is on Google Maps** is there for any airport.
 - **Boarding passes and bag receipts:** add a picture, a PDF or a wallet pass, or send one in a chat and ask Alfred to keep it. Ones that come by email are added to their flight. They open over the whole screen, and show without signal once you've opened the page.
 - **Airlines have no open way in for passengers,** only for travel agencies and partners. So Alfred can't check you in, buy a bag or fetch a pass. The page links to the airline's own check-in and bags pages, with your confirmation number to copy. For airlines whose pages I couldn't check, the link is a search.
 - **Tried for real:** the FAA, security lines, and finding a plane in the air. That caught one mistake: the FAA's list has airports "closed" that are only closed to small private planes, Los Angeles among them. Those are left out now.
 - **In a chat or out loud:** "When do I need to leave for the airport?", "Is my flight on time?", "How long are the security lines?" A small Gemma 4 at first mixed the airport's delays up with the flight's own, so Alfred now hands the model finished sentences instead of numbers. After that it gave the right times and gate, and said it can't check you in.
-- **Not tried for real:** FlightAware and Waze, only against pretend ones, and your phone.
-- **Not built:** maps of the inside of an airport, and a notification when the gate or time changes.
+- **Not tried for real:** FlightAware and Google's traffic, only against pretend ones, and your phone.
+- **Not built:** maps of the inside of an airport.
 
 ## Before that: reminders, upkeep and trips
 
@@ -71,5 +72,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 336 tests pass. Web: 92. Home Assistant integration: 3. Browser: 72.
+- Server: 339 tests pass. Web: 92. Home Assistant integration: 3. Browser: 72.
 - Biome and TypeScript are clean, and the server build works.

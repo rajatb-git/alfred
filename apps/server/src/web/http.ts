@@ -46,6 +46,8 @@ export async function safeFetch(
     signal?: AbortSignal;
     lookup?: Lookup;
     headers?: Record<string, string>;
+    /** Sent with POST. */
+    body?: string;
   } = {},
 ): Promise<FetchedPage> {
   const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
@@ -57,6 +59,8 @@ export async function safeFetch(
     try {
       res = await fetch(url, {
         redirect: "manual",
+        method: options.body === undefined ? "GET" : "POST",
+        body: options.body,
         signal,
         dispatcher: webDispatcher(),
         headers: {

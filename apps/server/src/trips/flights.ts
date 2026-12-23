@@ -16,7 +16,7 @@ const LATE_MS = 15 * 60_000;
 /** Saves the FlightAware key once it works. Gives back what's wrong with it, if anything. */
 export async function saveFlightKey(db: Db, key: string): Promise<string | undefined> {
   try {
-    await live(`${AEROAPI}/account/usage?key=${Date.now()}`, 0, { "x-apikey": key });
+    await live(`${AEROAPI}/account/usage`, 0, { "x-apikey": key });
   } catch (error) {
     if (!(error instanceof LiveError)) return "Alfred couldn't reach FlightAware. Try again.";
     if ([401, 403].includes(error.status)) {

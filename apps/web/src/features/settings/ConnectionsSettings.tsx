@@ -44,8 +44,8 @@ import { humanise } from "@/features/tools/mcp/format";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { FlightStatusSettings } from "./FlightStatusSettings";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
+import { FlightStatusSettings, TravelTimeSettings } from "./KeySettings";
 import { ProxmoxSettings } from "./ProxmoxSettings";
 import { Field, FormButtons, PageHeading, Section } from "./parts";
 import { VoiceSettings } from "./VoiceSettings";
@@ -596,6 +596,7 @@ export function ConnectionsSettings() {
       <HomeAssistantSettings />
       <VoiceSettings />
       <ProxmoxSettings />
+      <TravelTimeSettings />
       <FlightStatusSettings />
 
       <Section title="MCP servers">

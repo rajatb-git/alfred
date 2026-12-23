@@ -1,16 +1,9 @@
 import type { TripAirportNow, TripBooking, TripRecord, TripToday } from "@alfred/shared";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CrosshairIcon,
-  LoaderIcon,
-  NavigationIcon,
-} from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { ChevronLeftIcon, ChevronRightIcon, LoaderIcon, NavigationIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { api, jsonBody } from "@/lib/api";
+import { openSettings } from "@/features/settings/route";
+import { jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Documents } from "./Documents";
 import { FlightToday } from "./FlightToday";
@@ -28,21 +21,19 @@ function Next({
   today,
   zone,
   isToday,
-  locate,
 }: {
   trip: TripRecord;
   booking: TripBooking;
   today: TripToday;
   zone?: string;
   isToday: boolean;
-  locate?: () => void;
 }) {
   const change = useTripChange();
   const { drive, leaveBy, beThereBy, leadMinutes = 0, connection, airport } = today;
   const leave = leaveBy ?? beThereBy;
   const left = leave ? Math.round((Date.parse(leave) - Date.now()) / 60_000) : 0;
   const place = airport?.airport.code ?? booking.title;
-  const slower = drive?.minutes && drive.usualMinutes ? drive.minutes - drive.usualMinutes : 0;
+  const traffic = drive?.minutes && drive.clearMinutes ? drive.minutes - drive.clearMinutes : 0;
   const leads = [...new Set([...LEADS, leadMinutes])].sort((a, b) => a - b);
   return (
     <section aria-label="Next" className="border-brass/50 bg-brass/10 rounded-2xl border p-5">
@@ -106,9 +97,7 @@ function Next({
           {drive.minutes !== undefined ? (
             <p className="text-foreground text-lg">
               {span(drive.minutes)} by car from {drive.from}
-              {isToday && slower >= 5 && (
-                <span className="text-rose">, {slower} more than usual</span>
-              )}
+              {traffic >= 5 && <span className="text-rose">, {traffic} of it traffic</span>}
               <span className="text-muted-foreground block text-base">
                 {drive.miles} miles{drive.road && ` by ${drive.road}`}, with the traffic right now
               </span>
@@ -123,41 +112,20 @@ function Next({
                 Navigate
               </a>
             </Button>
-            {locate && (
-              <Button variant="outline" size="lg" className="h-12" onClick={locate}>
-                <CrosshairIcon />
-                From where I am
+            {drive.inSettings && (
+              <Button
+                variant="outline"
+                size="lg"
+                className="h-12"
+                onClick={() => openSettings("connections")}
+              >
+                Open Settings
               </Button>
             )}
           </div>
         </div>
       )}
     </section>
-  );
-}
-
-/** Where the owner sets off from, asked once when nothing says it. */
-function AskHome({ onSaved }: { onSaved: () => void }) {
-  const save = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const address = String(new FormData(e.currentTarget).get("address"));
-    try {
-      await api("/api/trips/home", jsonBody({ address }, "PUT"));
-      onSaved();
-    } catch (error) {
-      toast.error((error as Error).message);
-    }
-  };
-  return (
-    <form onSubmit={(e) => void save(e)} className="glass-strong mt-4 rounded-2xl p-5">
-      <label htmlFor="trip-home">Where do you live? Alfred uses it to say when to leave.</label>
-      <div className="mt-2 flex gap-2">
-        <Input id="trip-home" name="address" required minLength={5} autoComplete="street-address" />
-        <Button type="submit" variant="outline">
-          Save
-        </Button>
-      </div>
-    </form>
   );
 }
 
@@ -207,8 +175,7 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
   const now = isoDay(new Date());
   // Before the trip it shows the first day, to get ready, and after it the last.
   const [day, setDay] = useState(() => [now, days[0]!, days.at(-1)!].sort()[1]!);
-  const [here, setHere] = useState<string>();
-  const query = useTripToday(trip.id, day, here);
+  const query = useTripToday(trip.id, day);
   const today = query.data;
   // The minutes left count down between two looks.
   const [, tick] = useState(0);
@@ -230,11 +197,6 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
     (entry) => entry.type === "idea" || entry.booking.kind !== "flight",
   );
   const weather = trip.page.weather?.days.find((d) => d.day === day);
-  const locate = () =>
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setHere(`${coords.latitude.toFixed(4)},${coords.longitude.toFixed(4)}`),
-      () => toast.error("Your phone didn't share where it is. Allow location for Alfred."),
-    );
   const step = (to: number) => days[to] && setDay(days[to]);
 
   return (
@@ -294,14 +256,11 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
           today={today}
           zone={today.flights.find((f) => f.bookingId === next.id)?.origin?.timezone}
           isToday={isToday}
-          // Browsers only share the place on https.
-          locate={isToday && window.isSecureContext ? locate : undefined}
         />
       )}
       {today && !next && isToday && (
         <p className="text-foreground text-lg">Nothing more to get to today.</p>
       )}
-      {today && next && !today.hasHome && !here && <AskHome onSaved={() => void query.refetch()} />}
       {flights.map((flight) => (
         <FlightToday
           key={flight.id}

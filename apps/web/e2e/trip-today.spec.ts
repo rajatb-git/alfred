@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
-// A phone in Chicago. The fake FlightAware has the flight 40 minutes late, and the fake Home
-// Assistant is a 48 minute drive from O'Hare.
+// A phone in Chicago. The fake FlightAware has the flight 40 minutes late, and by the
+// fake Google Maps it's 48 minutes to O'Hare from where the fake Home Assistant has the owner.
 test.use({
   viewport: { width: 390, height: 844 },
   timezoneId: "America/Chicago",
@@ -26,6 +26,7 @@ test("gets the owner to their flight, and shows the boarding pass without signal
     const homeWasOff = !(await (await fetch("/api/home")).json()).home;
     if (homeWasOff) await put("/api/home", { url: "http://ha.local:8123", token: "good" });
     await put("/api/flight-status", { key: "good-key" });
+    await put("/api/travel-time", { key: "good-key" });
     const made = await put(
       "/api/trips",
       { title: "Newark", destination: "Newark", startsOn: day, endsOn: day },
@@ -54,6 +55,7 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   await expect(next.getByText("Leave by 2:52 PM")).toBeVisible();
   await expect(next.getByText("AA 41 leaves at 5:40 PM, so be at ORD by 3:40 PM.")).toBeVisible();
   await expect(next.getByText(/48 min by car from home/)).toBeVisible();
+  await expect(next.getByText(/14 of it traffic/)).toBeVisible();
   await expect(next.getByRole("link", { name: "Navigate" })).toHaveAttribute(
     "href",
     /google\.com\/maps\/dir.*destination=41\.9786/,
@@ -119,22 +121,28 @@ test("gets the owner to their flight, and shows the boarding pass without signal
     async ({ id, homeWasOff }) => {
       await fetch(`/api/trips/${id}`, { method: "DELETE" });
       await fetch("/api/flight-status", { method: "DELETE" });
+      await fetch("/api/travel-time", { method: "DELETE" });
       if (homeWasOff) await fetch("/api/home", { method: "DELETE" });
     },
     { id, homeWasOff },
   );
 });
 
-test("takes a FlightAware key only when it works", async ({ page }) => {
+test("takes a Google Maps or FlightAware key only when it works", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/connections");
-  await page.getByRole("button", { name: "Add a FlightAware key" }).click();
-  await page.getByLabel("FlightAware key").fill("wrong-key");
-  await page.getByRole("button", { name: "Save key" }).click();
-  await expect(page.getByRole("alert")).toContainText("FlightAware turned the key down");
-  await page.getByLabel("FlightAware key").fill("good-key");
-  await page.getByRole("button", { name: "Save key" }).click();
-  await expect(page.getByText("A FlightAware key is saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Remove the key" }).click();
-  await expect(page.getByRole("button", { name: "Add a FlightAware key" })).toBeVisible();
+  for (const [service, refusal] of [
+    ["Google Maps", "Google turned the key down"],
+    ["FlightAware", "FlightAware turned the key down"],
+  ] as const) {
+    await page.getByRole("button", { name: `Add a ${service} key` }).click();
+    await page.getByLabel(`${service} key`).fill("wrong-key");
+    await page.getByRole("button", { name: "Save key" }).click();
+    await expect(page.getByRole("alert")).toContainText(refusal);
+    await page.getByLabel(`${service} key`).fill("good-key");
+    await page.getByRole("button", { name: "Save key" }).click();
+    await expect(page.getByText(`A ${service} key is saved.`)).toBeVisible();
+    await page.getByRole("button", { name: `Remove the ${service} key` }).click();
+    await expect(page.getByRole("button", { name: `Add a ${service} key` })).toBeVisible();
+  }
 });

@@ -94,6 +94,15 @@ export const fakeWeb: Required<WebOverride> = {
         ],
       });
     }
+    if (hostname === "routes.googleapis.com") {
+      const key = new Headers(options?.headers).get("x-goog-api-key");
+      if (key === "wrong-key") {
+        const details = [{ reason: "API_KEY_INVALID" }];
+        return { ...json({ error: { message: "API key not valid.", details } }), status: 400 };
+      }
+      const route = { duration: "2856s", staticDuration: "2052s", distanceMeters: 34440 };
+      return json({ routes: [{ ...route, description: "I-90 W" }] });
+    }
     if (hostname === "api.adsb.lol") {
       const plane = { lat: 41.2, lon: -86.2, alt_baro: 31000, gs: 440, seen_pos: 1 };
       return json({ ac: [plane], now: Date.now() });

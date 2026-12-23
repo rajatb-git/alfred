@@ -9,7 +9,8 @@ let's build integration with airlines as well".
   flight, the airport, passes and receipts, then the rest of the day. A trip that's on now opens
   there.
 - **Sources**, each optional, and the page says what it doesn't know rather than guessing:
-  - traffic: Waze, through the owner's Home Assistant; a Google Maps button always works;
+  - traffic: Google's Routes API with the owner's key, from where Home Assistant says they are
+    (their choice, in place of Waze); a Google Maps button always works;
   - flight status, gate and bag belt: FlightAware AeroAPI with the owner's own key (personal use
     has a free monthly amount), asked at most every five minutes;
   - the plane's position: adsb.lol, no key; the airline of a flight number: adsbdb.com, no key;
@@ -23,4 +24,6 @@ let's build integration with airlines as well".
 - **Airlines** have no open interface for a passenger's own check-in, bags or passes, only for
   agencies and partners. So: status for every airline, their emails, and links to check in and
   add bags, with the confirmation number to copy. Alfred buys nothing.
-- Left out: indoor maps, and notifications of gate changes and delays (worth asking the owner about).
+- **Notifications** of a new departure time or gate, or a cancelled flight, which the owner asked for
+  the same day. Looked at every half hour from a day before, every ten minutes in the last four hours.
+- Left out: indoor maps.

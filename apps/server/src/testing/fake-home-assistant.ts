@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { type HomeFetch, setHomeFetch } from "../home/connection";
+import { OWNER } from "../trips/traffic";
 
 type Entity = {
   entity_id: string;
@@ -60,6 +61,7 @@ function homeEntities(): Entity[] {
     entity("binary_sensor.back_door", "Back Door", "Kitchen", "off", { device_class: "door" }),
     entity("camera.front_door", "Front Door Camera", "Hallway", "idle"),
     entity("person.alex", "Alex", "", "home"),
+    entity("person.owner", OWNER, "", "home", { latitude: 41.88, longitude: -87.63 }),
     entity("automation.porch_light_at_sunset", "Porch light at sunset", "", "on", {
       id: "1700000000001",
       last_triggered: ago(60 * 20),
@@ -73,7 +75,6 @@ function homeEntities(): Entity[] {
 
 /** The services the fake answers, with a few fields so the model can see what to send. */
 const SERVICES: Record<string, Record<string, Record<string, string>>> = {
-  waze_travel_time: { get_travel_times: { origin: "", destination: "" } },
   light: {
     turn_on: { brightness_pct: "Brightness, 0 to 100", color_name: "A colour by name" },
     turn_off: {},
@@ -300,9 +301,6 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
     if (pathname === "/api/config")
       return json({ location_name: "Fernhill", version: "2026.12.2" });
     if (pathname === "/api/states") return json(entities.map(view));
-    if (parts[3] === "zone.home") {
-      return json({ state: "0", attributes: { latitude: 41.88, longitude: -87.63 } });
-    }
     if (parts[2] === "states" && parts[3]) {
       const entity = find(parts[3]);
       return entity ? json(view(entity)) : json({ message: "Entity not found." }, 404);
@@ -331,10 +329,6 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
     if (parts[2] === "services" && parts[3] && parts[4]) {
       const answer = callService(parts[3], parts[4], body);
       if (!searchParams.has("return_response") || !answer.ok) return answer;
-      if (parts[3] === "waze_travel_time") {
-        const routes = [{ duration: body.realtime ? 47.6 : 34.2, distance: 21.4, name: "I-90 W" }];
-        return json({ changed_states: [], service_response: { routes } });
-      }
       return json({ changed_states: await answer.json(), service_response: {} });
     }
     if (parts[2] === "history") {

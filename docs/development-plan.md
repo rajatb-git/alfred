@@ -37,10 +37,11 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Trips.** Bookings from email, the calendar, chat or by hand. Mail and calendar are compared,
   and what's in doubt is asked, never guessed (`trips/questions.ts`). Alfred builds a
   page for each trip a section at a time (`trips/build.ts`); chat can add or change any section.
-- **The day of a trip.** `/trips/<id>/today`: when to leave with live traffic (Waze through Home
-  Assistant), flight status and gate (FlightAware, the owner's key), the plane's position, airport
+- **The day of a trip.** `/trips/<id>/today`: when to leave, from the owner's place in
+  Home Assistant with Google's traffic (`trips/traffic.ts`), flight status and gate (FlightAware, the owner's key), the plane's position, airport
   delays and security lines, and boarding passes and receipts (`trips/today.ts`, `flights.ts`,
-  `documents.ts`). The service worker keeps it for when there's no signal. Airlines offer
+  `documents.ts`). A new time or gate is notified
+  (`trips/flight-alerts.ts`). The service worker keeps the page for when there's no signal. Airlines offer
   passengers no open interface for check-in, bags or passes, so those are links.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
@@ -80,8 +81,8 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
-6. **Day-of-travel check.** FlightAware and Waze were built against their published interfaces, and
-   not yet tried with a real key or a real Home Assistant.
+6. **Day-of-travel check.** FlightAware and Google's Routes API were built against their published
+   interfaces, and not yet tried with a real key or a real Home Assistant.
 7. **Drive, packages and trips check.** All were built against published APIs and pretend data;
    not yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
 

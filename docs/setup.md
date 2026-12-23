@@ -231,20 +231,25 @@ All of this happens in the app, under Settings:
   Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
 - **On the day of a trip**, in the trip's **On the day** page. It works without any of these, but
   each adds something:
-  - *Traffic and when to leave:* connect Home Assistant, then in Home Assistant add the
-    **Waze Travel Time** integration (Settings, Devices & services, Add integration). Any
-    route will do for its form; Alfred asks for its own. Home is where Home Assistant's own
-    home is, or the address the page asks you for.
-  - *Delays, gates and bag belts:* make a Personal account at
+  - _Traffic and when to leave:_ connect Home Assistant, which needs your phone's app allowed to
+    share its location, linked to you under People. Alfred looks there for the name in
+    `OWNER` in `apps/server/src/trips/traffic.ts`. Then, in your Google Cloud project, turn on the
+    [Routes API](https://console.cloud.google.com/apis/library/routes.googleapis.com) and
+    billing, make an API key limited to that API, and add it under **Connections, Travel
+    time**. Google gives 5,000 of these lookups a month for free (December 2026) and charges
+    past that; Alfred makes about 20 an hour, only while the page is open.
+  - _Delays, gates and bag belts:_ make a Personal account at
     [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/) and add its key
-    under **Connections, Flight status**. Check its page for what's free; past that it charges for
-    each look. Alfred looks at most every five minutes, only while the page is open or you ask.
-  - *Without signal:* open the trip's day page once before you go. The phone then keeps it
+    under **Connections, Flight status**. Check its page for what's free; past that it charges
+    for each look. Alfred looks about 70 times for each flight, from a day before, and every
+    five minutes at most while the page is open.
+  - _Notifications of a new departure time or gate, or a cancelled flight:_ these need the
+    FlightAware key, and notifications turned on for your phone (Settings, Notifications).
+  - _Without signal:_ open the trip's day page once before you go. The phone then keeps it
     and its boarding passes, until you sign out. This needs https.
   - What leaves your server: the flight number and date go to FlightAware, the airline's code to
     adsbdb.com, the flight number or the plane's registration to adsb.lol, and the airport to
-    securitywaittimes.com. Where you set off from and where you're going go to Waze, through
-    Home Assistant. Your name, confirmation number and boarding passes go nowhere.
+    securitywaittimes.com. Where you are and where you're going go to Google. Your name, confirmation number and boarding passes go nowhere.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.

@@ -6,7 +6,7 @@ import type { ProtectedRoutes } from "../app";
 import type { Db } from "../db/client";
 import { listAccounts } from "../google/accounts";
 import { newId } from "../lib/ids";
-import { getSetting, SETTING, setSetting } from "../settings/store";
+import { deleteSetting, getSetting, SETTING, setSetting } from "../settings/store";
 import { buildState, startBuild } from "./build";
 import { clockIn } from "./calendar";
 import { checkTrips, type TripSettings } from "./check";
@@ -25,6 +25,7 @@ import {
   updatePage,
 } from "./store";
 import { tripToday } from "./today";
+import { saveMapsKey } from "./traffic";
 import { refreshWeather } from "./weather";
 
 const dayField = z.string().regex(/^\d{4}-\d\d-\d\d$/, "Pick the first and last day.");
@@ -186,22 +187,8 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     if (!trip) return c.json({ error: "No such trip" }, 404);
     const zone = safeTimezone(c.req.query("zone"));
     const day = c.req.query("day") ?? clockIn(Date.now(), zone).slice(0, 10);
-    const here = c.req.query("here");
     if (!/^\d{4}-\d\d-\d\d$/.test(day)) return c.json({ error: "Pick a day." }, 400);
-    if (here && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(here)) {
-      return c.json({ error: "That isn't a place." }, 400);
-    }
-    return c.json(await tripToday(s.db, trip, day, zone, here));
-  });
-
-  app.put("/api/trips/home", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { address?: unknown } | null;
-    const address = String(body?.address ?? "")
-      .trim()
-      .slice(0, 300);
-    if (address.length < 5) return c.json({ error: "Write the whole address." }, 400);
-    await setSetting(s.db, SETTING.tripsHome, { address });
-    return c.json({ address });
+    return c.json(await tripToday(s.db, trip, day, zone));
   });
 
   // A boarding pass, a receipt or anything else to have at hand for a booking.
@@ -257,6 +244,24 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
 
   app.delete("/api/flight-status", async (c) => {
     await removeFlightKey(s.db);
+    return c.json({ connected: false });
+  });
+
+  // The Google Maps key, for the drive with traffic.
+  app.get("/api/travel-time", async (c) =>
+    c.json({ connected: Boolean(await getSetting(s.db, SETTING.googleMaps)) }),
+  );
+
+  app.put("/api/travel-time", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { key?: unknown } | null;
+    const key = String(body?.key ?? "").trim();
+    if (!key) return c.json({ error: "Paste your Google Maps key." }, 400);
+    const error = await saveMapsKey(s.db, key);
+    return error ? c.json({ error }, 400) : c.json({ connected: true });
+  });
+
+  app.delete("/api/travel-time", async (c) => {
+    await deleteSetting(s.db, SETTING.googleMaps);
     return c.json({ connected: false });
   });
 

@@ -29,6 +29,7 @@ export const queryKeys = {
   reminders: ["reminders"] as const,
   trips: ["trips"] as const,
   flightStatus: ["flight-status"] as const,
+  travelTime: ["travel-time"] as const,
   notifications: ["notifications"] as const,
   schedules: ["schedules"] as const,
   system: ["system"] as const,
