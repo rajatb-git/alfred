@@ -1,5 +1,12 @@
-import type { TripRecord, TripToday } from "@alfred/shared";
+import type { TripDrive, TripRecord, TripToday } from "@alfred/shared";
 import { skyWord } from "../weather/forecast";
+
+/** How long the drive takes, when it's known. */
+export function driveWords({ from, to, minutes, clearMinutes, miles, road }: TripDrive) {
+  if (minutes === undefined) return undefined;
+  const clear = clearMinutes ? ` (${clearMinutes} with no traffic)` : "";
+  return `The drive from ${from} to ${to} takes ${minutes} minutes now${clear}, ${miles} miles${road ? ` by ${road}` : ""}.`;
+}
 
 /** The day in sentences: small models mix up bare times, and get time zones wrong. */
 export function inWords(today: TripToday, trip: TripRecord, zone: string): string[] {
@@ -25,10 +32,9 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
       `Be there for ${titleOf(next.bookingId)} by ${at(today.beThereBy!, nextZone)}${early}.`,
     );
   }
-  if (drive?.minutes !== undefined) {
-    const usual = drive.clearMinutes ? ` (${drive.clearMinutes} with no traffic)` : "";
-    words.push(`The drive from ${drive.from} takes ${drive.minutes} minutes now${usual}.`);
-  } else if (drive?.note) words.push(`The drive time isn't known. ${drive.note}`);
+  const driving = drive && driveWords(drive);
+  if (driving) words.push(driving);
+  else if (drive?.note) words.push(`The drive time isn't known. ${drive.note}`);
 
   for (const flight of today.flights) {
     const { number, origin, destination, status, plane, weather } = flight;

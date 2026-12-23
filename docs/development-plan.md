@@ -22,7 +22,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Weather.** Where the owner is (from Home Assistant), or any town or airport: now, by the hour,
   10 days, US alerts, and what an airport's own forecast warns of (`weather/`). Also shown for both
   airports on a trip's day.
-- **Google.** Several accounts: Gmail, Calendar, Tasks, Drive (search and read only). Actions ask first. Keep was
+- **Everyday questions.** Places nearby and drive times (`places/`, the owner's Google key), sums,
+  units, currencies and the time elsewhere (`sums/`), and sports scores (`sports/`, from ESPN's
+  undocumented addresses, so they could change). A YouTube link gives its title and description
+  only (`web/youtube.ts`): YouTube gives captions to a video's owner alone, and turns away programs
+  that read its pages. Uber and Lyft have no open way to book, so those are buttons that open
+  their apps.
+- **Google.** Several accounts: Gmail, Calendar, Tasks, contacts and Drive (both read only). Actions ask first. Keep was
   dropped.
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
 - **Proxmox.** Status, storage and backups; starting and backing up run, shutting down,
@@ -84,7 +90,8 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
-6. **Day-of-travel check.** FlightAware and Google's Routes API were built against their published
+6. **Google key and day-of-travel check.** FlightAware and Google's Routes, Places, People and YouTube
+   APIs were built against their published
    interfaces, and not yet tried with a real key or a real Home Assistant.
 7. **Drive, packages and trips check.** All were built against published APIs and pretend data;
    not yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
@@ -107,22 +114,6 @@ before starting one.
 Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
 through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
 Google Drive took its place. Don't suggest either again.
-
-**Tools Alfred is missing**, found on December 23 by asking a small model everyday questions with
-every tool on. In order of value:
-
-- **Places and drive times.** "How long to drive to work?" and "a Thai restaurant near me" got
-  "where are you?". The place comes from `home/owner.ts` and drive times from the owner's Google
-  Maps key (`trips/traffic.ts`), both there already; finding places needs Google's Places API.
-- **Contacts**, read only, from Google: "What's Priya's number?", and mail by name rather than address.
-- **Sums and conversions**, worked out in code: tips, units, currencies and the time elsewhere. It
-  wouldn't split a tip, convert euros or say the time in Tokyo.
-- **Lists.** "Add eggs to the shopping list" became a reminder at midnight. Google Tasks can hold
-  lists already, so this is mostly telling the model where they go.
-- **YouTube:** what a video says, from its captions.
-- **Sports scores and schedules.**
-- **Cabs** (the owner asked on December 23): Uber gives access to book rides only on approval, and no
-  open way was found for Lyft. Buttons that open either app with the trip filled in need no access.
 
 **Services to connect:**
 

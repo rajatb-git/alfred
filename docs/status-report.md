@@ -4,8 +4,11 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Waiting on you
 
-- **Turn on Drive:** turn on the Google Drive API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Turn on Drive and contacts:** turn on the Google Drive API and the People API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Add a Google Maps key** in Settings, Connections, for places, drive times and YouTube descriptions. The steps are in `docs/setup.md`.
 - **Try these for real.** They've only been tested against pretend versions:
+  - contacts, places and drive times;
+  - the Uber and Lyft buttons, on your phone;
   - Google Drive, package tracking, trips from your email, and Proxmox;
   - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
@@ -22,6 +25,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Trips.** Bookings from your email, your calendar, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
 - **The day of a trip.** Open a trip and pick **On the day**: when to leave, your flight, the airport, your boarding passes, then the rest of the day.
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
+- **Everyday questions.** Places near you, how long a drive takes, people in your contacts, sums and conversions, the time elsewhere, sports scores, and a shopping list in Google Tasks.
 - **Weather.** Now, by the hour and 10 days ahead, for where you are or any town or airport, with US weather alerts.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
@@ -42,7 +46,18 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: the weather
+## Latest work: everyday questions
+
+- **Places and drives:** "Find a good Thai restaurant near me that's open now" gives ratings, how many reviews each has, distance and phone. "How long to drive to work?" uses the traffic, and the zone called Work in Home Assistant. Buttons open Google Maps, Uber or Lyft with the trip filled in; you see the price and book there. They're on a trip's day page too.
+- **Contacts:** "What's Priya's number?" looks in every connected Google account, and "Email Priya that I'm running late" finds her address, which you see (or hear) before you approve it. If nobody or several people match, nothing is sent and it asks. It only reads your contacts.
+- **Sums:** tips, splitting a bill, percentages, units, currencies and the time in another city are worked out by the program, not guessed by the model.
+- **Shopping list:** "Add eggs to the shopping list" goes on a list called Shopping (or Groceries) in Google Tasks, which Alfred makes once if you have none.
+- **Sports:** a team's last three results and next three games, or a league's games on a day. The scores are ESPN's, from addresses it doesn't promise to keep.
+- **YouTube, only in part:** a link gives the video's title and description. YouTube doesn't let programs read what's said in a video, so for a real summary, paste its transcript (in YouTube, open the description and press **Show transcript**).
+- **Fixed on the way:** the drive to the airport sent Google more than it accepts, so it would likely have been refused with a real key.
+- **Tried for real:** sums, currencies, times, scores and YouTube titles. **Not tried for real:** contacts, places and drives, which need your accounts.
+
+## Before that: the weather
 
 - **Ask in a chat or out loud:** "Will it rain this evening?", "What's the weather in Lisbon tomorrow?", "Any storm warnings?" With no place named, it's for where Home Assistant says you are. Alerts come first, and are only known in the US.
 - **On a trip's day page:** the weather at both airports when you leave and land, and what could hold flights up, such as low clouds, snow, thunderstorms or strong gusts.
@@ -52,7 +67,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 - **Fixed:** tapping a news alert from the Portfolio Dashboard opened Alfred's settings. It now opens the story in your browser. The dashboard always sent the link; Alfred threw it away. Its other alerts carry no link, so they still open the notification log.
 
-## Before that: the day of a trip
+## Earlier: the day of a trip
 
 - **When to leave:** the departure, less the time you want at the airport (2 hours, or 3 abroad, which you can change), less the drive with Google's traffic right now, from where Home Assistant says you are. A late flight moves it. **Navigate** opens Google Maps.
 - **Your flight:** on time or how late, terminal, gate and bag belt, with a FlightAware key. Where the plane is needs no key.
@@ -83,5 +98,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 345 tests pass. Web: 92. Home Assistant integration: 3. Browser: 74.
+- Server: 358 tests pass. Web: 92. Home Assistant integration: 3. Browser: 75.
 - Biome and TypeScript are clean, and the server build works.

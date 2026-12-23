@@ -638,6 +638,30 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
   google.on("GET", /\/tasks\/v1\/users\/@me\/lists$/, ({ email }) => ({
     items: (taskLists.get(email ?? "") ?? []).map(({ id, title }) => ({ id, title })),
   }));
+  google.on("POST", /\/tasks\/v1\/users\/@me\/lists$/, ({ json, email }) => {
+    const list = { id: nextId("list-"), title: (json() as { title: string }).title, tasks: [] };
+    taskLists.get(email ?? "")?.push(list);
+    return { id: list.id, title: list.title };
+  });
+  // Contacts: the same two people in the first account, and nobody in the second.
+  google.on("GET", /\/v1\/people\/me\/connections$/, ({ email }) => ({
+    connections:
+      email === FAKE_IDENTITIES[0]?.email
+        ? [
+            {
+              names: [{ displayName: "Priya Shah" }],
+              phoneNumbers: [{ value: "+1 555 010 0199", type: "mobile" }],
+              emailAddresses: [{ value: "priya@example.com" }],
+              birthdays: [{ date: { month: 3, day: 9 } }],
+            },
+            {
+              names: [{ displayName: "José Núñez" }],
+              nicknames: [{ value: "Pepe" }],
+              organizations: [{ name: "Fernhill Dental", title: "Dentist" }],
+            },
+          ]
+        : [],
+  }));
   google.on("GET", /\/tasks\/v1\/lists\/[^/]+\/tasks$/, ({ url, email }) => {
     const list = taskList(url, email);
     if (!list) return google.json(404, { error: { message: "Not found" } });

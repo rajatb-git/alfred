@@ -133,7 +133,7 @@ export const remindersRemoveTool = createTool({
 registerToolset({
   id: "reminders",
   summary:
-    "reminders at a time or in some minutes, and anything to do or tell the owner every day, every Sunday evening or on any other schedule: add, list, remove",
+    "reminders at a time or in some minutes, and anything to do or tell the owner every day, every Sunday evening or on any other schedule: add, list, remove. Not for shopping lists or to-dos",
   describe: () =>
     "reminders_*: reminders_add sends the owner a line of text at a time; reminders_prompt has you do something on a schedule and send the answer. Say back the day and time you set. To change one, remove it and add it again. A to-do without a time belongs in tasks instead.",
   tools: () => ({

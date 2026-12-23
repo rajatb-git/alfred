@@ -1,4 +1,5 @@
 import type { CalendarEventView, EmailSummary, ReplyPreview } from "@alfred/shared";
+import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
 import { mapLimit } from "../lib/map-limit";
@@ -6,13 +7,24 @@ import { eventView, type GcalCalendar, type GcalEvent } from "./calendar/format"
 import { CALENDAR } from "./calendar/tools";
 import { getGoogleClient, googleErrorMessage } from "./client";
 import { type GmailMessage, summarise } from "./gmail/format";
-import { GMAIL, replyContext } from "./gmail/tools";
+import { GMAIL, recipientsOf, replyContext } from "./gmail/tools";
 
 /**
  * What an approval card needs to show exactly what a tool will do: who a reply goes to,
  * the event a change touches, and the emails a change applies to.
  */
 export const googlePreviewRoutes: ProtectedRoutes = (app) => {
+  // Who a new email will really go to, when it names people, for its card.
+  app.post("/api/google/recipients", async (c) => {
+    const people = z.union([z.string(), z.array(z.string())]);
+    const parsed = z
+      .object({ to: people, cc: people.optional(), bcc: people.optional() })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "Say who it's for." }, 400);
+    const who = await recipientsOf(parsed.data);
+    return "problem" in who ? c.json({ error: who.problem }, 404) : c.json(who);
+  });
+
   app.get("/api/google/reply-preview", async (c) => {
     const { threadId, account, replyAll } = c.req.query();
     if (!threadId) return c.json({ error: "Say which thread." }, 400);

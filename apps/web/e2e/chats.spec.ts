@@ -226,8 +226,10 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
   page,
 }) => {
   await signIn(page);
+  // In the chat itself, as the search quotes the same words in the sidebar.
+  const said = page.getByRole("main").getByText(/You said: Write down the marmalade/);
   await send(page, "Write down the marmalade recipe from grandma");
-  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
+  await expect(said).toBeVisible();
   await page.getByRole("button", { name: "New chat" }).first().click();
 
   // The title is "About Write down the"; the word is only in the messages.
@@ -239,7 +241,7 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
   await expect(hit).toContainText("marmalade recipe");
   // One match, so Enter opens it.
   await page.getByRole("searchbox", { name: "Search chats" }).press("Enter");
-  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
+  await expect(said).toBeVisible();
   await page.getByRole("searchbox", { name: "Search chats" }).fill("");
   await page.getByRole("button", { name: "New chat" }).first().click();
 
@@ -248,5 +250,5 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
   await palette.getByRole("combobox").fill("marmalade");
   await expect(palette.getByRole("option", { name: /About Write down/ })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/You said: Write down the marmalade/)).toBeVisible();
+  await expect(said).toBeVisible();
 });

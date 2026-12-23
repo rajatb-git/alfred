@@ -210,6 +210,8 @@ export type TripDrive = {
   miles?: number;
   road?: string;
   navigateUrl: string;
+  /** Open the Uber or Lyft app with the trip filled in. */
+  rides?: { uber: string; lyft: string };
   /** Why there's no time, and whether Settings is where to put it right. */
   note?: string;
   inSettings?: boolean;

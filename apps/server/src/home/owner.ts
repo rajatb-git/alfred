@@ -46,3 +46,23 @@ export async function ownerPlace(db: Db): Promise<OwnerPlace> {
   const isInZone = !/^(not_home|unknown|unavailable)$/.test(owner.state);
   return { name: isInZone ? owner.state : "where you are", latitude, longitude };
 }
+
+/** One of Home Assistant's zones by its name, such as "work". */
+export async function zoneNamed(
+  db: Db,
+  name: string,
+): Promise<{ name: string; latitude: number; longitude: number } | undefined> {
+  const home = await getHome(db);
+  if (!home) return undefined;
+  const states = (await (await callHome(home, "/api/states")).json()) as Person[];
+  const zone = states.find(
+    ({ entity_id, attributes }) =>
+      entity_id === `zone.${name.toLowerCase().replace(/\s+/g, "_")}` ||
+      (entity_id.startsWith("zone.") &&
+        attributes.friendly_name?.toLowerCase() === name.toLowerCase()),
+  );
+  const { friendly_name = name, latitude, longitude } = zone?.attributes ?? {};
+  if (latitude === undefined || longitude === undefined) return undefined;
+  // Home's zone carries the name of the whole house.
+  return { name: zone?.entity_id === "zone.home" ? "home" : friendly_name, latitude, longitude };
+}

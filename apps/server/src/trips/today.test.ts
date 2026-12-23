@@ -140,7 +140,7 @@ describe("getting to the airport", () => {
     expect(today).toEqual([
       "Leave by Tuesday 2:52 PM.",
       "Be there for UA 1892 by Tuesday 3:40 PM, 120 minutes before it leaves.",
-      "The drive from home takes 48 minutes now (34 with no traffic).",
+      "The drive from home to Chicago O'Hare International Airport takes 48 minutes now (34 with no traffic), 21 miles by I-90 W.",
       "UA 1892 is 40 minutes late.",
       "It leaves Chicago at Tuesday 5:40 PM, not Tuesday 5:00 PM.",
       "Its gate is C18, terminal 1.",
@@ -186,7 +186,8 @@ describe("getting to the airport", () => {
     let people: object[] = [sam, owner];
     setHomeFetch(async () => Response.json(people));
     expect((await today()).drive).toMatchObject({ from: "Work", minutes: 48 });
-    expect(JSON.parse(posted.at(-1)!)).toMatchObject({
+    expect(JSON.parse(posted.at(-1)!)).toEqual({
+      travelMode: "DRIVE",
       origin: { location: { latLng: { latitude: 41.9, longitude: -87.7 } } },
       destination: { location: { latLng: { latitude: 41.9786, longitude: -87.9048 } } },
       routingPreference: "TRAFFIC_AWARE",

@@ -292,8 +292,9 @@ describe("Gmail tools", () => {
     expect(mail.html).toContain("<strong>one</strong>");
   });
 
-  it("needs approval to send, reply and change mail, but not to draft", () => {
-    expect(gmailSendTool.requireApproval).toBe(true);
+  it("needs approval to send, reply and change mail, but not to draft", async () => {
+    const asks = gmailSendTool.requireApproval as unknown as (input: object) => Promise<boolean>;
+    expect(await asks({ to: "sam@example.com", subject: "x", body: "y" })).toBe(true);
     expect(gmailReplyTool.requireApproval).toBe(true);
     expect(gmailModifyTool.requireApproval).toBe(true);
     expect(gmailCreateDraftTool.requireApproval).toBeFalsy();

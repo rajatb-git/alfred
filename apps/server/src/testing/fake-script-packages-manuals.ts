@@ -40,6 +40,18 @@ export function thingsStep(text: string): ScriptStep | undefined {
     });
   }
   if (/\bwhat time is my flight\b/.test(lower)) return call(TOOL.tripsList, {});
+  if (/\bthai food near me\b/.test(lower)) {
+    return call(TOOL.placesFind, { query: "Thai food", openNow: true });
+  }
+  if (/\bdrive to work\b/.test(lower)) return call(TOOL.placesDrive, { to: "work" });
+  if (/\bpriya's number\b/.test(lower)) return call(TOOL.contactsFind, { name: "Priya" });
+  if (/\bsplit the bill\b/.test(lower)) {
+    return call(TOOL.calculate, { expression: "(247.60 + 18.5%) / 3" });
+  }
+  if (/\bdid the bears win\b/.test(lower)) return call(TOOL.sports, { team: "Bears" });
+  if (/\beggs to the shopping list\b/.test(lower)) {
+    return call(TOOL.tasksAdd, { title: "Eggs", list: "shopping list" });
+  }
   if (/\bwhat's the weather\b/.test(lower)) return call(TOOL.weather, {});
   if (/\bany questions about my trips\b/.test(lower)) return call(TOOL.tripsList, {});
   if (/\bbuild (a|the) page for my lisbon trip\b/.test(lower)) {

@@ -115,23 +115,31 @@ const Link = ({ href, children }: { href: string; children: string }) => (
   </a>
 );
 
-/** The drive to the airport with traffic. */
+/** Drives with traffic, places nearby and YouTube, all with one Google key. */
 export function TravelTimeSettings() {
   return (
     <KeySettings
-      title="Travel time"
+      title="Maps and places"
       service="Google Maps"
       path="/api/travel-time"
       queryKey={queryKeys.travelTime}
     >
-      When to leave on the day of a trip: the drive from where Home Assistant says you are, with
-      Google's traffic. In your Google Cloud project, turn on the{" "}
+      Drives with traffic, places near you and what YouTube says about a video, all from Google with
+      one key. In your Google Cloud project, turn on the{" "}
       <Link href="https://console.cloud.google.com/apis/library/routes.googleapis.com">
         Routes API
+      </Link>
+      , the{" "}
+      <Link href="https://console.cloud.google.com/apis/library/places.googleapis.com">
+        Places API (New)
       </Link>{" "}
-      and billing, then make an API key that's limited to it. Google charges past a free monthly
-      amount; Alfred looks about every three minutes, and only while the page for the day is open or
-      you ask.
+      and the{" "}
+      <Link href="https://console.cloud.google.com/apis/library/youtube.googleapis.com">
+        YouTube Data API v3
+      </Link>
+      , and billing. Then make an API key that's limited to those three. Google charges past a free
+      monthly amount for drives and places. Alfred only looks when you ask, or about every three
+      minutes while a trip's page for the day is open.
     </KeySettings>
   );
 }

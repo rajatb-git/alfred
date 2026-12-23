@@ -163,6 +163,60 @@ export const fakeWeb: Required<WebOverride> = {
       const route = { duration: "2856s", staticDuration: "2052s", distanceMeters: 34440 };
       return json({ routes: [{ ...route, description: "I-90 W" }] });
     }
+    if (hostname === "places.googleapis.com") {
+      const { openNow } = JSON.parse(options?.body ?? "{}") as { openNow?: boolean };
+      const thai = {
+        displayName: { text: "Lotus Kitchen" },
+        primaryTypeDisplayName: { text: "Thai Restaurant" },
+        formattedAddress: "12 Elm St, Fernhill",
+        location: { latitude: 41.89, longitude: -87.64 },
+        rating: 4.6,
+        userRatingCount: 1240,
+        currentOpeningHours: { openNow: true },
+        nationalPhoneNumber: "(555) 010-0142",
+        googleMapsUri: "https://maps.google.com/?cid=1",
+      };
+      const closed = { displayName: { text: "Basil" }, currentOpeningHours: { openNow: false } };
+      return json({ places: openNow ? [thai] : [thai, closed] });
+    }
+    if (hostname === "api.frankfurter.dev") {
+      return json({ date: "2026-12-22", rates: { USD: 1.069 } });
+    }
+    if (hostname === "site.web.api.espn.com") {
+      const bears = { id: "3", displayName: "Chicago Bears", sport: "football", league: "nfl" };
+      return json({ items: [{ ...bears, label: "NFL Team" }] });
+    }
+    if (hostname === "site.api.espn.com") {
+      const side = (homeAway: string, displayName: string, score?: string) => ({
+        homeAway,
+        team: { displayName },
+        ...(score ? { score: { displayValue: score }, winner: score === "34" } : {}),
+      });
+      const [bears, bills, packers] = ["Chicago Bears", "Buffalo Bills", "Green Bay Packers"];
+      return json({
+        team: { recordSummary: "11-3" },
+        events: [
+          {
+            date: "2026-12-20T01:20Z",
+            competitions: [
+              {
+                status: { type: { state: "post", shortDetail: "Final" } },
+                competitors: [side("home", bears!, "28"), side("away", bills!, "34")],
+              },
+            ],
+          },
+          {
+            date: "2027-01-10T05:00Z",
+            competitions: [
+              {
+                status: { type: { state: "pre", shortDetail: "TBD" } },
+                competitors: [side("home", packers!), side("away", bears!)],
+              },
+            ],
+          },
+        ],
+      });
+    }
     if (hostname === "api.adsb.lol") {
       const plane = { lat: 41.2, lon: -86.2, alt_baro: 31000, gs: 440, seen_pos: 1 };
       return json({ ac: [plane], now: Date.now() });

@@ -126,7 +126,7 @@ describe("spoken words", () => {
         input: { domain: "lock", service: "unlock", entity_id: "lock.front_door" },
       }),
     ).toBe("unlock the front door");
-    expect(describeAction({ type: "tool-gmail_send" })).toBe("go ahead with gmail send");
+    expect(describeAction({ type: "tool-gmail_send" })).toBe("send it");
     expect(describeAction({ type: "tool-trips_remove", input: { trip: "Lisbon" } })).toBe(
       "remove your trip to Lisbon",
     );

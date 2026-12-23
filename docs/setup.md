@@ -207,10 +207,22 @@ too; with `TRUST_PROXY=1`, change its line in `docker-compose.yml` to
 All of this happens in the app, under Settings:
 
 - **Google accounts:** as many as you like. It walks you through making a Google client ID
-  first. Alfred can search and read each account's Drive, but not change it. If you connected
-  Google before Drive was added, turn on the **Google Drive API** for the same project in the
+  first. Alfred can search and read each account's Drive and contacts, but not change them. If
+  you connected Google before those were added, turn on the **Google Drive API** and the
+  **People API** (contacts) for the same project in the
   [Google Cloud console](https://console.cloud.google.com/apis/library), then press
   **Reconnect and tick it** under each account.
+- **Connections, Maps and places:** one Google key for drives with traffic, places near you and
+  what YouTube says about a video. In your Google Cloud project:
+  1. Turn on billing, and the
+     [Routes API](https://console.cloud.google.com/apis/library/routes.googleapis.com), the
+     [Places API (New)](https://console.cloud.google.com/apis/library/places.googleapis.com) and the
+     [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+  2. Make an API key limited to those three, and add it here.
+
+  Each month Google gives 5,000 drives with traffic and 1,000 place searches for free (December
+  2026), and charges past that. The key only works for what's turned on; Alfred says which one
+  Google is missing. "How long to drive to work?" uses the zone called Work in Home Assistant.
 - **Connections, Home Assistant:** its address and a long-lived access token. Make the
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
@@ -232,15 +244,15 @@ All of this happens in the app, under Settings:
 - **Weather** needs nothing set up. Without a place in the question, it's for where Home Assistant
   says you are, so your location (to about a kilometre) goes to Open-Meteo, and to the US
   National Weather Service for alerts.
+- **Sums, currencies, the time elsewhere and sports** need nothing set up. Currency rates come from
+  frankfurter.dev, places from Open-Meteo, and scores from ESPN.
 - **On the day of a trip**, in the trip's **On the day** page. It works without any of these, but
   each adds something:
   - _Traffic and when to leave:_ connect Home Assistant, which needs your phone's app allowed to
     share its location, linked to you under People. Alfred looks there for the name in
-    `OWNER` in `apps/server/src/home/owner.ts`. Then, in your Google Cloud project, turn on the
-    [Routes API](https://console.cloud.google.com/apis/library/routes.googleapis.com) and
-    billing, make an API key limited to that API, and add it under **Connections, Travel
-    time**. Google gives 5,000 of these lookups a month for free (December 2026) and charges
-    past that; Alfred makes about 20 an hour, only while the page is open.
+    `OWNER` in `apps/server/src/home/owner.ts`. Then add a
+    Google key under **Connections, Maps and places**, as above. Alfred asks Google about 20
+    times an hour while the page is open.
   - _Delays, gates and bag belts:_ make a Personal account at
     [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/) and add its key
     under **Connections, Flight status**. Check its page for what's free; past that it charges

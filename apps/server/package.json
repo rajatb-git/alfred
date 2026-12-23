@@ -36,6 +36,7 @@
     "linkedom": "^0.18.15",
     "mammoth": "^1.13.1",
     "marked": "^18.4.2",
+    "mathjs": "^15.3.0",
     "mqtt": "^5.18.0",
     "ollama-ai-provider-v2": "^4.1.0",
     "sharp": "^0.35.6",

@@ -3,7 +3,7 @@ import type { ToolCallMessagePartComponent, ToolCallMessagePartProps } from "@as
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { FilePenLineIcon, LoaderIcon, PaperclipIcon, ReplyIcon, SendIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { api } from "@/lib/api";
+import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { fileSize, gmailDraftsUrl, gmailThreadUrl, splitPeople } from "./format";
 import {
@@ -27,6 +27,8 @@ type ReplyArgs = {
   attachmentIds?: string[];
   account?: string;
 };
+
+type Recipients = { to: string[]; cc: string[]; bcc: string[] };
 
 type Kind = "send" | "reply" | "draft";
 
@@ -207,15 +209,24 @@ function MailCard({
 const composeCard =
   (kind: "send" | "draft"): ToolCallMessagePartComponent<Partial<DraftInput>, SentMailResult> =>
   (props) => {
-    const { args = {} } = props;
+    const { args = {}, approval, result } = props;
+    // A name alone is looked up in the contacts, so the owner sees the address before saying yes.
+    const { to, cc, bcc } = args;
+    const isNamed = [to, cc, bcc].flatMap(splitPeople).some((who) => !who.includes("@"));
+    const found = useQuery({
+      queryKey: [...queryKeys.google, "recipients", to, cc, bcc],
+      queryFn: () => api<Recipients>("/api/google/recipients", jsonBody({ to: to ?? [], cc, bcc })),
+      enabled: isNamed && Boolean(approval) && !result,
+    });
     return (
       <MailCard
         kind={kind}
         props={props as ToolCallMessagePartProps<Record<string, unknown>, SentMailResult>}
         account={args.account}
-        to={props.result?.to ?? splitPeople(args.to)}
-        cc={splitPeople(args.cc)}
-        bcc={splitPeople(args.bcc)}
+        to={result?.to ?? found.data?.to ?? splitPeople(to)}
+        cc={found.data?.cc ?? splitPeople(cc)}
+        bcc={found.data?.bcc ?? splitPeople(bcc)}
+        previewError={found.isError ? "Couldn't look up who this goes to." : undefined}
         subject={args.subject}
         body={args.body ?? ""}
         attachmentIds={args.attachmentIds ?? []}

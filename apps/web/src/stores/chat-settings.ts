@@ -40,11 +40,12 @@ export const useChatSettings = create<ChatSettingsState>()(
     }),
     {
       name: "alfred.chat-settings",
-      version: 8,
+      version: 9,
       // Version 2 added Google Tasks; version 3 added Home Assistant and took Google Keep away;
       // version 4 added Proxmox; version 5 added packages and manuals;
       // version 6 added Google Drive and took Paperless away; version 7
-      // added reminders and trips; version 8 added the weather.
+      // added reminders and trips; version 8 added the weather;
+      // version 9 added places, contacts, sums and sports.
       migrate: (saved, version) => {
         const state = saved as ChatSettingsState;
         if (version < 2) state.toolsets = [...state.toolsets, "tasks"];
@@ -59,6 +60,9 @@ export const useChatSettings = create<ChatSettingsState>()(
         }
         if (version < 7) state.toolsets = [...state.toolsets, "reminders", "trips"];
         if (version < 8) state.toolsets = [...state.toolsets, "weather"];
+        if (version < 9) {
+          state.toolsets = [...state.toolsets, "places", "contacts", "sums", "sports"];
+        }
         return state;
       },
     },

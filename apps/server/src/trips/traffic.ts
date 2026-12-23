@@ -31,9 +31,13 @@ async function routeNow(
   to: Destination,
   keep: number,
 ): Promise<Route | undefined> {
+  // Google refuses anything besides these two, and an airport comes with more.
+  const at = ({ latitude, longitude }: Point) => ({
+    location: { latLng: { latitude, longitude } },
+  });
   const body = {
-    origin: { location: { latLng: from } },
-    destination: to.point ? { location: { latLng: to.point } } : { address: to.address },
+    origin: at(from),
+    destination: to.point ? at(to.point) : { address: to.address },
     travelMode: "DRIVE",
     routingPreference: "TRAFFIC_AWARE",
   };
@@ -48,7 +52,7 @@ async function routeNow(
 }
 
 /** What went wrong, with Google's own words when it gave any: they say what to turn on. */
-function problemOf(error: unknown): string {
+export function googleProblem(error: unknown): string {
   if (!(error instanceof LiveError)) return "Alfred couldn't reach Google Maps. Try again.";
   if (error.said.includes("API_KEY_INVALID")) {
     return "Google turned the key down. Copy it again from your Google Cloud project.";
@@ -64,7 +68,7 @@ export async function saveMapsKey(db: Db, key: string): Promise<string | undefin
     const point = { latitude: 41.9786, longitude: -87.9048 };
     await routeNow(key, { latitude: 41.8786, longitude: -87.6403 }, { name: "", point }, 0);
   } catch (error) {
-    return problemOf(error);
+    return googleProblem(error);
   }
   await setSetting(db, SETTING.googleMaps, { key: seal(key) });
   return undefined;
@@ -83,6 +87,25 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
     to: to.name,
     navigateUrl: `https://www.google.com/maps/dir/?${params}`,
   };
+  if (to.point) {
+    const [latitude, longitude] = [String(to.point.latitude), String(to.point.longitude)];
+    const uber = new URLSearchParams({
+      action: "setPickup",
+      pickup: "my_location",
+      "dropoff[latitude]": latitude,
+      "dropoff[longitude]": longitude,
+      "dropoff[nickname]": to.name,
+    });
+    const lyft = new URLSearchParams({
+      id: "lyft",
+      "destination[latitude]": latitude,
+      "destination[longitude]": longitude,
+    });
+    drive.rides = {
+      uber: `https://m.uber.com/ul/?${uber}`,
+      lyft: `https://lyft.com/ride?${lyft}`,
+    };
+  }
 
   const from = await ownerPlace(db);
   if ("problem" in from) return { ...drive, note: from.problem, inSettings: from.inSettings };
@@ -109,6 +132,6 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
       road: route.description || undefined,
     };
   } catch (error) {
-    return { ...drive, note: problemOf(error) };
+    return { ...drive, note: googleProblem(error) };
   }
 }

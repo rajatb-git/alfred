@@ -3,8 +3,10 @@ import {
   AlarmClockIcon,
   BookMarkedIcon,
   BookOpenTextIcon,
+  CalculatorIcon,
   CalendarDaysIcon,
   CloudSunIcon,
+  ContactIcon,
   FileTextIcon,
   GlobeIcon,
   HouseIcon,
@@ -12,10 +14,12 @@ import {
   type LucideIcon,
   LuggageIcon,
   MailIcon,
+  MapPinIcon,
   PackageIcon,
   PlugIcon,
   ServerIcon,
   SlidersHorizontalIcon,
+  TrophyIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -118,6 +122,9 @@ export function ToolsMenu() {
   const rows: Row[] = [
     builtin("web", GlobeIcon, "Web", "Search and read pages"),
     builtin("weather", CloudSunIcon, "Weather", "Forecasts and US weather alerts"),
+    builtin("places", MapPinIcon, "Places", "Places near you, and how long the drive takes"),
+    builtin("sums", CalculatorIcon, "Sums", "Sums, conversions and the time elsewhere"),
+    builtin("sports", TrophyIcon, "Sports", "Scores and schedules"),
     builtin(
       "gmail",
       MailIcon,
@@ -130,6 +137,13 @@ export function ToolsMenu() {
       CalendarDaysIcon,
       "Calendar",
       `See and change events, ${accountCount}`,
+      accounts.length ? undefined : connectGoogle,
+    ),
+    builtin(
+      "contacts",
+      ContactIcon,
+      "Contacts",
+      `People's numbers and addresses, ${accountCount}`,
       accounts.length ? undefined : connectGoogle,
     ),
     builtin(

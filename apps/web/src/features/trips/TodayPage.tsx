@@ -9,6 +9,7 @@ import { Documents } from "./Documents";
 import { FlightToday } from "./FlightToday";
 import { asDate, clock, daysOf, degrees, entriesFor, isoDay, mapUrl, span, timeAt } from "./format";
 import { useTripChange, useTripToday } from "./queries";
+import { RideButtons } from "./RideButtons";
 
 /** The page looks every minute, so an answer older than this wasn't renewed. */
 const OLD_MS = 3 * 60_000;
@@ -112,6 +113,7 @@ function Next({
                 Navigate
               </a>
             </Button>
+            <RideButtons drive={drive} />
             {drive.inSettings && (
               <Button
                 variant="outline"
