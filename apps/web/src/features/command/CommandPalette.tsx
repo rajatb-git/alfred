@@ -16,6 +16,7 @@ import {
   PaletteIcon,
   PanelLeftIcon,
   PlugIcon,
+  ReceiptTextIcon,
   ServerIcon,
   SquareIcon,
   SquarePenIcon,
@@ -245,6 +246,13 @@ export function CommandPalette() {
               >
                 <PackageIcon />
                 Packages
+              </CommandItem>
+              <CommandItem
+                value="bills subscriptions payments due renewals settings"
+                onSelect={() => run(() => openSettings("bills"))}
+              >
+                <ReceiptTextIcon />
+                Bills
               </CommandItem>
               <CommandItem
                 value="manuals upkeep warranty instructions appliances products settings"

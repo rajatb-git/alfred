@@ -257,6 +257,11 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE TABLE trip_events (id TEXT PRIMARY KEY, reading TEXT NOT NULL)`,
   ],
+  // Bills and subscriptions, and the billing emails already read for them.
+  [
+    `CREATE TABLE bills (id TEXT PRIMARY KEY, bill TEXT NOT NULL)`,
+    `CREATE TABLE bill_emails (id TEXT PRIMARY KEY)`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

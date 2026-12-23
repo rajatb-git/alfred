@@ -61,6 +61,8 @@ export const TOOL = {
   tripsToday: "trips_today",
   tripsKeep: "trips_keep",
   weather: "weather_get",
+  billsList: "bills_list",
+  billsUpdate: "bills_update",
   placesFind: "places_find",
   placesDrive: "places_drive",
   contactsFind: "contacts_find",

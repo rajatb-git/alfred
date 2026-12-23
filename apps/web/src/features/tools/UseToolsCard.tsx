@@ -7,6 +7,7 @@ const GROUP_NAMES: Record<string, string> = {
   tasks: "to-do",
   proxmox: "Proxmox",
   packages: "package",
+  bills: "bill",
   drive: "Drive",
   manuals: "manual",
   reminders: "reminder",

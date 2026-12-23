@@ -38,6 +38,10 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Packages.** The default model reads shipping emails every half hour (`packages/check.ts`);
   "What's arriving today?" is answered from the list, and a push goes out on delivery. Off
   until switched on in Settings, Packages.
+- **Bills and subscriptions.** Read from billing emails like packages (`bills/check.ts`), off until
+  switched on in Settings, Bills. The model reads; code checks each amount and day against the
+  email, matches emails to a bill, spots price rises and adds up a month (`bills/store.ts`). A
+  "payment failed" from an unknown address is ignored, as that's what scams write.
 - **Manuals and upkeep.** Alfred keeps the things the owner has, with their manuals (found online
   by exact model), purchase and warranty dates, and upkeep that comes round. It answers from the
   matching pages and suggests upkeep the manual states (`manuals/`).
@@ -120,16 +124,15 @@ Google Drive took its place. Don't suggest either again.
 1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
    owner said "not now" on December 22.
 2. **Ask the cameras:** look back through Frigate's events, with pictures.
-3. **Bills and subscriptions** from email, read like packages: what's due, and price rises.
-4. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+3. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-5. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
+4. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
 
 Other work:
 
-6. **A small Android app** so Alfred can be the phone's default assistant (Android only
+5. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-7. **Another tester round** after any of the above, with the owner's real model.
+6. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 

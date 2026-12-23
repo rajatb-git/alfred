@@ -12,6 +12,7 @@ import "./proxmox/tools";
 import "./manuals/tools";
 import "./google/drive/tools";
 import "./packages/tools";
+import "./bills/tools";
 import "./reminders/tools";
 import "./trips/tools";
 import "./google/contacts/tools";

@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createAgents } from "./agents";
 import { createApp, VERSION } from "./app";
 import { currentSetupCode } from "./auth/setup-code";
+import { startBillChecks } from "./bills/check";
 import { bootstrap } from "./bootstrap";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
@@ -54,6 +55,8 @@ startScheduler(services);
 startReminders(services.db);
 // Shipping emails, when package tracking is on in Settings.
 startPackageChecks(services.db);
+// Billing emails, when that's on in Settings.
+startBillChecks(services.db);
 // Booking emails for trips, travel coming up, and the weather there.
 startTrips(services.db);
 

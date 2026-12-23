@@ -17,6 +17,7 @@ import {
   MapPinIcon,
   PackageIcon,
   PlugIcon,
+  ReceiptTextIcon,
   ServerIcon,
   SlidersHorizontalIcon,
   TrophyIcon,
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import {
+  useBills,
   useHomeAssistant,
   useMcpServers,
   usePackages,
@@ -97,6 +99,7 @@ export function ToolsMenu() {
   const { data: home } = useHomeAssistant();
   const { data: proxmox } = useProxmox();
   const { data: packages } = usePackages();
+  const { data: bills } = useBills();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -184,6 +187,13 @@ export function ToolsMenu() {
       packages?.enabled
         ? undefined
         : { label: "Turn on package tracking", open: () => openSettings("packages") },
+    ),
+    builtin(
+      "bills",
+      ReceiptTextIcon,
+      "Bills",
+      "What's due, and your subscriptions",
+      bills?.enabled ? undefined : { label: "Turn on bills", open: () => openSettings("bills") },
     ),
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("reminders", AlarmClockIcon, "Reminders", "Once, or as often as you like"),

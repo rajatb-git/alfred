@@ -1,4 +1,5 @@
 export * from "./api";
+export * from "./bills";
 export * from "./everyday";
 export * from "./google";
 export * from "./home";

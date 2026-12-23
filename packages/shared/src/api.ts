@@ -10,6 +10,7 @@ export const BUILTIN_TOOLSETS = [
   "home",
   "proxmox",
   "packages",
+  "bills",
   "manuals",
   "reminders",
   "trips",
