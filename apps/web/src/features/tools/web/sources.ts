@@ -124,9 +124,9 @@ export function citationOf(
   return numbered ? { n: href, href: numbered.url } : "broken";
 }
 
-const REPEATED_CITATION = /(\[\d{1,3}\]\([^)\s]+\))(?:\s*\1)+/g;
+const REPEATED_CITATION = /(\[(?:\d{1,3}|n)\]\([^)\s]+\))(?:\s*\1)+/g;
 
-/** One citation where a reply repeats the same one back to back, as in "[1](url) [1](url)". */
+/** One citation where a reply repeats the same one back to back, as in "[1](url) [1](url)" or with n. */
 export function tidyCitations(text: string): string {
   return text.replace(REPEATED_CITATION, "$1");
 }

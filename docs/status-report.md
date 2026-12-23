@@ -42,6 +42,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Small models.** Alfred only loads the tools a message needs, and models under about 2B often don't ask for them. A small Gemma 4 picked the right ones for 24 questions out of 27; it took car insurance and a boiler guarantee for questions about the house. Adding "in my Drive" helps.
 - **Memory.** If Ollama gets killed, lower **Context size** in Settings, Models.
 - **Scans.** A manual or Drive file with no text in it can't be read.
+- **Sites that block programs.** Some makers' sites, such as Ninja's, don't let Alfred download a manual. It gives you the link to open in your browser, and you add the PDF yourself.
 - **Notifications need HTTPS**, so they work at your domain but not at a plain `http://` address.
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
@@ -98,5 +99,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 358 tests pass. Web: 92. Home Assistant integration: 3. Browser: 75.
+- Server: 359 tests pass. Web: 92. Home Assistant integration: 3. Browser: 75.
 - Biome and TypeScript are clean, and the server build works.

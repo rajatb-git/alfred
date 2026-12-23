@@ -55,6 +55,15 @@ test("saves a manual from the web, answers from its page, and deletes it", async
   await page.getByLabel("Make and model").fill("Lumo GR200");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("found no manual that names Lumo GR200");
+  // Some makers' sites turn programs away, so the owner gets the link to open.
+  await page.getByLabel("Make and model").fill("Lumo TH100");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("they don't let Alfred in");
+  await expect(page.getByRole("link", { name: "Lumo TH100 owner's guide" })).toHaveAttribute(
+    "href",
+    "https://support.lumo-coffee.example/th100",
+  );
+  await page.getByLabel("Make and model").fill("Lumo GR200");
   await page.getByLabel("Manual file").setInputFiles({
     name: "gr200.txt",
     mimeType: "text/plain",

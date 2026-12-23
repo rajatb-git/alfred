@@ -62,6 +62,15 @@ export const ManualFindCard: ToolCallMessagePartComponent<
   );
 };
 
+/** Pages that refuse Alfred, for the owner to open. */
+export function BlockedLinks({ links = [] }: { links?: ManualSaveResult["blocked"] }) {
+  return links.map(({ url, title }) => (
+    <span key={url} className="mt-1 block">
+      <FileLink href={url}>{title}</FileLink>
+    </span>
+  ));
+}
+
 /** manuals_save: what was kept, or why it wasn't. */
 export const ManualSaveCard: ToolCallMessagePartComponent<
   { product?: string; model?: string },
@@ -75,7 +84,12 @@ export const ManualSaveCard: ToolCallMessagePartComponent<
   }
   const { manual, suggestions = [] } = result;
   if (result.error || !manual) {
-    return <Problem icon={icon}>This manual wasn't kept: {result.error}</Problem>;
+    return (
+      <Problem icon={icon}>
+        This manual wasn't kept: {result.error}
+        <BlockedLinks links={result.blocked} />
+      </Problem>
+    );
   }
   return (
     <Line icon={icon}>
@@ -90,6 +104,7 @@ export const ManualSaveCard: ToolCallMessagePartComponent<
         `Saved: ${manual.product}, ${manual.model}`
       )}
       {result.warning && <span className="text-rose"> {result.warning}</span>}
+      <BlockedLinks links={result.blocked} />
       {suggestions.length > 0 && (
         <span className="mt-1 block">
           It asks for:{" "}

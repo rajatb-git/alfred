@@ -80,6 +80,7 @@ test("citations a small model gets wrong still come out as numbered sources", as
   const reply = page.locator('[data-role="assistant"]').last();
   await expect(reply.getByText(/A starter wants a daily feed/)).toBeVisible();
   const first = reply.getByRole("link", { name: "Source 1: Keeping a sourdough starter alive" });
+  await expect(reply.getByText(/is no source/)).toBeVisible();
   // [n](url) twice in a row is one chip; then [1](url) twice is one more.
   await expect(first).toHaveCount(2);
   await expect(

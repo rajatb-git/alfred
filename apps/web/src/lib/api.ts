@@ -2,6 +2,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The whole answer, for errors that come with more than a sentence. */
+    readonly body?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -22,7 +24,7 @@ export async function api<T = void>(path: string, init?: RequestInit): Promise<T
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(res.status, body?.error ?? `${res.status} ${res.statusText}`);
+    throw new ApiError(res.status, body?.error ?? `${res.status} ${res.statusText}`, body);
   }
   if (res.status === 204) return undefined as T;
   const type = res.headers.get("content-type") ?? "";

@@ -144,6 +144,9 @@ describe("web sources", () => {
       expect(tidyCitations("Warm [1](https://a.example/one) [1](https://a.example/one), ok.")).toBe(
         "Warm [1](https://a.example/one), ok.",
       );
+      expect(tidyCitations("Warm [n](https://a.example/one) [n](https://a.example/one).")).toBe(
+        "Warm [n](https://a.example/one).",
+      );
       expect(tidyCitations("A [1](https://a.example/one), [2](https://b.example/two).")).toBe(
         "A [1](https://a.example/one), [2](https://b.example/two).",
       );
