@@ -40,6 +40,8 @@ export type ManualSaveResult = {
   warning?: string;
   /** Manuals linked from the page, when the address wasn't a manual itself. */
   pdfs?: { url: string; title: string }[];
+  /** Pages that may have it but refuse programs, for the owner to open in their browser. */
+  blocked?: { url: string; title: string }[];
   error?: string;
 };
 

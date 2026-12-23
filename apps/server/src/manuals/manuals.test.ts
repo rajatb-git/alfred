@@ -98,6 +98,39 @@ describe("saving a manual", () => {
     expect((await none.json()).error).toMatch(/found no manual that names Lumo K20/);
   });
 
+  it("gives the pages that turned it away, the ones that name the model first", async () => {
+    const h = await setup();
+    const guide = { url: "https://support.lumo-coffee.example/9379", title: "TH100 owner's guide" };
+    const other = { url: "https://shop.example/kettle", title: "Kettles" };
+    const refuse = (results: object[]) =>
+      setWebOverride({
+        search: async () => results.map((result) => ({ snippet: "", ...result })) as never,
+        fetch: async (url) => ({
+          url,
+          // The last one opens, and has nothing.
+          status: url.includes("blog") ? 200 : 403,
+          contentType: "text/html",
+          body: Buffer.from("<p>Hello</p>"),
+          truncated: false,
+        }),
+      });
+    const product = { product: "Drink system", model: "Lumo TH100" };
+    refuse([other, guide, { url: "https://blog.example/th100", title: "TH100 review" }]);
+    const found = await save(product);
+    expect(found.error).toMatch(/don't let Alfred in\. Open one in your browser, save the PDF/);
+    expect(found.blocked).toEqual([guide]);
+    refuse([other]);
+    expect((await save(product)).blocked).toEqual([other]);
+
+    // An address the owner gave, and one asked for in Settings.
+    const given = await save({ ...product, url: guide.url });
+    expect(given.error).toMatch(/doesn't let Alfred download it\. Open it in your browser/);
+    const res = await h.request("/api/manuals", json({ ...product, url: guide.url }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).blocked).toEqual([{ url: guide.url, title: "Lumo TH100 manual" }]);
+    expect(await (await h.request("/api/manuals")).json()).toEqual([]);
+  });
+
   it("names the files a download page links to", async () => {
     await setup();
     site('<a href="/files/em500.pdf?v=2">EM500 manual</a><a href="/shop">Shop</a>');

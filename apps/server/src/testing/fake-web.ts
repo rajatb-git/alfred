@@ -247,6 +247,10 @@ export const fakeWeb: Required<WebOverride> = {
       const { makePng } = await import("./fixtures");
       return answer("image/png", await makePng(1280, 640));
     }
+    // The maker's support site turns programs away, as some do.
+    if (hostname === "support.lumo-coffee.example") {
+      return { ...answer("text/html", Buffer.from("Forbidden")), status: 403 };
+    }
     if (url !== FAKE_MANUAL_URL) throw new FetchError("Couldn't reach that page.");
     const { makePdf } = await import("./fixtures");
     return {
@@ -259,6 +263,10 @@ export const fakeWeb: Required<WebOverride> = {
   },
   search: async (_config, query, options) => {
     await pause(120);
+    if (query.includes("TH100")) {
+      const url = "https://support.lumo-coffee.example/th100";
+      return [{ url, title: "Lumo TH100 owner's guide", snippet: "" }];
+    }
     if (query.includes("EM500")) {
       return [
         { url: FAKE_PAGES[0]!.url, title: "The EM500, reviewed", snippet: "Is it any good?" },

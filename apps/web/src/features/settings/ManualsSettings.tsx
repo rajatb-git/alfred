@@ -15,8 +15,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BlockedLinks } from "@/features/tools/manuals/ManualCards";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
-import { api, jsonBody } from "@/lib/api";
+import { ApiError, api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { uploadUrl } from "@/runtime/attachment-adapter";
 import { ProductDetails } from "./ProductDetails";
@@ -148,6 +149,9 @@ function AddManual({ onDone }: { onDone: () => void }) {
       {save.isError && (
         <p role="alert" className="text-rose mt-3.5 text-sm leading-relaxed">
           {save.error.message}
+          {save.error instanceof ApiError && (
+            <BlockedLinks links={(save.error.body as ManualSaveResult | null)?.blocked} />
+          )}
         </p>
       )}
       <FormButtons

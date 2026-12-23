@@ -14,6 +14,7 @@ const PDFS_LISTED = 8;
 /** A PDF with less text than this is a leaflet or a data sheet. */
 const MIN_MANUAL_CHARS = 4000;
 const FILES_TRIED = 8;
+const BLOCKED_LISTED = 3;
 
 /**
  * Whether a manual is for a model. Labels and manuals often write a number at different lengths
@@ -68,6 +69,13 @@ export async function saveManual(
       });
     } catch (error) {
       return { error: (error as Error).message };
+    }
+    if (page.status === 401 || page.status === 403) {
+      return {
+        error:
+          "That site doesn't let Alfred download it. Open it in your browser, save the PDF, and give Alfred the file.",
+        blocked: [{ url, title: `${model} manual` }],
+      };
     }
     if (page.status >= 400) {
       return { error: `That site answered with error ${page.status}. Try another address.` };
@@ -140,27 +148,41 @@ export async function findManual(
         "Alfred needs a web search engine to find manuals: SearXNG, Brave or Tavily. Or give it the manual's web address or file.",
     };
   }
-  let urls: string[];
+  let results: Awaited<ReturnType<typeof webSearch>>;
   try {
-    const results = await (search ?? webSearch)(config, `${input.model} manual pdf`, {
+    results = await (search ?? webSearch)(config, `${input.model} manual pdf`, {
       count: 10,
       signal,
     });
-    urls = results.map((result) => result.url);
   } catch (error) {
     return { error: (error as Error).message };
   }
+  const urls = results.map((result) => result.url);
   // PDFs first, then the ones that the other pages link to.
   const isPdf = (url: string) => /\.pdf($|[?#])/i.test(url);
   const queue = [...urls.filter(isPdf), ...urls.filter((url) => !isPdf(url))];
   const tried = new Set<string>();
+  const refused = new Set<string>();
   while (queue.length && tried.size < FILES_TRIED && !signal?.aborted) {
     const url = queue.shift()!;
     if (tried.has(url)) continue;
     tried.add(url);
     const result = await saveManual({ ...input, url, searched: true }, signal);
     if (result.manual) return result;
+    if (result.blocked) refused.add(url);
     queue.unshift(...(result.pdfs ?? []).slice(0, 2).map((pdf) => pdf.url));
+  }
+  const blocked = results.filter(({ url }) => refused.has(url));
+  if (blocked.length) {
+    const naming = blocked.filter(({ title, snippet }) =>
+      mentionsModel(`${title} ${snippet}`, input.model),
+    );
+    return {
+      error: `Alfred found no manual for ${input.model} that it could download. These pages may have it, but they don't let Alfred in. Open one in your browser, save the PDF, and give Alfred the file.`,
+      blocked: (naming.length ? naming : blocked)
+        .slice(0, BLOCKED_LISTED)
+        .map(({ url, title }) => ({ url, title })),
+    };
   }
   return {
     error: `Alfred looked at ${tried.size} places and found no manual that names ${input.model}. Check the model on the product's label, or give Alfred the manual's web address or file.`,
