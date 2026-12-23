@@ -134,7 +134,7 @@ type Decision = "pending" | "approved" | "declined" | "none";
 type CardState = Decision | "done" | "failed" | "skipped";
 
 /** What assistant-ui records when the owner sends a new message instead of answering. */
-const MOVED_ON = "User cancelled tool call by sending a new message.";
+export const MOVED_ON = "User cancelled tool call by sending a new message.";
 
 /** The record line when the owner moved on without answering. */
 export function Skipped() {

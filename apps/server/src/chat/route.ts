@@ -128,7 +128,8 @@ export async function startReply(
   const started = Date.now();
   let firstTokenAt: number | undefined;
   let contextTokens: number | undefined;
-  const stream = await handleChatStream({
+  const finished = new Map<string, unknown>();
+  const reply = await handleChatStream({
     mastra: s.mastra,
     agentId: ALFRED_AGENT_ID,
     version: "v7",
@@ -149,6 +150,12 @@ export async function startReply(
       },
       providerOptions: ollamaProviderOptions(model, body.think),
       abortSignal: controller.signal,
+      hooks: {
+        afterToolCall: ({ context, output, error }) => {
+          const { toolCallId } = context as { toolCallId?: string };
+          if (toolCallId && !error) finished.set(toolCallId, output);
+        },
+      },
     },
     messageMetadata: ({ part }): AlfredMessageMetadata | undefined => {
       if (!firstTokenAt && (part.type === "text-delta" || part.type === "reasoning-delta")) {
@@ -191,6 +198,23 @@ export async function startReply(
       return friendlyError(error, s.config.ollamaUrl);
     },
   });
+  // Of several actions at once, each asks once the one before it is done, but Mastra keeps every
+  // result until the last. Shown only then, one that ran would count as cancelled if the owner
+  // sent a message in between, and Alfred would do it again.
+  const stream = reply.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform(chunk, out) {
+        if (chunk.type === "tool-output-available") finished.delete(chunk.toolCallId);
+        if (chunk.type === "tool-approval-request") {
+          for (const [toolCallId, output] of finished) {
+            out.enqueue({ type: "tool-output-available", toolCallId, output });
+          }
+          finished.clear();
+        }
+        out.enqueue(chunk);
+      },
+    }),
+  );
   const [toBrowser, toSave] = stream.tee();
   const saved = saveReply(
     s.db,

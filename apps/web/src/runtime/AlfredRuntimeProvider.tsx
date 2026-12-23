@@ -7,7 +7,7 @@ import {
   useRemoteThreadListRuntime,
   WebSpeechDictationAdapter,
 } from "@assistant-ui/react";
-import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import { type ReactNode, useMemo } from "react";
 import { useChatAddress } from "@/features/chats/address";
 import { stopReply } from "@/features/chats/running";
@@ -52,6 +52,18 @@ function chatIdOfRequest(body: BodyInit | null | undefined): string | undefined 
   }
 }
 
+/**
+ * Sends the owner's answer as soon as no card waits for one. The AI SDK's own check also waits for
+ * calls with no card yet, but of several actions the next only asks once this one is answered.
+ */
+function isAnswered({ messages }: { messages: UIMessage[] }): boolean {
+  const last = messages.at(-1);
+  if (last?.role !== "assistant") return false;
+  const lastStep = last.parts.slice(last.parts.findLastIndex((p) => p.type === "step-start") + 1);
+  const states = lastStep.filter(isToolUIPart).map((part) => part.state);
+  return states.includes("approval-responded") && !states.includes("approval-requested");
+}
+
 function useAlfredChatRuntime() {
   const transport = useMemo(
     () =>
@@ -75,7 +87,7 @@ function useAlfredChatRuntime() {
   return useChatRuntime({
     transport,
     adapters,
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    sendAutomaticallyWhen: isAnswered,
     // A message sent while Alfred is answering waits, then goes when the answer ends.
     unstable_enableMessageQueue: true,
   });

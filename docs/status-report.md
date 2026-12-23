@@ -49,7 +49,13 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: bills and subscriptions
+## Latest fix: several actions at once
+
+- **What went wrong:** when Alfred asked to do several things at once, such as recording five trades, only the first had a button, and pressing it did nothing. Your next message then marked all of them "cancelled".
+- **Now** they ask one after the other. Each runs when you press its button, and stays done if you send a message in between.
+- **To skip the buttons** for one tool, open Settings, Connections, find it under the server's tools, and choose **Never asks**.
+
+## Before that: bills and subscriptions
 
 - **Turn it on** in Settings, **Bills**. Alfred reads your billing emails with your own model, every half hour. Nothing about them leaves your server.
 - **Ask:** "What bills are due this week?", "How much am I spending on subscriptions?", or "I paid the power bill".
@@ -58,7 +64,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **It only knows what comes by email,** and it can't pay or cancel anything.
 - **Tried on a small Gemma 4** with 14 realistic emails. At first it took a credit card's minimum payment for the bill and made up that it was on autopay, so the program now checks both against the email. It rightly left out a shop receipt and money from a friend. Your real mail hasn't been tried.
 
-## Before that: everyday questions
+## Earlier: everyday questions
 
 - **Places and drives:** "Find a good Thai restaurant near me that's open now" gives ratings, how many reviews each has, distance and phone. "How long to drive to work?" uses the traffic, and the zone called Work in Home Assistant. Buttons open Google Maps, Uber or Lyft with the trip filled in; you see the price and book there. They're on a trip's day page too.
 - **Contacts:** "What's Priya's number?" looks in every connected Google account, and "Email Priya that I'm running late" finds her address, which you see (or hear) before you approve it. If nobody or several people match, nothing is sent and it asks. It only reads your contacts.
@@ -110,5 +116,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 366 tests pass. Web: 92. Home Assistant integration: 3. Browser: 76.
+- Server: 368 tests pass. Web: 92. Home Assistant integration: 3. Browser: 77.
 - Biome and TypeScript are clean, and the server build works.
