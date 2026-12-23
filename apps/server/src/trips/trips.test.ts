@@ -15,7 +15,7 @@ import { FAKE_MODEL_INFO, lastUserText, scriptedModel } from "../testing/mock-mo
 import "../tools";
 import { setWebOverride } from "../web/override";
 import { buildState } from "./build";
-import { checkTripMail, lookAfterTrips } from "./check";
+import { checkTrips, lookAfterTrips } from "./check";
 import { tripRoutes } from "./routes";
 import { fileBookings, getTrip, listTrips, saveTrip } from "./store";
 import { tripsListTool, tripsRemoveTool, tripsSaveTool, tripsSectionTool } from "./tools";
@@ -77,7 +77,7 @@ async function setup() {
       ...json({ enabled: true, timezone: "UTC" }),
       method: "PUT",
     });
-    await checkTripMail(db);
+    await checkTrips(db);
     return res;
   };
   return { h, db, dataDir, turnOn };
@@ -112,6 +112,21 @@ describe("trips from booking emails", () => {
       ["Casa Azul", "T15:00", "T11:00"],
       // The arrival time wasn't in the email, so there's none.
       ["AA 48", "T18:10", undefined],
+    ]);
+    // Each is looked for in the calendar.
+    expect(trips[0]?.bookings.map((b) => b.calendar)).toEqual([
+      expect.stringContaining("e-flight"),
+      expect.stringContaining("e-hotel"),
+      false,
+    ]);
+    expect(trips[0]?.questions.map((q) => q.text)).toEqual([
+      expect.stringMatching(
+        /^For AA 41, the email says .* at 9:40 AM, but your calendar says .* at 10:15 AM\. Which is right\?$/,
+      ),
+      expect.stringMatching(/Fado night, tickets booked.*no booking email.*part of Lisbon\?$/),
+    ]);
+    expect(pushed).toEqual([
+      expect.objectContaining({ title: "Please check your trip", url: `/trips/${trips[0]?.id}` }),
     ]);
   });
 });

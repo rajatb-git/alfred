@@ -4,9 +4,13 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Waiting on you
 
-- **Turn on Drive:** turn on the Google Drive API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Turn on Drive and contacts:** turn on the Google Drive API and the People API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Add a Google Maps key** in Settings, Connections, for places, drive times and YouTube descriptions. The steps are in `docs/setup.md`.
 - **Try these for real.** They've only been tested against pretend versions:
+  - contacts, places and drive times;
+  - the Uber and Lyft buttons, on your phone;
   - Google Drive, package tracking, trips from your email, and Proxmox;
+  - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
   - shortcuts, sharing and the keyboard on your phone.
 - **"Get holdings didn't work":** the cause isn't known. Expand that row in the chat and send me what it says.
@@ -18,8 +22,11 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Google.** Mail, calendar, to-dos and Drive in every connected account. Drive is read-only: Docs, Sheets, Slides, PDFs, Word, Excel and text.
 - **Manuals and upkeep.** "Save the manual for my espresso machine, a Breville BES500" finds and keeps the right one; questions are then answered from its pages. Each product can have its purchase date, its warranty and upkeep that comes round, such as descaling every 3 months. Alfred notifies you at 9 in the morning when something is due, and each week until you say it's done.
 - **Reminders.** "Remind me at 6 to take the bins out", in a chat or out loud, once or repeating. They're sent on time even when the model is busy or off.
-- **Trips.** Bookings from your email, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
+- **Trips.** Bookings from your email, your calendar, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
+- **The day of a trip.** Open a trip and pick **On the day**: when to leave, your flight, the airport, your boarding passes, then the rest of the day.
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
+- **Everyday questions.** Places near you, how long a drive takes, people in your contacts, sums and conversions, the time elsewhere, sports scores, and a shopping list in Google Tasks.
+- **Weather.** Now, by the hour and 10 days ahead, for where you are or any town or airport, with US weather alerts.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
 - **Portfolio.** The Portfolio Dashboard, and three trading skills (stock analysis, market news, bubble risk).
@@ -39,10 +46,51 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: reminders, upkeep and trips
+## Latest work: everyday questions
+
+- **Places and drives:** "Find a good Thai restaurant near me that's open now" gives ratings, how many reviews each has, distance and phone. "How long to drive to work?" uses the traffic, and the zone called Work in Home Assistant. Buttons open Google Maps, Uber or Lyft with the trip filled in; you see the price and book there. They're on a trip's day page too.
+- **Contacts:** "What's Priya's number?" looks in every connected Google account, and "Email Priya that I'm running late" finds her address, which you see (or hear) before you approve it. If nobody or several people match, nothing is sent and it asks. It only reads your contacts.
+- **Sums:** tips, splitting a bill, percentages, units, currencies and the time in another city are worked out by the program, not guessed by the model.
+- **Shopping list:** "Add eggs to the shopping list" goes on a list called Shopping (or Groceries) in Google Tasks, which Alfred makes once if you have none.
+- **Sports:** a team's last three results and next three games, or a league's games on a day. The scores are ESPN's, from addresses it doesn't promise to keep.
+- **YouTube, only in part:** a link gives the video's title and description. YouTube doesn't let programs read what's said in a video, so for a real summary, paste its transcript (in YouTube, open the description and press **Show transcript**).
+- **Fixed on the way:** the drive to the airport sent Google more than it accepts, so it would likely have been refused with a real key.
+- **Tried for real:** sums, currencies, times, scores and YouTube titles. **Not tried for real:** contacts, places and drives, which need your accounts.
+
+## Before that: the weather
+
+- **Ask in a chat or out loud:** "Will it rain this evening?", "What's the weather in Lisbon tomorrow?", "Any storm warnings?" With no place named, it's for where Home Assistant says you are. Alerts come first, and are only known in the US.
+- **On a trip's day page:** the weather at both airports when you leave and land, and what could hold flights up, such as low clouds, snow, thunderstorms or strong gusts.
+- **Free, with no keys:** Open-Meteo, the US National Weather Service and aviationweather.gov.
+- **Tried for real:** the alerts and airport forecasts. Open-Meteo refused this test machine for the day, as others share its address, so the forecast itself was only tried against a pretend one.
+- **On a small Gemma 4** it first gave the weather for a town used as an example in the tool's own description. That example is gone.
+
+- **Fixed:** tapping a news alert from the Portfolio Dashboard opened Alfred's settings. It now opens the story in your browser. The dashboard always sent the link; Alfred threw it away. Its other alerts carry no link, so they still open the notification log.
+
+## Earlier: the day of a trip
+
+- **When to leave:** the departure, less the time you want at the airport (2 hours, or 3 abroad, which you can change), less the drive with Google's traffic right now, from where Home Assistant says you are. A late flight moves it. **Navigate** opens Google Maps.
+- **Your flight:** on time or how late, terminal, gate and bag belt, with a FlightAware key. Where the plane is needs no key.
+- **Notifications:** a new departure time (10 minutes or more), a new gate, or a cancelled flight, from a day before until it leaves. Alfred looks every half hour, and every 10 minutes in the last 4 hours.
+- **The airport, in the US:** delays the FAA has announced, and security lines. Only a few airports measure theirs (such as Newark, JFK, Phoenix and Portland); the rest are estimates for the hour, and the page says which. Elsewhere it says it doesn't know. **See how busy it is on Google Maps** is there for any airport.
+- **Boarding passes and bag receipts:** add a picture, a PDF or a wallet pass, or send one in a chat and ask Alfred to keep it. Ones that come by email are added to their flight. They open over the whole screen, and show without signal once you've opened the page.
+- **Airlines have no open way in for passengers,** only for travel agencies and partners. So Alfred can't check you in, buy a bag or fetch a pass. The page links to the airline's own check-in and bags pages, with your confirmation number to copy. For airlines whose pages I couldn't check, the link is a search.
+- **Tried for real:** the FAA, security lines, and finding a plane in the air. That caught one mistake: the FAA's list has airports "closed" that are only closed to small private planes, Los Angeles among them. Those are left out now.
+- **In a chat or out loud:** "When do I need to leave for the airport?", "Is my flight on time?", "How long are the security lines?" A small Gemma 4 at first mixed the airport's delays up with the flight's own, so Alfred now hands the model finished sentences instead of numbers. After that it gave the right times and gate, and said it can't check you in.
+- **Not tried for real:** FlightAware and Google's traffic, only against pretend ones, and your phone.
+- **Not built:** maps of the inside of an airport.
+
+## Earlier: reminders, upkeep and trips
 
 - **Turn on notifications on your phone first** (Settings, Notifications), or reminders and upkeep reach nobody.
-- **Trips** is in the chat list, above Settings. Turn on **Find my trips in my email** there, or add one by hand, then press **Build the page**.
+- **Trips are checked against both your email and your calendar**, every half hour. Alfred asks you, on the trip's page, in a chat and with one notification, when:
+  - the email and the calendar give different times or days;
+  - a flight has no time, or a stay has no last day, in either;
+  - something is only in your calendar, unless Google made it from a booking email;
+  - two places to stay cover the same nights, or one is in a city nothing else on the trip mentions.
+- Nothing changes until you answer, and each thing is asked once. Where only one of the two has a detail, Alfred fills it in. Each booking says whether it's in your calendar. Alfred never changes your calendar for this.
+- **Tried on a small Gemma 4** with made-up calendar events: asked "What time is my flight?" it gave both times and asked which was right, and set the one it was told. It took a school holiday and picking someone up from the airport for travel, which only ever becomes a question for you. Your real calendar hasn't been tried.
+- **Trips** is in the chat list, above Settings. Turn on **Find my trips in my email and calendar** there, or add one by hand, then press **Build the page**.
 - **What leaves your server** when a page is built: the destination and dates go to Open-Meteo for the weather, and the destination to Wikipedia and your search engine. Your bookings stay with you.
 - **Tried on a small Gemma 4** with realistic booking emails: it put four flights, a hotel and a table in one Lisbon trip, and left out a hotel advert and a dinner at home. It then built the page in five minutes on this slow test machine, keeping to "slow mornings, no museums". It named one place that's in Porto, with no web search to check against, so set up SearXNG, Brave or Tavily and check a place before you rely on it.
 - It picked the right tools for 18 questions out of 18, such as "Remind me in 20 minutes" and "I just descaled the espresso machine".
@@ -50,5 +98,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 311 tests pass. Web: 92. Home Assistant integration: 3. Browser: 70.
+- Server: 358 tests pass. Web: 92. Home Assistant integration: 3. Browser: 75.
 - Biome and TypeScript are clean, and the server build works.

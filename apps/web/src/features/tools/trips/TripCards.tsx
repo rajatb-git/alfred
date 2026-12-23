@@ -11,7 +11,7 @@ import {
 } from "@/features/tools/google/parts";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { dateRange } from "@/features/trips/format";
-import { openTrips } from "@/features/trips/route";
+import { openTripDay, openTrips } from "@/features/trips/route";
 
 const icon = <LuggageIcon />;
 
@@ -122,5 +122,41 @@ export const TripRemoveCard: ToolCallMessagePartComponent<
         />
       )}
     </ActionCard>
+  );
+};
+
+/** trips_answer: that it's settled, with a way to the trip when it's about one. */
+export const TripAnswerCard: ToolCallMessagePartComponent<{ answer?: string }, TripResult> = (
+  props,
+) => {
+  if (!props.result || props.result.trip || props.result.error) return <TripCard {...props} />;
+  return <Line icon={icon}>Settled: {props.args?.answer}</Line>;
+};
+
+/** trips_today and trips_keep: one line that opens the page for the day. */
+export const TripTodayCard: ToolCallMessagePartComponent<{ trip?: string }, TripResult> = ({
+  result,
+  status,
+}) => {
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking at your day
+      </Waiting>
+    );
+  }
+  const { trip, note, error } = result;
+  if (error || !trip) return <Problem icon={icon}>{error ?? "That didn't work."}</Problem>;
+  return (
+    <Line icon={icon}>
+      {note ?? "Looked at your day."}{" "}
+      <button
+        type="button"
+        onClick={() => openTripDay(trip.id)}
+        className="text-foreground underline underline-offset-4"
+      >
+        Open {trip.title} on the day
+      </button>
+    </Line>
   );
 };

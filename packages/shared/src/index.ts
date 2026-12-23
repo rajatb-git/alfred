@@ -1,4 +1,5 @@
 export * from "./api";
+export * from "./everyday";
 export * from "./google";
 export * from "./home";
 export * from "./manuals";
@@ -10,4 +11,5 @@ export * from "./schedules";
 export * from "./system";
 export * from "./tool-names";
 export * from "./trips";
+export * from "./weather";
 export * from "./web";

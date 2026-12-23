@@ -59,7 +59,7 @@ const webSearchTool = createTool({
 const readPageTool = createTool({
   id: TOOL.readPage,
   description:
-    "Read a web page (or an online PDF) and get its main text as Markdown. Use it to check details beyond a search snippet, or when the owner gives a link.",
+    "Read a web page (or an online PDF) and get its main text as Markdown. Use it to check details beyond a search snippet, or when the owner gives a link. For a YouTube link it gives the title and description.",
   inputSchema: z.object({
     url: z.string().describe("The full http(s) address"),
     maxChars: z.number().int().min(1000).max(40_000).optional(),

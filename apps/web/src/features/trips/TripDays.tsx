@@ -122,6 +122,17 @@ function Entry({ trip, entry }: { trip: TripRecord; entry: DayEntry }) {
               Open the email
             </a>
           )}
+          {booking.calendar && (
+            <a
+              href={booking.calendar}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              In your calendar
+            </a>
+          )}
+          {booking.calendar === false && <span>Not in your calendar</span>}
         </p>
       </div>
       <Button

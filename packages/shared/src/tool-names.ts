@@ -57,6 +57,17 @@ export const TOOL = {
   tripsBuild: "trips_build",
   tripsSection: "trips_section",
   tripsRemove: "trips_remove",
+  tripsAnswer: "trips_answer",
+  tripsToday: "trips_today",
+  tripsKeep: "trips_keep",
+  weather: "weather_get",
+  placesFind: "places_find",
+  placesDrive: "places_drive",
+  contactsFind: "contacts_find",
+  calculate: "sums_calculate",
+  convertMoney: "sums_money",
+  timeIn: "sums_time",
+  sports: "sports_scores",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */

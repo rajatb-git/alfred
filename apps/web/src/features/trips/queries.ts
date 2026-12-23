@@ -1,8 +1,9 @@
-import type { TripRecord, TripsState } from "@alfred/shared";
+import type { TripRecord, TripsState, TripToday } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
+import { browserTimezone } from "@/stores/chat-settings";
 
 export function useTrips() {
   return useQuery({
@@ -35,5 +36,16 @@ export function useTripChange() {
       void client.invalidateQueries({ queryKey: queryKeys.trips });
     },
     onError: (error) => toast.error(error.message),
+  });
+}
+
+/** What a day of a trip needs right now. The server keeps answers, so asking often costs nothing. */
+export function useTripToday(id: string, day: string) {
+  const query = new URLSearchParams({ day, zone: browserTimezone() });
+  return useQuery({
+    queryKey: [...queryKeys.trips, id, day],
+    queryFn: () => api<TripToday>(`/api/trips/${id}/today?${query}`),
+    refetchInterval: 60_000,
+    placeholderData: (before) => (before?.day === day ? before : undefined),
   });
 }

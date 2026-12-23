@@ -3,6 +3,7 @@ import { parseHTML } from "linkedom";
 import { extractText, htmlToMarkdown } from "../uploads/extract";
 import { FetchError, safeFetch } from "./http";
 import type { Lookup } from "./ssrf";
+import { readVideo, videoIdOf } from "./youtube";
 
 type ReadPageResult = {
   url: string;
@@ -126,6 +127,11 @@ export async function readPage(
   options: { maxChars?: number; signal?: AbortSignal; lookup?: Lookup } = {},
 ): Promise<ReadPageResult> {
   const maxChars = options.maxChars ?? 12_000;
+  const video = videoIdOf(url);
+  if (video) {
+    const about = await readVideo(video);
+    return { ...about, truncated: false, totalChars: about.content.length };
+  }
   const page = await safeFetch(url, { signal: options.signal, lookup: options.lookup });
   if (page.status === 404) throw new FetchError("That page doesn't exist (404).");
   if (page.status === 401 || page.status === 403) {

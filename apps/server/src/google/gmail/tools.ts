@@ -22,6 +22,7 @@ import {
   getGoogleClient,
   googleErrorMessage,
 } from "../client";
+import { findContacts } from "../contacts/tools";
 import {
   attachmentsOf,
   type GmailMessage,
@@ -48,7 +49,9 @@ function timezoneOf(requestContext?: RequestContext): string {
 
 const recipients = z
   .union([z.string(), z.array(z.string())])
-  .describe('One address, a comma-separated list, or a list. "Name <a@b.com>" works.');
+  .describe(
+    `One address, a comma-separated list, or a list. "Name <a@b.com>" works, and so does a name alone: it's looked up in their contacts.`,
+  );
 const asList = (value?: string | string[]) =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 const accountField = z
@@ -357,6 +360,55 @@ async function compose(
   return { client, mail, attachments: (files ?? []).map((f) => f.filename) };
 }
 
+type Recipients = { to: string[]; cc: string[]; bcc: string[] };
+
+/**
+ * Who an email is for, with a name such as "Priya" turned into the one address it has in the
+ * owner's contacts. With none, or several, it says what to ask, and nothing may be sent.
+ */
+export async function recipientsOf(
+  { to, cc, bcc }: Pick<z.infer<typeof draftSchema>, "to" | "cc" | "bcc">,
+  signal?: AbortSignal,
+): Promise<Recipients | { problem: string }> {
+  const problems: string[] = [];
+  const addressed = async (value?: string | string[]) => {
+    const people = asList(value)
+      // One string can list several, with commas that aren't inside quotes between them.
+      .flatMap((who) => who.split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/))
+      .map((who) => who.trim())
+      .filter(Boolean);
+    const list: string[] = [];
+    for (const who of people) {
+      if (who.includes("@")) {
+        list.push(who);
+        continue;
+      }
+      const { contacts } = await findContacts(who, signal);
+      const found = new Map<string, string>();
+      for (const { name, emails = [] } of contacts) {
+        // Without what kind it is, as in "priya@example.com (work)".
+        for (const email of emails) found.set(email.split(" ")[0]!.toLowerCase(), name);
+      }
+      const known = [...found].map(([email, name]) => `"${name.replace(/"/g, "")}" <${email}>`);
+      if (known.length === 1) list.push(known[0]!);
+      else if (known.length) problems.push(`Ask which one they mean: ${known.join(" or ")}.`);
+      else
+        problems.push(`"${who}" isn't an email address, and isn't in their contacts. Ask for it.`);
+    }
+    return list;
+  };
+  const recipients = {
+    to: await addressed(to),
+    cc: await addressed(cc),
+    bcc: await addressed(bcc),
+  };
+  if (!problems.length) return recipients;
+  // Small models read past a mild word and tell the owner it was sent.
+  return {
+    problem: `NOT SENT. The email has not gone, so don't say it has. ${problems.join(" ")}`,
+  };
+}
+
 export const gmailCreateDraftTool = createTool({
   id: TOOL.gmailCreateDraft,
   description:
@@ -364,7 +416,9 @@ export const gmailCreateDraftTool = createTool({
   inputSchema: draftSchema,
   execute: async (input, { abortSignal }): Promise<SentMailResult> => {
     try {
-      const { client, mail, attachments } = await compose(input);
+      const who = await recipientsOf(input, abortSignal);
+      if ("problem" in who) return { error: who.problem };
+      const { client, mail, attachments } = await compose({ ...input, ...who });
       const draft = (await postMessage(client, "draft", mail, undefined, abortSignal)) as {
         id: string;
         message?: { id: string; threadId: string };
@@ -388,10 +442,13 @@ export const gmailSendTool = createTool({
   id: TOOL.gmailSend,
   description: "Send a new email. The owner approves it before it goes.",
   inputSchema: draftSchema,
-  requireApproval: true,
+  // Without an address for everyone it's never sent, so there's nothing to approve yet.
+  requireApproval: async (input) => !("problem" in (await recipientsOf(input))),
   execute: async (input, { abortSignal }): Promise<SentMailResult> => {
     try {
-      const { client, mail, attachments } = await compose(input);
+      const who = await recipientsOf(input, abortSignal);
+      if ("problem" in who) return { error: who.problem };
+      const { client, mail, attachments } = await compose({ ...input, ...who });
       const sent = await postMessage(client, "send", mail, undefined, abortSignal);
       return {
         account: client.account.email,
@@ -569,7 +626,7 @@ registerToolset({
   describe: async () => {
     const accounts = await describeAccounts(services().db);
     return accounts
-      ? `gmail_*: the owner's email in ${accounts}. Search before reading; drafts need no approval, sending, replying and changes are approved by the owner.`
+      ? `gmail_*: the owner's email in ${accounts}. Search before reading; drafts need no approval, sending, replying and changes are approved by the owner. To write to someone they only name, use the name: it's looked up in their contacts, and they see the address before it goes. Never guess an address.`
       : null;
   },
   tools: async () => {

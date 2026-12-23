@@ -26,5 +26,7 @@ export async function signOut(): Promise<void> {
   await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
   // Half-typed messages shouldn't outlast the session on a shared computer.
   useDrafts.persist.clearStorage();
+  // Nor the trips and boarding passes kept for when there's no signal.
+  if ("caches" in window) await caches.delete("alfred-trips").catch(() => undefined);
   window.location.assign("/");
 }

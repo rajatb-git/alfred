@@ -7,17 +7,29 @@ import { registerToolset } from "../agent/toolsets";
 import { newId } from "../lib/ids";
 import { isoDate, localParts } from "../lib/zoned-time";
 import { services } from "../services";
+import { getSetting, SETTING } from "../settings/store";
+import { getUpload, readUploadBytes } from "../uploads/store";
 import { buildState, startBuild } from "./build";
+import { clockIn } from "./calendar";
+import { checkTrips, type TripSettings } from "./check";
+import { DOCUMENT_TITLES, keepDocument } from "./documents";
+import { answerQuestion, looseQuestions } from "./questions";
 import {
   addBooking,
   findTrip,
   listTrips,
   removeBooking,
   removeTrip,
+  type SavedTrip,
   saveTrip,
+  shift,
   updatePage,
 } from "./store";
+import { tripToday } from "./today";
 import { refreshWeather } from "./weather";
+import { inWords } from "./words";
+
+const WAIT_MS = 45_000;
 
 const tripField = z.string().describe("The trip's id from trips_list, or its destination");
 const dayField = z.string().regex(/^\d{4}-\d\d-\d\d$/, "Use a date like 2027-06-02");
@@ -33,6 +45,16 @@ const brief = ({ id, title, destination, startsOn, endsOn }: TripRecord) => ({
   endsOn,
 });
 
+/** A trip's bookings, each with what isn't certain about it first, as small models skip a list. */
+const withDoubts = ({
+  bookings,
+  questions,
+}: Pick<SavedTrip, "bookings" | "questions">): TripBooking[] =>
+  bookings.map((booking) => {
+    const doubt = questions.find(({ bookingId }) => bookingId === booking.id);
+    return doubt ? { notCertain: doubt.text, ...booking } : booking;
+  });
+
 /** The trip meant, or an error that lists the ones there are. */
 async function tripFor(asked: string) {
   const trips = await listTrips(services().db);
@@ -44,16 +66,50 @@ async function tripFor(asked: string) {
 export const tripsListTool = createTool({
   id: TOOL.tripsList,
   description:
-    "List the owner's trips that are on or coming up, with every booking: flights, trains, hotels, addresses, times and confirmation numbers.",
-  inputSchema: z.object({ past: z.boolean().optional().describe("Also list trips that are over") }),
-  execute: async ({ past }, { requestContext }): Promise<TripsListResult> => {
+    "List the owner's trips that are on or coming up, with every booking: flights, trains, hotels, addresses, times and confirmation numbers, and what Alfred isn't sure of and has to ask.",
+  inputSchema: z.object({
+    past: z.boolean().optional().describe("Also list trips that are over"),
+    check: z
+      .boolean()
+      .optional()
+      .describe("Look through their email and calendar again first, when they ask you to check"),
+  }),
+  execute: async ({ past, check }, { requestContext }): Promise<TripsListResult> => {
+    const { db } = services();
     const today = isoDate(localParts(Date.now(), readContext(requestContext).timezone));
-    const trips = await listTrips(services().db);
+    let note: string | undefined;
+    if (check) {
+      // The first look can take minutes, so this answers with what's there by then.
+      const waited = new Promise<"waited">((resolve) => setTimeout(resolve, WAIT_MS, "waited"));
+      const settings = await getSetting<TripSettings>(db, SETTING.trips);
+      if (!settings?.enabled) {
+        note =
+          "Reading their email and calendar for trips is off. They can turn it on under Trips.";
+      } else if ((await Promise.race([checkTrips(db), waited])) === "waited") {
+        note = "Alfred is still reading their email and calendar, so something may be missing.";
+      } else {
+        const { error } = (await getSetting<TripSettings>(db, SETTING.trips)) ?? settings;
+        if (error) note = `Not everything could be checked: ${error}`;
+      }
+    }
+    const trips = (await listTrips(db)).filter((trip) => past || trip.endsOn >= today);
+    const loose = await looseQuestions(db);
+    const open = [...trips.flatMap((trip) => trip.questions), ...loose];
     return {
       today,
-      trips: trips
-        .filter((trip) => past || trip.endsOn >= today)
-        .map(({ page, fromEmail: _, ...trip }) => ({ ...trip, hasPage: Boolean(page.builtAt) })),
+      // First as well, for the same reason.
+      ...(open.length
+        ? {
+            notCertain: `Say this isn't certain and ask them, when it bears on what they asked: ${open.map(({ text }) => text).join(" ")}`,
+          }
+        : {}),
+      ...(note ? { note } : {}),
+      trips: trips.map(({ page, fromEmail: _, ...trip }) => ({
+        ...trip,
+        bookings: withDoubts(trip),
+        hasPage: Boolean(page.builtAt),
+      })),
+      ...(loose.length ? { questions: loose } : {}),
     };
   },
 });
@@ -65,7 +121,8 @@ export const tripsGetTool = createTool({
   inputSchema: z.object({ trip: tripField }),
   execute: async (input): Promise<{ trip?: TripRecord; error?: string }> => {
     const { trip, error } = await tripFor(input.trip);
-    return trip ? { trip: { ...trip, ...buildState(trip.id) } } : { error };
+    if (!trip) return { error };
+    return { trip: { ...trip, bookings: withDoubts(trip), ...buildState(trip.id) } };
   },
 });
 
@@ -97,6 +154,8 @@ export const tripsSaveTool = createTool({
     const title = input.title ?? before?.title ?? destination.split(",")[0]!;
     const trip = await saveTrip(db, { id: before?.id, title, destination, startsOn, endsOn });
     if (trip.page.weather) await refreshWeather(db, trip);
+    // What their mail and calendar know about it, when reading those is on.
+    void checkTrips(db);
     return { trip: brief(trip), ...(before ? {} : { note: "Its page isn't built yet." }) };
   },
 });
@@ -224,7 +283,8 @@ export const tripsRemoveTool = createTool({
     const { trip, error } = await tripFor(asked);
     if (!trip) return { error };
     if (booking) {
-      return trip.bookings.some((b) => b.id === booking) && (await removeBooking(db, booking))
+      return trip.bookings.some((b) => b.id === booking) &&
+        (await removeBooking(db, config.dataDir, booking))
         ? { trip: brief(trip), note: "The booking is off the trip." }
         : { error: "That trip has no such booking." };
     }
@@ -244,16 +304,102 @@ export const tripsRemoveTool = createTool({
   },
 });
 
+export const tripsAnswerTool = createTool({
+  id: TOOL.tripsAnswer,
+  description:
+    "Settle a question about a trip, from the questions in trips_list, with what the owner said. Only call it once they've answered; never answer for them.",
+  inputSchema: z.object({
+    question: z.string().describe("The question's id"),
+    answer: z
+      .string()
+      .describe(
+        "One of its options, word for word. With input time, a time such as 18:10; with input date, a day such as 2027-06-09",
+      ),
+  }),
+  execute: async ({ question, answer }): Promise<TripResult> => {
+    const { db, config } = services();
+    const { tripId, error } = await answerQuestion(db, config.dataDir, question, answer);
+    if (error) return { error };
+    const trip = (await listTrips(db)).find((item) => item.id === tripId);
+    return { ...(trip ? { trip: brief(trip) } : {}), note: "Settled." };
+  },
+});
+
+export const tripsTodayTool = createTool({
+  id: TOOL.tripsToday,
+  description:
+    "What a day of a trip needs right now: flight status, delay, gate and bag belt, where the plane is, the drive there with today's traffic, when to leave, airport delays and security lines.",
+  inputSchema: z.object({
+    trip: tripField.optional().describe("Leave out for the trip that's on now, or the next one"),
+    day: z.string().optional().describe("today, tomorrow or a date such as 2027-06-02"),
+  }),
+  execute: async (
+    { trip: asked, day },
+    { requestContext },
+  ): Promise<{
+    trip?: TripResult["trip"];
+    day?: string;
+    now?: string;
+    today?: string[];
+    error?: string;
+  }> => {
+    const { db } = services();
+    const zone = readContext(requestContext).timezone;
+    const now = clockIn(Date.now(), zone);
+    const { trip, error } = asked
+      ? await tripFor(asked)
+      : { trip: (await listTrips(db)).find((t) => t.endsOn >= now.slice(0, 10)), error: undefined };
+    if (!trip) return { error: error ?? "There are no trips coming up." };
+    // Before a trip starts, its first day is what they mean.
+    const soonest = [now.slice(0, 10), trip.startsOn].sort()[1]!;
+    let about = /\d{4}-\d\d-\d\d/.exec(day ?? "")?.[0] ?? soonest;
+    if (day === "tomorrow") about = shift(now.slice(0, 10), 1);
+    const today = await tripToday(db, trip, about, zone);
+    return { trip: brief(trip), day: about, now, today: inWords(today, trip, zone) };
+  },
+});
+
+export const tripsKeepTool = createTool({
+  id: TOOL.tripsKeep,
+  description:
+    "Keep a file they attached in this chat, such as a boarding pass or a bag receipt, with its booking, so it's at hand on the trip's page for the day. It doesn't check in or buy a bag.",
+  inputSchema: z.object({
+    trip: tripField,
+    booking: z.string().describe("The booking's id, from trips_list"),
+    uploadId: z.string().describe('The file in this chat, such as "upl_..."'),
+    kind: z.enum(["pass", "bag", "other"]).describe("pass is a boarding pass, bag a bag receipt"),
+    title: z.string().max(80).optional().describe("Such as Boarding pass, Jo"),
+  }),
+  execute: async ({ trip: asked, booking, uploadId, kind, title }): Promise<TripResult> => {
+    const { db, config } = services();
+    const { trip, error } = await tripFor(asked);
+    if (!trip) return { error };
+    const upload = await getUpload(db, uploadId);
+    if (!upload) return { error: "There's no such file in this chat. Ask them to attach it." };
+    const file = {
+      name: upload.name,
+      mime: upload.mime,
+      data: await readUploadBytes(config.dataDir, uploadId),
+    };
+    const name = title || DOCUMENT_TITLES[kind] || upload.name;
+    const kept = await keepDocument(db, config.dataDir, booking, file, { kind, title: name });
+    if (kept.error) return { error: kept.error };
+    return { trip: brief(trip), note: `“${name}” is on the page for the day.` };
+  },
+});
+
 registerToolset({
   id: "trips",
   summary:
-    "the owner's trips and travel: flights, trains, their hotel and its address, times, confirmation numbers, plans for each day, packing, and building or changing a trip's own page",
+    "the owner's trips and travel: flights and whether they're on time, when to leave for the airport, its security lines, boarding passes, trains, their hotel and its address, times, confirmation numbers, plans for each day, packing, and building or changing a trip's own page",
   describe: async () => {
     const trips = await listTrips(services().db);
     const names = trips.map((t) => `${t.title} (${t.startsOn} to ${t.endsOn})`).join("; ");
     return `trips_*: the owner's trips. There are: ${names || "none yet"}.
+You can't check them in, add or buy a bag, change a seat, book, pay for or cancel anything. When asked to, start by saying that you can't, then that the trip's On the day page has the airline's links and their confirmation number.
 For a question about a booking, call trips_list and answer from it. Times are on the clock where it happens.
-Each trip has a page of its own. After adding a trip, or when they ask for a page or a plan, call trips_build with what they want from the trip; it researches and writes the page by itself. To add or change one thing on the page, use trips_section. trips_book writes down something they've booked. You can't book, pay for or cancel anything.`;
+Alfred compares each trip with their email and calendar. When trips_list has questions about what they asked, say what isn't certain and ask them, then call trips_answer with what they say. Never settle one yourself, and never guess a date, time, place or number that you don't have: ask.
+Each trip has a page of its own. After adding a trip, or when they ask for a page or a plan, call trips_build with what they want from the trip; it researches and writes the page by itself. To add or change one thing on the page, use trips_section. trips_book writes down something they've booked. For the day itself (is it on time, which gate, when to leave, traffic, airport security lines) call trips_today with no trip: it finds the one that's on, so don't ask which. Say its times as they are, and say when something is an estimate or isn't known.`;
   },
   tools: () => ({
     [TOOL.tripsList]: tripsListTool,
@@ -263,5 +409,8 @@ Each trip has a page of its own. After adding a trip, or when they ask for a pag
     [TOOL.tripsBuild]: tripsBuildTool,
     [TOOL.tripsSection]: tripsSectionTool,
     [TOOL.tripsRemove]: tripsRemoveTool,
+    [TOOL.tripsAnswer]: tripsAnswerTool,
+    [TOOL.tripsToday]: tripsTodayTool,
+    [TOOL.tripsKeep]: tripsKeepTool,
   }),
 });

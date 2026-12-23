@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { type HomeFetch, setHomeFetch } from "../home/connection";
+import { OWNER } from "../home/owner";
 
 type Entity = {
   entity_id: string;
@@ -60,6 +61,8 @@ function homeEntities(): Entity[] {
     entity("binary_sensor.back_door", "Back Door", "Kitchen", "off", { device_class: "door" }),
     entity("camera.front_door", "Front Door Camera", "Hallway", "idle"),
     entity("person.alex", "Alex", "", "home"),
+    entity("zone.work", "Work", "", "0", { latitude: 41.8786, longitude: -87.6403 }),
+    entity("person.owner", OWNER, "", "home", { latitude: 41.88, longitude: -87.63 }),
     entity("automation.porch_light_at_sunset", "Porch light at sunset", "", "on", {
       id: "1700000000001",
       last_triggered: ago(60 * 20),

@@ -46,30 +46,19 @@ export async function unreadMail(
 }
 
 /**
- * Asks the default model about an email, and gives back the JSON it answers with. Undefined when
+ * Asks the default model to read something, and gives back the JSON it answers with. Undefined when
  * the answer can't be read or takes too long, so one odd email doesn't hold up the rest.
  */
-export async function askAboutEmail(
-  message: GmailMessage,
-  timezone: string,
-  system: string,
-): Promise<unknown> {
+export async function askForJson(prompt: string, system: string): Promise<unknown> {
   const modelId = await resolveDefaultModelId();
-  if (!modelId) throw new Error("There's no model to read emails with. Check Ollama.");
+  if (!modelId) throw new Error("There's no model to read with. Check Ollama.");
   const timeout = AbortSignal.timeout(120_000);
   let said: string;
   try {
     ({ text: said } = await generateText({
       model: createChatModel(modelId),
       system,
-      // Links are long, and say nothing to the model.
-      prompt: `Sent: ${localStamp(timestampOf(message), timezone)}
-From: ${header(message, "From")}
-Subject: ${header(message, "Subject")}
-
-${bodyText(message)
-  .replace(/https?:\/\/\S+/g, "")
-  .slice(0, BODY_CHARS)}`,
+      prompt,
       maxOutputTokens: 1500,
       providerOptions: { ollama: { think: false } },
       abortSignal: timeout,
@@ -81,7 +70,25 @@ ${bodyText(message)
   try {
     return JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1));
   } catch {
-    console.error("[alfred] couldn't read the model's answer about an email");
+    console.error("[alfred] couldn't read the model's answer about an email or event");
     return undefined;
   }
+}
+
+/** Asks the default model about an email; see askForJson. */
+export function askAboutEmail(
+  message: GmailMessage,
+  timezone: string,
+  system: string,
+): Promise<unknown> {
+  // Links are long, and say nothing to the model.
+  const body = bodyText(message).replace(/https?:\/\/\S+/g, "");
+  return askForJson(
+    `Sent: ${localStamp(timestampOf(message), timezone)}
+From: ${header(message, "From")}
+Subject: ${header(message, "Subject")}
+
+${body.slice(0, BODY_CHARS)}`,
+    system,
+  );
 }

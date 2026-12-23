@@ -50,3 +50,33 @@ test("a person at the door is rewritten and sent, and a car is dropped", async (
   await expect(log.getByText("Dropped")).toBeVisible();
   await expect(log.getByText("Cars are ignored.")).toBeVisible();
 });
+
+test("a tapped news alert opens beside Alfred, and Alfred's own pages open in it", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  // Browsers only open windows after a real tap, so the opening itself is watched instead.
+  const tap = (url: string) =>
+    worker.evaluate(async (url) => {
+      const opened: string[] = [];
+      // biome-ignore lint/suspicious/noExplicitAny: a service worker's own globals
+      const scope = self as any;
+      scope.clients.openWindow = async (address: string) => void opened.push(address);
+      let work: Promise<unknown> = Promise.resolve();
+      const event = Object.assign(new Event("notificationclick"), {
+        notification: { close: () => undefined, data: { url } },
+        waitUntil: (promise: Promise<unknown>) => {
+          work = promise;
+        },
+      });
+      scope.dispatchEvent(event);
+      await work.catch(() => undefined);
+      return opened;
+    }, url);
+  expect(await tap("https://news.example.com/story")).toEqual(["https://news.example.com/story"]);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  expect(await tap("/trips")).toEqual([]);
+});

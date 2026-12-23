@@ -207,10 +207,22 @@ too; with `TRUST_PROXY=1`, change its line in `docker-compose.yml` to
 All of this happens in the app, under Settings:
 
 - **Google accounts:** as many as you like. It walks you through making a Google client ID
-  first. Alfred can search and read each account's Drive, but not change it. If you connected
-  Google before Drive was added, turn on the **Google Drive API** for the same project in the
+  first. Alfred can search and read each account's Drive and contacts, but not change them. If
+  you connected Google before those were added, turn on the **Google Drive API** and the
+  **People API** (contacts) for the same project in the
   [Google Cloud console](https://console.cloud.google.com/apis/library), then press
   **Reconnect and tick it** under each account.
+- **Connections, Maps and places:** one Google key for drives with traffic, places near you and
+  what YouTube says about a video. In your Google Cloud project:
+  1. Turn on billing, and the
+     [Routes API](https://console.cloud.google.com/apis/library/routes.googleapis.com), the
+     [Places API (New)](https://console.cloud.google.com/apis/library/places.googleapis.com) and the
+     [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+  2. Make an API key limited to those three, and add it here.
+
+  Each month Google gives 5,000 drives with traffic and 1,000 place searches for free (December
+  2026), and charges past that. The key only works for what's turned on; Alfred says which one
+  Google is missing. "How long to drive to work?" uses the zone called Work in Home Assistant.
 - **Connections, Home Assistant:** its address and a long-lived access token. Make the
   token in Home Assistant under your profile, then Security, as an administrator, so
   Alfred can see rooms and automations. Locks, the alarm and garage doors always wait for
@@ -224,10 +236,36 @@ All of this happens in the app, under Settings:
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under
   **Upkeep**, add what comes round, such as descaling, or see what the manual asks for.
-- **Trips**, in the chat list: add a trip, or turn on **Find my trips in my email** once a
-  Google account is connected. **Build the page** has Alfred write a page for it. For that it
+- **Trips**, in the chat list: add a trip, or turn on **Find my trips in my email and
+  calendar** once a Google account is connected. Alfred compares the two, and asks you under
+  **Please check** when they disagree or something is missing. **Build the page** has Alfred write a page for it. For that it
   sends the destination and dates to Open-Meteo for the weather, and the destination to
   Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
+- **Weather** needs nothing set up. Without a place in the question, it's for where Home Assistant
+  says you are, so your location (to about a kilometre) goes to Open-Meteo, and to the US
+  National Weather Service for alerts.
+- **Sums, currencies, the time elsewhere and sports** need nothing set up. Currency rates come from
+  frankfurter.dev, places from Open-Meteo, and scores from ESPN.
+- **On the day of a trip**, in the trip's **On the day** page. It works without any of these, but
+  each adds something:
+  - _Traffic and when to leave:_ connect Home Assistant, which needs your phone's app allowed to
+    share its location, linked to you under People. Alfred looks there for the name in
+    `OWNER` in `apps/server/src/home/owner.ts`. Then add a
+    Google key under **Connections, Maps and places**, as above. Alfred asks Google about 20
+    times an hour while the page is open.
+  - _Delays, gates and bag belts:_ make a Personal account at
+    [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/) and add its key
+    under **Connections, Flight status**. Check its page for what's free; past that it charges
+    for each look. Alfred looks about 70 times for each flight, from a day before, and every
+    five minutes at most while the page is open.
+  - _Notifications of a new departure time or gate, or a cancelled flight:_ these need the
+    FlightAware key, and notifications turned on for your phone (Settings, Notifications).
+  - _Without signal:_ open the trip's day page once before you go. The phone then keeps it
+    and its boarding passes, until you sign out. This needs https.
+  - What leaves your server: the flight number and date go to FlightAware, the airline's code to
+    adsbdb.com, the flight number or the plane's registration to adsb.lol, and the airport to
+    securitywaittimes.com. Where you are and where you're going go to Google. The airports go to Open-Meteo, the US
+    National Weather Service and aviationweather.gov for the weather. Your name, confirmation number and boarding passes go nowhere.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.

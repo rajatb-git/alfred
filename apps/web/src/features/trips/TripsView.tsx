@@ -15,8 +15,10 @@ import { uploadUrl } from "@/runtime/attachment-adapter";
 import { browserTimezone } from "@/stores/chat-settings";
 import { countdown, dateRange } from "./format";
 import { useTrips } from "./queries";
-import { closeTrips, openTrips } from "./route";
+import { closeTrips, openTripDay, openTrips } from "./route";
+import { TodayPage } from "./TodayPage";
 import { TripPage } from "./TripPage";
+import { TripQuestions } from "./TripQuestions";
 
 export type TripInput = Pick<TripRecord, "destination" | "startsOn" | "endsOn"> & {
   title?: string;
@@ -112,11 +114,14 @@ export function TripForm({
 
 /** A trip as a picture to open: its photo, name, dates and how long until it starts. */
 function TripTile({ trip }: { trip: TripRecord }) {
+  const doubts = trip.questions?.length ?? 0;
+  const when = countdown(trip);
   return (
     <li>
       <button
         type="button"
-        onClick={() => openTrips(trip.id)}
+        // Once it's on, the day is what's wanted.
+        onClick={() => (when.startsWith("Day") ? openTripDay(trip.id) : openTrips(trip.id))}
         className="group focus-visible:ring-ring relative flex h-52 w-full flex-col justify-end overflow-hidden rounded-3xl bg-[#143039] p-5 text-start text-white outline-none focus-visible:ring-2"
       >
         {trip.page.photo && (
@@ -130,12 +135,13 @@ function TripTile({ trip }: { trip: TripRecord }) {
           aria-hidden
           className="absolute inset-0 bg-linear-to-t from-[#0b1c21]/90 via-[#0b1c21]/50 to-transparent"
         />
-        <span className="relative text-sm text-white/85">{countdown(trip)}</span>
+        <span className="relative text-sm text-white/85">{when}</span>
         <span className="font-display relative text-3xl leading-tight font-medium">
           {trip.title}
         </span>
         <span className="relative mt-1 text-sm text-white/85">
           {trip.building ? `${trip.building}…` : dateRange(trip)}
+          {doubts > 0 && `. ${doubts} ${doubts === 1 ? "thing" : "things"} to check`}
         </span>
       </button>
     </li>
@@ -175,11 +181,12 @@ function MailSwitch({ state }: { state: TripsState }) {
           disabled={turn.isPending}
           onCheckedChange={(on) => turn.mutate(on)}
         />
-        Find my trips in my email
+        Find my trips in my email and calendar
       </label>
       <p className="text-muted-foreground mt-2 max-w-prose leading-relaxed">
-        Alfred reads your booking emails with your own model and puts the flights, trains and hotels
-        in the right trip. The first look goes back nine months, so it can take a few minutes.
+        Alfred reads your booking emails with your own model, puts the flights, trains and hotels in
+        the right trip, and compares them with your Google calendars. When the two disagree or
+        something is missing, it asks you. The first look can take a few minutes.
       </p>
       {state.enabled && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -190,7 +197,7 @@ function MailSwitch({ state }: { state: TripsState }) {
             onClick={() => check.mutate()}
           >
             {check.isPending && <LoaderIcon className="animate-spin motion-reduce:animate-none" />}
-            {check.isPending ? "Reading booking emails" : "Look now"}
+            {check.isPending ? "Reading your email and calendar" : "Look now"}
           </Button>
           {state.checkedAt && !check.isPending && (
             <span className="text-muted-foreground">Last looked {timeAgo(state.checkedAt)}</span>
@@ -237,6 +244,7 @@ function AllTrips({ state }: { state: TripsState }) {
           onCancel={() => setAdding(false)}
         />
       )}
+      <TripQuestions questions={state.questions} />
       {upcoming.length > 0 ? (
         <ul className="mt-6 grid gap-4 sm:grid-cols-2">
           {upcoming.map((trip) => (
@@ -278,8 +286,34 @@ function AllTrips({ state }: { state: TripsState }) {
   );
 }
 
+/** Between a trip's plan and its page for the day. */
+function TripTabs({ trip, today = false }: { trip: TripRecord; today?: boolean }) {
+  const tab = (name: string, on: boolean, open: () => void) => (
+    <button
+      type="button"
+      aria-current={on ? "page" : undefined}
+      onClick={open}
+      className={cn(
+        "focus-visible:ring-ring flex-1 rounded-lg px-5 py-2 outline-none focus-visible:ring-2 sm:flex-none",
+        on ? "bg-accent text-foreground font-medium" : "text-muted-foreground",
+      )}
+    >
+      {name}
+    </button>
+  );
+  return (
+    <nav
+      aria-label={trip.title}
+      className="bg-muted/50 mb-5 flex w-full gap-1 rounded-xl p-1 sm:w-fit"
+    >
+      {tab("On the day", today, () => openTripDay(trip.id))}
+      {tab("Plan", !today, () => openTrips(trip.id))}
+    </nav>
+  );
+}
+
 /** The trips, or the page of one of them, in the place of the chat. */
-export function TripsView({ id }: { id?: string }) {
+export function TripsView({ id, today }: { id?: string; today?: boolean }) {
   const trips = useTrips();
   const trip = id ? trips.data?.trips.find((t) => t.id === id) : undefined;
   return (
@@ -301,7 +335,14 @@ export function TripsView({ id }: { id?: string }) {
         ) : !id ? (
           <AllTrips state={trips.data} />
         ) : trip ? (
-          <TripPage key={trip.id} trip={trip} />
+          <>
+            <TripTabs trip={trip} today={today} />
+            {today ? (
+              <TodayPage key={trip.id} trip={trip} />
+            ) : (
+              <TripPage key={trip.id} trip={trip} />
+            )}
+          </>
         ) : (
           <p className="text-muted-foreground">That trip isn't here. It may have been removed.</p>
         )}

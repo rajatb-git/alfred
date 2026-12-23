@@ -30,6 +30,7 @@ export type GcalEvent = {
   recurrence?: string[];
   transparency?: "opaque" | "transparent";
   eventType?: string;
+  updated?: string;
 };
 export type GcalCalendar = {
   id: string;

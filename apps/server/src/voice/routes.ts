@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
 import { startReply } from "../chat/route";
+import { recipientsOf } from "../google/gmail/tools";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
 import { getProxmox } from "../proxmox/connection";
@@ -58,6 +59,9 @@ type ToolPart = {
     guest?: string | number;
     action?: ProxmoxAction;
     trip?: string;
+    to?: string | string[];
+    cc?: string | string[];
+    bcc?: string | string[];
   };
   approval?: { id: string; approved?: boolean; reason?: string };
 };
@@ -77,6 +81,7 @@ export function describeAction(part: ToolPart): string {
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
+  if (part.type === `tool-${TOOL.gmailSend}`) return "send it";
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 
@@ -105,8 +110,15 @@ function spokenReply(message: UIMessage | undefined): {
   return { speech: text, continueConversation: text.endsWith("?") };
 }
 
-/** Said before the question when an action would switch off the container Alfred runs in. */
-async function quietWarning(s: Services, message: UIMessage | undefined): Promise<string> {
+/** Said before the question: who an email goes to, or that Alfred would switch itself off. */
+async function beforeAsking(s: Services, message: UIMessage | undefined): Promise<string> {
+  for (const { type, input } of waitingParts(message)) {
+    if (type !== `tool-${TOOL.gmailSend}` || !input?.to) continue;
+    const who = await recipientsOf({ to: input.to, cc: input.cc, bcc: input.bcc });
+    if ("problem" in who) continue;
+    const people = [...who.to, ...who.cc, ...who.bcc].join(" and ").replace(/["<>]/g, "");
+    return `This email goes to ${people}. `;
+  }
   const proxmox = await getProxmox(s.db);
   if (!proxmox) return "";
   for (const { type, input } of waitingParts(message)) {
@@ -203,7 +215,7 @@ export function voiceRoutes(s: Services): Hono {
     void reply.stream.cancel();
     const message = await reply.saved;
     const { speech, continueConversation } = spokenReply(message);
-    return c.json({ speech: (await quietWarning(s, message)) + speech, continueConversation });
+    return c.json({ speech: (await beforeAsking(s, message)) + speech, continueConversation });
   });
 
   return app;

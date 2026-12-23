@@ -8,7 +8,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 
-/** The least that covers Alfred's Gmail, Calendar, Tasks and Drive tools. */
+/** The least that covers Alfred's Gmail, Calendar, Tasks, Drive and contacts tools. */
 const GOOGLE_SCOPES = [
   "openid",
   "email",
@@ -18,6 +18,7 @@ const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/tasks",
   "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/contacts.readonly",
 ];
 
 export const STATE_TTL_MS = 10 * 60 * 1000;

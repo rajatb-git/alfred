@@ -29,6 +29,10 @@ describe("readPlain", () => {
       title: "AAPL up 5%",
       message: "Above your alert",
     });
+    const url = "https://news.example.com/aapl";
+    expect(readPlain(JSON.stringify({ title: "News", message: "Hi", url }))).toMatchObject({ url });
+    const script = JSON.stringify({ message: "Hi", url: "javascript:alert(1)" });
+    expect(readPlain(script)).toEqual({ title: "", message: "Hi" });
     expect(readPlain("plain text")).toEqual({ title: "", message: "plain text" });
     expect(readPlain("x".repeat(5000)).message).toHaveLength(2000);
   });

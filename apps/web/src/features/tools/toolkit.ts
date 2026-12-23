@@ -1,6 +1,7 @@
 import { TOOL } from "@alfred/shared";
 import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
 import { Component, createElement, type ReactNode } from "react";
+import { ContactsCard, DriveCard, PlacesCard, SportsCard, SumCard } from "./everyday/EverydayCards";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { DriveReadCard, DriveSearchCard } from "./google/DriveCards";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
@@ -38,8 +39,15 @@ import {
   ReminderRemoveCard,
 } from "./reminders/ReminderCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
-import { TripCard, TripListCard, TripRemoveCard } from "./trips/TripCards";
+import {
+  TripAnswerCard,
+  TripCard,
+  TripListCard,
+  TripRemoveCard,
+  TripTodayCard,
+} from "./trips/TripCards";
 import { UseToolsCard } from "./UseToolsCard";
+import { WeatherCard } from "./weather/WeatherCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
 import { WebSearchCard } from "./web/WebSearchCard";
@@ -118,6 +126,17 @@ const toolkit: Toolkit = {
   [TOOL.tripsBuild]: { type: "backend", display: "standalone", render: TripCard },
   [TOOL.tripsSection]: { type: "backend", display: "standalone", render: TripCard },
   [TOOL.tripsRemove]: { type: "backend", display: "standalone", render: TripRemoveCard },
+  [TOOL.tripsAnswer]: { type: "backend", display: "standalone", render: TripAnswerCard },
+  [TOOL.tripsToday]: { type: "backend", display: "standalone", render: TripTodayCard },
+  [TOOL.placesFind]: { type: "backend", display: "standalone", render: PlacesCard },
+  [TOOL.placesDrive]: { type: "backend", display: "standalone", render: DriveCard },
+  [TOOL.contactsFind]: { type: "backend", display: "standalone", render: ContactsCard },
+  [TOOL.calculate]: { type: "backend", display: "standalone", render: SumCard },
+  [TOOL.convertMoney]: { type: "backend", display: "standalone", render: SumCard },
+  [TOOL.timeIn]: { type: "backend", display: "standalone", render: SumCard },
+  [TOOL.sports]: { type: "backend", display: "standalone", render: SportsCard },
+  [TOOL.weather]: { type: "backend", display: "standalone", render: WeatherCard },
+  [TOOL.tripsKeep]: { type: "backend", display: "standalone", render: TripTodayCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },
   ...Object.fromEntries(

@@ -19,7 +19,16 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Uploads and vision.** Images, PDF, Office files, text; extraction and image prep.
 - **Web research.** SearXNG, Brave or Tavily, page reading with SSRF guard, deep research
   with sources.
-- **Google.** Several accounts: Gmail, Calendar, Tasks, Drive (search and read only). Actions ask first. Keep was
+- **Weather.** Where the owner is (from Home Assistant), or any town or airport: now, by the hour,
+  10 days, US alerts, and what an airport's own forecast warns of (`weather/`). Also shown for both
+  airports on a trip's day.
+- **Everyday questions.** Places nearby and drive times (`places/`, the owner's Google key), sums,
+  units, currencies and the time elsewhere (`sums/`), and sports scores (`sports/`, from ESPN's
+  undocumented addresses, so they could change). A YouTube link gives its title and description
+  only (`web/youtube.ts`): YouTube gives captions to a video's owner alone, and turns away programs
+  that read its pages. Uber and Lyft have no open way to book, so those are buttons that open
+  their apps.
+- **Google.** Several accounts: Gmail, Calendar, Tasks, contacts and Drive (both read only). Actions ask first. Keep was
   dropped.
 - **Home Assistant.** Direct REST tools: devices, history, automations, cameras.
 - **Proxmox.** Status, storage and backups; starting and backing up run, shutting down,
@@ -34,8 +43,15 @@ Each line is working, tested, and described for the owner in `docs/status-report
   matching pages and suggests upkeep the manual states (`manuals/`).
 - **Reminders.** Set in chat, by voice or in Settings; sent with no model involved
   (`reminders/run.ts`). Chat can make scheduled prompts too.
-- **Trips.** Bookings from email, chat or by hand, and a page for each trip that Alfred builds a
-  section at a time (`trips/build.ts`). Chat can add or change any section.
+- **Trips.** Bookings from email, the calendar, chat or by hand. Mail and calendar are compared,
+  and what's in doubt is asked, never guessed (`trips/questions.ts`). Alfred builds a
+  page for each trip a section at a time (`trips/build.ts`); chat can add or change any section.
+- **The day of a trip.** `/trips/<id>/today`: when to leave, from the owner's place in
+  Home Assistant with Google's traffic (`trips/traffic.ts`), flight status and gate (FlightAware, the owner's key), the plane's position, airport
+  delays and security lines, and boarding passes and receipts (`trips/today.ts`, `flights.ts`,
+  `documents.ts`). A new time or gate is notified
+  (`trips/flight-alerts.ts`). The service worker keeps the page for when there's no signal. Airlines offer
+  passengers no open interface for check-in, bags or passes, so those are links.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
@@ -74,7 +90,10 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
-6. **Drive, packages and trips check.** All were built against published APIs and pretend data;
+6. **Google key and day-of-travel check.** FlightAware and Google's Routes, Places, People and YouTube
+   APIs were built against their published
+   interfaces, and not yet tried with a real key or a real Home Assistant.
+7. **Drive, packages and trips check.** All were built against published APIs and pretend data;
    not yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
 
 Known gaps in the code:
@@ -95,6 +114,8 @@ before starting one.
 Music was dropped by the owner on December 22: they use YouTube Music, which doesn't work well
 through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
 Google Drive took its place. Don't suggest either again.
+
+**Services to connect:**
 
 1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
    owner said "not now" on December 22.

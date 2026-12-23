@@ -46,7 +46,7 @@ const FAKE_MANUAL = [
 ];
 
 export const fakeWeb: Required<WebOverride> = {
-  fetch: async (url) => {
+  fetch: async (url, options) => {
     const answer = (contentType: string, body: Buffer) => ({
       url,
       status: 200,
@@ -58,6 +58,66 @@ export const fakeWeb: Required<WebOverride> = {
     const { hostname, searchParams } = new URL(url);
     if (hostname === "geocoding-api.open-meteo.com") {
       return json({ results: [{ latitude: 38.7, longitude: -9.1, country: "Portugal" }] });
+    }
+    // The forecast from now on: 50°F and cloudy, with rain from three hours on.
+    if (hostname === "api.open-meteo.com" && searchParams.has("current")) {
+      const from = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+      const hours = Array.from({ length: 96 }, (_, i) =>
+        new Date(from + (i - 24) * 3_600_000).toISOString().slice(0, 16),
+      );
+      const days = [0, 1, 2, 3].map((i) =>
+        new Date(from + i * 86_400_000).toISOString().slice(0, 10),
+      );
+      return json({
+        current: {
+          time: hours[24],
+          temperature_2m: 10,
+          apparent_temperature: 7,
+          weather_code: 3,
+          wind_speed_10m: 20,
+          wind_gusts_10m: 45,
+        },
+        hourly: {
+          time: hours,
+          temperature_2m: hours.map(() => 10),
+          weather_code: hours.map((_, i) => (i < 27 ? 3 : 61)),
+          precipitation_probability: hours.map((_, i) => (i < 27 ? 10 : 80)),
+        },
+        daily: {
+          time: days,
+          temperature_2m_max: days.map((_, i) => 12 + i),
+          temperature_2m_min: days.map(() => 4),
+          weather_code: days.map((_, i) => (i ? 1 : 61)),
+          precipitation_probability_max: days.map((_, i) => (i ? 5 : 80)),
+          wind_gusts_10m_max: days.map(() => 30),
+          sunrise: days.map((day) => `${day}T07:15`),
+          sunset: days.map((day) => `${day}T16:23`),
+        },
+      });
+    }
+    // An alert in Chicago, and none anywhere else in the US.
+    if (hostname === "api.weather.gov") {
+      const [latitude, longitude] = searchParams.get("point")!.split(",").map(Number);
+      if (longitude! > -60) return { ...json({ title: "Invalid Parameter" }), status: 400 };
+      const ends = new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 14);
+      const properties = {
+        event: "Winter Storm Warning",
+        ends: `${ends}00:00-06:00`,
+        instruction: "Travel only\nif you must.",
+      };
+      return json({ features: Math.abs(latitude! - 41.9) < 0.3 ? [{ properties }] : [] });
+    }
+    if (hostname === "aviationweather.gov") {
+      const now = Math.floor(Date.now() / 1000);
+      const sky = { timeFrom: now - 3600, timeTo: now + 2 * 86_400, visib: "6+", clouds: [] };
+      return json([
+        {
+          fcsts: [
+            { ...sky, wgst: 32, clouds: [{ cover: "OVC", base: 700 }] },
+            { ...sky, fcstChange: "PROB", wxString: "-SN" },
+          ],
+        },
+      ]);
     }
     if (hostname.endsWith("open-meteo.com")) {
       const time: string[] = [];
@@ -74,6 +134,108 @@ export const fakeWeb: Required<WebOverride> = {
           weather_code: time.map((_, i) => (i % 3 ? 1 : 61)),
         },
       });
+    }
+    // The day of a flight: AA 41 is 40 minutes late, and in the air once it's gone.
+    if (hostname === "api.adsbdb.com") {
+      return json({ response: [{ name: "Fernhill Air", iata: "AA", icao: "AAL" }] });
+    }
+    if (hostname === "aeroapi.flightaware.com") {
+      const key = new Headers(options?.headers).get("x-apikey");
+      if (key === "wrong-key") return { ...json({}), status: 401 };
+      if (!searchParams.has("start")) return json({ total_calls: 0 });
+      const start = Date.parse(searchParams.get("start")!) + 14 * 3_600_000;
+      const at = (minutes: number) => new Date(start + minutes * 60_000).toISOString();
+      const leg = { scheduled_out: at(0), estimated_out: at(40), estimated_in: at(200) };
+      const mine = { ...leg, origin: { code_iata: "ORD" }, destination: { code_iata: "EWR" } };
+      return json({
+        flights: [
+          { ...leg, origin: { code_iata: "DEN" }, gate_origin: "Z9" },
+          { ...mine, terminal_origin: "1", gate_origin: "C18", registration: "N38451" },
+        ],
+      });
+    }
+    if (hostname === "routes.googleapis.com") {
+      const key = new Headers(options?.headers).get("x-goog-api-key");
+      if (key === "wrong-key") {
+        const details = [{ reason: "API_KEY_INVALID" }];
+        return { ...json({ error: { message: "API key not valid.", details } }), status: 400 };
+      }
+      const route = { duration: "2856s", staticDuration: "2052s", distanceMeters: 34440 };
+      return json({ routes: [{ ...route, description: "I-90 W" }] });
+    }
+    if (hostname === "places.googleapis.com") {
+      const { openNow } = JSON.parse(options?.body ?? "{}") as { openNow?: boolean };
+      const thai = {
+        displayName: { text: "Lotus Kitchen" },
+        primaryTypeDisplayName: { text: "Thai Restaurant" },
+        formattedAddress: "12 Elm St, Fernhill",
+        location: { latitude: 41.89, longitude: -87.64 },
+        rating: 4.6,
+        userRatingCount: 1240,
+        currentOpeningHours: { openNow: true },
+        nationalPhoneNumber: "(555) 010-0142",
+        googleMapsUri: "https://maps.google.com/?cid=1",
+      };
+      const closed = { displayName: { text: "Basil" }, currentOpeningHours: { openNow: false } };
+      return json({ places: openNow ? [thai] : [thai, closed] });
+    }
+    if (hostname === "api.frankfurter.dev") {
+      return json({ date: "2026-12-22", rates: { USD: 1.069 } });
+    }
+    if (hostname === "site.web.api.espn.com") {
+      const bears = { id: "3", displayName: "Chicago Bears", sport: "football", league: "nfl" };
+      return json({ items: [{ ...bears, label: "NFL Team" }] });
+    }
+    if (hostname === "site.api.espn.com") {
+      const side = (homeAway: string, displayName: string, score?: string) => ({
+        homeAway,
+        team: { displayName },
+        ...(score ? { score: { displayValue: score }, winner: score === "34" } : {}),
+      });
+      const [bears, bills, packers] = ["Chicago Bears", "Buffalo Bills", "Green Bay Packers"];
+      return json({
+        team: { recordSummary: "11-3" },
+        events: [
+          {
+            date: "2026-12-20T01:20Z",
+            competitions: [
+              {
+                status: { type: { state: "post", shortDetail: "Final" } },
+                competitors: [side("home", bears!, "28"), side("away", bills!, "34")],
+              },
+            ],
+          },
+          {
+            date: "2027-01-10T05:00Z",
+            competitions: [
+              {
+                status: { type: { state: "pre", shortDetail: "TBD" } },
+                competitors: [side("home", packers!), side("away", bears!)],
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (hostname === "api.adsb.lol") {
+      const plane = { lat: 41.2, lon: -86.2, alt_baro: 31000, gs: 440, seen_pos: 1 };
+      return json({ ac: [plane], now: Date.now() });
+    }
+    if (hostname === "nasstatus.faa.gov") {
+      const delay =
+        '<Delay><ARPT>ORD</ARPT><Reason>WX:Snow</Reason><Arrival_Departure Type="Departure"><Min>16 minutes</Min><Max>30 minutes</Max></Arrival_Departure></Delay>';
+      return answer("application/xml", Buffer.from(`<A>${delay}</A>`));
+    }
+    if (hostname === "securitywaittimes.com") {
+      const airport = {
+        standard_minutes: 22,
+        precheck_minutes: 6,
+        measurement: "modelled",
+        quietest_hour: "10 p.m. to 11 p.m.",
+        updated_at: "2026-12-23 04:22:12",
+        url: "https://securitywaittimes.com/airport/ord/",
+      };
+      return json({ airport });
     }
     if (hostname === "en.wikipedia.org") {
       return json({

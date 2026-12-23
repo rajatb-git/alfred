@@ -1,19 +1,7 @@
 import type { TripRecord, TripSection, TripWeather } from "@alfred/shared";
 import { useAui } from "@assistant-ui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  CloudFogIcon,
-  CloudIcon,
-  CloudLightningIcon,
-  CloudRainIcon,
-  CloudSnowIcon,
-  CloudSunIcon,
-  LoaderIcon,
-  MessageCircleIcon,
-  MoreHorizontalIcon,
-  SparklesIcon,
-  SunIcon,
-} from "lucide-react";
+import { LoaderIcon, MessageCircleIcon, MoreHorizontalIcon, SparklesIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -44,10 +32,11 @@ import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { uploadUrl } from "@/runtime/attachment-adapter";
-import { asDate, countdown, dateRange, degrees, mapUrl } from "./format";
+import { asDate, countdown, dateRange, degrees, mapUrl, skyOf } from "./format";
 import { useTripChange } from "./queries";
 import { closeTrips, openTrips } from "./route";
 import { TripDays } from "./TripDays";
+import { TripQuestions } from "./TripQuestions";
 import { TripForm } from "./TripsView";
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
@@ -90,19 +79,6 @@ function Hero({ trip }: { trip: TripRecord }) {
       )}
     </header>
   );
-}
-
-/** The WMO weather codes that Open-Meteo uses, as a picture and a word. */
-function skyOf(code: number) {
-  if (code === 0) return { Icon: SunIcon, word: "Clear" };
-  if (code <= 2) return { Icon: CloudSunIcon, word: "Some sun" };
-  if (code === 3) return { Icon: CloudIcon, word: "Cloudy" };
-  if (code <= 48) return { Icon: CloudFogIcon, word: "Fog" };
-  if (code >= 95) return { Icon: CloudLightningIcon, word: "Storms" };
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
-    return { Icon: CloudSnowIcon, word: "Snow" };
-  }
-  return { Icon: CloudRainIcon, word: "Rain" };
 }
 
 function Weather({ weather }: { weather: TripWeather }) {
@@ -405,6 +381,7 @@ export function TripPage({ trip }: { trip: TripRecord }) {
           {trip.buildError}
         </p>
       )}
+      <TripQuestions questions={trip.questions ?? []} />
       {intro && (
         <p className="font-display text-foreground mt-8 max-w-prose text-2xl leading-snug">
           {intro}

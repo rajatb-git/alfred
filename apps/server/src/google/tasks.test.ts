@@ -104,4 +104,26 @@ describe("Google Tasks", () => {
     const wrong = await run<TaskChangeResult>(tasksAddTool, { title: "x", list: "Garden" });
     expect(wrong.error).toContain('no task list called "Garden"');
   });
+
+  it("keeps one shopping list, wherever it is, and makes it when there's none", async () => {
+    const h = await createHarness({ routes: [googleRoutes] });
+    const { google } = installFakeGoogle(h.services.config);
+    clearAccessTokens();
+    const { url } = await (await h.request("/api/google/connect")).json();
+    await h.request(url);
+    const add = (title: string, list = "shopping list") =>
+      run<TaskChangeResult>(tasksAddTool, { title, list });
+    const eggs = await add("Eggs");
+    expect(eggs.task).toMatchObject({ title: "Eggs", listTitle: "Shopping", account: HOME });
+    expect((await add("Milk", "Groceries")).task?.listId).toBe(eggs.task?.listId);
+    const made = () => google.calls.filter((c) => c.method === "POST" && /@me\/lists/.test(c.url));
+    expect(made()).toHaveLength(1);
+
+    // When Google can't say which lists there are, it doesn't make a second one.
+    google.on("GET", /\/users\/@me\/lists$/, () =>
+      google.json(500, { error: { message: "Try again" } }),
+    );
+    expect((await add("Bread")).error).toBeTruthy();
+    expect(made()).toHaveLength(1);
+  });
 });

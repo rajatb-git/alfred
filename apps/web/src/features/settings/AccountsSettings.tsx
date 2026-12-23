@@ -35,6 +35,7 @@ const SCOPES = {
   calendar: "https://www.googleapis.com/auth/calendar.events",
   tasks: "https://www.googleapis.com/auth/tasks",
   drive: "https://www.googleapis.com/auth/drive.readonly",
+  contacts: "https://www.googleapis.com/auth/contacts.readonly",
 };
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -125,8 +126,8 @@ function SetupSteps({ status }: { status: GoogleStatus }) {
           >
             Google Cloud console
           </a>
-          , create a project and turn on the Gmail, Google Calendar, Google Tasks and Google Drive
-          APIs.
+          , create a project and turn on the Gmail, Google Calendar, Google Tasks, Google Drive and
+          People (contacts) APIs.
         </li>
         <li>
           Set up the OAuth consent screen as an external app, and add your Google addresses as test
@@ -258,6 +259,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
     !account.scopes.includes(SCOPES.calendar) && "calendar",
     !account.scopes.includes(SCOPES.tasks) && "tasks",
     !account.scopes.includes(SCOPES.drive) && "Drive",
+    !account.scopes.includes(SCOPES.contacts) && "contacts",
   ].filter(Boolean);
   const broken = account.status === "needs_reconnect";
 

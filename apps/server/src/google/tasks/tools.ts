@@ -58,6 +58,17 @@ async function listsOf(client: GoogleClient, signal?: AbortSignal): Promise<Goog
   return result.items ?? [];
 }
 
+/** The list with this name or id. "The shopping list" is the one called Shopping, or Groceries. */
+function namedList(lists: GoogleTaskList[], listRef: string): GoogleTaskList | undefined {
+  const plain = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/\b(my|the|list)\b/g, "")
+      .replace(/\b(grocery|groceries)\b/g, "shopping")
+      .trim();
+  return lists.find((l) => l.id === listRef || plain(l.title) === plain(listRef));
+}
+
 /** The list a name or id points at; with neither, the account's main list. */
 async function findList(
   client: GoogleClient,
@@ -65,10 +76,7 @@ async function findList(
   signal?: AbortSignal,
 ): Promise<GoogleTaskList> {
   const lists = await listsOf(client, signal);
-  const wanted = listRef?.trim().toLowerCase();
-  const found = wanted
-    ? lists.find((l) => l.id === listRef || l.title.toLowerCase() === wanted)
-    : lists[0];
+  const found = listRef?.trim() ? namedList(lists, listRef) : lists[0];
   if (!found) {
     throw new Error(
       listRef
@@ -145,7 +153,7 @@ export const tasksListTool = createTool({
 export const tasksAddTool = createTool({
   id: TOOL.tasksAdd,
   description:
-    "Add a to-do to Google Tasks. It goes to the account's main list unless a list is named.",
+    "Add a to-do, or one thing to buy, to Google Tasks. It goes to the account's main list unless a list is named, such as Shopping.",
   inputSchema: z.object({
     title: z.string().min(1),
     notes: z.string().optional(),
@@ -155,8 +163,25 @@ export const tasksAddTool = createTool({
   }),
   execute: async (input, { abortSignal }): Promise<TaskChangeResult> => {
     try {
-      const client = await getGoogleClient(input.account);
-      const list = await findList(client, input.list, abortSignal);
+      let client = await getGoogleClient(input.account);
+      let list: GoogleTaskList | undefined;
+      if (input.list) {
+        // The list may be in another account than the default one.
+        const clients = input.account ? [client] : [client, ...(await allGoogleClients())];
+        for (const one of clients) {
+          list = namedList(await listsOf(one, abortSignal), input.list);
+          if (list) client = one;
+          if (list) break;
+        }
+        // Everyone means the same by a shopping list, so it's made; any other name may be a mistake.
+        if (!list && /shopping|grocer/i.test(input.list)) {
+          list = await client.request<GoogleTaskList>("POST", `${TASKS}/users/@me/lists`, {
+            body: { title: "Shopping" },
+            signal: abortSignal,
+          });
+        }
+      }
+      list ??= await findList(client, input.list, abortSignal);
       const body = {
         title: input.title,
         ...(input.notes ? { notes: input.notes } : {}),
@@ -239,11 +264,12 @@ export const tasksDeleteTool = createTool({
 
 registerToolset({
   id: "tasks",
-  summary: "the owner's to-do lists: see, add, tick off and change to-dos",
+  summary:
+    "the owner's to-do lists and shopping list: see, add, tick off and change what's on them, such as 'add eggs to the shopping list'",
   describe: async () => {
     const accounts = await describeAccounts(services().db);
     return accounts
-      ? `tasks_*: the owner's to-dos in Google Tasks, in ${accounts}. Listing, adding, ticking off and changing happen straight away; deleting is approved by the owner. Use tasks for to-dos and reminders without a set time; use the calendar for things at a time.`
+      ? `tasks_*: the owner's to-dos in Google Tasks, in ${accounts}. Listing, adding, ticking off and changing happen straight away; deleting is approved by the owner. Things to buy go on the list called Shopping, one task each; it's made if it isn't there yet. Use tasks for to-dos and reminders without a set time; use the calendar for things at a time.`
       : null;
   },
   tools: async () => {

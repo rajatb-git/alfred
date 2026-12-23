@@ -530,18 +530,23 @@ export const homeCameraSnapshotTool = createTool({
 /**
  * Sends a notification through Home Assistant: to a phone with its app, another notify service,
  * or its own notifications (target home_assistant). With no target, the only phone. A Home
- * Assistant path in `image` shows as the notification's picture.
+ * Assistant path in `image` shows as the notification's picture, and a tap opens `url`.
  */
 export async function sendToPhone(
   home: SavedHome,
-  note: { title?: string; message: string; image?: string },
+  note: { title?: string; message: string; image?: string; url?: string },
   wanted?: string,
   signal?: AbortSignal,
 ): Promise<HomeNotifyResult> {
+  const data = {
+    ...(note.image ? { image: note.image } : {}),
+    // What a tap opens: Android's app reads the first, the iPhone's the second.
+    ...(note.url ? { clickAction: note.url, url: note.url } : {}),
+  };
   const body = {
     message: note.message,
     ...(note.title ? { title: note.title } : {}),
-    ...(note.image ? { data: { image: note.image } } : {}),
+    ...(Object.keys(data).length ? { data } : {}),
   };
   let target = wanted
     ?.trim()

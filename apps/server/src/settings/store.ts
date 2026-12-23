@@ -31,6 +31,9 @@ export const SETTING = {
   packages: "packages",
   /** Whether booking emails are read for trips, and how the last look went. */
   trips: "trips",
+  /** The FlightAware and Google Maps keys, sealed. */
+  flightStatus: "trips.flight-status",
+  googleMaps: "trips.google-maps",
   /** The keys that sign Web Push messages; the private one sealed. */
   pushKeys: "push.keys",
   /** The MQTT broker, the sources Alfred listens to and their rules. */

@@ -25,6 +25,14 @@ export function googleStep(text: string): ScriptStep | undefined {
     return call(TOOL.driveRead, { id: "d-insurance", account: HOME });
   }
 
+  if (/\bemail priya\b/.test(lower)) {
+    return call(TOOL.gmailSend, {
+      to: "Priya",
+      subject: "Running late",
+      body: "Sorry, on my way.",
+    });
+  }
+
   // Tasks
   const addTask = /\badd (.+?) to my (?:tasks|to-?do list|to-?dos)\b/i.exec(text);
   if (addTask) return call(TOOL.tasksAdd, { title: addTask[1], due: day(1) });
