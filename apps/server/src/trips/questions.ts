@@ -19,7 +19,9 @@ import {
   cityOf,
   dayOf,
   fileBookings,
+  fitDates,
   listTrips,
+  moveBookings,
   type NewBooking,
   onThen,
   removeBooking,
@@ -351,6 +353,7 @@ export async function looseQuestions(db: Db): Promise<TripQuestion[]> {
 /** Does what the owner's answer says. Gives back what was wrong with it, if anything. */
 export async function answerQuestion(
   db: Db,
+  dataDir: string,
   id: string,
   answer: string,
 ): Promise<{ tripId?: string; error?: string }> {
@@ -397,7 +400,7 @@ export async function answerQuestion(
   }
 
   if (change?.type === "change") await changeBooking(db, change.bookingId, change.set);
-  if (change?.type === "remove") await removeBooking(db, change.bookingId);
+  if (change?.type === "remove") await removeBooking(db, dataDir, change.bookingId);
   if (change?.type === "dates" || change?.type === "trip") {
     const before = (await listTrips(db)).find((trip) => trip.id === tripId);
     tripId = (await saveTrip(db, { title: "", destination: "", ...before, ...change })).id;
@@ -414,10 +417,10 @@ export async function answerQuestion(
       .flatMap((trip) => trip.bookings)
       .find((item) => item.id === bookingId);
     if (booking) {
-      const { id: _, ...rest } = booking;
-      await removeBooking(db, bookingId);
-      tripId = await newTripFor(db, rest);
-      await addBooking(db, tripId, rest);
+      const from = tripId;
+      tripId = await newTripFor(db, booking);
+      await moveBookings(db, [booking], tripId);
+      if (from) await fitDates(db, from);
     }
   }
   await run(db, "UPDATE trip_questions SET answered = 1 WHERE id = ?", [id]);

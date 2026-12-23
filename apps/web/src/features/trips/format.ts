@@ -3,7 +3,7 @@ import type { TripBooking, TripItem, TripRecord } from "@alfred/shared";
 // Midday, so a day is the same day on any clock.
 export const asDate = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00`);
 
-const isoDay = (date: Date) =>
+export const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 const daysBetween = (from: string, to: string) =>
@@ -85,3 +85,14 @@ export const degrees = (celsius: number, language = navigator.language) =>
 
 export const mapUrl = (place: string) =>
   `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: place })}`;
+
+/** "5:40 PM" at an instant, on the clock of a place. */
+export const timeAt = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone });
+
+/** "45 min", "2 h" or "2 h 5 min". */
+export function span(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}

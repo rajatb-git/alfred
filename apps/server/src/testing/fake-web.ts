@@ -46,7 +46,7 @@ const FAKE_MANUAL = [
 ];
 
 export const fakeWeb: Required<WebOverride> = {
-  fetch: async (url) => {
+  fetch: async (url, options) => {
     const answer = (contentType: string, body: Buffer) => ({
       url,
       status: 200,
@@ -74,6 +74,45 @@ export const fakeWeb: Required<WebOverride> = {
           weather_code: time.map((_, i) => (i % 3 ? 1 : 61)),
         },
       });
+    }
+    // The day of a flight: AA 41 is 40 minutes late, and in the air once it's gone.
+    if (hostname === "api.adsbdb.com") {
+      return json({ response: [{ name: "Fernhill Air", iata: "AA", icao: "AAL" }] });
+    }
+    if (hostname === "aeroapi.flightaware.com") {
+      const key = new Headers(options?.headers).get("x-apikey");
+      if (key === "wrong-key") return { ...json({}), status: 401 };
+      if (!searchParams.has("start")) return json({ total_calls: 0 });
+      const start = Date.parse(searchParams.get("start")!) + 14 * 3_600_000;
+      const at = (minutes: number) => new Date(start + minutes * 60_000).toISOString();
+      const leg = { scheduled_out: at(0), estimated_out: at(40), estimated_in: at(200) };
+      const mine = { ...leg, origin: { code_iata: "ORD" }, destination: { code_iata: "EWR" } };
+      return json({
+        flights: [
+          { ...leg, origin: { code_iata: "DEN" }, gate_origin: "Z9" },
+          { ...mine, terminal_origin: "1", gate_origin: "C18", registration: "N38451" },
+        ],
+      });
+    }
+    if (hostname === "api.adsb.lol") {
+      const plane = { lat: 41.2, lon: -86.2, alt_baro: 31000, gs: 440, seen_pos: 1 };
+      return json({ ac: [plane], now: Date.now() });
+    }
+    if (hostname === "nasstatus.faa.gov") {
+      const delay =
+        '<Delay><ARPT>ORD</ARPT><Reason>WX:Snow</Reason><Arrival_Departure Type="Departure"><Min>16 minutes</Min><Max>30 minutes</Max></Arrival_Departure></Delay>';
+      return answer("application/xml", Buffer.from(`<A>${delay}</A>`));
+    }
+    if (hostname === "securitywaittimes.com") {
+      const airport = {
+        standard_minutes: 22,
+        precheck_minutes: 6,
+        measurement: "modelled",
+        quietest_hour: "10 p.m. to 11 p.m.",
+        updated_at: "2026-12-23 04:22:12",
+        url: "https://securitywaittimes.com/airport/ord/",
+      };
+      return json({ airport });
     }
     if (hostname === "en.wikipedia.org") {
       return json({

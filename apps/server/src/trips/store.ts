@@ -1,4 +1,4 @@
-import type { TripBooking, TripPage, TripQuestion, TripRecord } from "@alfred/shared";
+import type { TripBooking, TripDocument, TripPage, TripQuestion, TripRecord } from "@alfred/shared";
 import { all, type Db, one, run } from "../db/client";
 import { newId, nowIso } from "../lib/ids";
 import { addDays, isoDate, parseIsoDate } from "../lib/zoned-time";
@@ -88,10 +88,22 @@ export async function saveTrip(
   return (await getTrip(db, id))!;
 }
 
+/** Deletes the files of a booking's passes and receipts. */
+export async function deleteFiles(
+  db: Db,
+  dataDir: string,
+  documents: TripDocument[] = [],
+): Promise<void> {
+  for (const { images, fileId } of documents) {
+    for (const id of fileId ? [...images, fileId] : images) await deleteUpload(db, dataDir, id);
+  }
+}
+
 export async function removeTrip(db: Db, dataDir: string, id: string): Promise<boolean> {
   const trip = await getTrip(db, id);
   if (!trip) return false;
   await run(db, "DELETE FROM trip_questions WHERE trip_id = ? AND answered = 0", [id]);
+  for (const booking of trip.bookings) await deleteFiles(db, dataDir, booking.documents);
   await run(db, "DELETE FROM trip_bookings WHERE trip_id = ?", [id]);
   await run(db, "DELETE FROM trips WHERE id = ?", [id]);
   if (trip.page.photo) await deleteUpload(db, dataDir, trip.page.photo.uploadId);
@@ -113,7 +125,7 @@ export async function updatePage(
  * Makes a trip's dates hold its bookings. One that Alfred made from bookings has just their dates;
  * the owner's own dates only stretch.
  */
-async function fitDates(db: Db, tripId: string): Promise<void> {
+export async function fitDates(db: Db, tripId: string): Promise<void> {
   const trip = await getTrip(db, tripId);
   if (!trip?.bookings.length) return;
   const days = trip.bookings.flatMap((b) => [dayOf(b.start), dayOf(b.end ?? b.start)]);
@@ -171,15 +183,26 @@ export async function changeBooking(
   await fitDates(db, row.trip_id);
 }
 
-export async function removeBooking(db: Db, id: string): Promise<boolean> {
-  const row = await one<{ trip_id: string }>(db, "SELECT trip_id FROM trip_bookings WHERE id = ?", [
-    id,
-  ]);
+export async function removeBooking(db: Db, dataDir: string, id: string): Promise<boolean> {
+  const row = await one<{ trip_id: string; booking: string }>(
+    db,
+    "SELECT trip_id, booking FROM trip_bookings WHERE id = ?",
+    [id],
+  );
   if (!row) return false;
+  await deleteFiles(db, dataDir, (JSON.parse(row.booking) as NewBooking).documents);
   await run(db, "DELETE FROM trip_questions WHERE booking_id = ? AND answered = 0", [id]);
   await run(db, "DELETE FROM trip_bookings WHERE id = ?", [id]);
   await fitDates(db, row.trip_id);
   return true;
+}
+
+/** Moves bookings to another trip as they are, with their passes. */
+export async function moveBookings(db: Db, bookings: TripBooking[], tripId: string): Promise<void> {
+  for (const { id } of bookings) {
+    await run(db, "UPDATE trip_bookings SET trip_id = ? WHERE id = ?", [tripId, id]);
+  }
+  await fitDates(db, tripId);
 }
 
 /** "Lisbon" for "Lisbon, PT (LIS)". */
@@ -262,7 +285,7 @@ export async function fileBookings(db: Db, dataDir: string, found: MailBooking[]
           (!gone.from || same(item.from, gone.from)),
       );
       if (!booking) continue;
-      await removeBooking(db, booking.id);
+      await removeBooking(db, dataDir, booking.id);
       if (trip.fromEmail && trip.bookings.length === 1) await removeTrip(db, dataDir, trip.id);
     }
   }
@@ -297,7 +320,7 @@ export async function fileBookings(db: Db, dataDir: string, found: MailBooking[]
   for (const other of await listTrips(db)) {
     if (other.id === now.id || !other.fromEmail) continue;
     if (!onThen(other, now.startsOn, now.endsOn)) continue;
-    for (const { id: _, ...booking } of other.bookings) await addBooking(db, now.id, booking);
+    await moveBookings(db, other.bookings, now.id);
     await removeTrip(db, dataDir, other.id);
   }
 

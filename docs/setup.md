@@ -229,6 +229,22 @@ All of this happens in the app, under Settings:
   **Please check** when they disagree or something is missing. **Build the page** has Alfred write a page for it. For that it
   sends the destination and dates to Open-Meteo for the weather, and the destination to
   Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
+- **On the day of a trip**, in the trip's **On the day** page. It works without any of these, but
+  each adds something:
+  - *Traffic and when to leave:* connect Home Assistant, then in Home Assistant add the
+    **Waze Travel Time** integration (Settings, Devices & services, Add integration). Any
+    route will do for its form; Alfred asks for its own. Home is where Home Assistant's own
+    home is, or the address the page asks you for.
+  - *Delays, gates and bag belts:* make a Personal account at
+    [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/) and add its key
+    under **Connections, Flight status**. Check its page for what's free; past that it charges for
+    each look. Alfred looks at most every five minutes, only while the page is open or you ask.
+  - *Without signal:* open the trip's day page once before you go. The phone then keeps it
+    and its boarding passes, until you sign out. This needs https.
+  - What leaves your server: the flight number and date go to FlightAware, the airline's code to
+    adsbdb.com, the flight number or the plane's registration to adsb.lol, and the airport to
+    securitywaittimes.com. Where you set off from and where you're going go to Waze, through
+    Home Assistant. Your name, confirmation number and boarding passes go nowhere.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.

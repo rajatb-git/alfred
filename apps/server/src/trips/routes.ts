@@ -1,4 +1,5 @@
 import type { TripsState } from "@alfred/shared";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
@@ -7,10 +8,15 @@ import { listAccounts } from "../google/accounts";
 import { newId } from "../lib/ids";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { buildState, startBuild } from "./build";
+import { clockIn } from "./calendar";
 import { checkTrips, type TripSettings } from "./check";
+import { DOCUMENT_TITLES, keepDocument } from "./documents";
+import { hasFlightKey, removeFlightKey, saveFlightKey } from "./flights";
 import { answerQuestion, looseQuestions } from "./questions";
 import {
   addBooking,
+  changeBooking,
+  deleteFiles,
   getTrip,
   listTrips,
   removeBooking,
@@ -18,6 +24,7 @@ import {
   saveTrip,
   updatePage,
 } from "./store";
+import { tripToday } from "./today";
 import { refreshWeather } from "./weather";
 
 const dayField = z.string().regex(/^\d{4}-\d\d-\d\d$/, "Pick the first and last day.");
@@ -113,7 +120,7 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/trips/questions/:question", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { answer?: unknown } | null;
     const answer = String(body?.answer ?? "");
-    const { error } = await answerQuestion(s.db, c.req.param("question"), answer);
+    const { error } = await answerQuestion(s.db, s.config.dataDir, c.req.param("question"), answer);
     return error ? c.json({ error }, 400) : c.json(await state(s.db));
   });
 
@@ -158,8 +165,103 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     return c.json(await answer(id), 201);
   });
 
+  // Puts one detail right, such as the airport of a city with two, or the airline's new time.
+  app.patch("/api/trips/:id/bookings/:booking", async (c) => {
+    const parsed = z
+      .object({
+        start: timeField.optional(),
+        from: optionalText,
+        to: optionalText,
+        leadMinutes: z.number().int().min(0).max(600).optional(),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message }, 400);
+    await changeBooking(s.db, c.req.param("booking"), parsed.data);
+    return c.json(await answer(c.req.param("id")));
+  });
+
+  // What the day needs right now: the flight, the way there, the airport.
+  app.get("/api/trips/:id/today", async (c) => {
+    const trip = await getTrip(s.db, c.req.param("id"));
+    if (!trip) return c.json({ error: "No such trip" }, 404);
+    const zone = safeTimezone(c.req.query("zone"));
+    const day = c.req.query("day") ?? clockIn(Date.now(), zone).slice(0, 10);
+    const here = c.req.query("here");
+    if (!/^\d{4}-\d\d-\d\d$/.test(day)) return c.json({ error: "Pick a day." }, 400);
+    if (here && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(here)) {
+      return c.json({ error: "That isn't a place." }, 400);
+    }
+    return c.json(await tripToday(s.db, trip, day, zone, here));
+  });
+
+  app.put("/api/trips/home", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { address?: unknown } | null;
+    const address = String(body?.address ?? "")
+      .trim()
+      .slice(0, 300);
+    if (address.length < 5) return c.json({ error: "Write the whole address." }, 400);
+    await setSetting(s.db, SETTING.tripsHome, { address });
+    return c.json({ address });
+  });
+
+  // A boarding pass, a receipt or anything else to have at hand for a booking.
+  app.post(
+    "/api/trips/:id/bookings/:booking/documents",
+    bodyLimit({
+      maxSize: s.config.uploadMaxBytes,
+      onError: (c) => c.json({ error: "That file is too large." }, 413),
+    }),
+    async (c) => {
+      const form = await c.req.parseBody().catch(() => null);
+      const file = form?.file;
+      if (!(file instanceof File) || !file.size) return c.json({ error: "Pick a file." }, 400);
+      const kind = form?.kind === "pass" || form?.kind === "bag" ? form.kind : "other";
+      const title =
+        String(form?.title ?? "")
+          .trim()
+          .slice(0, 80) ||
+        DOCUMENT_TITLES[kind] ||
+        file.name;
+      const { error } = await keepDocument(
+        s.db,
+        s.config.dataDir,
+        c.req.param("booking"),
+        { name: file.name, mime: file.type, data: Buffer.from(await file.arrayBuffer()) },
+        { kind, title },
+      );
+      return error ? c.json({ error }, 400) : c.json(await answer(c.req.param("id")), 201);
+    },
+  );
+
+  app.delete("/api/trips/:id/bookings/:booking/documents/:document", async (c) => {
+    const { id, booking: bookingId, document } = c.req.param();
+    const booking = (await getTrip(s.db, id))?.bookings.find((b) => b.id === bookingId);
+    const gone = booking?.documents?.find((d) => d.id === document);
+    if (!booking || !gone) return c.json({ error: "No such document" }, 404);
+    const documents = booking.documents!.filter((d) => d !== gone);
+    await changeBooking(s.db, bookingId, { documents });
+    await deleteFiles(s.db, s.config.dataDir, [gone]);
+    return c.json(await answer(id));
+  });
+
+  // The FlightAware key, for live flight status. It's never sent back.
+  app.get("/api/flight-status", async (c) => c.json({ connected: await hasFlightKey(s.db) }));
+
+  app.put("/api/flight-status", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { key?: unknown } | null;
+    const key = String(body?.key ?? "").trim();
+    if (!key) return c.json({ error: "Paste your FlightAware key." }, 400);
+    const error = await saveFlightKey(s.db, key);
+    return error ? c.json({ error }, 400) : c.json({ connected: true });
+  });
+
+  app.delete("/api/flight-status", async (c) => {
+    await removeFlightKey(s.db);
+    return c.json({ connected: false });
+  });
+
   app.delete("/api/trips/:id/bookings/:booking", async (c) => {
-    await removeBooking(s.db, c.req.param("booking"));
+    await removeBooking(s.db, s.config.dataDir, c.req.param("booking"));
     return c.json(await answer(c.req.param("id")));
   });
 

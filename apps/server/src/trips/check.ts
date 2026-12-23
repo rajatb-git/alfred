@@ -7,6 +7,7 @@ import { DAY_MS, isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
+import { keepFromEmail } from "./documents";
 import { checkCalendar } from "./questions";
 import { fileBookings, listTrips, type MailBooking } from "./store";
 import { FORECAST_DAYS, refreshWeather } from "./weather";
@@ -40,6 +41,11 @@ const SUBJECTS = [
   '"hotel confirmation"',
   '"travel confirmation"',
   '"rental confirmation"',
+  '"boarding document"',
+  '"mobile pass"',
+  "baggage",
+  '"checked bag"',
+  '"bag receipt"',
 ];
 const QUERY = `newer_than:270d -in:sent -category:promotions {${SUBJECTS.map((s) => `subject:${s}`).join(" ")}}`;
 
@@ -156,7 +162,7 @@ async function tellOfTravel(db: Db, timezone: string): Promise<void> {
       await sendPush(db, {
         title: `${trip.title}: ${booking.title} soon`,
         body: `Leaves at ${booking.start.slice(11)} on ${booking.start.slice(0, 10)}${route}.${booking.kind === "flight" ? " Check-in is usually open by now." : ""}${doubt ? " Check the time first: your calendar says something else." : ""}`,
-        url: `/trips/${trip.id}`,
+        url: `/trips/${trip.id}/today`,
         tag: booking.id,
       });
     }
@@ -176,6 +182,7 @@ export function checkTrips(db: Db): Promise<void> {
       for (const item of mail) {
         const bookings = await readEmail(item, settings.timezone);
         await fileBookings(db, services().config.dataDir, bookings);
+        await keepFromEmail(db, services().config.dataDir, item);
         await run(db, "INSERT OR IGNORE INTO trip_emails (id) VALUES (?)", [item.key]);
       }
       problems.push(...(await checkCalendar(db, services().config.dataDir, settings.timezone)));

@@ -23,6 +23,25 @@ export type TripBooking = {
   threadId?: string;
   /** Its event in Google Calendar, to open; false once Alfred looked and there was none. */
   calendar?: string | false;
+  /** How long before it leaves the owner wants to be there, when it isn't the usual. */
+  leadMinutes?: number;
+  documents?: TripDocument[];
+};
+
+/** A boarding pass, a receipt for a bag, or anything else to have at hand for a booking. */
+export type TripDocument = {
+  id: string;
+  kind: "pass" | "bag" | "other";
+  title: string;
+  /** Such as "Seat 12A, Group 2". */
+  details?: string;
+  /** What to show, page by page, as uploads. */
+  images: string[];
+  /** The file itself, when it isn't a picture. */
+  fileId?: string;
+  /** The email it came from. */
+  account?: string;
+  threadId?: string;
 };
 
 /** Something about a trip that Alfred isn't sure of, for the owner to settle. */
@@ -122,4 +141,107 @@ export type TripsListResult = {
   /** Questions that aren't about any of the trips yet. */
   questions?: TripQuestion[];
   note?: string;
+};
+
+export type TripAirport = {
+  code: string;
+  name: string;
+  city: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+};
+
+/** A flight on the day, with what's known of it right now. Times are exact instants. */
+export type TripFlight = {
+  bookingId: string;
+  /** "UA 1892", when the booking has one. */
+  number?: string;
+  airline?: string;
+  origin?: TripAirport;
+  destination?: TripAirport;
+  /** From the booking, on the clock of its airport. */
+  leavesAt?: string;
+  status?: {
+    state: "on-time" | "delayed" | "cancelled" | "diverted" | "taxiing" | "flying" | "landed";
+    scheduledOut?: string;
+    leaves?: string;
+    scheduledIn?: string;
+    arrives?: string;
+    terminal?: string;
+    gate?: string;
+    arrivalTerminal?: string;
+    arrivalGate?: string;
+    bagBelt?: string;
+    checkedAt: string;
+  };
+  /** Why there's no status. */
+  statusNote?: string;
+  plane?: {
+    /** Still bringing other people to where this flight starts. */
+    inbound: boolean;
+    milesToGo: number;
+    percent?: number;
+    altitudeFeet?: number;
+    speedMph?: number;
+    seenAt: string;
+  };
+  trackUrl?: string;
+  checkInUrl?: string;
+  /** Where the airline shows the booking, to change seats or add bags. */
+  manageUrl?: string;
+};
+
+export type TripDrive = {
+  to: string;
+  from: string;
+  minutes?: number;
+  /** Without today's traffic. */
+  usualMinutes?: number;
+  miles?: number;
+  road?: string;
+  navigateUrl: string;
+  /** Why there's no time. */
+  note?: string;
+};
+
+/** How an airport is doing. */
+export type TripAirportNow = {
+  airport: TripAirport;
+  /** Delays the FAA has announced, in words. */
+  delays: string[];
+  /** Whether delays are known for this airport at all. */
+  hasDelays: boolean;
+  security?: {
+    minutes: number;
+    precheckMinutes?: number;
+    /** Measured by the airport, rather than an estimate for this hour. */
+    measured: boolean;
+    quietest?: string;
+    updatedAt: string;
+    url: string;
+  };
+  mapUrl: string;
+};
+
+/** What a day of a trip needs right now. */
+export type TripToday = {
+  day: string;
+  /** The phone may show a kept copy without signal, and says how old it is. */
+  checkedAt: string;
+  /** The booking to get to next, and when it starts. */
+  next?: { bookingId: string; at: string };
+  flights: TripFlight[];
+  /** Minutes between landing and the next flight, when it leaves from the same airport. */
+  connection?: number;
+  drive?: TripDrive;
+  airport?: TripAirportNow;
+  beThereBy?: string;
+  leadMinutes?: number;
+  leaveBy?: string;
+  /** Whether a FlightAware key is saved. */
+  hasFlightStatus: boolean;
+  /** Whether Alfred knows where the owner lives. */
+  hasHome: boolean;
 };

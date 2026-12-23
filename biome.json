@@ -11,6 +11,7 @@
       "**",
       "!**/dist",
       "!apps/server/skills",
+      "!apps/server/src/trips/airports.json",
       "!**/.data",
       "!**/.mastra",
       "!**/node_modules",

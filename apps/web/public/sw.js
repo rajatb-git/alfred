@@ -2,15 +2,76 @@
 // and takes what other apps share to Alfred.
 // Plain JavaScript, served as it is from the site's root so it can cover every page.
 
+// What a trip's pages are made of. The network comes first; the copy is for when there's none.
+const KEPT = [
+  "/",
+  "/trips*",
+  "/trips/*",
+  "/assets/*",
+  "/api/trips*",
+  "/api/trips/*",
+  "/api/auth/status",
+  "/api/uploads/*",
+];
+const TRIPS = "alfred-trips";
+
+function isKept(request, url) {
+  if (request.method !== "GET" || url.origin !== self.location.origin) return false;
+  if (request.mode === "navigate") return /^\/(trips(\/.*)?)?$/.test(url.pathname);
+  if (/^\/(assets\/|api\/trips|api\/auth\/status$)/.test(url.pathname)) return true;
+  // Pictures only when a trip shows them, not every file in every chat.
+  return (
+    url.pathname.startsWith("/api/uploads/") &&
+    Boolean(request.referrer) &&
+    /^\/trips(\/|$)/.test(new URL(request.referrer).pathname)
+  );
+}
+
+async function networkFirst(request, url) {
+  const cache = await caches.open(TRIPS);
+  // Every address of the app is the same page.
+  const key = request.mode === "navigate" ? "/trips" : url.pathname + url.search;
+  try {
+    const response = await fetch(request);
+    if (response.status === 401) await caches.delete(TRIPS);
+    else if (response.ok) {
+      if (key === "/trips") {
+        // A new version has new scripts, so the old ones can go.
+        const page = await response.clone().text();
+        const before = await cache.match(key);
+        if (before && (await before.text()) !== page) {
+          for (const old of await cache.keys()) {
+            if (new URL(old.url).pathname.startsWith("/assets/")) await cache.delete(old);
+          }
+        }
+      }
+      await cache.put(key, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const copy = await cache.match(key);
+    if (!copy) throw error;
+    // Without signal the trips are all that works, so the app opens there.
+    return key === "/trips" && url.pathname === "/" ? Response.redirect("/trips") : copy;
+  }
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  // Only a share needs this worker to see a request. Everything else goes straight to the
-  // network, as if there were no worker, where the browser can do that.
+  // Only a share, and what a trip needs without signal, go through this worker. Everything else
+  // goes straight to the network, as if there were no worker, where the browser can do that.
   if (event.addRoutes) {
     event.waitUntil(
       event
         .addRoutes({
-          condition: { not: { requestMethod: "post", urlPattern: "/share" } },
+          condition: {
+            not: {
+              or: [
+                { requestMethod: "post", urlPattern: "/share" },
+                ...KEPT.map((urlPattern) => ({ requestMethod: "get", urlPattern })),
+              ],
+            },
+          },
           source: "network",
         })
         .catch(() => undefined),
@@ -41,6 +102,10 @@ async function pictureOf(address) {
 // chat opens to pick it up (see launch.ts).
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (isKept(event.request, url)) {
+    event.respondWith(networkFirst(event.request, url));
+    return;
+  }
   if (event.request.method !== "POST" || url.pathname !== "/share") return;
   event.respondWith(
     (async () => {

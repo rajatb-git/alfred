@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+// A phone in Chicago. The fake FlightAware has the flight 40 minutes late, and the fake Home
+// Assistant is a 48 minute drive from O'Hare.
+test.use({
+  viewport: { width: 390, height: 844 },
+  timezoneId: "America/Chicago",
+  hasTouch: true,
+});
+
+test("gets the owner to their flight, and shows the boarding pass without signal", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  // A flight tomorrow at 5 PM, so it doesn't matter when the test runs.
+  const { id, day, homeWasOff } = await page.evaluate(async () => {
+    const day = new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE");
+    const put = (url: string, body: unknown, method = "PUT") =>
+      fetch(url, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const homeWasOff = !(await (await fetch("/api/home")).json()).home;
+    if (homeWasOff) await put("/api/home", { url: "http://ha.local:8123", token: "good" });
+    await put("/api/flight-status", { key: "good-key" });
+    const made = await put(
+      "/api/trips",
+      { title: "Newark", destination: "Newark", startsOn: day, endsOn: day },
+      "POST",
+    );
+    const { id } = await made.json();
+    await put(
+      `/api/trips/${id}/bookings`,
+      {
+        kind: "flight",
+        title: "AA 41",
+        from: "Chicago (ORD)",
+        to: "Newark (EWR)",
+        start: `${day}T17:00`,
+        end: `${day}T20:10`,
+        confirmation: "HK4P2L",
+      },
+      "POST",
+    );
+    return { id, day, homeWasOff };
+  });
+
+  await page.goto(`/trips/${id}/today`);
+  const next = page.getByRole("region", { name: "Next" });
+  // Leaves at 5:40, two hours there, 48 minutes to drive.
+  await expect(next.getByText("Leave by 2:52 PM")).toBeVisible();
+  await expect(next.getByText("AA 41 leaves at 5:40 PM, so be at ORD by 3:40 PM.")).toBeVisible();
+  await expect(next.getByText(/48 min by car from home/)).toBeVisible();
+  await expect(next.getByRole("link", { name: "Navigate" })).toHaveAttribute(
+    "href",
+    /google\.com\/maps\/dir.*destination=41\.9786/,
+  );
+  await next.getByLabel("Be at the airport").selectOption("90");
+  await expect(next.getByText("Leave by 3:22 PM")).toBeVisible();
+
+  const flight = page.getByRole("region", { name: "AA 41" });
+  await expect(flight.getByText("Delayed 40 minutes")).toBeVisible();
+  await expect(flight.getByText("gate C18")).toBeVisible();
+  await expect(flight.getByRole("link", { name: "Seats and bags" })).toHaveAttribute(
+    "href",
+    /aa\.com/,
+  );
+
+  // On the day itself the airport shows too, with estimates said to be estimates.
+  await page.clock.setSystemTime(new Date(`${day}T14:00:00-06:00`));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  const airport = page.getByRole("region", { name: /O'Hare/ });
+  await expect(airport.getByText(/Security: about 22 minutes, 6 with PreCheck/)).toBeVisible();
+  await expect(airport.getByText(/An estimate for this hour, not a measurement/)).toBeVisible();
+  await expect(airport.getByText(/Departures are 16 minutes to 30 minutes late/)).toBeVisible();
+  await page.clock.setSystemTime(new Date());
+
+  // Keep a boarding pass, and show it over the whole screen.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z4APMOGVHbHSAEEsAROxCnMTAAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const chooser = page.waitForEvent("filechooser");
+  await flight.getByRole("button", { name: "Boarding pass" }).click();
+  await (await chooser).setFiles({ name: "pass.png", mimeType: "image/png", buffer: png });
+  const pass = flight.getByRole("button", { name: /^Boarding pass Tap to show it/ });
+  await pass.click();
+  const viewer = page.getByRole("dialog", { name: "Boarding pass" });
+  await expect(viewer.getByRole("img", { name: "Boarding pass" })).toHaveJSProperty(
+    "naturalWidth",
+    10,
+  );
+  await viewer.getByRole("button", { name: "Close" }).click();
+
+  // At the airport with no signal, opening the app from its icon still has the pass.
+  await page.reload();
+  await expect(pass).toBeVisible();
+  await expect(page.getByText(/Alfred can't be reached/)).toHaveCount(0);
+  await context.setOffline(true);
+  await page.clock.setSystemTime(new Date(Date.now() + 10 * 60_000));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/trips$/);
+  await page.getByRole("button", { name: /Tomorrow Newark/ }).click();
+  await page.getByRole("button", { name: "On the day" }).click();
+  await expect(page.getByText(/Alfred can't be reached. This is from/)).toBeVisible();
+  await pass.click();
+  await expect(viewer.getByRole("img", { name: "Boarding pass" })).toHaveJSProperty(
+    "naturalWidth",
+    10,
+  );
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await context.setOffline(false);
+
+  await page.evaluate(
+    async ({ id, homeWasOff }) => {
+      await fetch(`/api/trips/${id}`, { method: "DELETE" });
+      await fetch("/api/flight-status", { method: "DELETE" });
+      if (homeWasOff) await fetch("/api/home", { method: "DELETE" });
+    },
+    { id, homeWasOff },
+  );
+});
+
+test("takes a FlightAware key only when it works", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/connections");
+  await page.getByRole("button", { name: "Add a FlightAware key" }).click();
+  await page.getByLabel("FlightAware key").fill("wrong-key");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByRole("alert")).toContainText("FlightAware turned the key down");
+  await page.getByLabel("FlightAware key").fill("good-key");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("A FlightAware key is saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove the key" }).click();
+  await expect(page.getByRole("button", { name: "Add a FlightAware key" })).toBeVisible();
+});

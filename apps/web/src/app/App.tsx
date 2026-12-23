@@ -109,7 +109,7 @@ function Layout() {
           )}
           {trips && (
             <div className="min-h-0 flex-1">
-              <TripsView id={trips.id} />
+              <TripsView id={trips.id} today={trips.today} />
             </div>
           )}
           {/* Only hidden, so a reply goes on being written behind a trip's page. */}

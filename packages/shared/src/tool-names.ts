@@ -58,6 +58,8 @@ export const TOOL = {
   tripsSection: "trips_section",
   tripsRemove: "trips_remove",
   tripsAnswer: "trips_answer",
+  tripsToday: "trips_today",
+  tripsKeep: "trips_keep",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */
