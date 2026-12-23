@@ -3,6 +3,7 @@ import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
 import {
+  billsIn,
   bookingsIn,
   eventIn,
   parcelsIn,
@@ -104,6 +105,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
       };
     }
     return { text: '{"action":"send","reason":"It looks worth knowing."}' };
+  }
+  if (systemText(prompt).includes("list the bills and subscriptions")) {
+    return { text: billsIn(lastUserText(prompt)) };
   }
   if (systemText(prompt).includes("list the parcels"))
     return { text: parcelsIn(lastUserText(prompt)) };

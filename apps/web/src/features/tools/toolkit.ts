@@ -1,6 +1,7 @@
 import { TOOL } from "@alfred/shared";
 import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
 import { Component, createElement, type ReactNode } from "react";
+import { BillsCard, BillUpdateCard } from "./bills/BillsCard";
 import { ContactsCard, DriveCard, PlacesCard, SportsCard, SumCard } from "./everyday/EverydayCards";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { DriveReadCard, DriveSearchCard } from "./google/DriveCards";
@@ -107,6 +108,8 @@ const toolkit: Toolkit = {
   [TOOL.proxmoxPower]: { type: "backend", display: "standalone", render: ProxmoxPowerCard },
   [TOOL.proxmoxBackup]: { type: "backend", display: "standalone", render: ProxmoxBackupCard },
 
+  [TOOL.billsList]: { type: "backend", display: "standalone", render: BillsCard },
+  [TOOL.billsUpdate]: { type: "backend", display: "standalone", render: BillUpdateCard },
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },

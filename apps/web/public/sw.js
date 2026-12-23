@@ -139,7 +139,8 @@ self.addEventListener("push", (event) => {
       self.registration.showNotification(message.title, {
         body: message.body,
         icon: "/icon-192.png",
-        badge: "/icon-192.png",
+        // Android shows only its outline, in the status bar.
+        badge: "/badge.png",
         image,
         tag: message.tag,
         data: { url: message.url },

@@ -25,6 +25,7 @@ export const queryKeys = {
   home: ["home"] as const,
   proxmox: ["proxmox"] as const,
   packages: ["packages"] as const,
+  bills: ["bills"] as const,
   manuals: ["manuals"] as const,
   reminders: ["reminders"] as const,
   trips: ["trips"] as const,

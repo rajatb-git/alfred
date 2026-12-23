@@ -7,6 +7,8 @@ import { bodyText, type GmailMessage, header, timestampOf } from "./format";
 import { GMAIL } from "./tools";
 
 const BODY_CHARS = 5000;
+/** The first look for bills goes back months; more than this would keep the model busy all day. */
+const MOST_EMAILS = 500;
 
 export type NewMail = { client: GoogleClient; message: GmailMessage; key: string };
 
@@ -16,19 +18,25 @@ export type NewMail = { client: GoogleClient; message: GmailMessage; key: string
  */
 export async function unreadMail(
   db: Db,
-  table: "package_emails" | "trip_emails",
+  table: "package_emails" | "trip_emails" | "bill_emails",
   query: string,
 ): Promise<{ mail: NewMail[]; problems: string[] }> {
   const mail: NewMail[] = [];
   const problems: string[] = [];
   for (const client of await allGoogleClients()) {
     try {
-      const list = await client.request<{ messages?: { id: string }[] }>(
-        "GET",
-        `${GMAIL}/messages`,
-        { query: { q: query, maxResults: 100 } },
-      );
-      for (const { id } of list.messages ?? []) {
+      const ids: string[] = [];
+      let pageToken: string | undefined;
+      do {
+        const page = await client.request<{ messages?: { id: string }[]; nextPageToken?: string }>(
+          "GET",
+          `${GMAIL}/messages`,
+          { query: { q: query, maxResults: 100, ...(pageToken ? { pageToken } : {}) } },
+        );
+        ids.push(...(page.messages ?? []).map(({ id }) => id));
+        pageToken = page.nextPageToken;
+      } while (pageToken && ids.length < MOST_EMAILS);
+      for (const id of ids) {
         const key = `${client.account.email} ${id}`;
         if (await one(db, `SELECT id FROM ${table} WHERE id = ?`, [key])) continue;
         const message = await client.request<GmailMessage>("GET", `${GMAIL}/messages/${id}`, {

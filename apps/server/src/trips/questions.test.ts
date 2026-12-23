@@ -272,6 +272,20 @@ describe("what's only in the calendar", () => {
     expect(asked).toBe(3);
   });
 
+  it("asks again about a flight that can be checked in for, unless the answer was no", async () => {
+    const { db, check } = await setup();
+    events = [timed("TP 209 to Newark", 0, "23:59", ZONE)];
+    const asked = async () =>
+      (await db.execute("SELECT id, question FROM trip_questions WHERE answered = 0")).rows;
+    await check();
+    const [question] = await asked();
+    expect(String(question!.question)).toContain("Check-in should be open. Your calendar has");
+    // As if they had said no when it was first asked.
+    await db.execute("UPDATE trip_questions SET answered = 1, key = replace(key, ' due', '')");
+    await check();
+    expect(await asked()).toEqual([]);
+  });
+
   it("adds what Google made from a booking email, and doesn't bring it back once it's removed", async () => {
     const { db, check, now } = await setup([hotel]);
     events = [

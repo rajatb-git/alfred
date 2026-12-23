@@ -232,6 +232,10 @@ All of this happens in the app, under Settings:
 - **Packages:** turn on **Track packages from my email** once a Google account is connected.
   Alfred reads your shipping emails every half hour and notifies you when something is
   delivered, on each device that has notifications on.
+- **Bills:** turn on **Find my bills and subscriptions in my email** once a Google account is
+  connected. The model on your own server reads your billing emails; nothing about them leaves it.
+  The first look goes back 100 days, and 400 for yearly plans, so it can keep the model busy for a
+  while. After that it looks every half hour. Alfred can't pay or cancel anything.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under

@@ -114,6 +114,42 @@ test("asks before unlocking the door or opening the garage", async ({ page }) =>
   await expect(page.getByText("Front Door is locked.")).toBeVisible();
 });
 
+test("asks about two actions in turn, and a message in between leaves the first as done", async ({
+  page,
+}) => {
+  await signIn(page);
+  await withHome(page);
+
+  await send(page, "Unlock the door and open the garage");
+  const unlock = page.getByRole("region", { name: /^Unlock Front door$/i });
+  const garage = page.getByRole("region", { name: /^Open Garage door$/i });
+  await unlock.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(unlock.getByText("Unlocked Front Door")).toBeVisible();
+  await expect(garage.getByText("Garage doors always wait for your OK.")).toBeVisible();
+
+  await send(page, "Lock the front door");
+  await page
+    .getByRole("region", { name: /^Lock Front door$/i })
+    .getByRole("button", { name: "Lock", exact: true })
+    .click();
+  await expect(page.getByText("Front Door is locked.")).toBeVisible();
+  await expect(unlock.getByText("Unlocked Front Door")).toBeVisible();
+  await expect(garage.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+
+  await send(page, "Unlock the door and open the garage");
+  await unlock.last().getByRole("button", { name: "Unlock", exact: true }).click();
+  await garage.last().getByRole("button", { name: "Leave it" }).click();
+  await expect(garage.last().getByText("Left as it was")).toBeVisible();
+
+  await send(page, "Lock the front door");
+  await page
+    .getByRole("region", { name: /^Lock Front door$/i })
+    .last()
+    .getByRole("button", { name: "Lock", exact: true })
+    .click();
+  await expect(page.getByText("Front Door is locked.").last()).toBeVisible();
+});
+
 test("reads the history and logbook, looks through the camera, notifies and saves an automation", async ({
   page,
 }) => {

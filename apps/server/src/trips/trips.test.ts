@@ -1,8 +1,9 @@
 import type { TripRecord, TripResult, TripsListResult } from "@alfred/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeRequestContext } from "../agent/context";
 import { saveAccount } from "../google/accounts";
 import { clearAccessTokens } from "../google/client";
+import type { NewMail } from "../google/gmail/new-mail";
 import { setGoogleFetch } from "../google/http";
 import { setModelOverride } from "../models/registry";
 import { setPushSend } from "../push/push";
@@ -15,7 +16,7 @@ import { FAKE_MODEL_INFO, lastUserText, scriptedModel } from "../testing/mock-mo
 import "../tools";
 import { setWebOverride } from "../web/override";
 import { buildState } from "./build";
-import { checkTrips, lookAfterTrips } from "./check";
+import { checkTrips, readEmail, tellOfTravel } from "./check";
 import { tripRoutes } from "./routes";
 import { fileBookings, getTrip, listTrips, saveTrip } from "./store";
 import { tripsListTool, tripsRemoveTool, tripsSaveTool, tripsSectionTool } from "./tools";
@@ -55,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   setGoogleFetch(null);
   setWebOverride({});
   setPushSend(null);
@@ -131,6 +133,32 @@ describe("trips from booking emails", () => {
   });
 });
 
+describe("finding booking emails", () => {
+  it("looks for how airlines head theirs, which don't all say booking or itinerary", async () => {
+    const { db, turnOn } = await setup();
+    await saveAccount(db, { email: HOME, scopes: [], refreshToken: `refresh-${HOME}` });
+    const { fetcher } = createFakeGoogleWorld({ timeZone: "UTC" }).google;
+    let search = "";
+    setGoogleFetch((url, init) => {
+      search ||= new URL(url).searchParams.get("q") ?? "";
+      return fetcher(url, init);
+    });
+    await turnOn();
+    const phrases = [...search.matchAll(/subject:(?:"([^"]+)"|([^\s}]+))/g)].map(
+      (match) => match[1] ?? match[2]!,
+    );
+    for (const subject of [
+      "You're going to Orlando on 01/22 (3XQ7LM)!",
+      "Confirmation Letter - WQPLRT 01/28/27 - from Alaska Airlines",
+      "Your Flight Receipt - ALEX DOE 14JAN27",
+      "eTicket Itinerary and Receipt for Confirmation NRX5TP",
+      "It's Time to Check In",
+    ]) {
+      expect(phrases.some((phrase) => subject.toLowerCase().includes(phrase))).toBe(true);
+    }
+  });
+});
+
 describe("where a booking belongs", () => {
   it("joins separate flights once the hotel shows that they're one trip", async () => {
     const { db, dataDir } = await setup();
@@ -159,6 +187,25 @@ describe("where a booking belongs", () => {
     expect(trip?.bookings.map((b) => b.start)).toEqual(["2030-06-02T11:15", "2030-06-12T18:00"]);
     await fileBookings(db, dataDir, [{ ...flight, confirmation: "ABC123", cancelled: true }]);
     expect((await listTrips(db))[0]?.bookings.map((b) => b.to)).toEqual(["London"]);
+  });
+
+  it("keeps a flight once, though the check-in email writes it another way", async () => {
+    const { db, dataDir } = await setup();
+    const there = { ...flight, title: "DELTA 1482", from: "MINNEAPOLIS", to: "ATLANTA" };
+    await fileBookings(db, dataDir, [{ ...there, confirmation: "HK4T2Q" }]);
+    const again = {
+      ...flight,
+      title: "DL 1482",
+      from: "MSP",
+      to: "ATL",
+      start: "2030-06-02T10:05",
+    };
+    await fileBookings(db, dataDir, [{ ...again, confirmation: "HK4T2Q" }]);
+    const [trip, ...others] = await listTrips(db);
+    expect(others).toEqual([]);
+    expect(trip!.bookings.map((b) => [b.title, b.start])).toEqual([
+      ["DL 1482", "2030-06-02T10:05"],
+    ]);
   });
 
   it("is named after where it goes, not where the planes are changed", async () => {
@@ -323,23 +370,104 @@ describe("a trip's page", () => {
 });
 
 describe("looking after trips", () => {
-  it("tells of a flight a day before, once", async () => {
+  it("says to check in a day before, by the clock at the airport, once", async () => {
     const { db, dataDir } = await setup();
-    const start = new Date(Date.now() + 20 * 3_600_000).toISOString().slice(0, 16);
     await fileBookings(db, dataDir, [
-      { ...flight, start },
-      { ...flight, title: "AA 48", start: `${day(3)}T10:00` },
+      { ...flight, from: "Los Angeles (LAX)", start: "2030-06-02T09:40" },
+      { ...flight, title: "AA 48", start: "2030-06-05" },
     ]);
-    await lookAfterTrips(db);
-    await lookAfterTrips(db);
+    const [trip] = await listTrips(db);
+    const at = async (time: string) => {
+      vi.setSystemTime(new Date(time));
+      await tellOfTravel(db);
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 9:40 in Los Angeles is 16:40 UTC, seven hours after 9:40 on Alfred's own clock.
+    await at("2030-06-01T16:35:00Z");
+    expect(pushed).toEqual([]);
+    await at("2030-06-01T16:41:00Z");
+    await at("2030-06-01T16:46:00Z");
     expect(pushed).toEqual([
       expect.objectContaining({
-        title: "Lisbon: AA 41 soon",
-        body: expect.stringContaining(
-          `${start.slice(11)} on ${start.slice(0, 10)}, London to Lisbon`,
-        ),
+        title: "Check in for AA 41",
+        body: "Online check-in should be open. It leaves Jun 2 at 9:40 AM, Los Angeles (LAX) to Lisbon. Tap for the check-in link.",
+        // The page opens on the flight's day, not on the day it's told.
+        url: `/trips/${trip!.id}/today?day=2030-06-02`,
       }),
     ]);
+    // With no time known, it's told in the morning rather than not at all.
+    await at("2030-06-04T08:00:00Z");
+    expect(pushed).toHaveLength(1);
+    await at("2030-06-04T09:01:00Z");
+    expect(pushed[1]).toMatchObject({
+      title: "Check in for AA 48",
+      body: expect.stringContaining("I couldn't find the time, so look it up."),
+    });
+  });
+
+  it("tries again when the reminder reached no device", async () => {
+    const { db, dataDir } = await setup();
+    const start = new Date(Date.now() + 20 * 3_600_000).toISOString().slice(0, 16);
+    await fileBookings(db, dataDir, [{ ...flight, from: "Somewhere", start }]);
+    const working = pushed;
+    setPushSend((async () => {
+      throw new Error("no network");
+    }) as never);
+    await tellOfTravel(db);
+    setPushSend((async (_sub: unknown, payload: string) => {
+      working.push(JSON.parse(payload));
+      return { statusCode: 201, body: "", headers: {} };
+    }) as never);
+    await tellOfTravel(db);
+    await tellOfTravel(db);
+    expect(working.map(({ title }) => title)).toEqual(["Check in for AA 41"]);
+  });
+
+  it("writes a flight one way, however the airline does", async () => {
+    await setup();
+    const read = async (from: string, title: string) => {
+      const booking = { kind: "flight", status: "booked", title, start: "2030-01-22T07:20" };
+      setModelOverride(
+        scriptedModel(() => ({ text: JSON.stringify({ bookings: [booking] }) })),
+        [FAKE_MODEL_INFO],
+      );
+      const text = Buffer.from("Friday, 01/22/2030, departs 07:20AM").toString("base64url");
+      const message = {
+        id: "m",
+        threadId: "t",
+        internalDate: String(Date.now()),
+        payload: {
+          headers: [{ name: "From", value: from }],
+          mimeType: "text/plain",
+          body: { data: text },
+        },
+      };
+      const item = { client: { account: { email: HOME } }, message, key: "k" };
+      return (await readEmail(item as unknown as NewMail, "UTC"))?.[0]?.title;
+    };
+    const southwest = "Southwest Airlines <SouthwestAirlines@ifly.southwest.com>";
+    expect(await read(southwest, "1573")).toBe("WN 1573");
+    expect(await read("Delta Air Lines <x@t.delta.com>", "DELTA 1482")).toBe("DL 1482");
+    expect(await read("Delta Air Lines <x@t.delta.com>", "DL1482")).toBe("DL 1482");
+    expect(await read("Travel agent <x@agent.example>", "Flight 12")).toBe("Flight 12");
+  });
+
+  it("tries an email it can't read again, and then asks instead of dropping it", async () => {
+    const { turnOn, db } = await setup();
+    await saveAccount(db, { email: HOME, scopes: [], refreshToken: `refresh-${HOME}` });
+    setModelOverride(
+      scriptedModel(() => ({ text: "Sorry, what?" })),
+      [FAKE_MODEL_INFO],
+    );
+    const read = async () =>
+      Number((await db.execute("SELECT count(*) AS n FROM trip_emails")).rows[0]!.n);
+    await turnOn();
+    await checkTrips(db);
+    expect([await read(), pushed.length]).toEqual([0, 0]);
+    await checkTrips(db);
+    expect(await read()).toBeGreaterThan(0);
+    expect(pushed[0]).toMatchObject({ title: "Is this a booking?" });
+    expect(pushed[0]!.body).toMatch(/^I couldn't read “.+”/);
   });
 
   it("asks for a forecast when the trip is near, and only for days that have one", async () => {

@@ -34,6 +34,15 @@ export function homeStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
 
   if (/\bgood ?night\b/.test(lower)) return service("script", "turn_on", "script.good_night");
+  // Two actions at once, which ask one after the other.
+  if (/\bunlock the door and open the garage\b/.test(lower)) {
+    return {
+      toolCalls: [
+        service("lock", "unlock", "lock.front_door"),
+        service("cover", "open_cover", "cover.garage_door"),
+      ].flatMap((step) => step.toolCalls ?? []),
+    };
+  }
   if (/\bunlock\b.*\bdoor\b/.test(lower)) return service("lock", "unlock", "lock.front_door");
   if (/\block\b.*\bdoor\b/.test(lower)) return service("lock", "lock", "lock.front_door");
   if (/\bopen\b.*\bgarage\b/.test(lower)) {

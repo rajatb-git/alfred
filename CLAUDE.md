@@ -32,7 +32,7 @@ What that means here:
 pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScript, Biome.
 
 - `apps/server`: Mastra 1.x on Hono, libSQL, AI SDK UI messages. One folder per feature
-  (`google/`, `home/`, `proxmox/`, `packages/`, `manuals/`, `trips/`, `reminders/`, `weather/`, `places/`,
+  (`google/`, `home/`, `proxmox/`, `packages/`, `bills/`, `manuals/`, `trips/`, `reminders/`, `weather/`, `places/`,
   `sums/`, `sports/`, `mcp/`,
   `notifications/`, `schedules/`, `voice/`, `web/`, `uploads/`, ...), each with its `routes.ts`, store and
   tools. `app.ts` mounts routes, `routes.ts` lists the signed-in ones, `chat/route.ts` runs

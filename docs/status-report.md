@@ -9,6 +9,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Try these for real.** They've only been tested against pretend versions:
   - contacts, places and drive times;
   - the Uber and Lyft buttons, on your phone;
+  - bills and subscriptions, on your own mail: tell me about any it misses or gets wrong;
   - Google Drive, package tracking, trips from your email, and Proxmox;
   - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
@@ -27,6 +28,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
 - **Everyday questions.** Places near you, how long a drive takes, people in your contacts, sums and conversions, the time elsewhere, sports scores, and a shopping list in Google Tasks.
 - **Weather.** Now, by the hour and 10 days ahead, for where you are or any town or airport, with US weather alerts.
+- **Bills.** Off until you turn it on in Settings, Bills. What's due, what you subscribe to and what it comes to in a month.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
 - **Portfolio.** The Portfolio Dashboard, and three trading skills (stock analysis, market news, bubble risk).
@@ -47,7 +49,29 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: everyday questions
+## Latest fix: a missed check-in reminder
+
+- **Flights that never reached Trips:** Alfred looked for set words in an email's subject, which missed how Southwest and Alaska write theirs, and it only looked at the 100 newest matches. Now it also uses Gmail's own mark for bookings, and goes through up to 500.
+- **The reminder itself:** a notification, "Check in for UA 1892", 24 hours before by the clock at the airport. It opens on the flight's page, with the check-in link. It no longer waits for the mail to be read, and is sent again if it reached no device.
+- **When something's missing it says so:** a flight with no known time is told of the morning before, a flight that's only in your calendar is asked about again when check-in opens, and an email that can't be read is asked about.
+- **If Google signs you out,** you get a notification. Before, only Settings said so, and trips, packages and bills went quiet.
+
+## Before that: several actions at once
+
+- **What went wrong:** when Alfred asked to do several things at once, such as recording five trades, only the first had a button, and pressing it did nothing. Your next message then marked all of them "cancelled".
+- **Now** they ask one after the other. Each runs when you press its button, and stays done if you send a message in between.
+- **To skip the buttons** for one tool, open Settings, Connections, find it under the server's tools, and choose **Never asks**.
+
+## Earlier: bills and subscriptions
+
+- **Turn it on** in Settings, **Bills**. Alfred reads your billing emails with your own model, every half hour. Nothing about them leaves your server.
+- **Ask:** "What bills are due this week?", "How much am I spending on subscriptions?", or "I paid the power bill".
+- **Notifications,** after 9 in the morning: a bill three days before it's due, unless it's on autopay; a trial two days before it ends; a yearly plan a week before it renews; and, as soon as the email comes, a price rise or a payment that failed.
+- **Scams:** a "payment failed" email from an address the company hasn't used before is ignored. The first bill from anyone says where it was sent from.
+- **It only knows what comes by email,** and it can't pay or cancel anything.
+- **Tried on a small Gemma 4** with 14 realistic emails. At first it took a credit card's minimum payment for the bill and made up that it was on autopay, so the program now checks both against the email. It rightly left out a shop receipt and money from a friend. Your real mail hasn't been tried.
+
+## Earlier: everyday questions
 
 - **Places and drives:** "Find a good Thai restaurant near me that's open now" gives ratings, how many reviews each has, distance and phone. "How long to drive to work?" uses the traffic, and the zone called Work in Home Assistant. Buttons open Google Maps, Uber or Lyft with the trip filled in; you see the price and book there. They're on a trip's day page too.
 - **Contacts:** "What's Priya's number?" looks in every connected Google account, and "Email Priya that I'm running late" finds her address, which you see (or hear) before you approve it. If nobody or several people match, nothing is sent and it asks. It only reads your contacts.
@@ -58,7 +82,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Fixed on the way:** the drive to the airport sent Google more than it accepts, so it would likely have been refused with a real key.
 - **Tried for real:** sums, currencies, times, scores and YouTube titles. **Not tried for real:** contacts, places and drives, which need your accounts.
 
-## Before that: the weather
+## Earlier: the weather
 
 - **Ask in a chat or out loud:** "Will it rain this evening?", "What's the weather in Lisbon tomorrow?", "Any storm warnings?" With no place named, it's for where Home Assistant says you are. Alerts come first, and are only known in the US.
 - **On a trip's day page:** the weather at both airports when you leave and land, and what could hold flights up, such as low clouds, snow, thunderstorms or strong gusts.
@@ -99,5 +123,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 359 tests pass. Web: 92. Home Assistant integration: 3. Browser: 75.
+- Server: 375 tests pass. Web: 92. Home Assistant integration: 3. Browser: 78.
 - Biome and TypeScript are clean, and the server build works.

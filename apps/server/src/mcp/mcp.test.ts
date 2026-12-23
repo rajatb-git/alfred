@@ -205,6 +205,79 @@ describe("MCP tools in a chat", () => {
     expect(notebook.calls.filter((c) => c.tool === "add_note")).toHaveLength(1);
   });
 
+  it("asks about several actions in turn, and shows each result as soon as it's in", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    const add = (text: string) => ({ toolName: `${server.id}_add_note`, input: { text } });
+    const script: ScriptStep[] = [
+      { toolCalls: [{ toolName: "use_tools", input: { groups: ["notebook"] } }] },
+      { toolCalls: [add("one"), add("two"), add("three")] },
+    ];
+    setModelOverride(
+      scriptedModel(() => script.shift() ?? { text: "Added." }),
+      [FAKE_MODEL_INFO],
+    );
+    const user = userMessage("add three notes");
+    let message = await toAssistantMessage(
+      await readChunks(await h.request("/api/chat", chatWith(server.id, [user]))),
+    );
+    const parts = () =>
+      (message.parts as unknown as ToolPart[]).filter((p) => p.type.endsWith("add_note"));
+    const states = () => parts().map((part) => part.state);
+    const answer = async (approved: boolean) => {
+      const answered = message.parts.map((p) => {
+        const part = p as unknown as ToolPart;
+        return part.state === "approval-requested"
+          ? { ...part, state: "approval-responded", approval: { ...part.approval, approved } }
+          : p;
+      }) as UIMessage["parts"];
+      const sent = { ...message, parts: answered };
+      const res = await h.request("/api/chat", chatWith(server.id, [user, sent]));
+      message = await toAssistantMessage(await readChunks(res), sent);
+    };
+    expect(states()).toEqual(["approval-requested", "input-available", "input-available"]);
+    await answer(true);
+    // The first has run, so a new message now mustn't mark it as cancelled.
+    expect(states()).toEqual(["output-available", "approval-requested", "input-available"]);
+    const early = parts()[0]!.output;
+    expect(JSON.stringify(early)).toContain("one");
+    await answer(false);
+    await answer(true);
+    expect(states()).toEqual(["output-available", "output-denied", "output-available"]);
+    expect(parts()[0]!.output).toEqual(early);
+    expect(notebook.notes.slice(2)).toEqual(["one", "three"]);
+  });
+
+  it("tells Alfred that an action with no answer wasn't run, and isn't blocked", async () => {
+    const h = await setup();
+    const { server } = await addNotebook(h);
+    let seen = "";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        seen = JSON.stringify(prompt);
+        return { text: "Shall I try again?" };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const waiting = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        {
+          type: `tool-${server.id}_add_note`,
+          toolCallId: "c1",
+          state: "output-error",
+          input: { text: "one" },
+          errorText: "User cancelled tool call by sending a new message.",
+        },
+      ],
+    } as unknown as UIMessage;
+    const messages = [userMessage("add a note"), waiting, userMessage("yes go ahead")];
+    await readChunks(await h.request("/api/chat", chatWith(server.id, messages)));
+    expect(seen).not.toContain("User cancelled");
+    expect(seen).toContain("it wasn't run. Nothing is blocked");
+  });
+
   it("tells Alfred when a server can't be reached, and still answers", async () => {
     const h = await setup();
     const { server } = await addNotebook(h);

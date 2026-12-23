@@ -8,6 +8,7 @@ import {
   ApprovalBar,
   Done,
   Failed,
+  MOVED_ON,
   Skipped,
   stateOf,
 } from "@/features/tools/google/parts";
@@ -98,6 +99,16 @@ function GenericToolCard({
   }
 
   const running = !out && props.status.type === "running";
+  // Of several actions, the ones after the first wait for its answer.
+  const title = running
+    ? `Using ${name}`
+    : !out
+      ? `${name} is next`
+      : out.text === MOVED_ON
+        ? `${name} wasn't run`
+        : out.isError
+          ? `${name} didn't work`
+          : `Used ${name}`;
   return (
     <div className="my-1">
       <ToolRow
@@ -107,7 +118,7 @@ function GenericToolCard({
         onToggle={() => setOpen((o) => !o)}
         trailing={<span>{serverName}</span>}
       >
-        {running ? `Using ${name}` : out?.isError ? `${name} didn't work` : `Used ${name}`}
+        {title}
       </ToolRow>
       <Reveal open={open}>
         <div className="ms-6.5 mb-2">{details}</div>

@@ -1,4 +1,5 @@
 import type {
+  BillsState,
   HomeAssistantRecord,
   HomeAssistantStatus,
   McpServerRecord,
@@ -94,6 +95,15 @@ export function usePackages() {
   return useQuery({
     queryKey: queryKeys.packages,
     queryFn: () => api<PackagesState>("/api/packages"),
+    staleTime: 60_000,
+  });
+}
+
+/** Whether billing emails are read, and what's due. */
+export function useBills() {
+  return useQuery({
+    queryKey: queryKeys.bills,
+    queryFn: () => api<BillsState>("/api/bills"),
     staleTime: 60_000,
   });
 }

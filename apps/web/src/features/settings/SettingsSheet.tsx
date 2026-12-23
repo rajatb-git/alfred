@@ -11,6 +11,7 @@ import {
   PackageIcon,
   PaletteIcon,
   PlugIcon,
+  ReceiptTextIcon,
   ServerIcon,
   UserRoundIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { AboutSettings } from "./AboutSettings";
 import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { BillsSettings } from "./BillsSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
 import { InfrastructureSettings } from "./InfrastructureSettings";
 import { ManualsSettings } from "./ManualsSettings";
@@ -48,6 +50,7 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
   schedules: { name: "Reminders and schedules", Icon: CalendarClockIcon, Page: SchedulesSettings },
   packages: { name: "Packages", Icon: PackageIcon, Page: PackagesSettings },
+  bills: { name: "Bills", Icon: ReceiptTextIcon, Page: BillsSettings },
   manuals: { name: "Manuals and upkeep", Icon: BookOpenTextIcon, Page: ManualsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },

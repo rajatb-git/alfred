@@ -1,5 +1,6 @@
 import type { ProtectedRoutes } from "./app";
 import { sessionRoutes } from "./auth/session-routes";
+import { billRoutes } from "./bills/routes";
 import { chatRoutes } from "./chat/route";
 import { feedbackRoutes } from "./feedback/routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
@@ -36,6 +37,7 @@ export const ROUTES: ProtectedRoutes[] = [
   homeRoutes,
   proxmoxRoutes,
   packageRoutes,
+  billRoutes,
   manualRoutes,
   mcpRoutes,
   sessionRoutes,

@@ -1,4 +1,9 @@
-import type { ManualFindResult, PackagesListResult, TripsListResult } from "@alfred/shared";
+import type {
+  BillsListResult,
+  ManualFindResult,
+  PackagesListResult,
+  TripsListResult,
+} from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
 import type { ScriptStep } from "./mock-model";
 
@@ -9,6 +14,7 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
 /** What the fake model does when asked about parcels or manuals. */
 export function thingsStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
+  if (/\bwhat bills are due\b/.test(lower)) return call(TOOL.billsList, {});
   if (/\b(arriving|parcels?|packages?)\b/.test(lower)) return call(TOOL.packagesList, {});
   if (/\bsave the manual\b/.test(lower)) {
     return call(TOOL.manualsSave, {
@@ -70,9 +76,13 @@ export function thingsStep(text: string): ScriptStep | undefined {
 
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|manuals|reminders|trips|weather)_/.test(toolName)) return undefined;
+  if (!/^(packages|bills|manuals|reminders|trips|weather)_/.test(toolName)) return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   if (toolName === TOOL.weather) return `${value.now}.`;
+  if (toolName === TOOL.billsList) {
+    const { bills, total } = value as unknown as BillsListResult;
+    return `${bills.map((bill) => `${bill.payee}: ${bill.says}`).join(" ")} ${total ?? ""}`;
+  }
   if (toolName === TOOL.packagesList) {
     const due = (value as PackagesListResult).packages.filter((p) => p.arrives === "today");
     return due.length
@@ -125,6 +135,25 @@ export function parcelsIn(prompt: string): string {
     });
   }
   return '{"packages": []}';
+}
+
+/** The fake model's reading of a billing email, with what a small one makes up. */
+export function billsIn(prompt: string): string {
+  const bill = (said: object) => JSON.stringify({ bills: [said] });
+  if (prompt.includes("could not process")) {
+    return bill({ kind: "subscription", event: "failed", payee: "Fernhill Radio" });
+  }
+  if (prompt.includes("Fernhill Radio")) {
+    const amount = Number(/£(\d+\.\d\d)/.exec(prompt)?.[1]);
+    const radio = { kind: "subscription", event: "paid", payee: "Fernhill Radio", currency: "£" };
+    return bill({ ...radio, amount, every: "year", next: "2031-01-01" });
+  }
+  if (prompt.includes("7719")) {
+    const date = /\d{4}-\d\d-\d\d/.exec(prompt)?.[0];
+    const power = { kind: "bill", event: "due", payee: "Lakeshore Power", account: "7719" };
+    return bill({ ...power, amount: "£142.36", currency: "GBP", date, autopay: true });
+  }
+  return '{"bills": []}';
 }
 
 /** The fake model's reading of a booking email. */

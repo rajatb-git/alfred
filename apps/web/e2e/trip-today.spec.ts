@@ -166,3 +166,31 @@ test("takes a Google Maps or FlightAware key only when it works", async ({ page 
     await expect(page.getByRole("button", { name: `Add a ${service} key` })).toBeVisible();
   }
 });
+
+test("a check-in reminder opens on the flight's day, not today", async ({ page }) => {
+  await signIn(page);
+  const { id, tomorrow } = await page.evaluate(async () => {
+    const day = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE");
+    const post = async (url: string, body: unknown) =>
+      (
+        await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).json();
+    const trip = { title: "Tulsa", destination: "Tulsa", startsOn: day(-2), endsOn: day(1) };
+    const { id } = await post("/api/trips", trip);
+    const flight = { kind: "flight", title: "WN 604", from: "Tulsa (TUL)", to: "Chicago (MDW)" };
+    await post(`/api/trips/${id}/bookings`, { ...flight, start: `${day(1)}T17:40` });
+    return { id, tomorrow: day(1) };
+  });
+  await page.goto(`/trips/${id}/today?day=${tomorrow}`);
+  const flight = page.getByRole("region", { name: "WN 604" });
+  await expect(flight.getByRole("link", { name: "Check in" })).toHaveAttribute(
+    "href",
+    /southwest\.com/,
+  );
+  await page.evaluate((id) => fetch(`/api/trips/${id}`, { method: "DELETE" }), id);
+});

@@ -29,6 +29,8 @@ export const SETTING = {
   proxmox: "proxmox",
   /** Whether shipping emails are read, and how the last look went. */
   packages: "packages",
+  /** Whether billing emails are read, and how the last look went. */
+  bills: "bills",
   /** Whether booking emails are read for trips, and how the last look went. */
   trips: "trips",
   /** The FlightAware and Google Maps keys, sealed. */
