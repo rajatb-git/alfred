@@ -111,6 +111,23 @@ export function createFakeMcpServer(options: { token?: string; oauth?: boolean }
         return text({ added: args.text });
       },
     );
+    server.registerTool(
+      "record_buy",
+      {
+        description: "Record a buy the owner made",
+        inputSchema: z.object({
+          symbol: z.string(),
+          date: z.string().describe("Defaults to today").optional(),
+        }),
+      },
+      (args) => {
+        calls.push({ tool: "record_buy", args });
+        if (args.symbol === "NOPE") {
+          return { content: [{ type: "text", text: "Error: no such symbol" }], isError: true };
+        }
+        return text({ recorded: args.symbol });
+      },
+    );
     return server;
   }
 

@@ -57,7 +57,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   (`trips/flight-alerts.ts`), and a day before, that check-in is open (`tellOfTravel` in
   `trips/check.ts`). The service worker keeps the page for when there's no signal. Airlines offer
   passengers no open interface for check-in, bags or passes, so those are links.
-- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
+- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset. A long list, such
+  as a sheet of trades, is one card with one approval (`mcp/run-many.ts`).
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
   calendar, to-dos, home and every other service load with `use_tools` in the chats that need

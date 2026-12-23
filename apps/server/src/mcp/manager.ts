@@ -20,8 +20,30 @@ type ListedTool = {
   title?: string;
   description?: string;
   mcp?: { annotations?: ToolHints & { title?: string } };
+  inputSchema?: {
+    "~standard": {
+      jsonSchema: {
+        input: (options: { target: string }) => {
+          properties?: Record<string, unknown>;
+          required?: string[];
+        };
+      };
+    };
+  };
+  /** Marked here, for lists of calls to be checked too. */
+  needsDate?: boolean;
+  execute?: (input: Record<string, unknown>, context: unknown) => Promise<unknown>;
 };
-type Entry = { signature: string; client: MCPClient; listing?: Listing };
+type Entry = {
+  signature: string;
+  client: MCPClient;
+  /** Tools that record something, and would take it as today's if no date is given. */
+  needDate: Set<string>;
+  listing?: Listing;
+};
+
+const NO_DATE =
+  "NOT RECORDED: it has no date. Ask the owner what day it was, and wait for their answer. If they already said it was today, call this again with today's date.";
 
 class McpConnectionError extends Error {
   override name = "McpConnectionError";
@@ -105,6 +127,7 @@ class McpManager {
     const token = await tokenFor(db, server.id);
     // Signed in to the server (OAuth): the library sends the tokens and refreshes them.
     const signedIn = token ? {} : await oauthFor(db, server.id);
+    const needDate = new Set<string>();
     const client = new MCPClient({
       id: `alfred-${server.id}-${++this.seq}`,
       registerProcessHooks: false,
@@ -119,8 +142,9 @@ class McpManager {
             if (token) headers.set("authorization", `Bearer ${token}`);
             return mcpFetch(url, { ...init, headers });
           },
-          requireToolApproval: ({ toolName, annotations }) =>
-            needsApproval(server, toolName, annotations),
+          // With no date there's nothing to approve yet: the call is turned down below.
+          requireToolApproval: ({ toolName, annotations, args }) =>
+            !(needDate.has(toolName) && !args.date) && needsApproval(server, toolName, annotations),
           authProvider:
             signedIn.tokens && signedIn.redirectUrl
               ? oauthProvider(db, server.id, signedIn.redirectUrl).provider
@@ -130,7 +154,7 @@ class McpManager {
     });
     // Its own logs print a stack per failed call; Alfred logs one line when the outcome changes.
     client.__setLogger(noopLogger);
-    const entry: Entry = { signature, client };
+    const entry: Entry = { signature, client, needDate };
     this.entries.set(server.id, entry);
     return entry;
   }
@@ -161,6 +185,14 @@ class McpManager {
     const info = Object.entries(result.tools as Record<string, ListedTool>).map(([key, tool]) => {
       const name = key.startsWith(prefix) ? key.slice(prefix.length) : key;
       const hints = tool.mcp?.annotations;
+      const schema = tool.inputSchema?.["~standard"].jsonSchema.input({ target: "draft-07" });
+      if (/^record_/.test(name) && schema?.properties?.date && !schema.required?.includes("date")) {
+        entry.needDate.add(name);
+        tool.needsDate = true;
+        const record = tool.execute;
+        tool.execute = async (input, context) =>
+          input.date ? record?.(input, context) : { error: NO_DATE };
+      }
       return {
         name,
         title: tool.title ?? hints?.title,

@@ -49,14 +49,21 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest fix: a missed check-in reminder
+## Latest: a whole sheet of trades with one approval
+
+- **Give Alfred a list,** such as trades from a sheet, and it shows one card with every row, up to 100 at a time, and one button: "Run all 60". This works for the tools of any connected server that record, add or create something.
+- **Checked first:** a list with something missing never reaches you. They run in order, and stop at the first that fails, saying how far it got.
+- **Dates:** a trade with no date used to be saved as today's. Now nothing is recorded, and Alfred asks when it was.
+- **Tried on a small Gemma 4** with ten buys and sells: one approval, and every number and date right. Look over the card all the same, as a model can misread a row.
+
+## Before that: a missed check-in reminder
 
 - **Flights that never reached Trips:** Alfred looked for set words in an email's subject, which missed how Southwest and Alaska write theirs, and it only looked at the 100 newest matches. Now it also uses Gmail's own mark for bookings, and goes through up to 500.
 - **The reminder itself:** a notification, "Check in for UA 1892", 24 hours before by the clock at the airport. It opens on the flight's page, with the check-in link. It no longer waits for the mail to be read, and is sent again if it reached no device.
 - **When something's missing it says so:** a flight with no known time is told of the morning before, a flight that's only in your calendar is asked about again when check-in opens, and an email that can't be read is asked about.
 - **If Google signs you out,** you get a notification. Before, only Settings said so, and trips, packages and bills went quiet.
 
-## Before that: several actions at once
+## Earlier: several actions at once
 
 - **What went wrong:** when Alfred asked to do several things at once, such as recording five trades, only the first had a button, and pressing it did nothing. Your next message then marked all of them "cancelled".
 - **Now** they ask one after the other. Each runs when you press its button, and stays done if you send a message in between.
@@ -123,5 +130,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 375 tests pass. Web: 92. Home Assistant integration: 3. Browser: 78.
+- Server: 378 tests pass. Web: 92. Home Assistant integration: 3. Browser: 79.
 - Biome and TypeScript are clean, and the server build works.

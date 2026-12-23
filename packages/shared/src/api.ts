@@ -191,6 +191,9 @@ export type McpToolInfo = {
   rule: McpToolRule;
 };
 
+/** How far a list of calls with one approval got. */
+export type McpRunManyResult = { ran: number; of: number; error?: string };
+
 export type McpServerStatus = {
   id: string;
   ok: boolean;
