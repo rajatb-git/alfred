@@ -49,13 +49,20 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest fix: several actions at once
+## Latest fix: a missed check-in reminder
+
+- **Flights that never reached Trips:** Alfred looked for set words in an email's subject, which missed how Southwest and Alaska write theirs, and it only looked at the 100 newest matches. Now it also uses Gmail's own mark for bookings, and goes through up to 500.
+- **The reminder itself:** a notification, "Check in for UA 1892", 24 hours before by the clock at the airport. It opens on the flight's page, with the check-in link. It no longer waits for the mail to be read, and is sent again if it reached no device.
+- **When something's missing it says so:** a flight with no known time is told of the morning before, a flight that's only in your calendar is asked about again when check-in opens, and an email that can't be read is asked about.
+- **If Google signs you out,** you get a notification. Before, only Settings said so, and trips, packages and bills went quiet.
+
+## Before that: several actions at once
 
 - **What went wrong:** when Alfred asked to do several things at once, such as recording five trades, only the first had a button, and pressing it did nothing. Your next message then marked all of them "cancelled".
 - **Now** they ask one after the other. Each runs when you press its button, and stays done if you send a message in between.
 - **To skip the buttons** for one tool, open Settings, Connections, find it under the server's tools, and choose **Never asks**.
 
-## Before that: bills and subscriptions
+## Earlier: bills and subscriptions
 
 - **Turn it on** in Settings, **Bills**. Alfred reads your billing emails with your own model, every half hour. Nothing about them leaves your server.
 - **Ask:** "What bills are due this week?", "How much am I spending on subscriptions?", or "I paid the power bill".
@@ -116,5 +123,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 368 tests pass. Web: 92. Home Assistant integration: 3. Browser: 77.
+- Server: 375 tests pass. Web: 92. Home Assistant integration: 3. Browser: 78.
 - Biome and TypeScript are clean, and the server build works.

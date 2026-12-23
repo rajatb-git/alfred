@@ -1,4 +1,5 @@
 import type { GoogleAccountRecord } from "@alfred/shared";
+import { sendPush } from "../push/push";
 import { services } from "../services";
 import {
   GoogleAccountError,
@@ -46,8 +47,18 @@ async function accessToken(account: GoogleAccountRecord, force = false): Promise
     if (account.status !== "ok") await setAccountStatus(db, account.id, "ok");
     return fresh.accessToken;
   } catch (error) {
-    if (error instanceof GoogleReconnectError)
-      await setAccountStatus(db, account.id, "needs_reconnect");
+    const isNews =
+      error instanceof GoogleReconnectError &&
+      (await setAccountStatus(db, account.id, "needs_reconnect"));
+    if (isNews) {
+      // Trips, packages and bills would go quiet without a word.
+      await sendPush(db, {
+        title: "Google needs you to sign in again",
+        body: `I can't read ${account.email} until you reconnect it, so I may miss flights, bills and packages.`,
+        url: "/settings/accounts",
+        tag: `google-${account.id}`,
+      });
+    }
     throw error;
   }
 }

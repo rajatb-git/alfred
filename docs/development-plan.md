@@ -54,7 +54,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   Home Assistant with Google's traffic (`trips/traffic.ts`), flight status and gate (FlightAware, the owner's key), the plane's position, airport
   delays and security lines, and boarding passes and receipts (`trips/today.ts`, `flights.ts`,
   `documents.ts`). A new time or gate is notified
-  (`trips/flight-alerts.ts`). The service worker keeps the page for when there's no signal. Airlines offer
+  (`trips/flight-alerts.ts`), and a day before, that check-in is open (`tellOfTravel` in
+  `trips/check.ts`). The service worker keeps the page for when there's no signal. Airlines offer
   passengers no open interface for check-in, bags or passes, so those are links.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).

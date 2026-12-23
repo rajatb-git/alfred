@@ -147,11 +147,13 @@ export async function updateAccount(
   return getAccount(db, id);
 }
 
+/** Gives back whether that's a change. */
 export async function setAccountStatus(db: Db, id: string, status: GoogleAccountStatus) {
-  await db.execute({
-    sql: "UPDATE google_accounts SET status = ?, updated_at = ? WHERE id = ?",
-    args: [status, new Date().toISOString(), id],
+  const { rowsAffected } = await db.execute({
+    sql: "UPDATE google_accounts SET status = ?, updated_at = ? WHERE id = ? AND status <> ?",
+    args: [status, new Date().toISOString(), id, status],
   });
+  return rowsAffected > 0;
 }
 
 /** Removes the account and hands back its refresh token, so it can be revoked. */

@@ -176,7 +176,11 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
   const days = daysOf(trip);
   const now = isoDay(new Date());
   // Before the trip it shows the first day, to get ready, and after it the last.
-  const [day, setDay] = useState(() => [now, days[0]!, days.at(-1)!].sort()[1]!);
+  // A notification about a flight tomorrow names its day.
+  const [day, setDay] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get("day") ?? "";
+    return days.includes(asked) ? asked : [now, days[0]!, days.at(-1)!].sort()[1]!;
+  });
   const query = useTripToday(trip.id, day);
   const today = query.data;
   // The minutes left count down between two looks.

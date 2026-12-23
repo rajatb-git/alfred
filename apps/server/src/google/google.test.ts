@@ -1,5 +1,6 @@
 import type { GoogleAccountRecord, GoogleStatus } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addSubscription, setPushSend } from "../push/push";
 import { createFakeGoogle, type FakeGoogle } from "../testing/fake-google";
 import { createHarness, type Harness, json } from "../testing/harness";
 import { resolveAccount } from "./accounts";
@@ -192,6 +193,29 @@ describe("Google accounts", () => {
       await h.request("/api/google/accounts")
     ).json()) as GoogleAccountRecord[];
     expect(account!.status).toBe("needs_reconnect");
+  });
+
+  it("says once that an account needs signing in to again, as its mail is no longer read", async () => {
+    const h = await setup();
+    await connect(h);
+    await addSubscription(
+      h.services.db,
+      { endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } },
+      "Phone",
+    );
+    const pushed: string[] = [];
+    setPushSend((async (_sub: unknown, payload: string) => {
+      pushed.push(JSON.parse(payload).title);
+      return { statusCode: 201, body: "", headers: {} };
+    }) as never);
+    google.revoke("owner@example.com");
+    const client = await getGoogleClient();
+    const look = () =>
+      client.request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile");
+    await expect(look()).rejects.toThrow();
+    await expect(look()).rejects.toThrow();
+    setPushSend(null);
+    expect(pushed).toEqual(["Google needs you to sign in again"]);
   });
 
   it("uses the only account whatever name Alfred guesses", async () => {

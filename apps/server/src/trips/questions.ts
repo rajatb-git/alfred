@@ -56,7 +56,7 @@ type Doubt = {
 const CLOSE_MS = 15 * 60_000;
 
 /** "Jun 2 at 9:40 AM", or "Jun 2" with no time. */
-function words(time: string): string {
+export function words(time: string): string {
   const date = new Date(`${time.includes("T") ? time : `${time}T12:00`}:00Z`);
   const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   if (!time.includes("T")) return day;
@@ -162,6 +162,9 @@ function oddStays(trip: SavedTrip): Doubt[] {
   return doubts;
 }
 
+/** Marks a question asked again as the flight is a day away. */
+const DUE = " due";
+
 /** An event with no booking: whether it belongs on a trip, or is one. */
 function askAboutEvent(event: TripEvent, booking: NewBooking, trips: SavedTrip[]): Doubt[] {
   const when =
@@ -202,14 +205,16 @@ function askAboutEvent(event: TripEvent, booking: NewBooking, trips: SavedTrip[]
       },
     ];
   }
+  // Not answered by the time a flight can be checked in for, it's asked once more.
+  const isDue = booking.kind === "flight" && event.startMs - Date.now() < DAY_MS;
   const trip = tripOf(trips, [booking]);
   const startsATrip = TRAVEL.has(booking.kind) || ["stay", "car"].includes(booking.kind);
   if (!trip && !startsATrip) return [];
   return [
     {
-      key,
+      key: isDue ? `${key}${DUE}` : key,
       tripId: trip?.id,
-      text: `Your calendar has “${event.title}”, ${when}, but I found no booking email for it. ${trip ? `Is it part of ${trip.title}?` : "Is it for a trip?"}`,
+      text: `${isDue ? "Check-in should be open. " : ""}Your calendar has “${event.title}”, ${when}, but I found no booking email for it. ${trip ? `Is it part of ${trip.title}?` : "Is it for a trip?"}`,
       options: [{ label: "Yes, add it", change: { type: "file", booking } }, no],
     },
   ];
@@ -310,6 +315,7 @@ async function keepQuestions(db: Db, doubts: Doubt[]): Promise<void> {
   }
   const fresh: Doubt[] = [];
   for (const { key, tripId, bookingId, ...question } of doubts) {
+    if (known.some((row) => row.answered && key === `${row.key}${DUE}`)) continue;
     const args = [tripId ?? null, bookingId ?? null, JSON.stringify(question)];
     const row = known.find((item) => item.key === key);
     if (row) {

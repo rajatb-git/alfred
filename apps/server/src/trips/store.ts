@@ -134,11 +134,18 @@ export async function fitDates(db: Db, tripId: string): Promise<void> {
   await saveTrip(db, { ...trip, startsOn: days[0]!, endsOn: days.at(-1)! });
 }
 
+const numberIn = (title: string) => /\d{1,4}\b/.exec(title)?.[0];
+
 /** Adds a booking to a trip, or updates the one it's about. */
 export async function addBooking(db: Db, tripId: string, booking: NewBooking): Promise<string> {
   const trip = (await getTrip(db, tripId))!;
   const known = trip.bookings.find((item) => {
     if (item.kind !== booking.kind) return false;
+    if (item.kind === "flight" && dayOf(item.start) === dayOf(booking.start)) {
+      // One email can say "Minneapolis" and "DELTA 1482", and the next "MSP" and "DL 1482".
+      const number = numberIn(item.title);
+      if (number && number === numberIn(booking.title)) return true;
+    }
     if (item.confirmation && same(item.confirmation, booking.confirmation)) {
       // The way there and the way back often share one confirmation.
       return same(item.from, booking.from) && same(item.to, booking.to);

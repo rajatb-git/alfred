@@ -7,10 +7,12 @@ import { DAY_MS, isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
+import { airportIn } from "./airports";
 import { keepFromEmail } from "./documents";
 import { tellOfChanges } from "./flight-alerts";
-import { checkCalendar } from "./questions";
-import { fileBookings, listTrips, type MailBooking } from "./store";
+import { flightNumber } from "./flights";
+import { checkCalendar, words as inWords } from "./questions";
+import { dayOf, fileBookings, listTrips, type MailBooking, shift } from "./store";
 import { FORECAST_DAYS, refreshWeather } from "./weather";
 
 export type TripSettings = {
@@ -23,6 +25,7 @@ export type TripSettings = {
 
 const CHECK_EVERY_MS = 30 * 60_000;
 const FLIGHTS_EVERY_MS = 10 * 60_000;
+const TELL_EVERY_MS = 5 * 60_000;
 const WEATHER_EVERY_MS = 6 * 60 * 60_000;
 
 const SUBJECTS = [
@@ -48,8 +51,31 @@ const SUBJECTS = [
   "baggage",
   '"checked bag"',
   '"bag receipt"',
+  // How Southwest and Alaska head theirs, and the reminders to check in.
+  '"you\'re going to"',
+  '"confirmation letter"',
+  '"check in"',
+  '"flight ticket"',
 ];
-const QUERY = `newer_than:270d -in:sent -category:promotions {${SUBJECTS.map((s) => `subject:${s}`).join(" ")}}`;
+// Gmail marks many bookings itself, whatever their subject.
+const QUERY = `newer_than:270d -in:sent -category:promotions {category:reservations ${SUBJECTS.map((s) => `subject:${s}`).join(" ")}}`;
+
+/** Airlines that write their name, or only a number, where others write a code such as DL. */
+const AIRLINES: Record<string, string> = {
+  alaska: "AS",
+  allegiant: "G4",
+  american: "AA",
+  delta: "DL",
+  frontier: "F9",
+  hawaiian: "HA",
+  jetblue: "B6",
+  southwest: "WN",
+  spirit: "NK",
+  united: "UA",
+};
+/** How often to try an email that the model gives no readable answer about. */
+const MOST_TRIES = 3;
+const tries = new Map<string, number>();
 
 const SYSTEM = `You read one email and list the travel bookings in it, for someone who keeps their trips in order.
 Answer with one JSON object and nothing else:
@@ -83,10 +109,13 @@ const answerSchema = z.object({
     .max(12),
 });
 
-/** The bookings an email tells of, less what the model made up. */
-async function readEmail({ client, message }: NewMail, timezone: string): Promise<MailBooking[]> {
+/** The bookings an email tells of, less what the model made up. Undefined when it can't be read. */
+export async function readEmail(
+  { client, message }: NewMail,
+  timezone: string,
+): Promise<MailBooking[] | undefined> {
   const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
-  if (!answer.success) return [];
+  if (!answer.success) return undefined;
   const email = `${header(message, "Subject")} ${bodyText(message)}`;
   const squeeze = (value: string) => value.replace(/[^a-z0-9]/gi, "").toLowerCase();
   const words = (value?: string | null) =>
@@ -124,10 +153,20 @@ async function readEmail({ client, message }: NewMail, timezone: string): Promis
     // A trip that's over is only history.
     if (!start || (end ?? start) < today) return [];
     const travels = ["flight", "train", "bus", "boat"].includes(found.kind);
+    let title = words(found.title) ?? words(found.place) ?? "Booking";
+    if (found.kind === "flight") {
+      // Written one way, so two emails about a flight are one booking and its links are found.
+      const sender = `${title} ${header(message, "From")}`.toLowerCase();
+      const code = Object.keys(AIRLINES).find((name) => sender.includes(name));
+      const number = /\b\d{1,4}\b/.exec(title)?.[0];
+      const known = flightNumber(title);
+      if (known) title = `${known.airline} ${known.number}`;
+      else if (code && number) title = `${AIRLINES[code]} ${number}`;
+    }
     return [
       {
         kind: found.kind,
-        title: words(found.title) ?? words(found.place) ?? "Booking",
+        title,
         start,
         end: end && end >= start ? end : undefined,
         // Small models fill these in for everything, so each kind keeps only what it has.
@@ -145,14 +184,22 @@ async function readEmail({ client, message }: NewMail, timezone: string): Promis
   });
 }
 
-/** Tells the owner about a flight or train a day before it goes, once. */
-async function tellOfTravel(db: Db, timezone: string): Promise<void> {
+/** Tells the owner to check in for a flight, or of a train or boat, a day before it goes, once. */
+export async function tellOfTravel(db: Db): Promise<void> {
+  const settings = await getSetting<TripSettings>(db, SETTING.trips);
+  const timezone = settings?.timezone ?? "UTC";
   for (const trip of await listTrips(db)) {
     for (const booking of trip.bookings) {
       if (!["flight", "train", "boat"].includes(booking.kind)) continue;
-      if (!booking.start.includes("T")) continue;
-      const left = parseWhen(booking.start, timezone).ms - Date.now();
-      if (left < 0 || left > DAY_MS) continue;
+      const isFlight = booking.kind === "flight";
+      const isTimed = booking.start.includes("T");
+      // The ticket has the time where it leaves. With no time, it's told of the morning before.
+      const zone = airportIn(booking.from)?.timezone ?? timezone;
+      const from = isTimed
+        ? parseWhen(booking.start, zone).ms - DAY_MS
+        : parseWhen(`${shift(booking.start, -1)}T09:00`, zone).ms;
+      const until = isTimed ? from + DAY_MS : parseWhen(`${dayOf(booking.start)}T23:59`, zone).ms;
+      if (Date.now() < from || Date.now() > until) continue;
       const claimed = await run(
         db,
         "UPDATE trip_bookings SET notified = 1 WHERE id = ? AND notified = 0",
@@ -161,12 +208,22 @@ async function tellOfTravel(db: Db, timezone: string): Promise<void> {
       if (!claimed) continue;
       const doubt = trip.questions.some((question) => question.bookingId === booking.id);
       const route = booking.from && booking.to ? `, ${booking.from} to ${booking.to}` : "";
-      await sendPush(db, {
-        title: `${trip.title}: ${booking.title} soon`,
-        body: `Leaves at ${booking.start.slice(11)} on ${booking.start.slice(0, 10)}${route}.${booking.kind === "flight" ? " Check-in is usually open by now." : ""}${doubt ? " Check the time first: your calendar says something else." : ""}`,
-        url: `/trips/${trip.id}/today`,
+      const { sent } = await sendPush(db, {
+        title: isFlight ? `Check in for ${booking.title}` : `${booking.title} leaves soon`,
+        body: [
+          isFlight && "Online check-in should be open.",
+          `It leaves ${inWords(booking.start)}${route}.`,
+          !isTimed && "I couldn't find the time, so look it up.",
+          isTimed && doubt && "Check the time first: your calendar says something else.",
+          isFlight && "Tap for the check-in link.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        url: `/trips/${trip.id}/today?day=${dayOf(booking.start)}`,
         tag: booking.id,
       });
+      // It reached no device, so it's tried again.
+      if (!sent) await run(db, "UPDATE trip_bookings SET notified = 0 WHERE id = ?", [booking.id]);
     }
   }
 }
@@ -183,6 +240,20 @@ export function checkTrips(db: Db): Promise<void> {
       const { mail, problems } = await unreadMail(db, "trip_emails", QUERY);
       for (const item of mail) {
         const bookings = await readEmail(item, settings.timezone);
+        if (!bookings) {
+          const tried = (tries.get(item.key) ?? 0) + 1;
+          tries.set(item.key, tried);
+          // Left unread, it's tried again at the next look.
+          if (tried < MOST_TRIES) continue;
+          await sendPush(db, {
+            title: "Is this a booking?",
+            body: `I couldn't read “${header(item.message, "Subject")}”. If it's for a trip, tell me the details.`,
+            url: "/trips",
+            tag: "trip-unreadable",
+          });
+          await run(db, "INSERT OR IGNORE INTO trip_emails (id) VALUES (?)", [item.key]);
+          continue;
+        }
         await fileBookings(db, services().config.dataDir, bookings);
         await keepFromEmail(db, services().config.dataDir, item);
         await run(db, "INSERT OR IGNORE INTO trip_emails (id) VALUES (?)", [item.key]);
@@ -205,11 +276,9 @@ export function checkTrips(db: Db): Promise<void> {
   return looking;
 }
 
-/** What needs doing for trips now and then: new bookings, travel coming up, and the weather. */
-export async function lookAfterTrips(db: Db): Promise<void> {
+/** What needs doing for trips now and then: new bookings, and the weather. */
+async function lookAfterTrips(db: Db): Promise<void> {
   await checkTrips(db);
-  const settings = await getSetting<TripSettings>(db, SETTING.trips);
-  await tellOfTravel(db, settings?.timezone ?? "UTC");
   const soon = new Date(Date.now() + FORECAST_DAYS * DAY_MS).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
   for (const trip of await listTrips(db)) {
@@ -227,6 +296,14 @@ export function startTrips(db: Db): void {
     );
   setInterval(check, CHECK_EVERY_MS).unref();
   check();
+
+  // On its own, as reading a lot of mail can take hours.
+  const tell = () =>
+    void tellOfTravel(db).catch((error) =>
+      console.error("[alfred] couldn't tell of travel coming up:", error),
+    );
+  setInterval(tell, TELL_EVERY_MS).unref();
+  tell();
 
   // FlightAware charges for each look, so a flight is looked at every half hour from a day before,
   // and every ten minutes in its last four hours.

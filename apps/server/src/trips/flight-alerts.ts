@@ -4,7 +4,7 @@ import { parseWhen } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { airportIn } from "./airports";
 import { flightNow, hasFlightKey } from "./flights";
-import { changeBooking, listTrips } from "./store";
+import { changeBooking, dayOf, listTrips } from "./store";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -77,7 +77,7 @@ async function tellOf(db: Db, trip: TripRecord, booking: TripBooking, hoursAhead
   await sendPush(db, {
     title,
     body,
-    url: `/trips/${trip.id}/today`,
+    url: `/trips/${trip.id}/today?day=${dayOf(booking.start)}`,
     tag: `${booking.id}-change`,
   });
 }

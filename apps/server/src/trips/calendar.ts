@@ -175,6 +175,8 @@ export async function readingOf(
     `Event: ${event.title}\nFrom: ${event.start}\nTo: ${event.end}\n${event.text.replace(/https?:\/\/\S+/g, "").slice(0, 2000)}`,
     SYSTEM,
   );
+  // No answer at all isn't a "none": it's asked again at the next look.
+  if (said === undefined) return { reading: { kind: "none" }, isNew: false };
   const answer = readingSchema.safeParse(said);
   const reading: Reading = answer.success ? answer.data : { kind: "none" };
   // A place that the event never names was made up.
