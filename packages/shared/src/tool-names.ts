@@ -57,6 +57,7 @@ export const TOOL = {
   tripsBuild: "trips_build",
   tripsSection: "trips_section",
   tripsRemove: "trips_remove",
+  tripsAnswer: "trips_answer",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */

@@ -21,6 +21,19 @@ export type TripBooking = {
   /** The email it came from, to open in Gmail. */
   account?: string;
   threadId?: string;
+  /** Its event in Google Calendar, to open; false once Alfred looked and there was none. */
+  calendar?: string | false;
+};
+
+/** Something about a trip that Alfred isn't sure of, for the owner to settle. */
+export type TripQuestion = {
+  id: string;
+  text: string;
+  /** The answers to pick from. Empty when it asks for a time or a day instead. */
+  options: string[];
+  input?: "time" | "date";
+  /** The booking it's about, if it's one. */
+  bookingId?: string;
 };
 
 export type TripItem = {
@@ -77,17 +90,20 @@ export type TripRecord = {
   endsOn: string;
   bookings: TripBooking[];
   page: TripPage;
+  questions?: TripQuestion[];
   /** What Alfred is doing to the page right now. */
   building?: string;
   buildError?: string;
 };
 
 export type TripsState = {
-  /** Whether booking emails are read for trips. */
+  /** Whether booking emails and the calendar are read for trips. */
   enabled: boolean;
   checkedAt: string | null;
   error: string | null;
   trips: TripRecord[];
+  /** Questions that aren't about any of the trips yet. */
+  questions: TripQuestion[];
 };
 
 /** What the trip tools answer with; `trip` is enough for a card to link to its page. */
@@ -100,5 +116,10 @@ export type TripResult = {
 
 export type TripsListResult = {
   today: string;
+  /** What the model has to ask about, in words. */
+  notCertain?: string;
   trips: (Omit<TripRecord, "page"> & { hasPage: boolean })[];
+  /** Questions that aren't about any of the trips yet. */
+  questions?: TripQuestion[];
+  note?: string;
 };

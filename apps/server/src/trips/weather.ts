@@ -24,27 +24,34 @@ type Daily = {
   };
 };
 
+type Place = {
+  latitude: number;
+  longitude: number;
+  timezone?: string;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
+};
+
+/** Where a destination is, and its time zone. */
+export async function placeOf(destination: string): Promise<Place | undefined> {
+  const [name = "", ...rest] = destination.split(",").map((part) => part.trim());
+  const { results = [] } = await getJson<{ results?: Place[] }>(
+    `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name, count: "5" })}`,
+  );
+  const region = rest.map((part) => part.toLowerCase());
+  return (
+    results.find(({ country, country_code, admin1 }) =>
+      [country, country_code, admin1].some((part) => part && region.includes(part.toLowerCase())),
+    ) ?? results[0]
+  );
+}
+
 /** The forecast for a trip's days, or last year's weather on them when the trip is too far off. */
 export async function weatherFor(
   trip: Pick<TripRecord, "destination" | "startsOn" | "endsOn">,
 ): Promise<TripWeather | undefined> {
-  const [city = "", ...rest] = trip.destination.split(",").map((part) => part.trim());
-  const { results = [] } = await getJson<{
-    results?: {
-      latitude: number;
-      longitude: number;
-      country?: string;
-      country_code?: string;
-      admin1?: string;
-    }[];
-  }>(
-    `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: "5" })}`,
-  );
-  const region = rest.map((part) => part.toLowerCase());
-  const place =
-    results.find(({ country, country_code, admin1 }) =>
-      [country, country_code, admin1].some((name) => name && region.includes(name.toLowerCase())),
-    ) ?? results[0];
+  const place = await placeOf(trip.destination);
   if (!place) return undefined;
 
   const today = isoDate(parseIsoDate(new Date().toISOString().slice(0, 10))!);

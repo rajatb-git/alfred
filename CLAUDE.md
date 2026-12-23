@@ -100,6 +100,8 @@ tests that need the home or Google tools must `import "../tools"`. With
   whole trip asks; reminders and upkeep don't. Other MCP
   servers: reads run, actions ask. Robinhood asks for nothing (the owner's choice). Over voice, the owner
   approves by saying yes or no.
+- **When in doubt, ask.** The owner wants details confirmed, not guessed: when sources disagree
+  or something is missing, Alfred asks, and changes nothing until it's answered.
 - **Secrets.** Never commit `.env*` (except `.env.example`), `deploy/alfred.env`,
   `deploy/Caddyfile` or any key. Tokens and passwords are encrypted at rest and never
   sent to the browser. The voice key is stored hashed and shown once.

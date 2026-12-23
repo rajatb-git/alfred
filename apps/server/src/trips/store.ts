@@ -1,4 +1,4 @@
-import type { TripBooking, TripPage, TripRecord } from "@alfred/shared";
+import type { TripBooking, TripPage, TripQuestion, TripRecord } from "@alfred/shared";
 import { all, type Db, one, run } from "../db/client";
 import { newId, nowIso } from "../lib/ids";
 import { addDays, isoDate, parseIsoDate } from "../lib/zoned-time";
@@ -14,14 +14,14 @@ type Row = {
   page: string;
 };
 /** `fromEmail` marks a trip that Alfred made from bookings, which may join another one. */
-export type SavedTrip = TripRecord & { fromEmail: boolean };
+export type SavedTrip = TripRecord & { fromEmail: boolean; questions: TripQuestion[] };
 export type NewBooking = Omit<TripBooking, "id">;
 /** A booking as an email tells of it. */
 export type MailBooking = NewBooking & { cancelled?: boolean };
 
-const TRAVEL = new Set(["flight", "train", "bus", "boat"]);
-const dayOf = (time: string) => time.slice(0, 10);
-const shift = (day: string, days: number) => isoDate(addDays(parseIsoDate(day)!, days));
+export const TRAVEL = new Set(["flight", "train", "bus", "boat"]);
+export const dayOf = (time: string) => time.slice(0, 10);
+export const shift = (day: string, days: number) => isoDate(addDays(parseIsoDate(day)!, days));
 const same = (a?: string, b?: string) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
 
 /** Every trip with its bookings, the soonest first. */
@@ -31,6 +31,12 @@ export async function listTrips(db: Db): Promise<SavedTrip[]> {
     db,
     "SELECT * FROM trip_bookings ORDER BY starts",
   );
+  const questions = await all<{
+    id: string;
+    trip_id: string;
+    booking_id: string | null;
+    question: string;
+  }>(db, "SELECT * FROM trip_questions WHERE answered = 0 AND trip_id IS NOT NULL");
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
@@ -41,6 +47,13 @@ export async function listTrips(db: Db): Promise<SavedTrip[]> {
     bookings: bookings
       .filter((booking) => booking.trip_id === row.id)
       .map(({ id, booking }) => ({ id, ...(JSON.parse(booking) as NewBooking) })),
+    questions: questions
+      .filter((question) => question.trip_id === row.id)
+      .map(({ id, booking_id, question }) => {
+        const { text, options, input } = JSON.parse(question);
+        const labels = options.map((option: { label: string }) => option.label);
+        return { id, text, options: labels, input, bookingId: booking_id ?? undefined };
+      }),
     page: { sections: [], ...(JSON.parse(row.page) as Partial<TripPage>) },
   }));
 }
@@ -78,6 +91,7 @@ export async function saveTrip(
 export async function removeTrip(db: Db, dataDir: string, id: string): Promise<boolean> {
   const trip = await getTrip(db, id);
   if (!trip) return false;
+  await run(db, "DELETE FROM trip_questions WHERE trip_id = ? AND answered = 0", [id]);
   await run(db, "DELETE FROM trip_bookings WHERE trip_id = ?", [id]);
   await run(db, "DELETE FROM trips WHERE id = ?", [id]);
   if (trip.page.photo) await deleteUpload(db, dataDir, trip.page.photo.uploadId);
@@ -95,7 +109,20 @@ export async function updatePage(
   await run(db, "UPDATE trips SET page = ? WHERE id = ?", [JSON.stringify(change(trip.page)), id]);
 }
 
-/** Adds a booking to a trip, or updates the one it's about. The trip's dates stretch to hold it. */
+/**
+ * Makes a trip's dates hold its bookings. One that Alfred made from bookings has just their dates;
+ * the owner's own dates only stretch.
+ */
+async function fitDates(db: Db, tripId: string): Promise<void> {
+  const trip = await getTrip(db, tripId);
+  if (!trip?.bookings.length) return;
+  const days = trip.bookings.flatMap((b) => [dayOf(b.start), dayOf(b.end ?? b.start)]);
+  if (!trip.fromEmail) days.push(trip.startsOn, trip.endsOn);
+  days.sort();
+  await saveTrip(db, { ...trip, startsOn: days[0]!, endsOn: days.at(-1)! });
+}
+
+/** Adds a booking to a trip, or updates the one it's about. */
 export async function addBooking(db: Db, tripId: string, booking: NewBooking): Promise<string> {
   const trip = (await getTrip(db, tripId))!;
   const known = trip.bookings.find((item) => {
@@ -106,44 +133,57 @@ export async function addBooking(db: Db, tripId: string, booking: NewBooking): P
     }
     return item.start === booking.start && same(item.title, booking.title);
   });
-  const { id: _, ...before } = known ?? { id: "" };
-  const merged = {
-    ...before,
-    ...Object.fromEntries(Object.entries(booking).filter(([, value]) => value !== undefined)),
-  };
-  const id = known?.id ?? newId("bkg", 8);
-  await run(
-    db,
-    "INSERT OR REPLACE INTO trip_bookings (id, trip_id, booking, starts, notified) VALUES (?, ?, ?, ?, ?)",
-    [
-      id,
-      tripId,
-      JSON.stringify(merged),
-      booking.start,
-      known?.start === booking.start ? await wasNotified(db, id) : 0,
-    ],
-  );
-  const days = [trip.startsOn, trip.endsOn, dayOf(booking.start), dayOf(booking.end ?? "")];
-  const [first, ...rest] = days.filter(Boolean).sort();
-  await saveTrip(db, { ...trip, startsOn: first!, endsOn: rest.at(-1)! });
+  if (known) {
+    await changeBooking(db, known.id, booking);
+    return known.id;
+  }
+  const id = newId("bkg", 8);
+  await run(db, "INSERT INTO trip_bookings (id, trip_id, booking, starts) VALUES (?, ?, ?, ?)", [
+    id,
+    tripId,
+    JSON.stringify(booking),
+    booking.start,
+  ]);
+  await fitDates(db, tripId);
   return id;
 }
 
-async function wasNotified(db: Db, id: string): Promise<number> {
-  const row = await one<{ notified: number }>(
+/** Changes what a booking says. A new time is notified about anew. */
+export async function changeBooking(
+  db: Db,
+  id: string,
+  change: Partial<NewBooking>,
+): Promise<void> {
+  const row = await one<{ trip_id: string; booking: string }>(
     db,
-    "SELECT notified FROM trip_bookings WHERE id = ?",
+    "SELECT trip_id, booking FROM trip_bookings WHERE id = ?",
     [id],
   );
-  return Number(row?.notified ?? 0);
+  if (!row) return;
+  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  const booking = { ...JSON.parse(row.booking), ...Object.fromEntries(given) } as NewBooking;
+  await run(
+    db,
+    `UPDATE trip_bookings SET booking = ?, notified = CASE WHEN starts = ? THEN notified ELSE 0 END,
+       starts = ? WHERE id = ?`,
+    [JSON.stringify(booking), booking.start, booking.start, id],
+  );
+  await fitDates(db, row.trip_id);
 }
 
 export async function removeBooking(db: Db, id: string): Promise<boolean> {
-  return (await run(db, "DELETE FROM trip_bookings WHERE id = ?", [id])) > 0;
+  const row = await one<{ trip_id: string }>(db, "SELECT trip_id FROM trip_bookings WHERE id = ?", [
+    id,
+  ]);
+  if (!row) return false;
+  await run(db, "DELETE FROM trip_questions WHERE booking_id = ? AND answered = 0", [id]);
+  await run(db, "DELETE FROM trip_bookings WHERE id = ?", [id]);
+  await fitDates(db, row.trip_id);
+  return true;
 }
 
 /** "Lisbon" for "Lisbon, PT (LIS)". */
-const cityOf = (place = "") =>
+export const cityOf = (place = "") =>
   place
     .replace(/\(.*?\)/g, "")
     .split(",")[0]!
@@ -172,10 +212,44 @@ function destinationOf(bookings: NewBooking[]): string | undefined {
   return place?.replace(/\s*\(.*?\)/g, "").trim();
 }
 
+/** Whether a trip is on between two days. A night flight can be a day either side. */
+export const onThen = (trip: TripRecord, from: string, to: string) =>
+  trip.startsOn <= shift(to, 1) && trip.endsOn >= shift(from, -1);
+
 /**
- * Puts the bookings from one email in the trip they belong to: the one that has them already, the
- * one on at that time, or the one whose place they leave from. Travel or a stay that fits none
- * makes a new trip; a dinner that fits none isn't part of one.
+ * The trip that bookings belong to: the one that has them already, the one on at that time, or the
+ * one whose place they leave from.
+ */
+export function tripOf(trips: SavedTrip[], bookings: NewBooking[]): SavedTrip | undefined {
+  const first = bookings.map((b) => dayOf(b.start)).sort()[0]!;
+  const last = bookings
+    .map((b) => dayOf(b.end ?? b.start))
+    .sort()
+    .at(-1)!;
+  return (
+    trips.find((trip) =>
+      trip.bookings.some(
+        (item) =>
+          item.confirmation && bookings.some((b) => same(b.confirmation, item.confirmation)),
+      ),
+    ) ??
+    trips.find((trip) => onThen(trip, first, last)) ??
+    trips.find((trip) => {
+      const place = trip.destination.split(",")[0]!.trim().toLowerCase();
+      return bookings.some(
+        (b) =>
+          TRAVEL.has(b.kind) &&
+          b.from?.toLowerCase().includes(place) &&
+          dayOf(b.start) >= trip.startsOn &&
+          dayOf(b.start) <= shift(trip.startsOn, 60),
+      );
+    })
+  );
+}
+
+/**
+ * Puts the bookings from one email or event in the trip they belong to. Travel or a stay that fits
+ * none makes a new trip; a dinner that fits none isn't part of one.
  */
 export async function fileBookings(db: Db, dataDir: string, found: MailBooking[]): Promise<void> {
   for (const gone of found.filter((booking) => booking.cancelled)) {
@@ -199,28 +273,7 @@ export async function fileBookings(db: Db, dataDir: string, found: MailBooking[]
   const ends = bookings.map((b) => dayOf(b.end ?? b.start)).sort();
   const first = starts[0]!;
   const last = ends.at(-1)!;
-  // A night flight or a late arrival can be a day either side.
-  const onThen = (trip: TripRecord, from: string, to: string) =>
-    trip.startsOn <= shift(to, 1) && trip.endsOn >= shift(from, -1);
-  const trips = await listTrips(db);
-  let trip =
-    trips.find((t) =>
-      t.bookings.some(
-        (item) =>
-          item.confirmation && bookings.some((b) => same(b.confirmation, item.confirmation)),
-      ),
-    ) ??
-    trips.find((t) => onThen(t, first, last)) ??
-    trips.find((t) => {
-      const place = t.destination.split(",")[0]!.trim().toLowerCase();
-      return bookings.some(
-        (b) =>
-          TRAVEL.has(b.kind) &&
-          b.from?.toLowerCase().includes(place) &&
-          dayOf(b.start) >= t.startsOn &&
-          dayOf(b.start) <= shift(t.startsOn, 60),
-      );
-    });
+  let trip = tripOf(await listTrips(db), bookings);
   if (!trip) {
     const stay = bookings.find((b) => b.kind === "stay");
     const travel =

@@ -244,6 +244,19 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE TABLE trip_emails (id TEXT PRIMARY KEY)`,
   ],
+  // What Alfred asks about trips, kept once answered so it isn't asked again, and how it read the
+  // calendar events that might belong to one.
+  [
+    `CREATE TABLE trip_questions (
+      id TEXT PRIMARY KEY,
+      key TEXT NOT NULL UNIQUE,
+      trip_id TEXT,
+      booking_id TEXT,
+      question TEXT NOT NULL,
+      answered INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE trip_events (id TEXT PRIMARY KEY, reading TEXT NOT NULL)`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

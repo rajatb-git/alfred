@@ -124,3 +124,11 @@ export const TripRemoveCard: ToolCallMessagePartComponent<
     </ActionCard>
   );
 };
+
+/** trips_answer: that it's settled, with a way to the trip when it's about one. */
+export const TripAnswerCard: ToolCallMessagePartComponent<{ answer?: string }, TripResult> = (
+  props,
+) => {
+  if (!props.result || props.result.trip || props.result.error) return <TripCard {...props} />;
+  return <Line icon={icon}>Settled: {props.args?.answer}</Line>;
+};

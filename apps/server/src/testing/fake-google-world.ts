@@ -337,6 +337,20 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
               location: "Fig & Olive, Market St",
             }),
             timed("e-climb", "Climbing", 0, "18:30", "20:00", { location: "The Boulder Barn" }),
+            // The Lisbon trip that the mail tells of: a flight at another time, the hotel, and a
+            // booking that never came by email.
+            timed("e-flight", "Flight AA 41 to Lisbon", 20, "10:15", "13:00"),
+            {
+              id: "e-hotel",
+              status: "confirmed",
+              summary: "Casa Azul",
+              htmlLink: "https://calendar.google.com/calendar/event?eid=e-hotel",
+              start: { date: dateIn(20) },
+              end: { date: dateIn(26) },
+            },
+            timed("e-fado", "Fado night, tickets booked", 22, "20:00", "22:00", {
+              location: "Rua do Vigário, Lisbon",
+            }),
             timed("e-dentist", "Dentist", 2, "08:30", "09:15", { location: "Riverside Dental" }),
             {
               id: "e-bins",

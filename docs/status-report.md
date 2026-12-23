@@ -18,7 +18,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Google.** Mail, calendar, to-dos and Drive in every connected account. Drive is read-only: Docs, Sheets, Slides, PDFs, Word, Excel and text.
 - **Manuals and upkeep.** "Save the manual for my espresso machine, a Breville BES500" finds and keeps the right one; questions are then answered from its pages. Each product can have its purchase date, its warranty and upkeep that comes round, such as descaling every 3 months. Alfred notifies you at 9 in the morning when something is due, and each week until you say it's done.
 - **Reminders.** "Remind me at 6 to take the bins out", in a chat or out loud, once or repeating. They're sent on time even when the model is busy or off.
-- **Trips.** Bookings from your email, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
+- **Trips.** Bookings from your email, your calendar, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
@@ -42,7 +42,14 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 ## Latest work: reminders, upkeep and trips
 
 - **Turn on notifications on your phone first** (Settings, Notifications), or reminders and upkeep reach nobody.
-- **Trips** is in the chat list, above Settings. Turn on **Find my trips in my email** there, or add one by hand, then press **Build the page**.
+- **Trips are checked against both your email and your calendar**, every half hour. Alfred asks you, on the trip's page, in a chat and with one notification, when:
+  - the email and the calendar give different times or days;
+  - a flight has no time, or a stay has no last day, in either;
+  - something is only in your calendar, unless Google made it from a booking email;
+  - two places to stay cover the same nights, or one is in a city nothing else on the trip mentions.
+- Nothing changes until you answer, and each thing is asked once. Where only one of the two has a detail, Alfred fills it in. Each booking says whether it's in your calendar. Alfred never changes your calendar for this.
+- **Tried on a small Gemma 4** with made-up calendar events: asked "What time is my flight?" it gave both times and asked which was right, and set the one it was told. It took a school holiday and picking someone up from the airport for travel, which only ever becomes a question for you. Your real calendar hasn't been tried.
+- **Trips** is in the chat list, above Settings. Turn on **Find my trips in my email and calendar** there, or add one by hand, then press **Build the page**.
 - **What leaves your server** when a page is built: the destination and dates go to Open-Meteo for the weather, and the destination to Wikipedia and your search engine. Your bookings stay with you.
 - **Tried on a small Gemma 4** with realistic booking emails: it put four flights, a hotel and a table in one Lisbon trip, and left out a hotel advert and a dinner at home. It then built the page in five minutes on this slow test machine, keeping to "slow mornings, no museums". It named one place that's in Porto, with no web search to check against, so set up SearXNG, Brave or Tavily and check a place before you rely on it.
 - It picked the right tools for 18 questions out of 18, such as "Remind me in 20 minutes" and "I just descaled the espresso machine".
@@ -50,5 +57,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 311 tests pass. Web: 92. Home Assistant integration: 3. Browser: 70.
+- Server: 321 tests pass. Web: 92. Home Assistant integration: 3. Browser: 70.
 - Biome and TypeScript are clean, and the server build works.

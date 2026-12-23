@@ -109,21 +109,25 @@ async function calendarsOf(client: GoogleClient, signal?: AbortSignal): Promise<
 }
 
 /** The calendars the owner sees in Google Calendar, or just the one they named. */
-async function shownCalendars(client: GoogleClient, calendarId?: string, signal?: AbortSignal) {
+export async function shownCalendars(
+  client: GoogleClient,
+  calendarId?: string,
+  signal?: AbortSignal,
+) {
   if (calendarId) return [{ id: calendarId, accessRole: "owner" } as GcalCalendar];
   return (await calendarsOf(client, signal)).filter((c) => c.primary || (c.selected && !c.hidden));
 }
 
-async function eventsIn(
+export async function eventsIn(
   client: GoogleClient,
   calendar: GcalCalendar,
   range: Interval,
-  options: { query?: string; timeZone: string; signal?: AbortSignal },
+  options: { query?: string; timeZone: string; signal?: AbortSignal; pages?: number },
 ): Promise<GcalEvent[]> {
   const events: GcalEvent[] = [];
   let pageToken: string | undefined;
   // Two pages is 500 events, more than any sensible question needs.
-  for (let page = 0; page < 2; page++) {
+  for (let page = 0; page < (options.pages ?? 2); page++) {
     const result = await client.request<{ items?: GcalEvent[]; nextPageToken?: string }>(
       "GET",
       `${CALENDAR}/calendars/${encodeURIComponent(calendar.id)}/events`,

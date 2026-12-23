@@ -21,7 +21,7 @@ test("finds a trip in the mail, builds its page, and changes it from the page an
   await page.getByRole("button", { name: "Trips" }).click();
   await expect(page).toHaveURL(/\/trips$/);
   await expect(page.getByText(/No trips coming up/)).toBeVisible();
-  const find = page.getByRole("switch", { name: "Find my trips in my email" });
+  const find = page.getByRole("switch", { name: "Find my trips in my email and calendar" });
   await find.click();
   await page.getByRole("button", { name: /In \d+ days Lisbon/ }).click();
   await expect(page).toHaveURL(/\/trips\/trip_\w+$/);
@@ -32,6 +32,19 @@ test("finds a trip in the mail, builds its page, and changes it from the page an
   await expect(days.getByText("London to Lisbon")).toBeVisible();
   await expect(days.getByText("CZ-55018")).toBeVisible();
   await expect(days.getByText(/Check out of Casa Azul/)).toBeVisible();
+
+  // The email and the calendar give the flight different times, so Alfred asks. Nothing changes
+  // until it's answered.
+  await expect(days.getByText(", 9:40 AM to 12:25 PM")).toBeVisible();
+  await expect(days.getByRole("link", { name: "In your calendar" })).toHaveCount(2);
+  await expect(days.getByText("Not in your calendar")).toHaveCount(1);
+  const check = page.getByRole("region", { name: "Please check" });
+  await expect(check.getByText(/^For AA 41, the email says/)).toBeVisible();
+  await check.getByRole("button", { name: /at 10:15 AM, as your calendar says/ }).click();
+  await expect(days.getByText(", 10:15 AM to 1:00 PM")).toBeVisible();
+  await check.getByRole("button", { name: "Yes, add it" }).click();
+  await expect(check).toHaveCount(0);
+  await expect(days.getByText("Fado night")).toBeVisible();
 
   await page.getByLabel(/What do you want from this trip/).fill("Easy days, good coffee");
   await page.getByRole("button", { name: "Build the page" }).click();
@@ -63,13 +76,13 @@ test("finds a trip in the mail, builds its page, and changes it from the page an
   await page.getByRole("button", { name: "Ask about this trip" }).click();
   await expect(composer(page)).toHaveValue("About my trip to Lisbon: ");
   await send(page, "What time is my flight?");
-  await expect(page.getByText("AA 41 leaves at 09:40.")).toBeVisible();
+  await expect(page.getByText("AA 41 leaves at 10:15.")).toBeVisible();
   await send(page, "Add some Portuguese phrases to my Lisbon trip");
   await expect(page.getByText(/“A few words of Portuguese” is on the page/)).toBeVisible();
   await page.getByRole("button", { name: "Lisbon", exact: true }).last().click();
   await expect(page.getByText("Thank you, if you're a man.")).toBeVisible();
   await page.goBack();
-  await expect(page.getByText("AA 41 leaves at 09:40.")).toBeVisible();
+  await expect(page.getByText("AA 41 leaves at 10:15.")).toBeVisible();
 
   // It opens at its own address, and goes when it's removed.
   await page.goForward();

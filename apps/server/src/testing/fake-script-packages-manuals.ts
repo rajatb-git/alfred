@@ -40,6 +40,7 @@ export function thingsStep(text: string): ScriptStep | undefined {
     });
   }
   if (/\bwhat time is my flight\b/.test(lower)) return call(TOOL.tripsList, {});
+  if (/\bany questions about my trips\b/.test(lower)) return call(TOOL.tripsList, {});
   if (/\bbuild (a|the) page for my lisbon trip\b/.test(lower)) {
     return call(TOOL.tripsBuild, { trip: "Lisbon", wishes: "Easy days, good coffee" });
   }
@@ -65,7 +66,9 @@ export function thingsAnswer(toolName: string, value: Record<string, unknown>): 
       : "Nothing today.";
   }
   if (toolName === TOOL.tripsList) {
-    const flight = (value as unknown as TripsListResult).trips[0]?.bookings[0];
+    const [trip] = (value as unknown as TripsListResult).trips;
+    if (trip?.questions?.length) return `I'm not sure of one thing. ${trip.questions[0]!.text}`;
+    const flight = trip?.bookings[0];
     return flight ? `${flight.title} leaves at ${flight.start.slice(11)}.` : "No trips yet.";
   }
   if (toolName !== TOOL.manualsFind && toolName !== TOOL.manualsSave) return "That's done.";
@@ -154,6 +157,25 @@ export function bookingsIn(prompt: string): string {
     });
   }
   return '{"bookings": []}';
+}
+
+/** The fake model's reading of a calendar event. */
+export function eventIn(prompt: string): string {
+  const title = /Event: (.+)/.exec(prompt)?.[1] ?? "";
+  if (title.includes("Fado")) {
+    // The city is in the event; a made-up one wouldn't be.
+    return JSON.stringify({ kind: "activity", title: "Fado night", city: "Lisbon" });
+  }
+  const flight = /\b([A-Z]{2} \d+)\b.* to (\w+)/.exec(title);
+  if (flight) {
+    const [, title, to] = flight;
+    // Small models often give one city as both.
+    return JSON.stringify({ kind: "flight", title, from: to, to });
+  }
+  const stay = /^Stay at (.+?)(?:, (\w+))?$/.exec(title);
+  if (stay) return JSON.stringify({ kind: "stay", title: stay[1], city: stay[2] });
+  const away = /^(\w+) with /.exec(title);
+  return JSON.stringify(away ? { kind: "trip", city: away[1] } : { kind: "none" });
 }
 
 /** The fake model's part of a trip's page. */

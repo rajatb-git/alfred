@@ -48,6 +48,7 @@ import { asDate, countdown, dateRange, degrees, mapUrl } from "./format";
 import { useTripChange } from "./queries";
 import { closeTrips, openTrips } from "./route";
 import { TripDays } from "./TripDays";
+import { TripQuestions } from "./TripQuestions";
 import { TripForm } from "./TripsView";
 
 const Heading = ({ children }: { children: React.ReactNode }) => (
@@ -405,6 +406,7 @@ export function TripPage({ trip }: { trip: TripRecord }) {
           {trip.buildError}
         </p>
       )}
+      <TripQuestions questions={trip.questions ?? []} />
       {intro && (
         <p className="font-display text-foreground mt-8 max-w-prose text-2xl leading-snug">
           {intro}

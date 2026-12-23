@@ -38,7 +38,7 @@ import {
   ReminderRemoveCard,
 } from "./reminders/ReminderCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
-import { TripCard, TripListCard, TripRemoveCard } from "./trips/TripCards";
+import { TripAnswerCard, TripCard, TripListCard, TripRemoveCard } from "./trips/TripCards";
 import { UseToolsCard } from "./UseToolsCard";
 import { ReadPageCard } from "./web/ReadPageCard";
 import { ResearchCard } from "./web/ResearchCard";
@@ -118,6 +118,7 @@ const toolkit: Toolkit = {
   [TOOL.tripsBuild]: { type: "backend", display: "standalone", render: TripCard },
   [TOOL.tripsSection]: { type: "backend", display: "standalone", render: TripCard },
   [TOOL.tripsRemove]: { type: "backend", display: "standalone", render: TripRemoveCard },
+  [TOOL.tripsAnswer]: { type: "backend", display: "standalone", render: TripAnswerCard },
 
   [TOOL.useTools]: { type: "backend", display: "standalone", render: UseToolsCard },
   ...Object.fromEntries(

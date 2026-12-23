@@ -1,17 +1,18 @@
 import { z } from "zod";
 import { type Db, run } from "../db/client";
 import { googleErrorMessage } from "../google/client";
-import { bodyText, header } from "../google/gmail/format";
+import { bodyText, header, timestampOf } from "../google/gmail/format";
 import { askAboutEmail, type NewMail, unreadMail } from "../google/gmail/new-mail";
 import { DAY_MS, isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { services } from "../services";
 import { getSetting, SETTING, setSetting } from "../settings/store";
+import { checkCalendar } from "./questions";
 import { fileBookings, listTrips, type MailBooking } from "./store";
 import { FORECAST_DAYS, refreshWeather } from "./weather";
 
 export type TripSettings = {
-  /** Whether booking emails are read. */
+  /** Whether booking emails and the calendar are read. */
   enabled: boolean;
   timezone: string;
   checkedAt: string | null;
@@ -83,13 +84,19 @@ async function readEmail({ client, message }: NewMail, timezone: string): Promis
   const words = (value?: string | null) =>
     value && !/^(n\/a|none|null|unknown|tbd)$/i.test(value) ? value : undefined;
   const today = isoDate(localParts(Date.now(), timezone));
+  const sentOn = isoDate(localParts(Date.parse(timestampOf(message)), timezone));
 
   /** A time as the ticket has it, if the email gives that day; its hour only if it gives that. */
   const when = (value?: string | null) => {
-    const [, year, month, day, hour, minute] =
+    const [, givenYear, month, day, hour, minute] =
       /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(value ?? "") ?? [];
     if (!day || !new RegExp(`(^|\\D)0?${Number(day)}(\\D|$)`).test(email)) return undefined;
-    const date = `${year}-${month}-${day}`;
+    // With no year in the email, it's the first such day after it was sent, whatever the model says.
+    let date = `${givenYear}-${month}-${day}`;
+    if (!email.includes(givenYear!)) {
+      date = `${sentOn.slice(0, 4)}-${month}-${day}`;
+      if (date < sentOn) date = `${Number(sentOn.slice(0, 4)) + 1}-${month}-${day}`;
+    }
     if (!hour) return date;
     const clock = new RegExp(
       `(^|\\D)0?(${Number(hour)}|${Number(hour) % 12 || 12})[:.h]?${minute}`,
@@ -144,10 +151,11 @@ async function tellOfTravel(db: Db, timezone: string): Promise<void> {
         [booking.id],
       );
       if (!claimed) continue;
+      const doubt = trip.questions.some((question) => question.bookingId === booking.id);
       const route = booking.from && booking.to ? `, ${booking.from} to ${booking.to}` : "";
       await sendPush(db, {
         title: `${trip.title}: ${booking.title} soon`,
-        body: `Leaves at ${booking.start.slice(11)} on ${booking.start.slice(0, 10)}${route}.${booking.kind === "flight" ? " Check-in is usually open by now." : ""}`,
+        body: `Leaves at ${booking.start.slice(11)} on ${booking.start.slice(0, 10)}${route}.${booking.kind === "flight" ? " Check-in is usually open by now." : ""}${doubt ? " Check the time first: your calendar says something else." : ""}`,
         url: `/trips/${trip.id}`,
         tag: booking.id,
       });
@@ -157,8 +165,8 @@ async function tellOfTravel(db: Db, timezone: string): Promise<void> {
 
 let looking: Promise<void> | undefined;
 
-/** Reads the booking emails that came since the last look. One look at a time. */
-export function checkTripMail(db: Db): Promise<void> {
+/** Reads the booking emails that came since the last look, then the calendar. One look at a time. */
+export function checkTrips(db: Db): Promise<void> {
   looking ??= (async () => {
     const settings = await getSetting<TripSettings>(db, SETTING.trips);
     if (!settings?.enabled) return;
@@ -170,6 +178,7 @@ export function checkTripMail(db: Db): Promise<void> {
         await fileBookings(db, services().config.dataDir, bookings);
         await run(db, "INSERT OR IGNORE INTO trip_emails (id) VALUES (?)", [item.key]);
       }
+      problems.push(...(await checkCalendar(db, services().config.dataDir, settings.timezone)));
       if (problems.length) error = problems.join(" ");
     } catch (problem) {
       error = googleErrorMessage(problem);
@@ -189,7 +198,7 @@ export function checkTripMail(db: Db): Promise<void> {
 
 /** What needs doing for trips now and then: new bookings, travel coming up, and the weather. */
 export async function lookAfterTrips(db: Db): Promise<void> {
-  await checkTripMail(db);
+  await checkTrips(db);
   const settings = await getSetting<TripSettings>(db, SETTING.trips);
   await tellOfTravel(db, settings?.timezone ?? "UTC");
   const soon = new Date(Date.now() + FORECAST_DAYS * DAY_MS).toISOString().slice(0, 10);

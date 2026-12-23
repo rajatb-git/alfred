@@ -34,8 +34,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   matching pages and suggests upkeep the manual states (`manuals/`).
 - **Reminders.** Set in chat, by voice or in Settings; sent with no model involved
   (`reminders/run.ts`). Chat can make scheduled prompts too.
-- **Trips.** Bookings from email, chat or by hand, and a page for each trip that Alfred builds a
-  section at a time (`trips/build.ts`). Chat can add or change any section.
+- **Trips.** Bookings from email, the calendar, chat or by hand. Mail and calendar are compared,
+  and what's in doubt is asked, never guessed (`trips/questions.ts`). Alfred builds a
+  page for each trip a section at a time (`trips/build.ts`); chat can add or change any section.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,

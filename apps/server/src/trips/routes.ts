@@ -7,7 +7,8 @@ import { listAccounts } from "../google/accounts";
 import { newId } from "../lib/ids";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { buildState, startBuild } from "./build";
-import { checkTripMail, type TripSettings } from "./check";
+import { checkTrips, type TripSettings } from "./check";
+import { answerQuestion, looseQuestions } from "./questions";
 import {
   addBooking,
   getTrip,
@@ -57,6 +58,7 @@ async function state(db: Db): Promise<TripsState> {
     checkedAt: settings?.checkedAt ?? null,
     error: settings?.error ?? null,
     trips: (await listTrips(db)).map((trip) => ({ ...trip, ...buildState(trip.id) })),
+    questions: await looseQuestions(db),
   };
 }
 
@@ -89,12 +91,12 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     };
     await setSetting(s.db, SETTING.trips, settings);
     // The first look reads months of emails, so it carries on after this answers.
-    if (enabled) void checkTripMail(s.db);
+    if (enabled) void checkTrips(s.db);
     return c.json(await state(s.db));
   });
 
   app.post("/api/trips/check", async (c) => {
-    await checkTripMail(s.db);
+    await checkTrips(s.db);
     return c.json(await state(s.db));
   });
 
@@ -103,7 +105,16 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message }, 400);
     const { title, ...trip } = parsed.data;
     const name = title || trip.destination.split(",")[0]!.trim();
-    return c.json(await saveTrip(s.db, { ...trip, title: name }), 201);
+    const saved = await saveTrip(s.db, { ...trip, title: name });
+    void checkTrips(s.db);
+    return c.json(saved, 201);
+  });
+
+  app.post("/api/trips/questions/:question", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { answer?: unknown } | null;
+    const answer = String(body?.answer ?? "");
+    const { error } = await answerQuestion(s.db, c.req.param("question"), answer);
+    return error ? c.json({ error }, 400) : c.json(await state(s.db));
   });
 
   app.get("/api/trips/:id", async (c) => {

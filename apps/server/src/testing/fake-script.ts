@@ -4,6 +4,7 @@ import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
 import {
   bookingsIn,
+  eventIn,
   parcelsIn,
   thingsAnswer,
   thingsStep,
@@ -106,6 +107,9 @@ export const defaultFakeScript: Script = (prompt, options) => {
   }
   if (systemText(prompt).includes("list the parcels"))
     return { text: parcelsIn(lastUserText(prompt)) };
+  if (systemText(prompt).includes("You read one calendar event")) {
+    return { text: eventIn(lastUserText(prompt)) };
+  }
   if (systemText(prompt).includes("list the travel bookings")) {
     return { text: bookingsIn(lastUserText(prompt)) };
   }

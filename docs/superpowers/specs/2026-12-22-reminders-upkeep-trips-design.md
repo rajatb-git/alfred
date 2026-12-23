@@ -33,4 +33,8 @@ upcoming trips".
 - Alfred adds or changes any section from chat, as text, a list of places or a checklist.
   Rebuilding replaces what the builder made and keeps what was asked for in chat.
 - A push goes out a day before each flight or train.
+- **Checked against the calendar** (asked for on December 23: "checked with both gmail and google
+  calendar and it should confirm the details when in doubt"). Bookings are matched to events by
+  number, name or place, in code; the model only reads events that match nothing. What the two
+  disagree on, or neither says, is a question with its answers, kept once settled.
 - Left out: booking or paying for anything, sharing a trip, and an embedded map.

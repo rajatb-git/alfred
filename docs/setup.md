@@ -224,8 +224,9 @@ All of this happens in the app, under Settings:
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under
   **Upkeep**, add what comes round, such as descaling, or see what the manual asks for.
-- **Trips**, in the chat list: add a trip, or turn on **Find my trips in my email** once a
-  Google account is connected. **Build the page** has Alfred write a page for it. For that it
+- **Trips**, in the chat list: add a trip, or turn on **Find my trips in my email and
+  calendar** once a Google account is connected. Alfred compares the two, and asks you under
+  **Please check** when they disagree or something is missing. **Build the page** has Alfred write a page for it. For that it
   sends the destination and dates to Open-Meteo for the weather, and the destination to
   Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
