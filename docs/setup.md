@@ -220,9 +220,14 @@ All of this happens in the app, under Settings:
 - **Packages:** turn on **Track packages from my email** once a Google account is connected.
   Alfred reads your shipping emails every half hour and notifies you when something is
   delivered, on each device that has notifications on.
-- **Manuals:** add the manual of something you own as a PDF or a web address. Or ask in a
-  chat: "Save the manual for my Breville BES500 espresso machine". Finding one online needs a
-  search engine (SearXNG, Brave or Tavily) set up.
+- **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
+  manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
+  machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under
+  **Upkeep**, add what comes round, such as descaling, or see what the manual asks for.
+- **Trips**, in the chat list: add a trip, or turn on **Find my trips in my email** once a
+  Google account is connected. **Build the page** has Alfred write a page for it. For that it
+  sends the destination and dates to Open-Meteo for the weather, and the destination to
+  Wikipedia for a photo and to your search engine; nothing else about you or your bookings.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.
@@ -405,9 +410,13 @@ integration. The picture is kept with Alfred's uploads, and the phone fetches it
 If Alfred can't reach the model (Ollama is down, or busy for more than a minute), it sends
 the notification as it came, so nothing is lost.
 
-## Scheduled prompts
+## Reminders and scheduled prompts
 
-Settings, Scheduled prompts runs a prompt on a schedule: every day, on weekdays, once a
+"Remind me at 6 to take the bins out" works in a chat or out loud, and so does "every weekday at
+7, tell me what's on today". Both show in Settings, Reminders and schedules. They reach you as
+notifications, so turn those on for your phone first.
+
+A scheduled prompt runs a prompt on a schedule: every day, on weekdays, once a
 week or every hour. Each run starts a new chat with all of Alfred's tools and sends the
 answer as a notification; a tap on it opens the chat. Anything that would wait for your OK
 in a chat waits here too, and the notification says so.

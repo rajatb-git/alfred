@@ -127,6 +127,9 @@ describe("spoken words", () => {
       }),
     ).toBe("unlock the front door");
     expect(describeAction({ type: "tool-gmail_send" })).toBe("go ahead with gmail send");
+    expect(describeAction({ type: "tool-trips_remove", input: { trip: "Lisbon" } })).toBe(
+      "remove your trip to Lisbon",
+    );
   });
 
   it("has the home ready from the first step, with how to use it", async () => {

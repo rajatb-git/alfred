@@ -8,6 +8,8 @@ import "./proxmox/tools";
 import "./manuals/tools";
 import "./google/drive/tools";
 import "./packages/tools";
+import "./reminders/tools";
+import "./trips/tools";
 import "./google/gmail/tools";
 import "./google/calendar/tools";
 import "./google/tasks/tools";

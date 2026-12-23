@@ -6,7 +6,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 - **Turn on Drive:** turn on the Google Drive API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
 - **Try these for real.** They've only been tested against pretend versions:
-  - Google Drive, package tracking and Proxmox;
+  - Google Drive, package tracking, trips from your email, and Proxmox;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
   - shortcuts, sharing and the keyboard on your phone.
 - **"Get holdings didn't work":** the cause isn't known. Expand that row in the chat and send me what it says.
@@ -16,7 +16,9 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 - **Chat.** Several models, files and pictures, web research with sources, search, archive and undo, queued messages, read aloud and dictation. A reply that seems stuck says so after 90 seconds.
 - **Google.** Mail, calendar, to-dos and Drive in every connected account. Drive is read-only: Docs, Sheets, Slides, PDFs, Word, Excel and text.
-- **Manuals.** "Save the manual for my espresso machine, a Breville BES500" finds and keeps the right one; questions are then answered from its pages. A small Gemma 4 did this with the real manual.
+- **Manuals and upkeep.** "Save the manual for my espresso machine, a Breville BES500" finds and keeps the right one; questions are then answered from its pages. Each product can have its purchase date, its warranty and upkeep that comes round, such as descaling every 3 months. Alfred notifies you at 9 in the morning when something is due, and each week until you say it's done.
+- **Reminders.** "Remind me at 6 to take the bins out", in a chat or out loud, once or repeating. They're sent on time even when the model is busy or off.
+- **Trips.** Bookings from your email, a chat or by hand, and a page for each trip that Alfred builds: photo, weather, every day with its bookings and ideas, places to see and eat, a packing list to tick, and good things to know. Ask in a chat to add or change any part. You get a notification a day before a flight, train or boat.
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
@@ -26,7 +28,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Phone.** Install it from Chrome for shortcuts, sharing and notifications.
 - **Infrastructure.** Settings shows what Alfred uses and what it's connected to; debug mode adds a small live panel.
 
-**What asks first:** sending and changing mail, changing the calendar, deleting a to-do, locks, the alarm, garage doors, and turning a machine off. Robinhood asks for nothing, as you chose.
+**What asks first:** sending and changing mail, changing the calendar, deleting a to-do, locks, the alarm, garage doors, turning a machine off, and removing a whole trip. Robinhood asks for nothing, as you chose.
 
 ## Known issues
 
@@ -34,14 +36,19 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Memory.** If Ollama gets killed, lower **Context size** in Settings, Models.
 - **Scans.** A manual or Drive file with no text in it can't be read.
 - **Notifications need HTTPS**, so they work at your domain but not at a plain `http://` address.
-- **Search.** Finding manuals needs SearXNG, Brave or Tavily.
+- **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
+- **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest work: a cleanup
+## Latest work: reminders, upkeep and trips
 
-- Removed code, styles, settings and packages that nothing used, and finished build plans.
-- One-line results in a chat no longer cut off long text, such as a warning about a manual.
+- **Turn on notifications on your phone first** (Settings, Notifications), or reminders and upkeep reach nobody.
+- **Trips** is in the chat list, above Settings. Turn on **Find my trips in my email** there, or add one by hand, then press **Build the page**.
+- **What leaves your server** when a page is built: the destination and dates go to Open-Meteo for the weather, and the destination to Wikipedia and your search engine. Your bookings stay with you.
+- **Tried on a small Gemma 4** with realistic booking emails: it put four flights, a hotel and a table in one Lisbon trip, and left out a hotel advert and a dinner at home. It then built the page in five minutes on this slow test machine, keeping to "slow mornings, no museums". It named one place that's in Porto, with no web search to check against, so set up SearXNG, Brave or Tavily and check a place before you rely on it.
+- It picked the right tools for 18 questions out of 18, such as "Remind me in 20 minutes" and "I just descaled the espresso machine".
+- **Not checked:** your real mail, reminders on your phone, and the live weather: the weather service refused this test machine for asking too much, so only the pretend one was shown.
 
 ## Checks
 
-- Server: 288 tests pass. Web: 88. Home Assistant integration: 3. Browser: 66.
+- Server: 311 tests pass. Web: 92. Home Assistant integration: 3. Browser: 70.
 - Biome and TypeScript are clean, and the server build works.

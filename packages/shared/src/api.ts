@@ -11,6 +11,8 @@ export const BUILTIN_TOOLSETS = [
   "proxmox",
   "packages",
   "manuals",
+  "reminders",
+  "trips",
   "files",
   "memory",
 ] as const;

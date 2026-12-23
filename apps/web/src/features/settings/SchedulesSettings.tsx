@@ -12,6 +12,7 @@ import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
 import { Field, PageHeading, Section, timeAgo } from "./parts";
+import { Reminders } from "./Reminders";
 import { closeSettings, openSettings } from "./route";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -102,14 +103,16 @@ export function SchedulesSettings() {
   const list = schedules.data ?? [];
   return (
     <div>
-      <PageHeading title="Scheduled prompts">
-        Alfred runs each prompt on its schedule in a new chat, with all its tools, and sends you the
-        answer as a notification. A tap on it opens the chat.
+      <PageHeading title="Reminders and schedules">
+        A reminder is a line sent to you at its time. A scheduled prompt has Alfred do something
+        first, in a new chat with all its tools, and sends you the answer. You can add either one by
+        asking in a chat.
       </PageHeading>
 
       {push.data?.devices === 0 && (
         <p className="text-muted-foreground mt-4 text-sm">
-          No device gets notifications yet, so the answers only show in the chat list.{" "}
+          No device gets notifications yet, so reminders reach nobody and answers only show in the
+          chat list.{" "}
           <Button
             variant="link"
             className="h-auto p-0"
@@ -120,7 +123,9 @@ export function SchedulesSettings() {
         </p>
       )}
 
-      <Section title="Prompts">
+      <Reminders />
+
+      <Section title="Scheduled prompts">
         {schedules.isPending ? (
           <p className="text-muted-foreground mt-1 text-sm">Loading</p>
         ) : list.length === 0 && !editing ? (

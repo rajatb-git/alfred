@@ -1,7 +1,7 @@
 import type { ManualRecord, ManualSaveResult, UploadRecord } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, TrashIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -19,7 +19,20 @@ import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { uploadUrl } from "@/runtime/attachment-adapter";
-import { Field, FormButtons, PageHeading, Section } from "./parts";
+import { ProductDetails } from "./ProductDetails";
+import { Field, FormButtons, PageHeading, Section, shortDate } from "./parts";
+
+/** "Breville BES500, 72 pages, warranty until 3 Jun 2028. Descale due 1 Jan". */
+function aboutOf({ model, pages, warrantyUntil, upkeep }: ManualRecord): string {
+  const day = (iso: string) => shortDate(`${iso}T12:00:00`);
+  const about = [
+    model,
+    pages && `${pages} pages`,
+    warrantyUntil && `warranty until ${day(warrantyUntil)}`,
+  ];
+  const next = upkeep[0] && `${upkeep[0].task} due ${day(upkeep[0].due)}`;
+  return [about.filter(Boolean).join(", "), next].filter(Boolean).join(". ");
+}
 
 function AddManual({ onDone }: { onDone: () => void }) {
   const client = useQueryClient();
@@ -27,12 +40,14 @@ function AddManual({ onDone }: { onDone: () => void }) {
   const [model, setModel] = useState("");
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [noManual, setNoManual] = useState(false);
+  const noManualId = useId();
   const save = useMutation({
     mutationFn: async () => {
       if (!file)
         return api<ManualSaveResult>(
           "/api/manuals",
-          jsonBody({ product, model, ...(url.trim() ? { url } : {}) }),
+          jsonBody({ product, model, noManual, ...(url.trim() ? { url } : {}) }),
         );
       const form = new FormData();
       form.append("file", file);
@@ -119,6 +134,17 @@ function AddManual({ onDone }: { onDone: () => void }) {
           )}
         </Field>
       </div>
+      <label htmlFor={noManualId} className="mt-3.5 flex items-center gap-2.5 text-sm">
+        <input
+          id={noManualId}
+          type="checkbox"
+          checked={noManual}
+          disabled={Boolean(file) || Boolean(url.trim())}
+          onChange={(e) => setNoManual(e.target.checked)}
+          className="accent-brass size-4"
+        />
+        It has no manual, just keep the product
+      </label>
       {save.isError && (
         <p role="alert" className="text-rose mt-3.5 text-sm leading-relaxed">
           {save.error.message}
@@ -127,7 +153,7 @@ function AddManual({ onDone }: { onDone: () => void }) {
       <FormButtons
         busy={save.isPending}
         label="Save"
-        busyLabel={file || url.trim() ? "Saving" : "Looking for it"}
+        busyLabel={file || url.trim() || noManual ? "Saving" : "Looking for it"}
         onCancel={onDone}
       />
     </form>
@@ -143,6 +169,7 @@ export function ManualsSettings() {
   const [adding, setAdding] = useState(false);
   const addRef = useFocusOnClose<HTMLButtonElement>(adding);
   const [deleting, setDeleting] = useState<ManualRecord | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: (manual: ManualRecord) => api(`/api/manuals/${manual.id}`, { method: "DELETE" }),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.manuals }),
@@ -151,19 +178,20 @@ export function ManualsSettings() {
 
   return (
     <div>
-      <PageHeading title="Manuals">
-        Keep the manuals of the things you own, and ask Alfred how to clean, use or fix them. Give
-        the make and model once, here or in a chat, and Alfred finds the right manual.
+      <PageHeading title="Manuals and upkeep">
+        Keep the things you own with their manuals, and ask Alfred how to clean, use or fix them.
+        Give the make and model once, here or in a chat, and Alfred finds the right manual. Alfred
+        can also say when something is due, such as descaling.
       </PageHeading>
       {adding ? (
         <AddManual onDone={() => setAdding(false)} />
       ) : (
         <Button ref={addRef} variant="outline" className="mt-5" onClick={() => setAdding(true)}>
           <PlusIcon />
-          Add a manual
+          Add a product
         </Button>
       )}
-      <Section title="Saved manuals">
+      <Section title="Your things">
         {manuals.isError && (
           <p className="text-rose mt-2 text-sm">Couldn't load manuals: {manuals.error.message}</p>
         )}
@@ -172,32 +200,43 @@ export function ManualsSettings() {
         )}
         <ul className="mt-1">
           {manuals.data?.map((manual) => (
-            <li
-              key={manual.id}
-              className="border-border/70 flex items-center gap-3 border-b py-2.5 last:border-b-0"
-            >
-              <div className="min-w-0 flex-1 text-sm">
-                <a
-                  href={uploadUrl(manual.uploadId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-foreground underline-offset-4 hover:underline"
+            <li key={manual.id} className="border-border/70 border-b py-2.5 last:border-b-0">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1 text-sm">
+                  {manual.uploadId ? (
+                    <a
+                      href={uploadUrl(manual.uploadId)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground underline-offset-4 hover:underline"
+                    >
+                      {manual.product}
+                    </a>
+                  ) : (
+                    <p className="text-foreground">{manual.product}</p>
+                  )}
+                  <p className="text-muted-foreground">{aboutOf(manual)}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={open === manual.id}
+                  onClick={() => setOpen(open === manual.id ? null : manual.id)}
                 >
-                  {manual.product}
-                </a>
-                <p className="text-muted-foreground">
-                  {manual.pages ? `${manual.model}, ${manual.pages} pages` : manual.model}
-                </p>
+                  Upkeep
+                  <span className="sr-only"> of {manual.product}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground size-8 shrink-0"
+                  aria-label={`Delete ${manual.model || manual.product}`}
+                  onClick={() => setDeleting(manual)}
+                >
+                  <TrashIcon />
+                </Button>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground size-8 shrink-0"
-                aria-label={`Delete the ${manual.model} manual`}
-                onClick={() => setDeleting(manual)}
-              >
-                <TrashIcon />
-              </Button>
+              {open === manual.id && <ProductDetails manual={manual} />}
             </li>
           ))}
         </ul>
@@ -205,9 +244,9 @@ export function ManualsSettings() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the {deleting?.model} manual?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {deleting?.product}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Alfred deletes the file and can't answer from it any more.
+              Alfred deletes its manual, dates and upkeep, and can't answer about it any more.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

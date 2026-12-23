@@ -22,6 +22,8 @@ export const queryKeys = {
   proxmox: ["proxmox"] as const,
   packages: ["packages"] as const,
   manuals: ["manuals"] as const,
+  reminders: ["reminders"] as const,
+  trips: ["trips"] as const,
   notifications: ["notifications"] as const,
   schedules: ["schedules"] as const,
   system: ["system"] as const,

@@ -6,8 +6,10 @@ import { bootstrap } from "./bootstrap";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
 import { startPackageChecks } from "./packages/check";
+import { startReminders } from "./reminders/run";
 import { ROUTES } from "./routes";
 import { startScheduler } from "./schedules/run";
+import { startTrips } from "./trips/check";
 
 const services = await bootstrap(createAgents);
 const { config } = services;
@@ -48,8 +50,12 @@ void startListening(services.db).catch((error) =>
 );
 // Prompts the owner set to run on a schedule, in Settings.
 startScheduler(services);
+// Reminders and upkeep, sent on time whatever the scheduled prompts are doing.
+startReminders(services.db);
 // Shipping emails, when package tracking is on in Settings.
 startPackageChecks(services.db);
+// Booking emails for trips, travel coming up, and the weather there.
+startTrips(services.db);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);

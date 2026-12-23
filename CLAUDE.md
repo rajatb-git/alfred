@@ -32,8 +32,8 @@ What that means here:
 pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScript, Biome.
 
 - `apps/server`: Mastra 1.x on Hono, libSQL, AI SDK UI messages. One folder per feature
-  (`google/`, `home/`, `proxmox/`, `packages/`, `manuals/`, `mcp/`, `notifications/`,
-  `schedules/`, `voice/`, `web/`, `uploads/`, ...), each with its `routes.ts`, store and
+  (`google/`, `home/`, `proxmox/`, `packages/`, `manuals/`, `trips/`, `reminders/`, `mcp/`,
+  `notifications/`, `schedules/`, `voice/`, `web/`, `uploads/`, ...), each with its `routes.ts`, store and
   tools. `app.ts` mounts routes, `routes.ts` lists the signed-in ones, `chat/route.ts` runs
   replies (`startReply` is reused by schedules and voice), `agent/instructions.ts` is the
   system prompt.
@@ -41,7 +41,8 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
   with `use_tools` (`agent/toolsets.ts`); give every new service one.
   `skills/` holds markdown-only skills.
 - `apps/web`: Vite, React 19, Tailwind v4, Motion, TanStack Query, zustand, sonner,
-  assistant-ui, cmdk. `src/features/<feature>/` per feature, `src/runtime/` for the
+  assistant-ui, cmdk. `src/features/<feature>/` per feature (trips are the one with
+  pages of their own, at `/trips`), `src/runtime/` for the
   assistant-ui adapters, `src/app/` for the shell. `public/sw.js` is the service worker
   (push, share target). Playwright tests are in `e2e/`.
   `src/components/ui` (shadcn) and `src/components/assistant-ui` started as copies from
@@ -95,7 +96,8 @@ tests that need the home or Google tools must `import "../tools"`. With
 - **Approvals.** Sending, replying to or changing mail, and changing the calendar, ask
   first. Deleting a Google task asks first. In Home Assistant only locks, the alarm,
   garage doors and automations that touch them ask. In Proxmox, shutting down, stopping and
-  rebooting ask; status, starting and backing up run. Google Drive is only read. Other MCP
+  rebooting ask; status, starting and backing up run. Google Drive is only read. Removing a
+  whole trip asks; reminders and upkeep don't. Other MCP
   servers: reads run, actions ask. Robinhood asks for nothing (the owner's choice). Over voice, the owner
   approves by saying yes or no.
 - **Secrets.** Never commit `.env*` (except `.env.example`), `deploy/alfred.env`,

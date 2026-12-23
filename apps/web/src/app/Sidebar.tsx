@@ -1,11 +1,18 @@
 import { useAuiEvent } from "@assistant-ui/react";
-import { LogOutIcon, PanelLeftCloseIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import {
+  LogOutIcon,
+  LuggageIcon,
+  PanelLeftCloseIcon,
+  SearchIcon,
+  SettingsIcon,
+} from "lucide-react";
 import { LampOrb } from "@/components/alfred/LampOrb";
 import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { openSettings } from "@/features/settings/route";
+import { closeTrips, openTrips } from "@/features/trips/route";
 import { useUi } from "@/stores/ui";
 
 export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigate?: () => void }) {
@@ -37,11 +44,27 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
         className="scrollbar-thin min-h-0 flex-1 overflow-y-auto"
         onClick={(event) => {
           const target = event.target as Element;
-          if (target.closest('[data-slot="aui_thread-list-item-trigger"]')) onNavigate?.();
+          const chat =
+            '[data-slot="aui_thread-list-item-trigger"], [data-slot="aui_thread-list-new"]';
+          if (!target.closest(chat)) return;
+          closeTrips();
+          onNavigate?.();
         }}
       >
         <ThreadList />
       </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground justify-start"
+        onClick={() => {
+          onNavigate?.();
+          openTrips();
+        }}
+      >
+        <LuggageIcon />
+        Trips
+      </Button>
       <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
         <Button
           variant="ghost"

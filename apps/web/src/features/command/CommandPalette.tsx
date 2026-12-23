@@ -9,6 +9,7 @@ import {
   InfoIcon,
   KeyRoundIcon,
   LogOutIcon,
+  LuggageIcon,
   MessageSquareIcon,
   MoonIcon,
   PackageIcon,
@@ -38,6 +39,7 @@ import { useChatSearch } from "@/features/chats/search";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
+import { closeTrips, openTrips } from "@/features/trips/route";
 import { useAppearance, useAppearanceStore } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
@@ -115,7 +117,12 @@ export function CommandPalette() {
             <CommandGroup heading="Chat">
               <CommandItem
                 value="new chat"
-                onSelect={() => run(() => void aui.threads.switchToNewThread())}
+                onSelect={() =>
+                  run(() => {
+                    closeTrips();
+                    void aui.threads.switchToNewThread();
+                  })
+                }
               >
                 <SquarePenIcon />
                 New chat
@@ -219,11 +226,18 @@ export function CommandPalette() {
                 Notifications
               </CommandItem>
               <CommandItem
-                value="scheduled prompts schedule routine daily morning brief settings"
+                value="reminders scheduled prompts schedule routine daily morning brief settings"
                 onSelect={() => run(() => openSettings("schedules"))}
               >
                 <CalendarClockIcon />
-                Scheduled prompts
+                Reminders and schedules
+              </CommandItem>
+              <CommandItem
+                value="trips travel flights hotels holiday vacation"
+                onSelect={() => run(() => openTrips())}
+              >
+                <LuggageIcon />
+                Trips
               </CommandItem>
               <CommandItem
                 value="packages parcels deliveries tracking shipping settings"
@@ -233,11 +247,11 @@ export function CommandPalette() {
                 Packages
               </CommandItem>
               <CommandItem
-                value="manuals instructions appliances products settings"
+                value="manuals upkeep warranty instructions appliances products settings"
                 onSelect={() => run(() => openSettings("manuals"))}
               >
                 <BookOpenTextIcon />
-                Manuals
+                Manuals and upkeep
               </CommandItem>
               <CommandItem
                 value="models ollama default model context size settings"

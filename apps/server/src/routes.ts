@@ -13,9 +13,11 @@ import { notificationRoutes } from "./notifications/routes";
 import { packageRoutes } from "./packages/routes";
 import { proxmoxRoutes } from "./proxmox/routes";
 import { pushRoutes } from "./push/routes";
+import { reminderRoutes } from "./reminders/routes";
 import { scheduleRoutes } from "./schedules/routes";
 import { systemRoutes } from "./system/routes";
 import { threadRoutes } from "./threads/routes";
+import { tripRoutes } from "./trips/routes";
 import { uploadRoutes } from "./uploads/routes";
 import { voiceKeyRoutes } from "./voice/routes";
 import { webRoutes } from "./web/routes";
@@ -40,6 +42,8 @@ export const ROUTES: ProtectedRoutes[] = [
   pushRoutes,
   notificationRoutes,
   scheduleRoutes,
+  reminderRoutes,
+  tripRoutes,
   systemRoutes,
   voiceKeyRoutes,
 ];

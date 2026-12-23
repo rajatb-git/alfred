@@ -182,6 +182,68 @@ export const MIGRATIONS: string[][] = [
       created_at TEXT NOT NULL
     )`,
   ],
+  // Lines of text sent to the phone at a time. `starts` is the first one, on the owner's clock.
+  [
+    `CREATE TABLE reminders (
+      id TEXT PRIMARY KEY,
+      text TEXT NOT NULL,
+      starts TEXT NOT NULL,
+      timezone TEXT NOT NULL,
+      every INTEGER,
+      unit TEXT,
+      next_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+  ],
+  // A product can be kept without its manual, and has dates and upkeep of its own.
+  [
+    `CREATE TABLE manuals_new (
+      id TEXT PRIMARY KEY,
+      product TEXT NOT NULL,
+      model TEXT NOT NULL,
+      upload_id TEXT,
+      source_url TEXT,
+      bought_on TEXT,
+      warranty_until TEXT,
+      created_at TEXT NOT NULL
+    )`,
+    `INSERT INTO manuals_new (id, product, model, upload_id, source_url, created_at)
+      SELECT id, product, model, upload_id, source_url, created_at FROM manuals`,
+    `DROP TABLE manuals`,
+    `ALTER TABLE manuals_new RENAME TO manuals`,
+    `CREATE TABLE upkeep (
+      id TEXT PRIMARY KEY,
+      manual_id TEXT NOT NULL REFERENCES manuals(id) ON DELETE CASCADE,
+      task TEXT NOT NULL,
+      every INTEGER NOT NULL,
+      unit TEXT NOT NULL,
+      last_done TEXT,
+      due TEXT NOT NULL,
+      timezone TEXT NOT NULL,
+      notify_at TEXT NOT NULL
+    )`,
+  ],
+  // Trips, their bookings, and the booking emails already read for them.
+  [
+    `CREATE TABLE trips (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      destination TEXT NOT NULL,
+      starts_on TEXT NOT NULL,
+      ends_on TEXT NOT NULL,
+      from_email INTEGER NOT NULL DEFAULT 0,
+      page TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE trip_bookings (
+      id TEXT PRIMARY KEY,
+      trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      booking TEXT NOT NULL,
+      starts TEXT NOT NULL,
+      notified INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE trip_emails (id TEXT PRIMARY KEY)`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

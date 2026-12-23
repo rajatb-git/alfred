@@ -29,8 +29,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Packages.** The default model reads shipping emails every half hour (`packages/check.ts`);
   "What's arriving today?" is answered from the list, and a push goes out on delivery. Off
   until switched on in Settings, Packages.
-- **Manuals.** Alfred keeps the manuals of things the owner has, found online by exact model or
-  added in Settings, and answers from the matching pages (`manuals/tools.ts`).
+- **Manuals and upkeep.** Alfred keeps the things the owner has, with their manuals (found online
+  by exact model), purchase and warranty dates, and upkeep that comes round. It answers from the
+  matching pages and suggests upkeep the manual states (`manuals/`).
+- **Reminders.** Set in chat, by voice or in Settings; sent with no model involved
+  (`reminders/run.ts`). Chat can make scheduled prompts too.
+- **Trips.** Bookings from email, chat or by hand, and a page for each trip that Alfred builds a
+  section at a time (`trips/build.ts`). Chat can add or change any section.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
@@ -69,8 +74,8 @@ Waiting on the owner, or needs their devices:
    up (the integration waits 180 seconds).
 5. **Proxmox check.** Built against Proxmox's published API and a pretend server; not yet
    tried on the owner's real one.
-6. **Drive and packages check.** Both were built against published APIs and pretend data; not
-   yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
+6. **Drive, packages and trips check.** All were built against published APIs and pretend data;
+   not yet tried on the owner's Drive or mail. Each account needs reconnecting once for Drive.
 
 Known gaps in the code:
 
@@ -91,15 +96,19 @@ Music was dropped by the owner on December 22: they use YouTube Music, which doe
 through Home Assistant. Paperless was built, then taken out the same day, as they don't use it;
 Google Drive took its place. Don't suggest either again.
 
-1. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
+1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
+   owner said "not now" on December 22.
+2. **Ask the cameras:** look back through Frigate's events, with pictures.
+3. **Bills and subscriptions** from email, read like packages: what's due, and price rises.
+4. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
    month?", next to the portfolio.
-2. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
+5. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
 
 Other work:
 
-3. **A small Android app** so Alfred can be the phone's default assistant (Android only
+6. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-4. **Another tester round** after any of the above, with the owner's real model.
+7. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 

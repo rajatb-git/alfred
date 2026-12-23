@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 test("a scheduled prompt is added, run now in a new chat, paused and removed", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/schedules");
-  await expect(page.getByRole("heading", { name: "Scheduled prompts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reminders and schedules" })).toBeVisible();
 
   // Escape on a half-written prompt asks first; an untouched one just closes.
   const add = page.getByRole("button", { name: "Add a scheduled prompt" });
@@ -34,7 +34,7 @@ test("a scheduled prompt is added, run now in a new chat, paused and removed", a
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Run Morning brief now" }).click();
-  await expect(page.getByRole("heading", { name: "Scheduled prompts" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Reminders and schedules" })).toBeHidden();
   await expect(page.locator('[data-role="user"]').getByText("Say good morning")).toBeVisible();
   await expect(page.locator('[data-role="assistant"]').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: /^Morning brief, \w+day, / })).toBeVisible();

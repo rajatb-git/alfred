@@ -9,6 +9,8 @@ const GROUP_NAMES: Record<string, string> = {
   packages: "package",
   drive: "Drive",
   manuals: "manual",
+  reminders: "reminder",
+  trips: "trip",
 };
 
 /** "Used the mail tools", or "Using" while they load. */

@@ -86,6 +86,23 @@ export function addDays(date: LocalDate, days: number): LocalDate {
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
+/** A date some days, weeks, months or years on. January 31 and a month is the end of February. */
+export function addUnits(
+  date: LocalDate,
+  count: number,
+  unit: "day" | "week" | "month" | "year",
+): LocalDate {
+  if (unit === "day") return addDays(date, count);
+  if (unit === "week") return addDays(date, count * 7);
+  const months = date.month - 1 + count * (unit === "year" ? 12 : 1);
+  const first = {
+    year: date.year + Math.floor(months / 12),
+    month: (((months % 12) + 12) % 12) + 1,
+  };
+  const lastDay = new Date(Date.UTC(first.year, first.month, 0)).getUTCDate();
+  return { ...first, day: Math.min(date.day, lastDay) };
+}
+
 export const weekdayOf = (date: LocalDate): number =>
   new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
 

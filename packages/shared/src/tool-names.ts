@@ -43,6 +43,20 @@ export const TOOL = {
   packagesList: "packages_list",
   manualsFind: "manuals_find",
   manualsSave: "manuals_save",
+  manualsList: "manuals_list",
+  manualsUpkeep: "manuals_upkeep",
+  manualsDone: "manuals_done",
+  remindersAdd: "reminders_add",
+  remindersPrompt: "reminders_prompt",
+  remindersList: "reminders_list",
+  remindersRemove: "reminders_remove",
+  tripsList: "trips_list",
+  tripsGet: "trips_get",
+  tripsSave: "trips_save",
+  tripsBook: "trips_book",
+  tripsBuild: "trips_build",
+  tripsSection: "trips_section",
+  tripsRemove: "trips_remove",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */

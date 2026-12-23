@@ -78,11 +78,13 @@ test("a message waiting through a reload sends once the reply is done", async ({
 test("a reply stopped before its first word looks the same after a reload", async ({ page }) => {
   await signIn(page);
   await send(page, "take your time over this one");
-  await page.getByRole("button", { name: "Stop generating" }).click();
   const reply = page.locator('[data-role="assistant"]').last();
+  // The server's reply has begun once it has the server's id. Stopped any sooner, the message goes
+  // back in the message box instead.
+  await expect(reply).toHaveAttribute("data-message-id", /^[0-9a-f-]{36}$/);
+  await page.getByRole("button", { name: "Stop generating" }).click();
   await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
   const before = await reply.innerText();
-  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
   await page.reload();
   await expect(reply.getByText("Stopped", { exact: true })).toBeVisible();
   expect(await reply.innerText()).toBe(before);
