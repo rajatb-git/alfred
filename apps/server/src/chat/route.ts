@@ -19,7 +19,7 @@ import { ALFRED_AGENT_ID } from "../agent/alfred";
 import { makeRequestContext, readContext, safeTimezone } from "../agent/context";
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
-import type { Db } from "../db/client";
+import { type Db, run } from "../db/client";
 import {
   contextWindow,
   findModel,
@@ -73,6 +73,8 @@ const SAVE_EVERY_MS = 2000;
 
 /** The replies being written, by chat, so the Stop button can end one. */
 const running = new Map<string, AbortController>();
+/** How many replies are being written; an update waits for them. */
+export const repliesRunning = () => running.size;
 /** Each reply in progress so far, for a page opened part way through: its text, the tools it
  * has used, and when it started. */
 const writtenSoFar = new Map<string, { text: string; tools: number }>();
@@ -173,6 +175,7 @@ export async function startReply(
           createdAt: started,
           contextLength: contextWindow(model),
           think: Boolean(body.think),
+          toolsets: body.toolsets,
         };
       }
       if (part.type === "finish") {
@@ -183,6 +186,7 @@ export async function startReply(
           firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
           contextLength: contextWindow(model),
           contextTokens,
+          finishReason: part.finishReason,
           usage: {
             inputTokens: usage?.inputTokens,
             outputTokens: usage?.outputTokens,
@@ -195,6 +199,11 @@ export async function startReply(
     },
     onError: (error) => {
       console.error("[alfred] chat stream error:", error);
+      void run(s.db, "INSERT INTO chat_errors (thread_id, at, error) VALUES (?, ?, ?)", [
+        body.id,
+        new Date().toISOString(),
+        wholeError(error),
+      ]).catch(() => undefined);
       return friendlyError(error, s.config.ollamaUrl);
     },
   });
@@ -231,13 +240,45 @@ export async function startReply(
   return { stream: toBrowser, saved };
 }
 
+/** Proxies cut a connection that's silent for a minute, and a long tool call takes longer to write. */
+const BEAT_MS = 10_000;
+
+/** The stream with a comment in it whenever nothing has come for a while. Readers skip those. */
+export function neverSilent(
+  stream: ReadableStream<Uint8Array>,
+  beatMs: number,
+): ReadableStream<Uint8Array> {
+  const beat = new TextEncoder().encode(": still writing\n\n");
+  let timer: ReturnType<typeof setInterval> | undefined;
+  return stream.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      start(out) {
+        timer = setInterval(() => {
+          try {
+            out.enqueue(beat);
+          } catch {
+            // The page has gone.
+            clearInterval(timer);
+          }
+        }, beatMs);
+      },
+      transform(chunk, out) {
+        timer?.refresh();
+        out.enqueue(chunk);
+      },
+      flush: () => clearInterval(timer),
+    }),
+  );
+}
+
 export const chatRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/chat", async (c) => {
     const parsed = chatRequestBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid chat request" }, 400);
     const reply = await startReply(s, parsed.data);
     if ("error" in reply) return c.json({ error: reply.error }, 503);
-    return createUIMessageStreamResponse({ stream: reply.stream });
+    const response = createUIMessageStreamResponse({ stream: reply.stream });
+    return new Response(neverSilent(response.body!, BEAT_MS), response);
   });
 
   // The chats with a reply still being written, so a page opened mid-reply can say so.
@@ -307,6 +348,17 @@ async function saveReply(
   if (stopSignal.aborted) latest = { ...latest, metadata };
   await save(latest).catch((error) => console.error("[alfred] reply not saved:", error));
   return latest;
+}
+
+/** An error with what caused it, as the first message often only says that something failed. */
+function wholeError(error: unknown): string {
+  const told: string[] = [];
+  let current = error as { stack?: string; responseBody?: string; cause?: unknown } | undefined;
+  while (current && told.length < 6) {
+    told.push([current.stack ?? String(current), current.responseBody].filter(Boolean).join("\n"));
+    current = current.cause as typeof current;
+  }
+  return told.join("\n\nCaused by: ").slice(0, 10_000);
 }
 
 const textOf = (message: UIMessage) =>

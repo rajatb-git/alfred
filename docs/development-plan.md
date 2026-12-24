@@ -9,7 +9,8 @@ down here. The coding rules are in `CLAUDE.md` at the root, simple code first.
 Each line is working, tested, and described for the owner in `docs/status-report.md`.
 
 - **Chat app.** assistant-ui with every feature it offers: branches, editing, reload,
-  copy, read aloud, dictation, feedback, attachments, thread list with search, archive
+  copy, read aloud, dictation, feedback, attachments, thread list with search, export for debugging
+  (`threads/export.ts`), archive
   and undo-delete, command palette, keyboard shortcuts, slash commands, mentions,
   model picker, Think switch, context meter, timing and tokens per second, queued
   messages, drafts per chat, code highlighting, maths, PWA install.
@@ -57,7 +58,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   (`trips/flight-alerts.ts`), and a day before, that check-in is open (`tellOfTravel` in
   `trips/check.ts`). The service worker keeps the page for when there's no signal. Airlines offer
   passengers no open interface for check-in, bags or passes, so those are links.
-- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset.
+- **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset. A long list, such
+  as a sheet of trades, is one card with one approval (`mcp/run-many.ts`).
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
   calendar, to-dos, home and every other service load with `use_tools` in the chats that need

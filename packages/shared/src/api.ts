@@ -95,6 +95,10 @@ export type AlfredMessageMetadata = {
   stopped?: boolean;
   /** Whether the Think switch was on when the reply was asked for. */
   think?: boolean;
+  /** The tools that were switched on. */
+  toolsets?: string[];
+  /** Why the model stopped, such as "stop", or "length" when it ran out of room. */
+  finishReason?: string;
 };
 
 export type ThreadStatus = "regular" | "archived";
@@ -190,6 +194,9 @@ export type McpToolInfo = {
   /** What happens with no per-tool choice. */
   rule: McpToolRule;
 };
+
+/** How far a list of calls with one approval got. */
+export type McpRunManyResult = { ran: number; of: number; error?: string };
 
 export type McpServerStatus = {
   id: string;

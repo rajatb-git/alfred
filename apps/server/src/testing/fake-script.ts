@@ -173,6 +173,19 @@ export const defaultFakeScript: Script = (prompt, options) => {
     };
   }
   const toolNames = (options.tools ?? []).map((tool) => tool.name);
+  if (lower === "record my sheet") {
+    // Forty rows for the browser test's own MCP server, "Notebook".
+    const toolName = toolNames.find((name) => name.endsWith("_run_many"));
+    if (!toolName) {
+      return { toolCalls: [{ toolName: TOOL.useTools, input: { groups: ["notebook"] } }] };
+    }
+    const calls = Array.from({ length: 40 }, (_, i) => ({
+      tool: "record_buy",
+      symbol: `SYM${i + 1}`,
+      date: `2026-02-${String((i % 28) + 1).padStart(2, "0")}`,
+    }));
+    return { toolCalls: [{ toolName, input: { calls } }] };
+  }
   const homeOn =
     toolNames.includes(TOOL.homeStates) || JSON.stringify(options.tools).includes("- home: ");
   const step =

@@ -8,7 +8,7 @@ describe("app", () => {
     const h = await createHarness();
     const res = await h.anonymous("/api/health");
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true });
+    expect(await res.json()).toMatchObject({ ok: true, writing: 0 });
   });
 
   it("serves index.html for client-side routes when the web build exists", async () => {

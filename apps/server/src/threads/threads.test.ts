@@ -32,6 +32,73 @@ describe("threads API", () => {
     expect(await (await h.request("/api/threads")).json()).toEqual([]);
   });
 
+  it("exports a chat with its tool calls, timings and errors", async () => {
+    const h = await setup();
+    const { id } = await (
+      await h.request("/api/threads", json({ title: "My trades, 2026" }))
+    ).json();
+    await h.request(`/api/threads/${id}/messages`, json(message("m1", null, "user", "Add it")));
+    const reply = {
+      id: "m2",
+      role: "assistant",
+      metadata: {
+        modelId: "gemma",
+        durationMs: 2900,
+        firstTokenMs: 400,
+        contextTokens: 31000,
+        contextLength: 32000,
+        finishReason: "stop",
+        toolsets: ["bills"],
+      },
+      parts: [
+        { type: "step-start" },
+        { type: "reasoning", text: "Which day was it?" },
+        {
+          type: "tool-mcp_a1_record_buy",
+          toolCallId: "call_1",
+          state: "output-available",
+          approval: { id: "x", approved: true },
+          input: { symbol: "KODK" },
+          output: { text: "```", picture: "A".repeat(5000), page: "word ".repeat(10_000) },
+        },
+        { type: "text", text: "Starting now." },
+      ],
+    };
+    const row = { id: "m2", parent_id: "m1", format: "ai-sdk/v6", content: reply };
+    await h.request(`/api/threads/${id}/messages`, json(row));
+    await h.services.db.execute({
+      sql: "INSERT INTO chat_errors (thread_id, at, error) VALUES (?, ?, ?)",
+      args: [id, "2026-12-23T22:00:00Z", "Error: no room left"],
+    });
+    const res = await h.request(`/api/threads/${id}/export?timezone=America/Chicago`);
+    expect(res.headers.get("content-disposition")).toBe(
+      'attachment; filename="alfred-my-trades-2026.md"',
+    );
+    const text = await res.text();
+    for (const line of [
+      "# My trades, 2026",
+      "## 1. You, ",
+      "## 2. Alfred, ",
+      "- Model gemma, Think off",
+      "- Took 2.9 s, first word after 0.4 s",
+      "- Context 31000 of 32000 tokens (97%)",
+      "- Ended because: stop",
+      "- Tools on: bills",
+      "**Tool mcp_a1_record_buy** (output-available, approved, call_1)",
+      '"symbol": "KODK"',
+      "[5000 characters of data]",
+      "more characters]",
+      "Which day was it?",
+      "Starting now.",
+      "Error: no room left",
+    ]) {
+      expect(text).toContain(line);
+    }
+    // What a tool gave back can't end the block it's in.
+    expect(text).toContain("Gave back:\n\n````\n");
+    expect((await h.request("/api/threads/nope/export")).status).toBe(404);
+  });
+
   it("keeps one row per message id and cascades on delete", async () => {
     const h = await setup();
     const { id } = await (await h.request("/api/threads", json({}))).json();

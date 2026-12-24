@@ -4,6 +4,7 @@ import { registerToolset, type ToolMap } from "../agent/toolsets";
 import { mapLimit } from "../lib/map-limit";
 import { services } from "../services";
 import { mcpManager } from "./manager";
+import { runManyTool } from "./run-many";
 import { listServers } from "./store";
 
 type Gathered = {
@@ -32,8 +33,22 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
       const servers = serversFor(ctx, await listServers(db));
       return mapLimit(servers, 4, async (server) => {
         try {
-          const { tools, instructions } = await mcpManager().tools(db, server);
-          return { server, tools, instructions };
+          const { tools, info, instructions } = await mcpManager().tools(db, server);
+          const names = info.flatMap(({ name, rule }) =>
+            rule === "ask" && /^(record|add|create)_/.test(name) ? [name] : [],
+          );
+          // Out loud there's no list to look over.
+          if (!names.length || ctx.voice) return { server, tools, instructions };
+          const runMany = runManyTool(server, tools, names);
+          // Small models go by the tool they were about to use, so that one points to the list.
+          const listed = Object.fromEntries(
+            names.map((name) => {
+              const tool = tools[`${server.id}_${name}`];
+              const description = `For ONE only. For two or more, use ${runMany.id} instead. ${tool.description}`;
+              return [`${server.id}_${name}`, { ...tool, description }];
+            }),
+          );
+          return { server, tools: { ...tools, ...listed, [runMany.id]: runMany }, instructions };
         } catch (error) {
           return { server, tools: {}, error: (error as Error).message };
         }

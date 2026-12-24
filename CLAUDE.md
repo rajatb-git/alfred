@@ -51,7 +51,7 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
 - `packages/shared`: types and names shared by both apps.
 - `home-assistant/custom_components/alfred`: the Home Assistant integration that makes
   Alfred HA's conversation agent (Python; copied into HA's `config/custom_components`).
-- `deploy/`: install script, systemd unit, Docker Compose, Caddy and env examples.
+- `deploy/`: install script, self-update (`update.sh`), systemd units, Docker Compose, Caddy and env examples.
 
 ## Checks
 

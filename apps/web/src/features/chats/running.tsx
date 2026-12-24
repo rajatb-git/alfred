@@ -1,3 +1,4 @@
+import type { AlfredMessageMetadata, MessageRecord } from "@alfred/shared";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2Icon, SquareIcon } from "lucide-react";
@@ -42,8 +43,23 @@ export function useWritingElsewhere(): boolean {
   const chatId = useAuiState((s) => s.threadListItem.remoteId);
   const receiving = useAuiState((s) => s.thread.isRunning);
   const { data: running = [] } = useRunningChats();
+  const cutOff = useCutOff();
   if (receiving && chatId) sentHere.add(chatId);
-  return Boolean(chatId && running.includes(chatId) && !receiving && !sentHere.has(chatId));
+  const isHere = receiving || (chatId && sentHere.has(chatId) && !cutOff);
+  return Boolean(chatId && running.includes(chatId) && !isHere);
+}
+
+/** What browsers say when the connection drops part way, in Chrome, Safari and Firefox. */
+const DROPPED = /network ?error|failed to fetch|load failed|connection was lost|input stream/i;
+export const isDropped = (error: unknown) =>
+  DROPPED.test((error as { message?: string } | undefined)?.message ?? String(error));
+
+/** Whether the open chat's last reply lost its connection. The server carries on writing it. */
+function useCutOff(): boolean {
+  return useAuiState((s) => {
+    const status = s.thread.messages.at(-1)?.status;
+    return status?.type === "incomplete" && status.reason === "error" && isDropped(status.error);
+  });
 }
 
 /** Puts messages that were waiting to send back in the box, ahead of anything typed there. */
@@ -75,6 +91,28 @@ export function StillWriting() {
   useEffect(() => {
     if (chatId) void queryClient.invalidateQueries({ queryKey: queryKeys.running });
   }, [chatId]);
+
+  // The connection dropped: see whether the reply is still being written, or was finished meanwhile.
+  const cutOff = useCutOff();
+  useEffect(() => {
+    if (!cutOff || !chatId) return;
+    const look = async () => {
+      const running = await api<string[]>("/api/chat/running").catch(() => undefined);
+      if (!running) return;
+      clearInterval(timer);
+      queryClient.setQueryData(queryKeys.running, running);
+      if (running.includes(chatId)) return;
+      // Only a reply that was finished replaces the error: half of one, after a crash, would hide it.
+      const saved = await api<MessageRecord[]>(
+        `/api/threads/${encodeURIComponent(chatId)}/messages`,
+      );
+      const last = saved.at(-1)?.content as { metadata?: AlfredMessageMetadata } | undefined;
+      if (last?.metadata?.durationMs) await aui.threads().reloadMainThread();
+    };
+    const timer = window.setInterval(() => void look(), 3000);
+    void look();
+    return () => clearInterval(timer);
+  }, [aui, chatId, cutOff]);
 
   // Messages sent while this reply was being written, saved before the page went away.
   const waiting = useDrafts((s) => (chatId ? s.waiting[chatId] : undefined)) ?? [];

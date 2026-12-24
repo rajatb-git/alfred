@@ -17,7 +17,7 @@ import {
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import { listMessages } from "../threads/store";
 import "../web/tools";
-import { chatRoutes } from "./route";
+import { chatRoutes, neverSilent } from "./route";
 
 const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
 
@@ -67,6 +67,38 @@ describe("POST /api/chat", () => {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     expect(text).toBe("You said: hello there");
     expect(message.metadata).toMatchObject({ modelId: FAKE_MODEL_INFO.id });
+  });
+
+  it("is never silent for long, and what it says instead isn't part of the reply", async () => {
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const slow = new ReadableStream<Uint8Array>({
+      async start(out) {
+        out.enqueue(encode('data: {"type":"start"}\n\n'));
+        await new Promise((done) => setTimeout(done, 120));
+        out.enqueue(encode("data: [DONE]\n\n"));
+        out.close();
+      },
+    });
+    const response = new Response(neverSilent(slow, 25));
+    const text = await response.clone().text();
+    expect(text.match(/: still writing\n\n/g)!.length).toBeGreaterThan(2);
+    expect(await readChunks(response)).toEqual([{ type: "start" }]);
+  });
+
+  it("keeps the whole error of a reply that failed, for the chat's export", async () => {
+    setModelOverride(
+      scriptedModel(() => {
+        throw new Error("fetch failed", { cause: new Error("connect ECONNREFUSED") });
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    await readChunks(await h.request("/api/chat", chat([userMessage("hello")])));
+    const saved = async () => (await h.services.db.execute("SELECT * FROM chat_errors")).rows;
+    await vi.waitFor(async () => expect((await saved()).length).toBeGreaterThan(0));
+    const [row] = await saved();
+    expect(row!.thread_id).toBe("thread-1");
+    expect(String(row!.error)).toMatch(/fetch failed[\s\S]*Caused by: Error: connect ECONNREFUSED/);
   });
 
   it("reports timing, the run's usage, and the context the last step filled", async () => {

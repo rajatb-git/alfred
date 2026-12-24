@@ -83,7 +83,7 @@ describe("signing in to an MCP server", () => {
 
     const after = await test(h, server.id);
     expect(after.ok).toBe(true);
-    expect(after.tools.map((t) => t.name)).toEqual(["add_note", "list_notes"]);
+    expect(after.tools.map((t) => t.name)).toEqual(["add_note", "list_notes", "record_buy"]);
 
     // Sealed at rest, and never sent to the browser.
     const stored = String(

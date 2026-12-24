@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a new version of Alfred every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target

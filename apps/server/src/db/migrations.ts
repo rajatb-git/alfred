@@ -262,6 +262,8 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE bills (id TEXT PRIMARY KEY, bill TEXT NOT NULL)`,
     `CREATE TABLE bill_emails (id TEXT PRIMARY KEY)`,
   ],
+  // What went wrong with a chat's replies, for its export.
+  [`CREATE TABLE chat_errors (thread_id TEXT NOT NULL, at TEXT NOT NULL, error TEXT NOT NULL)`],
 ];
 
 export async function migrate(db: Db): Promise<number> {
