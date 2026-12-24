@@ -16,6 +16,7 @@ import {
 import { Line, Reveal, ToolRow } from "@/features/tools/web/parts";
 import { cn } from "@/lib/utils";
 import { humanise, isMcpToolName, parseMcpToolName, resultText } from "./format";
+import { ImportFileCard } from "./ImportFileCard";
 
 type Args = Record<string, unknown>;
 type Props = ToolCallMessagePartProps<Args, unknown>;
@@ -232,6 +233,11 @@ const McpToolCard: ToolCallMessagePartComponent<Args, unknown> = (props) => {
   const parsed = parseMcpToolName(props.toolName);
   const server = useMcpServer(parsed?.serverId);
   if (!parsed) return null;
+  if (parsed.tool === "import_file") {
+    const { serverId } = parsed;
+    const serverName = server?.name ?? "MCP server";
+    return <ImportFileCard props={props} serverId={serverId} serverName={serverName} />;
+  }
   if (parsed.tool === "run_many") {
     return <RunManyCard props={props} serverName={server?.name ?? "MCP server"} />;
   }

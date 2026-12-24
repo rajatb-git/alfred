@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs what was merged to main since the last time, and goes back if it doesn't start.
-# alfred-update.timer runs this every two minutes once `install.sh --auto-update` has turned it on.
+# alfred-update.timer runs this every ten minutes once `install.sh --auto-update` has turned it on.
 set -euo pipefail
 
 # In a function, as git changes this file while it runs.

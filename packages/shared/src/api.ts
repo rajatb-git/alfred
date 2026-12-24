@@ -195,6 +195,27 @@ export type McpToolInfo = {
   rule: McpToolRule;
 };
 
+/** What importing a brokerage's file into Portfolio Dashboard would do, for the owner to approve. */
+export type HistoryImport = {
+  file: string;
+  account: string;
+  /** Works out the positions from the trades, rather than adding only the history. */
+  builds: boolean;
+  positionsBefore: number;
+  realizedGain: number;
+  dividendIncome: number;
+  rows: {
+    /** Goes in, is there already, is left out as it's no trade, or can't be read. */
+    status: "in" | "there" | "out" | "problem";
+    date: string;
+    action: string;
+    symbol: string;
+    qty?: number;
+    price?: number;
+    note: string;
+  }[];
+};
+
 /** How far a list of calls with one approval got. */
 export type McpRunManyResult = { ran: number; of: number; error?: string };
 

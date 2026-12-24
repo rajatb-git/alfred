@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
 import { randomToken } from "../lib/ids";
 import { mcpFetch } from "./http";
+import { importInput, planImport } from "./import-file";
 import { mcpManager } from "./manager";
 import { MCP_CALLBACK, mcpRedirectUri, oauthProvider, SIGN_IN_TTL_MS } from "./oauth";
 import {
@@ -54,6 +55,19 @@ export const mcpRoutes: ProtectedRoutes = (app, s) => {
     }
     const status: McpServerStatus = await mcpManager().test(s.db, server.id);
     return c.json({ server, status }, 201);
+  });
+
+  // What an import that waits for approval would do, row by row, for its card.
+  app.post("/api/mcp/servers/:id/import-plan", async (c) => {
+    const input = importInput.safeParse(await c.req.json().catch(() => null));
+    const server = await getServer(s.db, c.req.param("id"));
+    if (!input.success || !server) return c.json({ error: "That import can't be shown." }, 400);
+    const found = await planImport(
+      server,
+      (await mcpManager().tools(s.db, server)).tools,
+      input.data,
+    );
+    return "problem" in found ? c.json({ error: found.problem }, 409) : c.json(found.plan);
   });
 
   app.patch("/api/mcp/servers/:id", async (c) => {

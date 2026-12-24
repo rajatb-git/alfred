@@ -154,6 +154,12 @@ export const defaultFakeScript: Script = (prompt, options) => {
   }
   const text = lastUserText(prompt);
   const lower = text.toLowerCase();
+  // Asked to load a brokerage's file, the import is the only tool on offer.
+  const [importer] = options.tools ?? [];
+  if (options.tools?.length === 1 && importer?.name.endsWith("_import_file")) {
+    const file = /<document id="([^"]+)"/.exec(text)?.[1];
+    return { toolCalls: [{ toolName: importer.name, input: { file, account: "RB Main" } }] };
+  }
   const document = /<document id="[^"]+" name="([^"]+)"[^>]*>\n([^\n]*)/.exec(text);
   if (document) {
     return { text: `I read "${document[1]}". It starts: ${document[2]!.slice(0, 80)}` };

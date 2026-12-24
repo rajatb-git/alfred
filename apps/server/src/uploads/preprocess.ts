@@ -20,7 +20,7 @@ type FilePart = Extract<Part, { type: "file" }>;
 
 const UPLOAD_URL = /\/api\/uploads\/(upl_[0-9A-Za-z]+)\/content(?:$|[?#])/;
 
-function uploadIdFromUrl(url: string): string | undefined {
+export function uploadIdFromUrl(url: string): string | undefined {
   return UPLOAD_URL.exec(url)?.[1];
 }
 
