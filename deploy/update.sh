@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs what was merged to main since the last time, and goes back if it doesn't start.
-# alfred-update.timer runs this every two minutes once `install.sh --auto-update` has turned it on.
+# alfred-update.timer runs this every ten minutes once `install.sh --auto-update` has turned it on.
 set -euo pipefail
 
 # In a function, as git changes this file while it runs.
@@ -8,7 +8,7 @@ main() {
   cd "$(dirname "${BASH_SOURCE[0]}")/.."
   # The new version that didn't work, so it isn't tried again until there's another.
   local failed_file=.git/alfred-failed-update
-  local old new title
+  local old new title version
 
   if [ "$(git rev-parse --abbrev-ref HEAD)" != main ]; then
     echo "Not updating: this copy is on another branch. To go back: git switch main" >&2
@@ -30,7 +30,9 @@ main() {
   echo "==> Updating to ${new:0:7}: $title"
   git merge --quiet --ff-only origin/main
   if ./deploy/install.sh; then
-    alfred notify "Alfred was updated" "$title" || true
+    # Settings, About shows the same number, with what changed.
+    version="$(curl -fsS "http://127.0.0.1:$(sed -n 's/^PORT=//p' /etc/alfred/alfred.env)/api/health" | sed 's/.*"version":"\([^"]*\)".*/\1/' || true)"
+    alfred notify "Alfred was updated to $version" "$title" || true
     exit 0
   fi
 

@@ -12,7 +12,11 @@ const text = (value: unknown) => ({
  * Notes stick for as long as the fake lives. With `oauth`, it signs people in the way
  * Robinhood's does: discovery, registration, PKCE, and tokens that refresh.
  */
-export function createFakeMcpServer(options: { token?: string; oauth?: boolean } = {}) {
+export function createFakeMcpServer(
+  options: { token?: string; oauth?: boolean; dashboard?: boolean } = {},
+) {
+  /** What the pretend Portfolio Dashboard has imported. */
+  const imported: Record<string, string>[] = [];
   const notes = ["Buy stamps", "Call the plumber"];
   const calls: { tool: string; args: Record<string, unknown> }[] = [];
   const oauth = {
@@ -128,6 +132,46 @@ export function createFakeMcpServer(options: { token?: string; oauth?: boolean }
         return text({ recorded: args.symbol });
       },
     );
+    if (options.dashboard) {
+      server.registerTool(
+        "call_api",
+        {
+          description: "Call any other route:\nPOST /import/preview\nPOST /import/commit",
+          inputSchema: z.object({
+            method: z.string(),
+            path: z.string(),
+            body: z.record(z.string(), z.unknown()).optional(),
+          }),
+        },
+        ({ path, body }) => {
+          const answer = (status: number, value: unknown) => ({
+            content: [{ type: "text" as const, text: `HTTP ${status}\n${JSON.stringify(value)}` }],
+          });
+          if (path === "/accounts") return answer(200, [{ id: "RBMain", name: "RB Main" }]);
+          const { rows, excluded } = body as {
+            rows: Record<string, string>[];
+            excluded: number[];
+          };
+          // A sale of something never bought can't go in, as with the real one.
+          const planned = rows.map((row, index) => {
+            let status = row.symbol === "ELV" ? "error" : "ok";
+            if (imported.some((known) => known.date === row.date)) status = "duplicate";
+            if (excluded.includes(index)) status = "excluded";
+            const messages = status === "error" ? ["The file only shows 0 held by then"] : [];
+            return { index, status, messages, symbol: row.symbol, action: "buy", date: row.date };
+          });
+          if (path === "/import/commit") {
+            if (planned.some(({ status }) => status === "error")) return answer(400, "Problems");
+            imported.push(...rows.filter((_, i) => planned[i]!.status === "ok"));
+          }
+          return answer(200, {
+            account: { name: "RB Main", positions: imported.length },
+            rows: planned,
+            summary: { realizedGain: 12.5, dividendIncome: 0, positions: 1 },
+          });
+        },
+      );
+    }
     return server;
   }
 
@@ -152,7 +196,7 @@ export function createFakeMcpServer(options: { token?: string; oauth?: boolean }
     return handler.fetch(request);
   };
 
-  return { fetch: fetcher, calls, notes, oauth, approve, expireAccess };
+  return { fetch: fetcher, calls, notes, imported, oauth, approve, expireAccess };
 }
 
 export type FakeMcpServer = ReturnType<typeof createFakeMcpServer>;

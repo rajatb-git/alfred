@@ -12,7 +12,8 @@ import { voiceRoutes } from "./voice/routes";
 
 export type AppEnv = { Bindings: HonoBindings; Variables: HonoVariables };
 
-export const VERSION: string = pkg.version;
+/** The build puts these in; see tsup.config.ts. */
+export const VERSION: string = process.env.ALFRED_VERSION ?? pkg.version;
 
 export type ProtectedRoutes = (app: Hono<AppEnv>, s: Services) => void;
 

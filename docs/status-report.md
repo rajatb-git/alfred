@@ -49,13 +49,26 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest: "network error", and updating by itself
+## Latest: which changes are live
+
+- **The version is now the pull request:** 0.13.0 has everything up to #13, and 0.13.1 has one more change after it. It used to say 0.1.0 whatever was running.
+- **Settings, About** lists the last ten changes that are in the version that's running. The notification after an update names the version too.
+
+## Also new: a brokerage's file, straight into Portfolio Dashboard
+
+- **What went wrong:** asked to load a year of trades, the model said "I am now uploading" and did nothing. It was also meant to copy every trade by hand, which a model shouldn't.
+- **Now** Alfred gives the file to Portfolio Dashboard's own importer, and no model touches a number. Attach the CSV and say "load this into RB Main". One card shows what every row would do, with anything that can't go in first, and one button imports it.
+- **Nothing twice:** what's already in the account is skipped. If it has positions, they stay as they are and only the history is added, unless you tell him to work them out from the file. Cash isn't changed.
+- **No empty promises:** a reply that gets its tools ready and then uses none is sent back once, and told that nothing has been done.
+- **Tried on a copy of the real dashboard,** with a made-up 400-row file in Fidelity's layout and a small Gemma 4: one approval, and the positions matched a separate calculation. Your own file hasn't been tried.
+
+## Before that: "network error", and updating by itself
 
 - **"Network error" in a chat:** while the model wrote a long tool call, such as dozens of trades, Alfred sent the browser nothing at all, and a connection that quiet can be cut on the way. He now sends a sign of life every ten seconds.
 - **If it's cut anyway,** by a weak signal or a sleeping phone, the page says he's still writing, and shows the reply when it's done. Before, it gave up, though the reply went on being written on the server.
 - **Updates by itself** once a pull request is merged to `main`. Turn it on once, with the command under Updating in `docs/setup.md`. It waits for replies to finish, goes back if the new version doesn't start, and notifies you either way.
 
-## Before that: export a chat for debugging
+## Earlier: export a chat for debugging
 
 - In the chat list, open a chat's menu (the three dots) and choose **Export for debugging**. It downloads one document.
 - **In it:** every message and the model's thinking, each tool with what it was asked and what it gave back, what you approved, timings, how full the model's memory was, which tools were on, why the reply ended, errors, and Alfred's version.
@@ -143,5 +156,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 381 tests pass. Web: 92. Home Assistant integration: 3. Browser: 81.
+- Server: 385 tests pass. Web: 92. Home Assistant integration: 3. Browser: 83.
 - Biome and TypeScript are clean, and the server build works.

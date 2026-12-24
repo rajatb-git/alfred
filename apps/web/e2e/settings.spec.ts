@@ -193,3 +193,19 @@ test("the keyboard moves through the theme choices, and memory keeps focus in pl
   await expect(page.locator(":focus")).toHaveCount(1);
   await expect(page.locator("body")).not.toBeFocused();
 });
+
+test("About says which changes are live", async ({ page }) => {
+  await signIn(page);
+  // The tests run from the source, and only a build knows its changes.
+  await page.route("**/api/about", async (route) => {
+    const about = await (await route.fetch()).json();
+    const changes = [
+      { version: "0.12.1", date: "2026-12-23", title: "Look for updates every ten minutes" },
+      { version: "0.12.0", date: "2026-12-23", title: "One approval for a whole sheet" },
+    ];
+    await route.fulfill({ json: { ...about, version: "0.12.1", changes } });
+  });
+  await page.goto("/settings/about");
+  await expect(page.getByRole("definition").filter({ hasText: /^0\.12\.1$/ })).toBeVisible();
+  await expect(page.getByText("One approval for a whole sheet")).toBeVisible();
+});

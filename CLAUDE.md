@@ -92,6 +92,12 @@ phrases in `fake-script-google.ts`, home phrases in `fake-script-home.ts`, and s
 tests that need the home or Google tools must `import "../tools"`. With
 `ALFRED_FAKE_MODEL=1` the whole app runs without Ollama, Google or Home Assistant.
 
+## Versions
+
+The version comes from git when the server is built (`apps/server/tsup.config.ts`): the last merged
+pull request, then the commits after it. Settings, About and the update notification show it with
+the pull requests' titles, so write titles that tell the owner what changed.
+
 ## Rules that stay
 
 - **Approvals.** Sending, replying to or changing mail, and changing the calendar, ask

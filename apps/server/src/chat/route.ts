@@ -20,6 +20,7 @@ import { makeRequestContext, readContext, safeTimezone } from "../agent/context"
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import { type Db, run } from "../db/client";
+import { readHistory } from "../mcp/brokerage-file";
 import {
   contextWindow,
   findModel,
@@ -28,6 +29,8 @@ import {
 } from "../models/registry";
 import type { Services } from "../services";
 import { createThread, getThread, upsertMessage } from "../threads/store";
+import { uploadIdFromUrl } from "../uploads/preprocess";
+import { readExtract } from "../uploads/store";
 import "./declines";
 import { prepareMessages } from "./prepare";
 
@@ -67,6 +70,32 @@ function researchFirst(messages: UIMessage[], toolsets: ToolsetId[]) {
         }
       : undefined;
 }
+
+/**
+ * Asked to load an attached brokerage history, the reply's first step is that import, with it the
+ * only tool on offer: small models otherwise copy the trades one by one, or only say they did.
+ */
+async function importFirst(s: Services, messages: UIMessage[], tools: string[]) {
+  const last = messages.at(-1);
+  const toolName = tools.find((name) => name.endsWith("_import_file"));
+  if (last?.role !== "user" || !toolName) return undefined;
+  const text = last.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+  if (!/\b(load|import|add|put|record|enter|upload|save|sync|update)\b/i.test(text))
+    return undefined;
+  for (const part of last.parts) {
+    const id = part.type === "file" && uploadIdFromUrl(part.url);
+    const file = id && (await readExtract(s.config.dataDir, id));
+    if (!file || !readHistory(file.text)) continue;
+    return ({ stepNumber }: { stepNumber: number }) =>
+      stepNumber === 0
+        ? { activeTools: [toolName], toolChoice: { type: "tool" as const, toolName } }
+        : undefined;
+  }
+  return undefined;
+}
+
+const NOTHING_DONE =
+  "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
 /** How often a reply being written is saved, so a reload shows what there is so far. */
 const SAVE_EVERY_MS = 2000;
@@ -116,6 +145,18 @@ export async function startReply(
   // Each step sees the small tools and the groups this chat has loaded, not every tool there is.
   const research = researchFirst(body.messages as UIMessage[], body.toolsets);
   const groups = await toolGroups(readContext(requestContext));
+  const importing = await importFirst(
+    s,
+    body.messages as UIMessage[],
+    groups.flatMap((group) => group.tools),
+  );
+  if (importing) {
+    // The import reads the file itself, so the model only needs to see what it is.
+    for (const part of messages.at(-1)!.parts) {
+      if (part.type !== "text" || !part.text.startsWith("<document")) continue;
+      part.text = `${part.text.slice(0, 1000)}\n[The import reads the rest of the file.]\n</document>`;
+    }
+  }
   const earlierCalls = (body.messages as UIMessage[])
     .flatMap((message) => message.parts)
     .filter(isToolUIPart)
@@ -131,6 +172,8 @@ export async function startReply(
   let firstTokenAt: number | undefined;
   let contextTokens: number | undefined;
   const finished = new Map<string, unknown>();
+  const called = new Set<string>();
+  let wasTold = false;
   const reply = await handleChatStream({
     mastra: s.mastra,
     agentId: ALFRED_AGENT_ID,
@@ -148,7 +191,15 @@ export async function startReply(
         const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
         const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
         const activeTools = Object.keys(tools ?? {}).filter((name) => !hidden.includes(name));
-        return research?.({ stepNumber }) ?? { activeTools };
+        return research?.({ stepNumber }) ?? importing?.({ stepNumber }) ?? { activeTools };
+      },
+      // "I'm uploading these now", with no tool called, isn't an answer. It's told so once.
+      onIterationComplete: ({ toolCalls, text, isFinal }) => {
+        for (const { name } of toolCalls) called.add(name);
+        const isPromise = called.size === 1 && called.has(TOOL.useTools) && !text.includes("?");
+        if (!isFinal || !isPromise || wasTold) return undefined;
+        wasTold = true;
+        return { continue: true, feedback: NOTHING_DONE };
       },
       providerOptions: ollamaProviderOptions(model, body.think),
       abortSignal: controller.signal,

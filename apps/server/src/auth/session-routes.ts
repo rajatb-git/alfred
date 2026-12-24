@@ -38,6 +38,7 @@ export const sessionRoutes: ProtectedRoutes = (app, s) => {
   app.get("/api/about", (c) => {
     const about: AboutInfo = {
       version: VERSION,
+      changes: JSON.parse(process.env.ALFRED_CHANGES ?? "[]"),
       node: process.version,
       startedAt: STARTED_AT,
       dataDir: s.config.dataDir,

@@ -3,6 +3,7 @@ import type { AlfredContext } from "../agent/context";
 import { registerToolset, type ToolMap } from "../agent/toolsets";
 import { mapLimit } from "../lib/map-limit";
 import { services } from "../services";
+import { importFileTool } from "./import-file";
 import { mcpManager } from "./manager";
 import { runManyTool } from "./run-many";
 import { listServers } from "./store";
@@ -33,12 +34,20 @@ function gather(ctx: AlfredContext): Promise<Gathered> {
       const servers = serversFor(ctx, await listServers(db));
       return mapLimit(servers, 4, async (server) => {
         try {
-          const { tools, info, instructions } = await mcpManager().tools(db, server);
+          const listing = await mcpManager().tools(db, server);
+          const { info, instructions } = listing;
+          const tools = { ...listing.tools };
           const names = info.flatMap(({ name, rule }) =>
             rule === "ask" && /^(record|add|create)_/.test(name) ? [name] : [],
           );
           // Out loud there's no list to look over.
           if (!names.length || ctx.voice) return { server, tools, instructions };
+          // Portfolio Dashboard lists its importer among the routes of call_api.
+          const routes = info.find(({ name }) => name === "call_api")?.description ?? "";
+          if (routes.includes("/import/preview")) {
+            const importFile = importFileTool(server, tools);
+            tools[importFile.id] = importFile;
+          }
           const runMany = runManyTool(server, tools, names);
           // Small models go by the tool they were about to use, so that one points to the list.
           const listed = Object.fromEntries(

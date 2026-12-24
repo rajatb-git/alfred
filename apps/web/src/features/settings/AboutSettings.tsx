@@ -51,6 +51,28 @@ export function AboutSettings() {
         </Section>
       )}
 
+      {info && info.changes.length > 0 && (
+        <Section title="What's live">
+          <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
+            The middle number is the pull request on GitHub, so 0.12.0 has everything up to number
+            12. A last number above 0 counts changes made after it.
+          </p>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            {info.changes.map((change) => (
+              <div key={change.version} className="contents">
+                <dt className="text-foreground tabular-nums">{change.version}</dt>
+                <dd>
+                  <span className="text-foreground">{change.title}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {shortDate(`${change.date}T12:00:00`)}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      )}
+
       {info && (
         <Section title="Your data">
           <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">

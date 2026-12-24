@@ -100,7 +100,7 @@ To have Alfred update itself whenever a pull request is merged to `main`, run th
 cd /opt/alfred && git switch main && git pull && ./deploy/install.sh --auto-update
 ```
 
-From then on the container looks for a new version every two minutes; nothing has to reach it
+From then on the container looks for a new version every ten minutes; nothing has to reach it
 from the internet. It builds the new version, waits up to ten minutes for a reply that's being
 written, and restarts. If the new version doesn't build or start, it goes back to the one before,
 and tries again only when `main` has something newer. You get a notification either way.
