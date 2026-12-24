@@ -1,0 +1,13 @@
+[Unit]
+Description=Update Alfred to what was merged to main
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Where install.sh found node and pnpm, which nvm keeps out of the usual places.
+Environment=PATH=@PATH@
+Environment=HOME=/root
+Environment=GIT_TERMINAL_PROMPT=0
+ExecStart=@APP_DIR@/deploy/update.sh
+TimeoutStartSec=30min

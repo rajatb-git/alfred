@@ -56,9 +56,6 @@ Then get Alfred:
 git clone https://github.com/rajatb-git/alfred.git /opt/alfred
 ```
 
-The repository is private, so git asks you to sign in. A GitHub personal access token
-works as the password.
-
 ```bash
 cd /opt/alfred && ./deploy/install.sh
 ```
@@ -96,6 +93,32 @@ cd /opt/alfred && git pull && ./deploy/install.sh
 ```
 
 Your settings, chats and connections stay as they are.
+
+To have Alfred update itself whenever a pull request is merged to `main`, run this once:
+
+```bash
+cd /opt/alfred && git switch main && git pull && ./deploy/install.sh --auto-update
+```
+
+From then on the container looks for a new version every two minutes; nothing has to reach it
+from the internet. It builds the new version, waits up to ten minutes for a reply that's being
+written, and restarts. If the new version doesn't build or start, it goes back to the one before,
+and tries again only when `main` has something newer. You get a notification either way.
+
+Whatever is merged to `main` then runs on your container as root, so only merge what you trust. It
+won't update a copy that's on another branch or has files changed by hand.
+
+To see what it did:
+
+```bash
+journalctl -u alfred-update
+```
+
+To turn it off:
+
+```bash
+systemctl disable --now alfred-update.timer
+```
 
 ### The command line
 

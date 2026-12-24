@@ -5,6 +5,7 @@ import { setPassword } from "./auth/password-store";
 import { deleteAllSessions } from "./auth/sessions";
 import { finishSetup } from "./auth/setup-code";
 import { bootstrap } from "./bootstrap";
+import { sendPush } from "./push/push";
 
 async function promptHidden(question: string): Promise<string> {
   if (!process.stdin.isTTY) {
@@ -48,10 +49,11 @@ const HELP = `Alfred command line
   alfred set-password [password]   Set the owner password (prompts if omitted)
   alfred hash-password [password]  Print a hash for ALFRED_PASSWORD_HASH
   alfred logout-everywhere         End every login session
+  alfred notify <title> <text>     Send a notification to your devices
 `;
 
 async function main() {
-  const [command, argument] = process.argv.slice(2);
+  const [command, argument, text = ""] = process.argv.slice(2);
   switch (command) {
     case "set-password": {
       const password = await readNewPassword(argument);
@@ -70,6 +72,16 @@ async function main() {
       const services = await bootstrap();
       await deleteAllSessions(services.db);
       console.log("Every session was signed out.");
+      break;
+    }
+    case "notify": {
+      const { db } = await bootstrap();
+      const { sent, error } = await sendPush(db, {
+        title: argument ?? "Alfred",
+        body: text,
+        url: "/",
+      });
+      console.log(sent ? `Sent to ${sent} of your devices.` : error);
       break;
     }
     default:
