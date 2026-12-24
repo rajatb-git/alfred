@@ -269,7 +269,10 @@ export type SignedInDevice = {
 
 /** What the About page shows. */
 export type AboutInfo = {
+  /** The last pull request merged, then the commits after it: 0.12.1 is #12 and one more. */
   version: string;
+  /** What this version and the ones before it changed, the newest first. */
+  changes: { version: string; date: string; title: string }[];
   node: string;
   startedAt: string;
   /** Where Alfred keeps its database, uploads and keys. */

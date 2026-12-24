@@ -49,7 +49,12 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest: a brokerage's file, straight into Portfolio Dashboard
+## Latest: which changes are live
+
+- **The version is now the pull request:** 0.13.0 has everything up to #13, and 0.13.1 has one more change after it. It used to say 0.1.0 whatever was running.
+- **Settings, About** lists the last ten changes that are in the version that's running. The notification after an update names the version too.
+
+## Also new: a brokerage's file, straight into Portfolio Dashboard
 
 - **What went wrong:** asked to load a year of trades, the model said "I am now uploading" and did nothing. It was also meant to copy every trade by hand, which a model shouldn't.
 - **Now** Alfred gives the file to Portfolio Dashboard's own importer, and no model touches a number. Attach the CSV and say "load this into RB Main". One card shows what every row would do, with anything that can't go in first, and one button imports it.
@@ -151,5 +156,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 385 tests pass. Web: 92. Home Assistant integration: 3. Browser: 82.
+- Server: 385 tests pass. Web: 92. Home Assistant integration: 3. Browser: 83.
 - Biome and TypeScript are clean, and the server build works.
