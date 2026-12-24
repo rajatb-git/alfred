@@ -9,7 +9,8 @@ down here. The coding rules are in `CLAUDE.md` at the root, simple code first.
 Each line is working, tested, and described for the owner in `docs/status-report.md`.
 
 - **Chat app.** assistant-ui with every feature it offers: branches, editing, reload,
-  copy, read aloud, dictation, feedback, attachments, thread list with search, archive
+  copy, read aloud, dictation, feedback, attachments, thread list with search, export for debugging
+  (`threads/export.ts`), archive
   and undo-delete, command palette, keyboard shortcuts, slash commands, mentions,
   model picker, Think switch, context meter, timing and tokens per second, queued
   messages, drafts per chat, code highlighting, maths, PWA install.

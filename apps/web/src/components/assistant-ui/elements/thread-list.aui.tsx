@@ -11,6 +11,7 @@ import {
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  DownloadIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -39,6 +40,7 @@ import { useRunningChats } from "@/features/chats/running";
 import { useChatSearch } from "@/features/chats/search";
 import { cn } from "@/lib/utils";
 import { UNDO_DELETE_MS, undoDelete } from "@/runtime/thread-list-adapter";
+import { browserTimezone } from "@/stores/chat-settings";
 
 /** While searching, the chats whose messages match, as chat id to the line that matched. */
 const SearchSnippets = createContext<Map<string, string>>(new Map());
@@ -530,6 +532,14 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
       action: { label: "Undo", onClick: () => aui.threads().item({ id }).unarchive() },
     });
   };
+  const onExport = () => {
+    const { remoteId } = aui.threadListItem().getState();
+    // The answer is a file, so the browser downloads it and the page stays.
+    if (remoteId) {
+      const query = new URLSearchParams({ timezone: browserTimezone() });
+      window.location.assign(`/api/threads/${encodeURIComponent(remoteId)}/export?${query}`);
+    }
+  };
   return (
     <ThreadListItemMorePrimitive.Root sharedFocusGroup>
       <ThreadListItemMorePrimitive.Trigger asChild>
@@ -565,6 +575,14 @@ const ThreadListItemMore: FC<{ onRename: () => void }> = ({ onRename }) => {
         >
           <ArchiveIcon className="size-4" />
           Archive
+        </ThreadListItemMorePrimitive.Item>
+        <ThreadListItemMorePrimitive.Item
+          data-slot="aui_thread-list-item-more-item"
+          className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none"
+          onSelect={onExport}
+        >
+          <DownloadIcon className="size-4" />
+          Export for debugging
         </ThreadListItemMorePrimitive.Item>
         <ThreadListItemMorePrimitive.Item
           data-slot="aui_thread-list-item-more-item"

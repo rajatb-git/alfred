@@ -182,7 +182,8 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           from: "Parcel Post <tracking@parcelpost.example>",
           to: HOME,
           subject: "Your parcel arrives today between 13:00 and 15:00",
-          at: ago(60 * 3),
+          // Its "today" has to be today, just after midnight too.
+          at: Math.max(at(0, "00:00"), ago(60 * 3)),
           text: "Your parcel from Ridgeline Outdoor arrives today between 13:00 and 15:00. You don't need to be in: we'll leave it in your safe place.",
           labels: ["INBOX", "CATEGORY_UPDATES"],
           messageId: "<parcel@parcelpost.example>",

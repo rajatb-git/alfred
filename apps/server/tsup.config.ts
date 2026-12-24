@@ -1,4 +1,16 @@
+import { execSync } from "node:child_process";
 import { defineConfig } from "tsup";
+
+/** The commit this is built from, which a chat's export shows. */
+function commit(): string {
+  try {
+    return execSync("git log -1 --format='%h of %cs'", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "unknown";
+  }
+}
 
 export default defineConfig({
   entry: { index: "src/index.ts", cli: "src/cli.ts" },
@@ -7,6 +19,7 @@ export default defineConfig({
   target: "node22",
   sourcemap: true,
   clean: true,
+  env: { ALFRED_BUILD: commit() },
   // The pretend services become files of their own, loaded only in demo mode.
   splitting: true,
   // Bundle the workspace package; keep real dependencies external (installed in node_modules).

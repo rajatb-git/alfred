@@ -72,6 +72,7 @@ export async function updateThread(
 
 export async function deleteThread(db: Db, id: string): Promise<boolean> {
   await run(db, "DELETE FROM messages WHERE thread_id = ?", [id]);
+  await run(db, "DELETE FROM chat_errors WHERE thread_id = ?", [id]);
   return (await run(db, "DELETE FROM threads WHERE id = ?", [id])) > 0;
 }
 

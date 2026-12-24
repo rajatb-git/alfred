@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
 import { resolveDefaultModelId } from "../models/registry";
+import { exportThread } from "./export";
 import {
   createThread,
   deleteThread,
@@ -66,6 +68,17 @@ export const threadRoutes: ProtectedRoutes = (app, s) => {
     const id = c.req.param("id");
     if (!(await getThread(s.db, id))) return c.json({ error: "No such chat" }, 404);
     return c.json(await listMessages(s.db, id));
+  });
+
+  app.get("/api/threads/:id/export", async (c) => {
+    const thread = await getThread(s.db, c.req.param("id"));
+    if (!thread) return c.json({ error: "No such chat" }, 404);
+    const text = await exportThread(s, thread, safeTimezone(c.req.query("timezone")));
+    const name = (thread.title ?? "chat").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase();
+    return c.body(text, 200, {
+      "content-type": "text/markdown; charset=utf-8",
+      "content-disposition": `attachment; filename="alfred-${name}.md"`,
+    });
   });
 
   app.post("/api/threads/:id/messages", async (c) => {

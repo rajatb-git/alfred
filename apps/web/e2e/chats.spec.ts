@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { composer, send, signIn } from "./helpers";
 
@@ -251,4 +252,26 @@ test("search finds a chat by what was said in it, in the sidebar and the palette
   await expect(palette.getByRole("option", { name: /About Write down/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(said).toBeVisible();
+});
+
+test("a chat is exported as a document with the details to debug it", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Bake the sourdough export");
+  await expect(page.getByText("You said: Bake the sourdough export.")).toBeVisible();
+  const chat = page
+    .locator('[data-slot="aui_thread-list-item"]')
+    .filter({ hasText: "About Bake the" });
+  await chat.hover();
+  await chat.getByRole("button", { name: /^More options for About Bake the/ }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export for debugging" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^alfred-about-bake-the.*\.md$/);
+  const text = readFileSync(await file.path(), "utf8");
+  expect(text).toContain("You said: Bake the sourdough export.");
+  expect(text).toMatch(/- Model fake-model:latest, Think off/);
+  expect(text).toMatch(/- Tools on: .*web/);
+  expect(text).toContain("- Ended because: stop");
+  // The page stays where it was.
+  await expect(page.getByText("You said: Bake the sourdough export.")).toBeVisible();
 });
