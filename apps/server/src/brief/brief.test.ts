@@ -94,7 +94,7 @@ describe("the morning brief", () => {
     expect((await getSetting<{ sentOn?: string }>(db, SETTING.brief))?.sentOn).toBeUndefined();
   });
 
-  it("says how the portfolio moved, and carries on when it can't be reached", async () => {
+  it("says what each account is worth and how it moved, and carries on when it can't be reached", async () => {
     const { h, read } = await setup("Hello.");
     const dashboard = createFakeMcpServer({ dashboard: true });
     setMcpFetch(dashboard.fetch);
@@ -105,9 +105,8 @@ describe("the morning brief", () => {
     expect((await read()).sections.at(-1)).toEqual({
       title: "Portfolio",
       lines: [
-        {
-          text: "Your portfolio is worth $84,210.55 at the latest prices, down $312.40 (0.4%) on the day.",
-        },
+        { text: "RB Main: $64,010.55, down $578.70 (0.9%) on the day" },
+        { text: "Roth IRA: $20,200.00" },
       ],
     });
 
