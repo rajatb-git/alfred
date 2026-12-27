@@ -77,8 +77,7 @@ export function InfrastructureSettings() {
   return (
     <div>
       <PageHeading title="Infrastructure">
-        The container Alfred runs in, how busy it is, its storage and what Alfred is connected to.
-        This page updates every few seconds.
+        How busy Alfred's server is, and its storage. It updates every few seconds.
       </PageHeading>
 
       <label htmlFor={switchId} className="mt-5 flex items-center gap-2.5 text-sm">

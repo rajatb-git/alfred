@@ -18,9 +18,16 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await expect(jacket).toContainText("in 2 days");
   await expect(jacket).toContainText("£120.00");
 
+  // Sent back by mistake, and put back.
+  await jacket.getByRole("button", { name: "I sent back Waxed jacket" }).click();
+  await expect(jacket).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(jacket).toBeVisible();
+
   await page.goto("/settings/tax");
   await page.getByLabel("Find my tax forms in my email").click();
   await expect(page.getByText("Harbour Brokerage, 1099-DIV, 1099-INT")).toBeVisible();
+  await page.getByRole("button", { name: "Add a form you expect" }).click();
   await page.getByLabel("Who else sends you one").fill("Lumen Studio");
   await page.getByLabel("Form, if you know it").fill("w-2");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -32,10 +39,10 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
 
   await page.goto("/settings/replies");
   await page.getByLabel("Find email that needs an answer").click();
-  const lunch = page.getByRole("listitem").filter({ hasText: "Sunday lunch" });
-  await expect(lunch).toContainText("Mum wrote");
-  await lunch.getByRole("button", { name: /^Write to Mum/ }).click();
-  await expect(composer(page)).toHaveValue(/^Write an answer to Mum about "Re: Sunday lunch"/);
+  const shed = page.getByRole("listitem").filter({ hasText: "The garden shed" });
+  await expect(shed).toContainText("Rosa Bell wrote");
+  await shed.getByRole("button", { name: /^Write to Rosa/ }).click();
+  await expect(composer(page)).toHaveValue(/^Write an answer to Rosa Bell about "The garden shed"/);
   await composer(page).fill("");
 
   await send(page, "What can I still return?");
@@ -47,7 +54,7 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByRole("heading", { name: "Last days to return" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
-  await expect(page.getByText(/Mum wrote/)).toBeVisible();
+  await expect(page.getByText(/Rosa Bell wrote/)).toBeVisible();
   await page.getByLabel("Notify me of this every day at").click();
   await page.getByLabel("Time of the brief").fill("06:30");
   await page.getByLabel("Time of the brief").blur();
@@ -56,6 +63,10 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await expect(page.getByLabel("Notify me of this every day at")).toBeChecked();
   await page.getByLabel("Notify me of this every day at").click();
   await expect(page.getByLabel("Notify me of this every day at")).not.toBeChecked();
+  await page.getByLabel(/^Tell me of birthdays/).click();
+  await expect(page.getByLabel(/^Tell me of birthdays/)).toBeChecked();
+  await page.getByLabel(/^Tell me of birthdays/).click();
+  await expect(page.getByLabel(/^Tell me of birthdays/)).not.toBeChecked();
   await page.getByRole("button", { name: "Back to the chat" }).click();
   await expect(composer(page)).toBeVisible();
 

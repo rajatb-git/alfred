@@ -97,6 +97,11 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
+/** What an answer says when it owns up to something not having worked. */
+const OWNS_UP = /\?|n['’]t\b|\bnot\b|\bunable\b|\bfailed\b|\berror\b|\bsorry\b/i;
+
+const PLEASANTRY = /[^.!?\n]*\b(anything else|(help|assist) you)\b[^.!?\n]*\?/gi;
+
 /** How often a reply being written is saved, so a reload shows what there is so far. */
 const SAVE_EVERY_MS = 2000;
 
@@ -173,6 +178,7 @@ export async function startReply(
   let contextTokens: number | undefined;
   const finished = new Map<string, unknown>();
   const called = new Set<string>();
+  let lastOutput: { error?: unknown } | null | undefined;
   let wasTold = false;
   const reply = await handleChatStream({
     mastra: s.mastra,
@@ -196,10 +202,19 @@ export async function startReply(
       // "I'm uploading these now", with no tool called, isn't an answer. It's told so once.
       onIterationComplete: ({ toolCalls, text, isFinal }) => {
         for (const { name } of toolCalls) called.add(name);
-        const isPromise = called.size === 1 && called.has(TOOL.useTools) && !text.includes("?");
-        if (!isFinal || !isPromise || wasTold) return undefined;
+        const said = text.replace(PLEASANTRY, "");
+        const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
+        if (!isFinal || wasTold) return undefined;
+        // "I've noted that", when the tool that would have said it can't.
+        const isFalse = Boolean(lastOutput?.error) && !OWNS_UP.test(said);
+        if (!isPromise && !isFalse) return undefined;
         wasTold = true;
-        return { continue: true, feedback: NOTHING_DONE };
+        if (!isFalse) return { continue: true, feedback: NOTHING_DONE };
+        const why = typeof lastOutput?.error === "string" ? ` It said: ${lastOutput.error}` : "";
+        return {
+          continue: true,
+          feedback: `Your last tool call failed, so what you just said isn't true.${why} Do it another way now, or say plainly that it isn't done.`,
+        };
       },
       providerOptions: ollamaProviderOptions(model, body.think),
       abortSignal: controller.signal,
@@ -207,6 +222,7 @@ export async function startReply(
         afterToolCall: ({ context, output, error }) => {
           const { toolCallId } = context as { toolCallId?: string };
           if (toolCallId && !error) finished.set(toolCallId, output);
+          lastOutput = error ? { error } : (output as typeof lastOutput);
         },
       },
     },

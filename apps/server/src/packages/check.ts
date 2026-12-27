@@ -72,7 +72,7 @@ const answerSchema = z.object({
 });
 
 /** Asks the default model which parcels an email is about. */
-async function readEmail(
+export async function readEmail(
   client: MailClient,
   message: GmailMessage,
   timezone: string,

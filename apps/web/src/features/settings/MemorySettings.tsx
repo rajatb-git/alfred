@@ -199,9 +199,16 @@ export function MemorySettings() {
 
   return (
     <div>
-      <PageHeading title="Memory">
-        Alfred reads these facts about you at the start of every chat. It adds to them when you ask
-        it to remember something, and forgets when you ask. You can also change them here.
+      <PageHeading
+        title="Memory"
+        more={
+          <p>
+            It adds to these when you ask it to remember something, and forgets when you ask. You
+            can also change them here.
+          </p>
+        }
+      >
+        What Alfred knows about you in every chat.
       </PageHeading>
 
       <AddFact />

@@ -3,6 +3,7 @@ import { sessionRoutes } from "./auth/session-routes";
 import { billRoutes } from "./bills/routes";
 import { briefRoutes } from "./brief/routes";
 import { chatRoutes } from "./chat/route";
+import { checkupRoutes } from "./checkup/routes";
 import { feedbackRoutes } from "./feedback/routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
@@ -45,6 +46,7 @@ export const ROUTES: ProtectedRoutes[] = [
   taxRoutes,
   replyRoutes,
   briefRoutes,
+  checkupRoutes,
   homeRoutes,
   proxmoxRoutes,
   packageRoutes,

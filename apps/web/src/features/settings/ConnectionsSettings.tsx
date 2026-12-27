@@ -47,7 +47,7 @@ import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
 import { FlightStatusSettings, TravelTimeSettings } from "./KeySettings";
 import { ProxmoxSettings } from "./ProxmoxSettings";
-import { Field, FormButtons, PageHeading, Section } from "./parts";
+import { Field, FormButtons, More, PageHeading, Section } from "./parts";
 import { VoiceSettings } from "./VoiceSettings";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -589,21 +589,27 @@ export function ConnectionsSettings() {
   return (
     <div>
       <PageHeading title="Connections">
-        Let Alfred run your home through Home Assistant, look after your Proxmox server, and use
-        tools from MCP servers.
+        Your home, your server, maps, flights and other tools.
       </PageHeading>
 
-      <HomeAssistantSettings />
-      <VoiceSettings />
-      <ProxmoxSettings />
-      <TravelTimeSettings />
-      <FlightStatusSettings />
+      <div className="mt-4">
+        <HomeAssistantSettings />
+        <VoiceSettings />
+        <ProxmoxSettings />
+        <TravelTimeSettings />
+        <FlightStatusSettings />
+      </div>
 
       <Section title="MCP servers">
         <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
-          Any server that speaks MCP over HTTP. Alfred lists its tools and asks before running ones
-          that change things; you can choose differently for each server and each tool.
+          Tools from other servers, such as the Portfolio Dashboard.
         </p>
+        <More>
+          <p>
+            Any server that speaks MCP over HTTP works. Alfred lists its tools and asks before
+            running ones that change things; you can choose differently for each server and tool.
+          </p>
+        </More>
         {servers.isError && (
           <p className="text-rose mt-3 text-sm">
             Couldn't load the servers: {servers.error.message}

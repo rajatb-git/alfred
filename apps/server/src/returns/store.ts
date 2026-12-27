@@ -23,7 +23,7 @@ export type ReturnNews = Omit<ReturnRecord, "id" | "by" | "item"> & {
 
 /** Adds what an email says to the purchase it's about, or starts a new one. */
 export async function saveReturn(db: Db, news: ReturnNews): Promise<void> {
-  const { isReturned, by, ...said } = news;
+  const { isReturned, by, sentBackOn, ...said } = news;
   const known = (await allReturns(db)).find(
     (item) =>
       nameKey(item.store) === nameKey(news.store) &&
@@ -33,7 +33,14 @@ export async function saveReturn(db: Db, news: ReturnNews): Promise<void> {
           item.item.toLowerCase() === news.item?.toLowerCase()),
   );
   if (isReturned) {
-    if (known) await keepReturn(db, { ...known, isDone: true });
+    // Kept even when nothing's known of the order, as its refund can still go missing.
+    const { store, price, item = "your order" } = news;
+    const back = known ?? { id: newId("ret", 8), store, item, price, by: sentBackOn ?? "" };
+    await keepReturn(db, {
+      ...back,
+      isDone: true,
+      sentBackOn: known?.sentBackOn ?? sentBackOn,
+    });
     return;
   }
   if (!by) return;

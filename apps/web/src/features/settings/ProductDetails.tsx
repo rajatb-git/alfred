@@ -133,7 +133,7 @@ export function ProductDetails({ manual }: { manual: ManualRecord }) {
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground size-8"
+              className="text-muted-foreground size-8 pointer-coarse:size-10"
               aria-label={`Remove “${item.task}”`}
               onClick={() => remove.mutate(item.id)}
             >

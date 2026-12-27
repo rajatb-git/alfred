@@ -16,12 +16,12 @@ type Person = {
   emailAddresses?: { value?: string; type?: string }[];
   phoneNumbers?: { value?: string; type?: string }[];
   addresses?: { formattedValue?: string }[];
-  birthdays?: { date?: { month?: number; day?: number } }[];
+  birthdays?: { date?: { year?: number; month?: number; day?: number } }[];
   organizations?: { name?: string; title?: string }[];
 };
 
 /** Everyone in an account's contacts. Google's own search misses people added a moment ago. */
-async function contactsOf(client: GoogleClient, signal?: AbortSignal): Promise<Person[]> {
+export async function contactsOf(client: GoogleClient, signal?: AbortSignal): Promise<Person[]> {
   const people: Person[] = [];
   let pageToken: string | undefined;
   do {

@@ -269,12 +269,18 @@ All of this happens in the app, under Settings:
   secret from Keys. Then connect each card: you sign in on Plaid's page, and nothing has to reach
   Alfred from the internet. Plaid sees your transactions; Alfred only asks to read them. Some
   banks, Capital One among them, want you to sign in again once a year, and you're notified when
-  one does. Capital One doesn't share purchases until they've settled.
+  one does. Capital One doesn't share purchases until they've settled. The same page lists what's worth a
+  look: double charges, subscriptions that send no email, and refunds that didn't come.
 - **Returns, Tax forms** and **Unanswered email:** each has its own page and switch, and reads your
   email every half hour with the model on your own server. The first look at tax forms goes back a
   year, to see who sent you one last season.
 - **Today**, above Trips in the chat list: your day on one page, from everything that's connected.
   Its switch at the bottom also sends it as a notification at the time you pick.
+  Two more switches there: **when to leave** for events with an address needs Home Assistant and the
+  Google Maps key, and sends the address to Google; **birthdays** come from your Google contacts.
+- **Models, Check-up:** tries a model on 40 everyday requests and sample emails, on pretend
+  accounts in a process of its own. Run it before you switch models. **Save the results** makes a
+  file to share when something should be put right.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under

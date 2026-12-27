@@ -16,9 +16,11 @@ import { listWaiting } from "../replies/check";
 import { listReturns } from "../returns/store";
 import { SETTING } from "../settings/store";
 import { daysOf, dollars, listBanks, reportOf } from "../spending/store";
+import { listAlerts } from "../spending/watch";
 import { listPapers } from "../tax/store";
 import { dayOf, listTrips } from "../trips/store";
 import { weatherTool } from "../weather/tools";
+import { birthdaysSoon } from "./birthdays";
 
 type Line = BriefSection["lines"][number];
 
@@ -93,6 +95,9 @@ export async function collect(
           return [{ text, url: isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today` }];
         }),
       ),
+
+    Birthdays: async () =>
+      hasGoogle ? (await birthdaysSoon(day)).map(({ says }) => ({ text: says })) : [],
 
     "To do": async () => {
       const reminders = (await listReminders(db))
@@ -192,6 +197,13 @@ export async function collect(
         ];
       }
       return [];
+    },
+
+    "On your cards": async () => {
+      if (!(await listBanks(db)).length) return [];
+      return (await listAlerts(db, day))
+        .filter(({ kind }) => kind !== "subscription")
+        .map(({ title, says }) => ({ text: `${title}. ${says}`, url: "/settings/spending" }));
     },
 
     "Spent yesterday": async () => {

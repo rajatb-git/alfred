@@ -42,7 +42,7 @@ import {
 import { RepliesCard } from "./replies/RepliesCards";
 import { ReturnsCard } from "./returns/ReturnsCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
-import { SpendingCard, SpendingChangeCard } from "./spending/SpendingCards";
+import { SpendingCard, SpendingChangeCard, SpendingCheckCard } from "./spending/SpendingCards";
 import { TaxCard } from "./tax/TaxCards";
 import {
   TripAnswerCard,
@@ -117,6 +117,7 @@ const toolkit: Toolkit = {
   [TOOL.spendingReport]: { type: "backend", display: "standalone", render: SpendingCard },
   [TOOL.spendingBudget]: { type: "backend", display: "standalone", render: SpendingChangeCard },
   [TOOL.spendingMove]: { type: "backend", display: "standalone", render: SpendingChangeCard },
+  [TOOL.spendingCheck]: { type: "backend", display: "standalone", render: SpendingCheckCard },
   [TOOL.returnsList]: { type: "backend", display: "standalone", render: ReturnsCard },
   [TOOL.returnsAdd]: { type: "backend", display: "standalone", render: ReturnsCard },
   [TOOL.returnsDone]: { type: "backend", display: "standalone", render: ReturnsCard },

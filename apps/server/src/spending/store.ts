@@ -70,7 +70,7 @@ export async function setMerchant(
 }
 
 /** Everything spent from one day to another, both included, the newest first. */
-async function entriesFrom(db: Db, from: string, to: string): Promise<SpendingEntry[]> {
+export async function entriesFrom(db: Db, from: string, to: string): Promise<SpendingEntry[]> {
   const merchants = await getMerchants(db);
   const rows = await all<{ id: string; date: string; spent: string }>(
     db,

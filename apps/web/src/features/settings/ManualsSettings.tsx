@@ -182,10 +182,19 @@ export function ManualsSettings() {
 
   return (
     <div>
-      <PageHeading title="Manuals and upkeep">
-        Keep the things you own with their manuals, and ask Alfred how to clean, use or fix them.
-        Give the make and model once, here or in a chat, and Alfred finds the right manual. Alfred
-        can also say when something is due, such as descaling.
+      <PageHeading
+        title="Manuals and upkeep"
+        more={
+          <>
+            <p>
+              Give the make and model once, here or in a chat, and Alfred finds the right manual.
+              Then ask how to clean, use or fix it.
+            </p>
+            <p>Alfred can also say when something is due, such as descaling.</p>
+          </>
+        }
+      >
+        How to use and look after the things you own.
       </PageHeading>
       {adding ? (
         <AddManual onDone={() => setAdding(false)} />
@@ -233,7 +242,7 @@ export function ManualsSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8 shrink-0"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
                   aria-label={`Delete ${manual.model || manual.product}`}
                   onClick={() => setDeleting(manual)}
                 >

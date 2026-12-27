@@ -1,6 +1,6 @@
 import type { ReturnsState, ReturnView } from "@alfred/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { XIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,8 @@ export function ReturnsSettings() {
   // Not a toast, as those are out of reach while Settings covers the page.
   const [removed, setRemoved] = useState<ReturnView | null>(null);
   const change = useMutation({
-    mutationFn: ({ item, isDone }: { item: ReturnView; isDone: boolean }) =>
-      api<ReturnsState>(`/api/returns/${item.id}`, jsonBody({ isDone }, "PATCH")),
+    mutationFn: ({ item, ...body }: { item: ReturnView; isDone: boolean; isSentBack?: boolean }) =>
+      api<ReturnsState>(`/api/returns/${item.id}`, jsonBody(body, "PATCH")),
     onSuccess: (state, { item, isDone }) => {
       client.setQueryData(queryKeys.returns, state);
       setRemoved(isDone ? item : null);
@@ -27,10 +27,25 @@ export function ReturnsSettings() {
   });
   return (
     <div>
-      <PageHeading title="Returns">
-        Alfred reads your order emails for the last day something can go back, and reminds you three
-        days before. Many shops leave that day out of their emails. You can tell Alfred in a chat
-        instead, such as "I can return the boots to REI until January 20".
+      <PageHeading
+        title="Returns"
+        more={
+          <>
+            <p>
+              Alfred reads your order emails for the last day, and reminds you three days before.
+            </p>
+            <p>
+              Many shops leave that day out of their emails. You can tell Alfred in a chat instead,
+              such as “I can return the boots to REI until January 20”.
+            </p>
+            <p>
+              Tick what you sent back: with your cards connected, you hear about it if the refund
+              doesn't come.
+            </p>
+          </>
+        }
+      >
+        Until when things you bought can go back.
       </PageHeading>
       <MailSwitch
         path="/api/returns"
@@ -58,17 +73,30 @@ export function ReturnsSettings() {
             <ReturnList
               returns={data.returns}
               action={(item) => (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-8"
-                  aria-label={`Take ${item.item} off the list`}
-                  title="Sent back, or keeping it"
-                  disabled={change.isPending}
-                  onClick={() => change.mutate({ item, isDone: true })}
-                >
-                  <XIcon />
-                </Button>
+                <span className="flex shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
+                    aria-label={`I sent back ${item.item}`}
+                    title="I sent it back"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ item, isDone: true, isSentBack: true })}
+                  >
+                    <CheckIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
+                    aria-label={`I'm keeping ${item.item}`}
+                    title="I'm keeping it"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ item, isDone: true })}
+                  >
+                    <XIcon />
+                  </Button>
+                </span>
               )}
             />
           ) : (

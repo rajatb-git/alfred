@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { settingsSectionOf } from "./route";
+import { SETTINGS_SECTIONS, settingsSectionOf } from "./route";
 
 describe("settings addresses", () => {
   it("opens the page a path names, and only for settings paths", () => {
     expect(settingsSectionOf("/settings/accounts")).toBe("accounts");
     expect(settingsSectionOf("/settings/accounts/")).toBe("accounts");
-    expect(settingsSectionOf("/settings")).toBe("accounts");
-    expect(settingsSectionOf("/settings/nonsense")).toBe("accounts");
+    expect(settingsSectionOf("/settings")).toBe("index");
+    expect(settingsSectionOf("/settings/nonsense")).toBe("index");
     expect(settingsSectionOf("/")).toBeNull();
     expect(settingsSectionOf("/settingsx")).toBeNull();
     expect(settingsSectionOf("/api/settings/accounts")).toBeNull();
+  });
+});
+
+describe("the settings list", () => {
+  it("has every page once", async () => {
+    const { GROUPS } = await import("./pages");
+    const listed = GROUPS.flatMap(({ pages }) => pages);
+    expect(listed).toEqual([...SETTINGS_SECTIONS]);
   });
 });
 

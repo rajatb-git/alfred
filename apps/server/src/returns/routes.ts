@@ -31,10 +31,15 @@ export const returnRoutes: ProtectedRoutes = (app, s) => {
 
   // Sent back or kept, so there's nothing left to remind of. Undo brings it back.
   app.patch("/api/returns/:id", async (c) => {
-    const { isDone } = (await c.req.json().catch(() => ({}))) as { isDone?: boolean };
+    const { isDone, isSentBack } = (await c.req.json().catch(() => ({}))) as {
+      isDone?: boolean;
+      isSentBack?: boolean;
+    };
     const item = (await allReturns(s.db)).find(({ id }) => id === c.req.param("id"));
     if (!item) return c.json({ error: "That isn't on the list any more." }, 404);
-    await keepReturn(s.db, { ...item, isDone: isDone !== false });
+    const timezone = (await getSetting<SavedWatch>(s.db, SETTING.returns))?.timezone ?? "UTC";
+    const sentBackOn = isSentBack ? todayIn(timezone) : undefined;
+    await keepReturn(s.db, { ...item, isDone: isDone !== false, sentBackOn });
     return c.json(await state(s.db));
   });
 };

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, jsonBody } from "@/lib/api";
-import { PageHeading, Section, shortDate, timeAgo } from "./parts";
+import { OpensForm, PageHeading, Section, shortDate, timeAgo } from "./parts";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -154,9 +154,7 @@ export function SignInSettings() {
 
   return (
     <div>
-      <PageHeading title="Sign-in">
-        One password unlocks Alfred. Change it here, and see which browsers are signed in.
-      </PageHeading>
+      <PageHeading title="Sign-in">Your password, and the browsers that are signed in.</PageHeading>
 
       <Section title="Password">
         {about.data?.passwordInSettingsFile ? (
@@ -165,7 +163,9 @@ export function SignInSettings() {
             there and restart Alfred.
           </p>
         ) : (
-          <PasswordForm />
+          <OpensForm label="Change the password">
+            <PasswordForm />
+          </OpensForm>
         )}
       </Section>
 

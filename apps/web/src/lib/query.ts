@@ -31,6 +31,7 @@ export const queryKeys = {
   tax: ["tax"] as const,
   replies: ["replies"] as const,
   brief: ["brief"] as const,
+  checkup: ["checkup"] as const,
   spending: ["spending"] as const,
   manuals: ["manuals"] as const,
   reminders: ["reminders"] as const,

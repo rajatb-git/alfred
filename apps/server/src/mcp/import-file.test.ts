@@ -57,7 +57,7 @@ async function setup(script: ScriptStep[] = []) {
       id: "t",
       messages,
       modelId: FAKE_MODEL_INFO.id,
-      toolsets: [`mcp:${server.id}`],
+      toolsets: [`mcp:${server.id}`, "memory"],
     };
     return toAssistantMessage(
       await readChunks(await h.request("/api/chat", json(request))),
@@ -142,6 +142,21 @@ describe("importing it", () => {
     };
     expect(await why({ file, account: "Savings" })).toMatch(/no account called "Savings".*RB Main/);
     expect(await why({ file: "upl_nope", account: "RB Main" })).toMatch(/no readable file/);
+  });
+
+  it("doesn't let a call that failed pass for the work", async () => {
+    const { seen, chat } = await setup([
+      {
+        toolCalls: [
+          { toolName: "remember", input: { fact: "Boots go back", category: "returns" } },
+        ],
+      },
+      { text: "I've noted that. Is there anything else I can help you with?" },
+      { text: "I haven't noted it." },
+    ]);
+    await chat([userMessage("I can return the boots until January 20")]);
+    expect(seen).toHaveLength(3);
+    expect(seen[2]!.prompt).toContain("isn't true");
   });
 
   it("doesn't let a promise pass for the work", async () => {

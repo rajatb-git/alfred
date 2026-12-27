@@ -19,8 +19,13 @@ test("connects a card through Plaid, sets a budget, and says what was spent", as
   // The pretend Plaid says it's done without the page being opened.
   const bank = page.getByRole("listitem", { name: "Capital One" });
   await expect(bank).toContainText("Venture, ending 4421");
-  // A coffee and two purchases. Paying the card isn't spending.
-  await expect(page.getByText("$136.45")).toBeVisible();
+  // A coffee and four purchases. Paying the card isn't spending.
+  await expect(page.getByText("$200.45", { exact: true })).toBeVisible();
+
+  const double = page.getByRole("listitem").filter({ hasText: "may have charged you twice" });
+  await expect(double).toContainText("$32.00");
+  await double.getByRole("button").click();
+  await expect(double).toHaveCount(0);
 
   await page.getByLabel("Budget for").selectOption("Dining");
   await page.getByLabel("Dollars a month").fill("50");
@@ -31,8 +36,8 @@ test("connects a card through Plaid, sets a budget, and says what was spent", as
   await page.goto("/");
   await send(page, "What did we spend this month?");
   const card = page.getByRole("region", { name: "Your spending" });
-  await expect(card.getByText("$136.45")).toBeVisible();
-  await card.getByRole("button", { name: "Show 3 purchases" }).click();
+  await expect(card.getByText("$200.45")).toBeVisible();
+  await card.getByRole("button", { name: "Show 5 purchases" }).click();
   await expect(card.getByText("Slow Drip")).toBeVisible();
   await expect(
     page.getByText(/You're \$2\.25 over your \$50\.00 a month for dining/),

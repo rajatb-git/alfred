@@ -61,6 +61,31 @@ const OVERVIEW_DOMAINS = new Set([
 ]);
 const OVERVIEW_SENSORS = new Set(["temperature", "humidity", "door", "window", "garage_door"]);
 
+/** What Home Assistant's on and off mean for a sensor: a door that's "off" is closed. */
+const SENSOR_WORDS: Record<string, [on: string, off: string]> = {
+  door: ["open", "closed"],
+  garage_door: ["open", "closed"],
+  window: ["open", "closed"],
+  opening: ["open", "closed"],
+  lock: ["unlocked", "locked"],
+  motion: ["motion", "no motion"],
+  occupancy: ["someone there", "nobody there"],
+  presence: ["home", "away"],
+  moisture: ["wet", "dry"],
+  smoke: ["smoke detected", "no smoke"],
+  gas: ["gas detected", "no gas"],
+  carbon_monoxide: ["carbon monoxide detected", "no carbon monoxide"],
+  problem: ["there's a problem", "fine"],
+  battery: ["low", "fine"],
+  connectivity: ["connected", "disconnected"],
+  plug: ["plugged in", "unplugged"],
+};
+function stateWord(id: string, state: string, deviceClass: unknown): string {
+  const words = id.startsWith("binary_sensor.") && SENSOR_WORDS[String(deviceClass)];
+  if (!words) return state;
+  return state === "on" ? words[0] : state === "off" ? words[1] : state;
+}
+
 /** Attributes worth showing in a list; one entity asked for by id gets all of them. */
 const SHOWN_ATTRIBUTES = [
   "device_class",
@@ -147,7 +172,7 @@ function entityView(state: HaState, area?: string, everything = false): HomeEnti
   return {
     id: state.entity_id,
     name: typeof raw.friendly_name === "string" ? raw.friendly_name : state.entity_id,
-    state: state.state,
+    state: stateWord(state.entity_id, state.state, raw.device_class),
     ...(area ? { area } : {}),
     ...(typeof raw.unit_of_measurement === "string" ? { unit: raw.unit_of_measurement } : {}),
     ...(Object.keys(attributes).length ? { attributes } : {}),
@@ -194,7 +219,7 @@ export const homeStatesTool = createTool({
       const domain = input.domain?.trim().toLowerCase();
       const area = input.area?.trim().toLowerCase();
       const words = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
-      const found = states.filter((state) => {
+      const matching = (domain?: string) => (state: HaState) => {
         if (ids.length) return ids.includes(state.entity_id);
         if (domain && domainOf(state.entity_id) !== domain) return false;
         if (area && areas.get(state.entity_id)?.toLowerCase() !== area) return false;
@@ -202,7 +227,10 @@ export const homeStatesTool = createTool({
           `${state.entity_id} ${state.attributes.friendly_name ?? ""} ${areas.get(state.entity_id) ?? ""}`.toLowerCase();
         if (!words.every((word) => text.includes(word))) return false;
         return domain || area || words.length ? true : inOverview(state);
-      });
+      };
+      let found = states.filter(matching(domain));
+      // "Back door" isn't among the locks, but it's there as a sensor.
+      if (!found.length && domain && words.length) found = states.filter(matching());
       const everything = ids.length === 1;
       return {
         entities: found
@@ -324,7 +352,10 @@ export const homeHistoryTool = createTool({
         const step = Math.ceil(run.length / MAX_POINTS);
         const points = run
           .filter((_, i) => i % step === 0 || i === run.length - 1)
-          .map((p) => ({ at: p.last_changed ?? "", state: p.state }));
+          .map((p) => ({
+            at: p.last_changed ?? "",
+            state: stateWord(first?.entity_id ?? "", p.state, first?.attributes?.device_class),
+          }));
         const unit = first?.attributes?.unit_of_measurement;
         return {
           id: first?.entity_id ?? "",
@@ -354,6 +385,8 @@ export const homeLogbookTool = createTool({
       const query = new URLSearchParams({ end_time: new Date().toISOString() });
       if (input.entity_id) query.set("entity", checkedId(input.entity_id));
       const path = `/api/logbook/${hoursAgo(input.hours ?? 24)}?${query}`;
+      const states = await getJson<HaState[]>(home, "/api/states", abortSignal);
+      const classes = new Map(states.map((s) => [s.entity_id, s.attributes.device_class]));
       const raw = await getJson<
         {
           when: string | number;
@@ -370,7 +403,11 @@ export const homeLogbookTool = createTool({
           at:
             typeof entry.when === "number" ? new Date(entry.when * 1000).toISOString() : entry.when,
           name: entry.name ?? entry.entity_id ?? "Home Assistant",
-          message: entry.message ?? (entry.state ? `changed to ${entry.state}` : ""),
+          message:
+            entry.message ??
+            (entry.state
+              ? `changed to ${stateWord(entry.entity_id ?? "", entry.state, classes.get(entry.entity_id ?? ""))}`
+              : ""),
           ...(entry.entity_id ? { id: entry.entity_id } : {}),
         }));
       return { entries };

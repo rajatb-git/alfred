@@ -5,13 +5,13 @@ import {
   type SpendingState,
 } from "@alfred/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { LandmarkIcon, LoaderIcon } from "lucide-react";
+import { LandmarkIcon, LoaderIcon, XIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { spendingQuery, useSpending } from "@/features/connections/queries";
-import { CategoryList, dollars } from "@/features/tools/spending/SpendingCards";
+import { AlertList, CategoryList, dollars } from "@/features/tools/spending/SpendingCards";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { PageHeading, Section, timeAgo } from "./parts";
@@ -241,20 +241,34 @@ export function SpendingSettings() {
     onError: (error) => toast.error(error.message),
   });
   const sync = useChange(() => ["/sync", { method: "POST" }]);
+  const dismiss = useChange((id: string) => [
+    `/alerts/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  ]);
   const forget = useChange(() => ["/keys", { method: "DELETE" }]);
   const banks = data?.banks ?? [];
 
   return (
     <div>
-      <PageHeading title="Spending">
-        What your cards were used for, brought in by Plaid. Ask Alfred what you spent, on what and
-        where, and set budgets.
+      <PageHeading
+        title="Spending"
+        more={
+          <>
+            <p>
+              Ask Alfred what you spent, on what and where, and set budgets. You hear about double
+              charges, subscriptions that send no email, and refunds that don't come.
+            </p>
+            <p>
+              Plaid, a company that connects banks to apps, brings your transactions in, so it sees
+              them too. You sign in on Plaid's page or your bank's own: Alfred never sees the
+              password, and only asks to read transactions. He adds them up here, and your own model
+              answers about them.
+            </p>
+          </>
+        }
+      >
+        What your cards were used for.
       </PageHeading>
-      <p className="text-muted-foreground mt-3 max-w-prose text-sm leading-relaxed">
-        Plaid, a company that connects banks to apps, sees your transactions too. You sign in on
-        Plaid's page or your bank's own, so Alfred never sees the password, and he only asks to read
-        transactions. He adds them up here, and your own model answers about them.
-      </p>
       {state.isError && (
         <p className="text-rose mt-4 text-sm">Couldn't load your spending: {state.error.message}</p>
       )}
@@ -323,6 +337,26 @@ export function SpendingSettings() {
           {data.linkError && !data.isLinking && (
             <p className="text-rose mt-3 text-sm">The last sign-in didn't work: {data.linkError}</p>
           )}
+        </Section>
+      )}
+      {data && data.alerts.length > 0 && (
+        <Section title="Worth a look">
+          <AlertList
+            alerts={data.alerts}
+            action={(alert) => (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
+                aria-label={`Take "${alert.title}" off the list`}
+                title="It's fine"
+                disabled={dismiss.isPending}
+                onClick={() => dismiss.mutate(alert.id)}
+              >
+                <XIcon />
+              </Button>
+            )}
+          />
         </Section>
       )}
       {data && banks.length > 0 && (

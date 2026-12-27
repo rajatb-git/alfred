@@ -62,9 +62,9 @@ export async function readReturn(
     account: client.account.email,
     threadId: message.threadId,
   };
-  if (isReturned) return { ...news, isReturned: true };
-
   const sentOn = isoDate(localParts(Date.parse(timestampOf(message)), timezone));
+  if (isReturned) return { ...news, isReturned: true, sentBackOn: sentOn };
+
   const by = dayWritten(email, sentOn, answer.data.returnBy);
   // A delivery day is the one small models mistake it for, so the day has to be near "return".
   const day = by && Number(by.slice(8));

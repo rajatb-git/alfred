@@ -41,7 +41,7 @@ export function RepliesSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10"
                   aria-label={`Write to ${personName(reply.person)} about ${reply.subject}`}
                   title="Write it with Alfred"
                   onClick={() => void draft(reply)}
@@ -51,7 +51,7 @@ export function RepliesSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10"
                   aria-label={`Take ${reply.subject} off the list`}
                   title="It needs no answer"
                   disabled={dismiss.isPending}
@@ -70,10 +70,22 @@ export function RepliesSettings() {
   };
   return (
     <div>
-      <PageHeading title="Unanswered email">
-        Alfred looks through the last three weeks of your email for questions you haven't answered,
-        and for people who haven't got back to you after three days. Taking one off the list changes
-        nothing in your mailbox, and it comes back if there's a new email.
+      <PageHeading
+        title="Unanswered email"
+        more={
+          <>
+            <p>
+              Alfred looks through the last three weeks of your email for questions you haven't
+              answered, and for people who haven't got back to you after three days.
+            </p>
+            <p>
+              Taking one off the list changes nothing in your mailbox, and it comes back if there's
+              a new email.
+            </p>
+          </>
+        }
+      >
+        Who's waiting for your answer, and who owes you one.
       </PageHeading>
       <MailSwitch
         path="/api/replies"

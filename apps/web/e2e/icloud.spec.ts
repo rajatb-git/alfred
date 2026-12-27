@@ -4,6 +4,7 @@ import { signIn } from "./helpers";
 test("connects iCloud Mail with an app-specific password, and removes it", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/accounts");
+  await page.getByRole("button", { name: "Connect iCloud Mail" }).click();
   await page.getByLabel("iCloud address").fill("alex@icloud.com");
   await page.getByLabel("App-specific password").fill("my-apple-password");
   await page.getByRole("button", { name: "Connect iCloud Mail" }).click();
@@ -15,5 +16,5 @@ test("connects iCloud Mail with an app-specific password, and removes it", async
 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Remove iCloud Mail" }).click();
-  await expect(page.getByLabel("iCloud address")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect iCloud Mail" })).toBeVisible();
 });

@@ -27,6 +27,7 @@ test("connects Home Assistant, explains a bad token, and saves a good one", asyn
   await page.getByRole("button", { name: "Connections" }).click();
   await expect(page).toHaveURL(/\/settings\/connections$/);
 
+  await page.getByRole("button", { name: /^Home Assistant/ }).click();
   await page.getByRole("button", { name: "Connect Home Assistant" }).click();
   // Empty, the browser asks for the address before anything is sent.
   await page.getByRole("button", { name: "Connect", exact: true }).click();

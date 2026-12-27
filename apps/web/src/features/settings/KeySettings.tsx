@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
-import { Field, FormButtons, Section } from "./parts";
+import { Field, Fold, FormButtons } from "./parts";
 
 type State = { connected: boolean };
 
@@ -14,12 +14,15 @@ type State = { connected: boolean };
 function KeySettings({
   title,
   service,
+  summary,
   path,
   queryKey,
   children,
 }: {
   title: string;
   service: string;
+  /** What it's for, while there's no key. */
+  summary: string;
   path: string;
   queryKey: readonly string[];
   children: ReactNode;
@@ -52,7 +55,11 @@ function KeySettings({
     save.mutate();
   };
   return (
-    <Section title={title}>
+    <Fold
+      title={title}
+      status={state.data?.connected ? `A ${service} key is saved` : summary}
+      isOn={state.data?.connected}
+    >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">{children}</p>
       {state.data?.connected ? (
         <div className="mt-3 flex items-center gap-3 text-sm">
@@ -100,7 +107,7 @@ function KeySettings({
           Add a {service} key
         </Button>
       )}
-    </Section>
+    </Fold>
   );
 }
 
@@ -121,6 +128,7 @@ export function TravelTimeSettings() {
     <KeySettings
       title="Maps and places"
       service="Google Maps"
+      summary="Drives with traffic, places and videos"
       path="/api/travel-time"
       queryKey={queryKeys.travelTime}
     >
@@ -150,6 +158,7 @@ export function FlightStatusSettings() {
     <KeySettings
       title="Flight status"
       service="FlightAware"
+      summary="Delays, gates and bag belts"
       path="/api/flight-status"
       queryKey={queryKeys.flightStatus}
     >

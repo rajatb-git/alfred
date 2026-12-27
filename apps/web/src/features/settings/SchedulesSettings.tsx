@@ -103,10 +103,19 @@ export function SchedulesSettings() {
   const list = schedules.data ?? [];
   return (
     <div>
-      <PageHeading title="Reminders and schedules">
-        A reminder is a line sent to you at its time. A scheduled prompt has Alfred do something
-        first, in a new chat with all its tools, and sends you the answer. You can add either one by
-        asking in a chat.
+      <PageHeading
+        title="Reminders and schedules"
+        more={
+          <>
+            <p>
+              A reminder is a line sent to you at its time. A scheduled prompt has Alfred do
+              something first, in a new chat with all its tools, and sends you the answer.
+            </p>
+            <p>You can add either one by asking in a chat.</p>
+          </>
+        }
+      >
+        What Alfred tells you or does at a set time.
       </PageHeading>
 
       {push.data?.devices === 0 && (

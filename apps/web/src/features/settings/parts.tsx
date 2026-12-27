@@ -1,11 +1,19 @@
-import { LoaderIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { ChevronDownIcon, ChevronRightIcon, LoaderIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-/** The title and one-paragraph introduction at the top of a settings page. */
-export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
+/** The title of a settings page, what it's for in a line, and the rest for whoever wants it. */
+export function PageHeading({
+  title,
+  children,
+  more,
+}: {
+  title: string;
+  children?: ReactNode;
+  more?: ReactNode;
+}) {
   return (
     <>
       <h2 className="font-display text-foreground text-[1.75rem] leading-tight font-medium">
@@ -16,7 +24,90 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
           {children}
         </p>
       )}
+      {more && <More>{more}</More>}
     </>
+  );
+}
+
+/** Details that stay out of the way until they're asked for. */
+export function More({
+  label = "How it works",
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group mt-2 max-w-prose text-sm">
+      <summary className="text-foreground/80 hover:text-foreground flex w-fit cursor-pointer list-none items-center gap-1 py-1 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          aria-hidden
+          className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        />
+        {label}
+      </summary>
+      <div className="text-muted-foreground mt-1 space-y-2 leading-relaxed">{children}</div>
+    </details>
+  );
+}
+
+/** One thing to set up, as a row with how it stands that opens to its settings. */
+export function Fold({
+  title,
+  status,
+  isOn,
+  children,
+}: {
+  title: string;
+  status: string;
+  isOn?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="border-border/70 border-b last:border-b-0">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="focus-visible:ring-ring flex min-h-15 w-full items-center gap-3 rounded-md py-2.5 text-left outline-none focus-visible:ring-2"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              isOn ? "bg-verdigris" : "bg-muted-foreground/30",
+            )}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="text-foreground block text-sm font-medium">{title}</span>
+            <span className="text-muted-foreground block truncate text-sm font-normal">
+              {status}
+            </span>
+          </span>
+          <ChevronDownIcon
+            aria-hidden
+            className={cn(
+              "text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </h3>
+      {open && <div className="pt-0.5 pb-6 ps-5">{children}</div>}
+    </section>
+  );
+}
+
+/** A form that stays closed until it's wanted. */
+export function OpensForm({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (open) return children;
+  return (
+    <Button variant="outline" className="mt-3" onClick={() => setOpen(true)}>
+      {label}
+    </Button>
   );
 }
 
