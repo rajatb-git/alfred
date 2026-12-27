@@ -213,6 +213,23 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
     });
   }
 
+  /** The coffee machine goes on at breakfast each day, and an automation sees to the heating. */
+  const habits = () =>
+    Array.from({ length: 12 }, (_, i) => {
+      const at = new Date(Date.now() - (i + 1) * 86_400_000);
+      at.setHours(7, i % 3, 0, 0);
+      const when = at.toISOString();
+      return [
+        { when, state: "on", entity_id: "switch.coffee_machine", context_user_id: "alex" },
+        {
+          when,
+          state: "on",
+          entity_id: "light.hallway",
+          context_event_type: "automation_triggered",
+          context_domain: "automation",
+        },
+      ];
+    }).flat();
   const logbook = () => [
     {
       when: ago(60 * 20),
@@ -337,6 +354,8 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
     }
     if (parts[2] === "logbook") {
       const only = searchParams.get("entity");
+      // Alfred asks for many at once when he looks for habits.
+      if (only?.includes(",")) return json(habits());
       return json(logbook().filter((entry) => !only || entry.entity_id === only));
     }
     // Frigate's integration serves a review's snapshot through Home Assistant.

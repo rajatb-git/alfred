@@ -12,6 +12,7 @@ import { AccountsSettings } from "./AccountsSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { BillsSettings } from "./BillsSettings";
 import { ConnectionsSettings } from "./ConnectionsSettings";
+import { HabitsSettings } from "./HabitsSettings";
 import { InfrastructureSettings } from "./InfrastructureSettings";
 import { ManualsSettings } from "./ManualsSettings";
 import { MemorySettings } from "./MemorySettings";
@@ -39,6 +40,7 @@ const CONTENT: Record<SettingsSection, ComponentType> = {
   spending: SpendingSettings,
   tax: TaxSettings,
   manuals: ManualsSettings,
+  habits: HabitsSettings,
   models: ModelsSettings,
   memory: MemorySettings,
   appearance: AppearanceSettings,

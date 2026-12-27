@@ -37,6 +37,7 @@ export const TOOL = {
   homeDeleteAutomation: "home_delete_automation",
   homeCameraSnapshot: "home_camera_snapshot",
   homeNotify: "home_notify",
+  homeHabits: "home_habits",
   proxmoxStatus: "proxmox_status",
   proxmoxPower: "proxmox_power",
   proxmoxBackup: "proxmox_backup",

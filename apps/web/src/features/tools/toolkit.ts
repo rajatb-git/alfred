@@ -18,6 +18,7 @@ import {
 import { EventListCard } from "./google/EventListCard";
 import { FreeTimeCard } from "./google/FreeTimeCard";
 import { TaskChangeCard, TaskDeleteCard, TaskListCard } from "./google/TaskCards";
+import { HabitsCard } from "./home/HabitsCard";
 import {
   AutomationDeleteCard,
   AutomationReadCard,
@@ -106,6 +107,7 @@ const toolkit: Toolkit = {
     render: AutomationDeleteCard,
   },
   [TOOL.homeCameraSnapshot]: { type: "backend", display: "standalone", render: CameraSnapshotCard },
+  [TOOL.homeHabits]: { type: "backend", display: "standalone", render: HabitsCard },
   [TOOL.homeNotify]: { type: "backend", display: "standalone", render: HomeNotifyCard },
 
   [TOOL.proxmoxStatus]: { type: "backend", display: "standalone", render: ProxmoxStatusCard },

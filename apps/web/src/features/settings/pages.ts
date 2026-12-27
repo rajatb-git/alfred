@@ -5,6 +5,7 @@ import {
   CalendarClockIcon,
   CpuIcon,
   FileTextIcon,
+  HouseIcon,
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
@@ -61,6 +62,11 @@ export const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; wo
     Icon: BookOpenTextIcon,
     words: "warranty instructions appliances products",
   },
+  habits: {
+    name: "Home habits",
+    Icon: HouseIcon,
+    words: "home assistant automations automate lights routine",
+  },
   models: {
     name: "Models",
     Icon: CpuIcon,
@@ -85,7 +91,17 @@ export const GROUPS: { title: string; pages: SettingsSection[] }[] = [
   { title: "Connected to Alfred", pages: ["accounts", "connections", "notifications"] },
   {
     title: "What Alfred keeps track of",
-    pages: ["replies", "schedules", "packages", "returns", "bills", "spending", "tax", "manuals"],
+    pages: [
+      "replies",
+      "schedules",
+      "packages",
+      "returns",
+      "bills",
+      "spending",
+      "tax",
+      "manuals",
+      "habits",
+    ],
   },
   { title: "How Alfred works", pages: ["models", "memory", "appearance"] },
   { title: "This server", pages: ["sign-in", "infrastructure", "about"] },

@@ -1,4 +1,5 @@
 import type {
+  HabitsResult,
   HomeAutomationResult,
   HomeEntityView,
   HomeHistoryResult,
@@ -21,6 +22,7 @@ import { prepareImage } from "../uploads/image";
 import { saveUpload } from "../uploads/store";
 import { automationAsks, idsIn, serviceAsks } from "./approval";
 import { callHome, getHome, HomeError, type SavedHome } from "./connection";
+import { checkHabits, habitsState } from "./habits";
 
 /** A state as Home Assistant's REST API sends it. */
 type HaState = {
@@ -637,6 +639,21 @@ export const homeNotifyTool = createTool({
   },
 });
 
+export const homeHabitsTool = createTool({
+  id: TOOL.homeHabits,
+  description:
+    "What the owner does at home at about the same time most days, and could have automated: lights, switches, fans, blinds and locks.",
+  inputSchema: z.object({}),
+  execute: async (): Promise<HabitsResult> => {
+    const { db } = services();
+    await checkHabits(db);
+    const { enabled, habits, error } = await habitsState(db);
+    if (!enabled) return { error: "Looking for habits is off in Settings, Home habits." };
+    if (error) return { error };
+    return habits.length ? { habits } : { habits, note: "No new habits stand out yet." };
+  },
+});
+
 registerToolset({
   id: "home",
   summary:
@@ -644,7 +661,7 @@ registerToolset({
   describe: async () => {
     const home = await getHome(services().db);
     if (!home) return null;
-    return `home_*: the owner's Home Assistant, "${home.name}". Look with home_states before acting, to find entity ids; home_call_service calls any service, and home_list_services gives a domain's services and fields. home_history and home_logbook say what happened, home_get_automation, home_save_automation and home_delete_automation manage automations, home_camera_snapshot shows a camera, and home_notify sends a notification. Locks, the alarm and garage doors wait for the owner's OK; everything else happens straight away.`;
+    return `home_*: the owner's Home Assistant, "${home.name}". Look with home_states before acting, to find entity ids; home_call_service calls any service, and home_list_services gives a domain's services and fields. home_history and home_logbook say what happened, home_get_automation, home_save_automation and home_delete_automation manage automations, home_camera_snapshot shows a camera, home_notify sends a notification, and home_habits finds what they do most days that home_save_automation could do for them, once they say yes. Locks, the alarm and garage doors wait for the owner's OK; everything else happens straight away.`;
   },
   tools: async () => {
     if (!(await getHome(services().db))) return {};
@@ -659,6 +676,7 @@ registerToolset({
       [TOOL.homeDeleteAutomation]: homeDeleteAutomationTool,
       [TOOL.homeCameraSnapshot]: homeCameraSnapshotTool,
       [TOOL.homeNotify]: homeNotifyTool,
+      [TOOL.homeHabits]: homeHabitsTool,
     };
   },
 });
