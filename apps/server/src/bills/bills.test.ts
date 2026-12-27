@@ -252,7 +252,7 @@ describe("from the mail to the list", () => {
         method: "PUT",
       });
     const refused = await turnOn();
-    expect((await refused.json()).error).toMatch(/Connect a Google account first/);
+    expect((await refused.json()).error).toMatch(/Connect a Google account or iCloud Mail first/);
     await saveAccount(db, {
       email: HOME,
       name: "Alex",

@@ -26,6 +26,7 @@ export const queryKeys = {
   proxmox: ["proxmox"] as const,
   packages: ["packages"] as const,
   bills: ["bills"] as const,
+  icloud: ["icloud"] as const,
   spending: ["spending"] as const,
   manuals: ["manuals"] as const,
   reminders: ["reminders"] as const,

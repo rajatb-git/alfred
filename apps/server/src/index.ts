@@ -28,6 +28,7 @@ if (config.fakeServices) {
     { installFakeHomeAssistant },
     { installFakeProxmox },
     { installFakePlaid },
+    { installFakeICloud },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -38,6 +39,7 @@ if (config.fakeServices) {
     import("./testing/fake-home-assistant"),
     import("./testing/fake-proxmox"),
     import("./testing/fake-plaid"),
+    import("./testing/fake-imap"),
   ]);
   if (config.fakeModel)
     setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
@@ -46,6 +48,7 @@ if (config.fakeServices) {
   installFakeHomeAssistant();
   installFakeProxmox();
   installFakePlaid();
+  installFakeICloud();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);

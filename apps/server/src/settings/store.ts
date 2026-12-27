@@ -31,6 +31,7 @@ export const SETTING = {
   packages: "packages",
   /** Whether billing emails are read, and how the last look went. */
   bills: "bills",
+  icloud: "icloud",
   plaid: "plaid",
   spendingBudgets: "spending.budgets",
   spendingMerchants: "spending.merchants",

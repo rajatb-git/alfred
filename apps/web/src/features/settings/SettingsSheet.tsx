@@ -47,7 +47,7 @@ import { SpendingSettings } from "./SpendingSettings";
 
 /** Each settings page: its name in the menu, its icon and what it shows. */
 const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
-  accounts: { name: "Google accounts", Icon: UserRoundIcon, Page: AccountsSettings },
+  accounts: { name: "Accounts", Icon: UserRoundIcon, Page: AccountsSettings },
   connections: { name: "Connections", Icon: PlugIcon, Page: ConnectionsSettings },
   notifications: { name: "Notifications", Icon: BellIcon, Page: NotificationsSettings },
   schedules: { name: "Reminders and schedules", Icon: CalendarClockIcon, Page: SchedulesSettings },

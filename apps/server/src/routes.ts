@@ -6,6 +6,7 @@ import { feedbackRoutes } from "./feedback/routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
 import { homeRoutes } from "./home/routes";
+import { iCloudRoutes } from "./icloud/routes";
 import { manualRoutes } from "./manuals/routes";
 import { mcpRoutes } from "./mcp/routes";
 import { memoryRoutes } from "./memory/routes";
@@ -35,6 +36,7 @@ export const ROUTES: ProtectedRoutes[] = [
   webRoutes,
   googleRoutes,
   googlePreviewRoutes,
+  iCloudRoutes,
   homeRoutes,
   proxmoxRoutes,
   packageRoutes,

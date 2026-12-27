@@ -206,11 +206,11 @@ export function CommandPalette() {
 
             <CommandGroup heading="Settings">
               <CommandItem
-                value="google accounts gmail calendar drive settings"
+                value="accounts google gmail icloud calendar drive settings"
                 onSelect={() => run(() => openSettings("accounts"))}
               >
                 <UserRoundIcon />
-                Google accounts
+                Accounts
                 <Keys id="settings" />
               </CommandItem>
               <CommandItem

@@ -154,6 +154,9 @@ export type GoogleAccountRecord = {
   createdAt: string;
 };
 
+/** The owner's iCloud Mail, which Alfred can only read. */
+export type ICloudState = { email: string | null; needsSignIn: boolean };
+
 export type GoogleStatus = {
   configured: boolean;
   /** Where Google sends this browser back to: PUBLIC_URL's callback, or localhost's through a tunnel. */

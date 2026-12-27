@@ -3,7 +3,7 @@ import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
 import type { Db } from "../db/client";
-import { listAccounts } from "../google/accounts";
+import { allMailClients } from "../icloud/client";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { checkPackages, type PackageSettings } from "./check";
 import { listPackages, removePackage } from "./store";
@@ -27,9 +27,9 @@ export const packageRoutes: ProtectedRoutes = (app, s) => {
     const parsed = saveSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid settings" }, 400);
     const { enabled, timezone } = parsed.data;
-    if (enabled && (await listAccounts(s.db)).length === 0) {
+    if (enabled && (await allMailClients()).length === 0) {
       return c.json(
-        { error: "Connect a Google account first, so Alfred can read your mail." },
+        { error: "Connect a Google account or iCloud Mail first, so Alfred can read your mail." },
         400,
       );
     }

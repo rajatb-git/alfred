@@ -84,7 +84,7 @@ describe("reading shipping emails", () => {
     expect(calls).toBe(0);
     const refused = await turnOn();
     expect(refused.status).toBe(400);
-    expect((await refused.json()).error).toMatch(/Connect a Google account first/);
+    expect((await refused.json()).error).toMatch(/Connect a Google account or iCloud Mail first/);
     await connect();
     expect((await turnOn()).status).toBe(200);
     expect(await listPackages(db)).toHaveLength(2);

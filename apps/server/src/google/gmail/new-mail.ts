@@ -1,8 +1,9 @@
 import { generateText } from "ai";
 import { type Db, one } from "../../db/client";
+import { allMailClients, type MailClient } from "../../icloud/client";
 import { localStamp } from "../../lib/zoned-time";
 import { createChatModel, resolveDefaultModelId } from "../../models/registry";
-import { allGoogleClients, type GoogleClient, googleErrorMessage } from "../client";
+import { googleErrorMessage } from "../client";
 import { bodyText, type GmailMessage, header, timestampOf } from "./format";
 import { GMAIL } from "./tools";
 
@@ -10,7 +11,7 @@ const BODY_CHARS = 5000;
 /** The first look for bills goes back months; more than this would keep the model busy all day. */
 const MOST_EMAILS = 500;
 
-export type NewMail = { client: GoogleClient; message: GmailMessage; key: string };
+export type NewMail = { client: MailClient; message: GmailMessage; key: string };
 
 /**
  * The emails matching a search, in every account, that a feature hasn't read yet, in the order
@@ -23,7 +24,7 @@ export async function unreadMail(
 ): Promise<{ mail: NewMail[]; problems: string[] }> {
   const mail: NewMail[] = [];
   const problems: string[] = [];
-  for (const client of await allGoogleClients()) {
+  for (const client of await allMailClients()) {
     try {
       const ids: string[] = [];
       let pageToken: string | undefined;

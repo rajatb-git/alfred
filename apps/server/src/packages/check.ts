@@ -1,9 +1,10 @@
 import type { PackageRecord } from "@alfred/shared";
 import { z } from "zod";
 import { type Db, run } from "../db/client";
-import { type GoogleClient, googleErrorMessage } from "../google/client";
+import { googleErrorMessage } from "../google/client";
 import { bodyText, type GmailMessage, header, timestampOf } from "../google/gmail/format";
 import { askAboutEmail, unreadMail } from "../google/gmail/new-mail";
+import type { MailClient } from "../icloud/client";
 import { isoDate, localParts } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { getSetting, SETTING, setSetting } from "../settings/store";
@@ -72,7 +73,7 @@ const answerSchema = z.object({
 
 /** Asks the default model which parcels an email is about. */
 async function readEmail(
-  client: GoogleClient,
+  client: MailClient,
   message: GmailMessage,
   timezone: string,
 ): Promise<Omit<PackageRecord, "id">[]> {

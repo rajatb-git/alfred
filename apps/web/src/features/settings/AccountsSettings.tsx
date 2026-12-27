@@ -28,6 +28,7 @@ import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { CopyField } from "./CopyField";
+import { ICloudAccount } from "./ICloudAccount";
 import { PageHeading, Section } from "./parts";
 
 const SCOPES = {
@@ -386,9 +387,10 @@ export function AccountsSettings() {
 
   return (
     <div>
-      <PageHeading title="Google accounts">
-        Alfred reads mail, calendars, to-dos and Drive files in these accounts. Sending, replying,
-        changing events and deleting always wait for your OK first. It never changes your files.
+      <PageHeading title="Accounts">
+        Alfred reads mail, calendars, to-dos and Drive files in your Google accounts, and mail in
+        iCloud. Sending, replying, changing events and deleting always wait for your OK first. It
+        never changes your files.
       </PageHeading>
 
       {status.isError && (
@@ -404,7 +406,7 @@ export function AccountsSettings() {
         </p>
       )}
 
-      <Section title={list.length ? "Connected" : "No accounts yet"}>
+      <Section title={list.length ? "Google" : "No Google accounts yet"}>
         {accounts.isPending ? (
           <div className="bg-muted/40 mt-3 h-16 animate-pulse rounded-xl motion-reduce:animate-none" />
         ) : list.length ? (
@@ -436,6 +438,7 @@ export function AccountsSettings() {
           </p>
         )}
       </Section>
+      <ICloudAccount />
     </div>
   );
 }
