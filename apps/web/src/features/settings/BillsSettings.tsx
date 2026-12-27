@@ -10,6 +10,7 @@ import { BillList } from "@/features/tools/bills/BillsCard";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
+import { Misreads, WrongButton } from "./Misreads";
 import { PageHeading, Section, timeAgo } from "./parts";
 
 export function BillsSettings() {
@@ -82,6 +83,13 @@ export function BillsSettings() {
                 >
                   <XIcon />
                 </Button>
+                <WrongButton
+                  kind="bill"
+                  id={bill.id}
+                  name={bill.payee}
+                  got={`${bill.payee}. ${bill.says}`}
+                  listKey={queryKeys.bills}
+                />
               </span>
             )}
           />
@@ -163,6 +171,7 @@ export function BillsSettings() {
         <>
           {section("Bills", "bill", "No bills in your email.")}
           {section("Subscriptions", "subscription", "No subscriptions in your email.")}
+          <Misreads kind="bill" path="/api/bills" listKey={queryKeys.bills} />
         </>
       )}
     </div>

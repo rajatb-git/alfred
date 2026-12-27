@@ -6,6 +6,7 @@ export * from "./google";
 export * from "./home";
 export * from "./mail-watch";
 export * from "./manuals";
+export * from "./misread";
 export * from "./notifications";
 export * from "./packages";
 export * from "./proxmox";

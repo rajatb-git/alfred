@@ -9,6 +9,7 @@ import { ReturnList } from "@/features/tools/returns/ReturnsCards";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { MailSwitch } from "./MailSwitch";
+import { Misreads, WrongButton } from "./Misreads";
 import { PageHeading, Section } from "./parts";
 
 export function ReturnsSettings() {
@@ -96,6 +97,13 @@ export function ReturnsSettings() {
                   >
                     <XIcon />
                   </Button>
+                  <WrongButton
+                    kind="return"
+                    id={item.id}
+                    name={item.item}
+                    got={`${item.item} from ${item.store}. ${item.says}`}
+                    listKey={queryKeys.returns}
+                  />
                 </span>
               )}
             />
@@ -104,6 +112,7 @@ export function ReturnsSettings() {
           )}
         </Section>
       )}
+      {data?.enabled && <Misreads kind="return" path="/api/returns" listKey={queryKeys.returns} />}
     </div>
   );
 }

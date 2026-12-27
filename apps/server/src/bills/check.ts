@@ -98,7 +98,7 @@ export async function readEmail(
   { client, message }: NewMail,
   timezone: string,
 ): Promise<BillNews[]> {
-  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
+  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM, "bill"));
   if (!answer.success) return [];
   const from = header(message, "From");
   const email = `${from} ${header(message, "Subject")} ${bodyText(message)}`;

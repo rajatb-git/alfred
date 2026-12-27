@@ -5,6 +5,7 @@ import { briefRoutes } from "./brief/routes";
 import { chatRoutes } from "./chat/route";
 import { checkupRoutes } from "./checkup/routes";
 import { feedbackRoutes } from "./feedback/routes";
+import { misreadRoutes } from "./google/gmail/misread-routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
 import { homeRoutes } from "./home/routes";
@@ -41,6 +42,7 @@ export const ROUTES: ProtectedRoutes[] = [
   webRoutes,
   googleRoutes,
   googlePreviewRoutes,
+  misreadRoutes,
   iCloudRoutes,
   returnRoutes,
   taxRoutes,

@@ -10,6 +10,7 @@ import { TaxList } from "@/features/tools/tax/TaxCards";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { MailSwitch } from "./MailSwitch";
+import { Misreads, WrongButton } from "./Misreads";
 import { Field, OpensForm, PageHeading, Section } from "./parts";
 
 export function TaxSettings() {
@@ -114,6 +115,15 @@ export function TaxSettings() {
                 >
                   <XIcon />
                 </Button>
+                {paper.threadId && (
+                  <WrongButton
+                    kind="tax"
+                    id={paper.id}
+                    name={paper.payer}
+                    got={`${paper.payer}. ${paper.says}`}
+                    listKey={queryKeys.tax}
+                  />
+                )}
               </span>
             )}
           />
@@ -150,6 +160,7 @@ export function TaxSettings() {
           </OpensForm>
         </Section>
       )}
+      {data?.enabled && <Misreads kind="tax" path="/api/tax" listKey={queryKeys.tax} />}
     </div>
   );
 }

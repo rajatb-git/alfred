@@ -10,6 +10,7 @@ import { WaitingList } from "@/features/tools/replies/RepliesCards";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { MailSwitch } from "./MailSwitch";
+import { Misreads, WrongButton } from "./Misreads";
 import { PageHeading, Section } from "./parts";
 import { closeSettings } from "./route";
 
@@ -59,6 +60,13 @@ export function RepliesSettings() {
                 >
                   <XIcon />
                 </Button>
+                <WrongButton
+                  kind="reply"
+                  id={reply.id}
+                  name={reply.subject}
+                  got={reply.says}
+                  listKey={queryKeys.replies}
+                />
               </span>
             )}
           />
@@ -99,6 +107,7 @@ export function RepliesSettings() {
         <>
           {section("Waiting for you", "me", "Nobody is waiting for you.")}
           {section("Haven't answered you", "them", "Nobody owes you an answer.")}
+          <Misreads kind="reply" path="/api/replies" listKey={queryKeys.replies} />
         </>
       )}
     </div>

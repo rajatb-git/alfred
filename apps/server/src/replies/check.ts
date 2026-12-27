@@ -11,6 +11,7 @@ import {
   timestampOf,
   withoutQuotes,
 } from "../google/gmail/format";
+import { lessonsFor } from "../google/gmail/misread";
 import { askForJson } from "../google/gmail/new-mail";
 import { GMAIL } from "../google/gmail/tools";
 import type { SavedWatch } from "../google/gmail/watch";
@@ -73,7 +74,7 @@ export async function readEnd(
   const answer = answerSchema.safeParse(
     await askForJson(
       `From: ${from}\nTo: ${to}\nSubject: ${header(message, "Subject")}\n\n${body.slice(-BODY_CHARS)}`,
-      SYSTEM,
+      `${SYSTEM}${await lessonsFor("reply")}`,
     ),
   );
   if (!answer.success || !answer.data.what) return undefined;
@@ -150,19 +151,23 @@ export async function listWaiting(db: Db, timezone: string): Promise<WaitingRepl
     [oldest],
   );
   const today = isoDate(localParts(Date.now(), timezone));
-  return rows
-    .map(({ waiting }) => JSON.parse(waiting) as WaitingReply)
-    .filter((w) => w.on === "me" || Date.parse(w.at) < Date.now() - GRACE_DAYS * DAY_MS)
-    .map((w) => {
-      const name = w.person.replace(/<.*?>/g, "").replace(/"/g, "").trim() || addressOf(w.person);
-      const when = inDays(isoDate(localParts(Date.parse(w.at), timezone)), today);
-      const says =
-        w.on === "me"
-          ? `${name} wrote ${when}: ${w.what}`
-          : `${name} hasn't answered what you wrote ${when}: ${w.what}`;
-      return { ...w, says };
-    })
-    .sort((a, b) => a.on.localeCompare(b.on));
+  return (
+    rows
+      .map(({ waiting }) => JSON.parse(waiting) as WaitingReply & { isHidden?: boolean })
+      // The owner said that it's wrong, which can be undone.
+      .filter(({ isHidden }) => !isHidden)
+      .filter((w) => w.on === "me" || Date.parse(w.at) < Date.now() - GRACE_DAYS * DAY_MS)
+      .map((w) => {
+        const name = w.person.replace(/<.*?>/g, "").replace(/"/g, "").trim() || addressOf(w.person);
+        const when = inDays(isoDate(localParts(Date.parse(w.at), timezone)), today);
+        const says =
+          w.on === "me"
+            ? `${name} wrote ${when}: ${w.what}`
+            : `${name} hasn't answered what you wrote ${when}: ${w.what}`;
+        return { ...w, says };
+      })
+      .sort((a, b) => a.on.localeCompare(b.on))
+  );
 }
 
 /** Leaves a conversation out until it has a new email. */

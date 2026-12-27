@@ -290,6 +290,8 @@ export const MIGRATIONS: string[][] = [
       waiting TEXT
     )`,
   ],
+  // The emails Alfred read wrongly, by what the owner said.
+  [`CREATE TABLE misreads (id TEXT PRIMARY KEY, misread TEXT NOT NULL)`],
 ];
 
 export async function migrate(db: Db): Promise<number> {
