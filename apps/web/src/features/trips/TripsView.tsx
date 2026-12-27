@@ -246,7 +246,7 @@ function AllTrips({ state }: { state: TripsState }) {
       )}
       <TripQuestions questions={state.questions} />
       {upcoming.length > 0 ? (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="cascade mt-6 grid gap-4 sm:grid-cols-2">
           {upcoming.map((trip) => (
             <TripTile key={trip.id} trip={trip} />
           ))}

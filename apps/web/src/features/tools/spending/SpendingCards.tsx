@@ -3,6 +3,7 @@ import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { WalletIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
+import { useLivelyList } from "@/hooks/use-lively-list";
 import { cn } from "@/lib/utils";
 
 export const dollars = (amount: number) =>
@@ -13,7 +14,7 @@ export function CategoryList({ report }: { report: SpendingReport }) {
   const most = Math.max(...report.categories.map(({ spent }) => spent), 1);
   return (
     <ul className="mt-3 space-y-2.5">
-      {report.categories.map(({ name, spent, budget }) => {
+      {report.categories.map(({ name, spent, budget }, i) => {
         const isOver = Boolean(budget && spent > budget);
         const share = Math.max(0, Math.min(1, spent / (budget ?? most)));
         return (
@@ -27,8 +28,8 @@ export function CategoryList({ report }: { report: SpendingReport }) {
             </div>
             <div aria-hidden className="bg-muted/60 mt-1 h-1.5 overflow-hidden rounded-full">
               <div
-                className={cn("h-full rounded-full", isOver ? "bg-rose" : "bg-brass")}
-                style={{ width: `${share * 100}%` }}
+                className={cn("bar-fill h-full rounded-full", isOver ? "bg-rose" : "bg-brass")}
+                style={{ width: `${share * 100}%`, animationDelay: `${i * 60}ms` }}
               />
             </div>
           </li>
@@ -143,8 +144,9 @@ export function AlertList({
   alerts: SpendingAlert[];
   action?: (alert: SpendingAlert) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {alerts.map((alert) => (
         <li
           key={alert.id}

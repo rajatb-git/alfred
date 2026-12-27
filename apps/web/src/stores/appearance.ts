@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { flushSync } from "react-dom";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -34,6 +35,28 @@ function resolveTheme(theme: Theme): "dark" | "light" {
 export function useAppearance(): { resolved: "dark" | "light"; theme: Theme } {
   const theme = useAppearanceStore((s) => s.theme);
   return { theme, resolved: resolveTheme(theme) };
+}
+
+const wantsLessMotion = () =>
+  useAppearanceStore.getState().reduceMotion ||
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Changes the theme, which spreads over the page from `from` where the browser can do that. */
+export function switchTheme(theme: Theme, from?: Element | null): void {
+  const change = () => useAppearanceStore.getState().setTheme(theme);
+  const isSame = resolveTheme(theme) === resolveTheme(useAppearanceStore.getState().theme);
+  if (isSame || !document.startViewTransition || wantsLessMotion()) {
+    change();
+    return;
+  }
+  const box = from?.getBoundingClientRect();
+  const root = document.documentElement;
+  root.style.setProperty("--theme-x", box ? `${box.x + box.width / 2}px` : "50%");
+  root.style.setProperty("--theme-y", box ? `${box.y + box.height / 2}px` : "50%");
+  // The page is pictured right after this, so the new colours have to be there by then.
+  root.classList.add("changing-theme");
+  const spread = document.startViewTransition(() => flushSync(change));
+  void spread.finished.finally(() => root.classList.remove("changing-theme"));
 }
 
 /** Keeps the <html> classes in step with the stored appearance. */

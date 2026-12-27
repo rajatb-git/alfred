@@ -27,8 +27,8 @@ type Line = BriefSection["lines"][number];
 /** Nothing on the page is worth waiting longer for. */
 const PATIENCE_MS = 15_000;
 const SOON_DAYS = 3;
-const MOST_LINES = 8;
-const OVERVIEW = "get_portfolio_overview";
+const MOST_LINES = 12;
+const ACCOUNTS = "get_accounts";
 
 /** "9:40 AM" for a wall-clock time such as 2027-06-02T09:40. */
 const clock = (local: string) =>
@@ -180,21 +180,40 @@ export async function collect(
             if (/portfolio/i.test(server.name)) throw error;
             return { info: [], tools: {} as Record<string, never> };
           });
-        if (!info.some(({ name }) => name === OVERVIEW)) continue;
-        const result = await tools[`${server.id}_${OVERVIEW}`].execute({}, {});
-        const { totals } = JSON.parse(result.content[0].text) as {
-          totals: { totalValue: number; todayChange: number; todayChangePct: number };
+        if (!info.some(({ name }) => name === ACCOUNTS)) continue;
+        const said = await tools[`${server.id}_${ACCOUNTS}`].execute({}, {});
+        const { accounts } = JSON.parse(said.content[0].text) as {
+          accounts: { id: string; name: string; totalValue: number }[];
         };
-        const change = totals.todayChange;
-        const moved =
-          Math.abs(change) < 0.005
-            ? "with no change on the day"
-            : `${change > 0 ? "up" : "down"} ${dollars(Math.abs(change))} (${Math.abs(totals.todayChangePct).toFixed(1)}%) on the day`;
-        return [
-          {
-            text: `Your portfolio is worth ${dollars(totals.totalValue)} at the latest prices, ${moved}.`,
-          },
-        ];
+        // How each one moved comes from its holdings, as the dashboard only adds that up for all.
+        const all = await tools[`${server.id}_call_api`]
+          ?.execute({ method: "GET", path: "/dashboard" }, {})
+          .catch(() => undefined);
+        const list: string = all?.content?.[0]?.text ?? "";
+        let holdings: { accountId: string; marketValue: number; percentChange?: number }[] = [];
+        try {
+          holdings = JSON.parse(list.slice(list.indexOf("\n") + 1));
+        } catch {
+          // A long list is cut short, and then the worth has to do.
+        }
+        return accounts
+          .filter(({ totalValue }) => totalValue)
+          .sort((a, b) => b.totalValue - a.totalValue)
+          .map(({ id, name, totalValue }) => {
+            const own = holdings.filter(({ accountId }) => accountId === id);
+            const worth = own.reduce((sum, { marketValue }) => sum + marketValue, 0);
+            const before = own.reduce(
+              (sum, { marketValue, percentChange = 0 }) =>
+                sum + marketValue / (1 + percentChange / 100),
+              0,
+            );
+            const change = worth - before;
+            const moved =
+              Math.abs(change) < 0.005
+                ? ""
+                : `, ${change > 0 ? "up" : "down"} ${dollars(Math.abs(change))} (${Math.abs((change / before) * 100).toFixed(1)}%) on the day`;
+            return { text: `${name}: ${dollars(totalValue)}${moved}` };
+          });
       }
       return [];
     },

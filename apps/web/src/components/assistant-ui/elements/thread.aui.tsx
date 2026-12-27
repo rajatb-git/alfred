@@ -289,7 +289,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
 
   return (
     <ThreadPrimitive.Root
-      className="aui-root aui-thread-root bg-background @container flex h-full flex-col"
+      className="aui-root aui-thread-root @container flex h-full flex-col"
       style={{
         ["--thread-max-width" as string]: "44rem",
         ["--composer-bg" as string]: "color-mix(in oklab, var(--color-muted) 30%, transparent)",
@@ -326,8 +326,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
 
           <ThreadPrimitive.ViewportFooter
             className={cn(
-              "aui-thread-viewport-footer bg-background flex flex-col gap-4 overflow-visible pb-4 md:pb-6",
-              !isEmpty && "sticky bottom-0 mt-auto rounded-t-(--composer-radius)",
+              "aui-thread-viewport-footer flex flex-col gap-4 overflow-visible pb-4 md:pb-6",
+              // Messages go out of sight under it, without a box around it in the light.
+              !isEmpty &&
+                "from-background from-85% sticky bottom-0 mt-auto bg-linear-to-t to-transparent pt-4",
             )}
           >
             <ThreadScrollToBottom />
@@ -546,7 +548,7 @@ const ThreadSuggestions: FC = () => {
       inert={typing}
       aria-hidden={typing || undefined}
       className={cn(
-        "aui-thread-welcome-suggestions flex w-full flex-col transition-opacity duration-200 empty:hidden motion-reduce:transition-none",
+        "aui-thread-welcome-suggestions cascade flex w-full flex-col transition-opacity duration-200 empty:hidden motion-reduce:transition-none",
         typing && "pointer-events-none opacity-0",
       )}
     >
@@ -559,7 +561,7 @@ const ThreadSuggestionItem: FC = () => {
   const { SuggestionIcon } = useContext(ThreadComponentsContext);
   const custom = useAuiState((s) => s.suggestion.custom) as { icon?: string } | undefined;
   return (
-    <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-300 motion-reduce:animate-none">
+    <div className="aui-thread-welcome-suggestion-display">
       <SuggestionPrimitive.Trigger send={false} clearComposer asChild>
         <button
           type="button"
@@ -568,7 +570,7 @@ const ThreadSuggestionItem: FC = () => {
         >
           <span
             aria-hidden
-            className="text-muted-foreground group-hover:text-brass flex size-4 shrink-0 items-center justify-center transition-colors motion-reduce:transition-none"
+            className="text-muted-foreground group-hover:text-brass group-hover:-rotate-6 group-hover:scale-120 ease-spring flex size-4 shrink-0 items-center justify-center transition-all duration-200 motion-reduce:transition-none"
           >
             {SuggestionIcon ? <SuggestionIcon name={custom?.icon} /> : ">"}
           </span>
@@ -730,7 +732,7 @@ const ComposerAction: FC = () => {
               className="aui-composer-send size-7 rounded-full pointer-coarse:size-9"
               aria-label="Send message"
             >
-              <ArrowUpIcon className="aui-composer-send-icon size-4" />
+              <ArrowUpIcon className="aui-composer-send-icon ease-spring size-4 transition-transform duration-200 [button:hover>&]:-translate-y-0.5 [button:active>&]:-translate-y-1.5" />
             </TooltipIconButton>
           </ComposerPrimitive.Send>
         </AuiIf>
@@ -1136,11 +1138,21 @@ const UserImagePart: ImageMessagePartComponent = (part) => (
   </div>
 );
 
+const JUST_NOW_MS = 4000;
+
 const UserMessage: FC = () => {
+  const createdAt = useAuiState((s) => s.message.createdAt);
+  // Only one that's sent now springs from the box, not the ones of a chat that's opened.
+  const [isNew] = useState(() => Date.now() - Number(createdAt) < JUST_NOW_MS);
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="group/message fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] motion-reduce:animate-none [&:where(>*)]:col-start-2"
+      className={cn(
+        "group/message grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2",
+        isNew
+          ? "message-sent"
+          : "fade-in slide-in-from-bottom-1 animate-in duration-150 motion-reduce:animate-none",
+      )}
       data-role="user"
     >
       <span className="sr-only">You said:</span>

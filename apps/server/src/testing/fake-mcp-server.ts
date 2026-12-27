@@ -134,6 +134,18 @@ export function createFakeMcpServer(
     );
     if (options.dashboard) {
       server.registerTool(
+        "get_accounts",
+        { description: "Each brokerage account", inputSchema: z.object({}) },
+        () =>
+          text({
+            accounts: [
+              { id: "roth", name: "Roth IRA", cash: 200, totalValue: 20_200 },
+              { id: "RBMain", name: "RB Main", cash: 10.55, totalValue: 64_010.55 },
+              { id: "old", name: "Closed", cash: 0, totalValue: 0 },
+            ],
+          }),
+      );
+      server.registerTool(
         "get_portfolio_overview",
         { description: "Totals and holdings", inputSchema: z.object({}) },
         () =>
@@ -153,6 +165,13 @@ export function createFakeMcpServer(
           const answer = (status: number, value: unknown) => ({
             content: [{ type: "text" as const, text: `HTTP ${status}\n${JSON.stringify(value)}` }],
           });
+          if (path === "/dashboard") {
+            return answer(200, [
+              { accountId: "RBMain", symbol: "KODK", marketValue: 40_000, percentChange: -2 },
+              { accountId: "RBMain", symbol: "ELV", marketValue: 24_000, percentChange: 1 },
+              { accountId: "roth", symbol: "VTI", marketValue: 20_000, percentChange: 0 },
+            ]);
+          }
           if (path === "/accounts") return answer(200, [{ id: "RBMain", name: "RB Main" }]);
           const { rows, excluded } = body as {
             rows: Record<string, string>[];

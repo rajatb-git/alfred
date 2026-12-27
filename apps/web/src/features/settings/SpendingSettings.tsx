@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LandmarkIcon, LoaderIcon, XIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
+import { CountUp } from "@/components/alfred/CountUp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { spendingQuery, useSpending } from "@/features/connections/queries";
@@ -362,7 +363,7 @@ export function SpendingSettings() {
       {data && banks.length > 0 && (
         <Section title="This month">
           <p className="font-display text-foreground mt-1 text-3xl font-medium tabular-nums">
-            {dollars(data.month.total)}
+            <CountUp value={data.month.total} format={dollars} />
           </p>
           <p className="text-muted-foreground text-sm">
             {data.month.period}

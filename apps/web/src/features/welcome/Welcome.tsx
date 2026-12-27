@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { LampOrb } from "@/components/alfred/LampOrb";
 import { useModels } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
@@ -37,23 +37,31 @@ export function Welcome() {
   return (
     <div className="mb-7 flex items-center gap-4 px-1">
       <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
+        initial={{ opacity: 0, scale: 0.3 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.7, ease: EASE_OUT }}
+        transition={{ type: "spring", stiffness: 160, damping: 12 }}
+        whileHover={{ scale: 1.08, rotate: 6 }}
+        whileTap={{ scale: 0.88 }}
         className="shrink-0"
       >
         <LampOrb size={52} />
       </motion.div>
       <div className="min-w-0">
-        <motion.h1
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.12, ease: EASE_OUT }}
-          className="font-display text-foreground text-4xl leading-tight font-medium tracking-tight sm:text-[2.75rem]"
-        >
-          {greeting(now)}
-          {name ? `, ${name}` : ""}
-        </motion.h1>
+        <h1 className="font-display text-foreground text-4xl leading-tight font-medium tracking-tight sm:text-[2.75rem]">
+          {`${greeting(now)}${name ? `, ${name}` : ""}`.split(" ").map((word, i) => (
+            <Fragment key={word}>
+              {i > 0 && " "}
+              <motion.span
+                initial={{ opacity: 0, y: 16, filter: "blur(6px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ duration: 0.6, delay: 0.12 + i * 0.09, ease: EASE_OUT }}
+                className="inline-block"
+              >
+                {word}
+              </motion.span>
+            </Fragment>
+          ))}
+        </h1>
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

@@ -31,7 +31,7 @@ import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { PAGES } from "@/features/settings/pages";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
 import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
-import { useAppearance, useAppearanceStore } from "@/stores/appearance";
+import { switchTheme, useAppearance } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
 import { formatShortcut, paletteFilter, type ShortcutId } from "./shortcuts";
@@ -57,7 +57,6 @@ export function CommandPalette() {
   const currentModel = useCurrentModel();
   const setModelId = useChatSettings((s) => s.setModelId);
   const { resolved } = useAppearance();
-  const setTheme = useAppearanceStore((s) => s.setTheme);
 
   // Run after the dialog closes, so focus lands where the action wants it.
   const [query, setQuery] = useState("");
@@ -207,7 +206,7 @@ export function CommandPalette() {
               </CommandItem>
               <CommandItem
                 value="theme light dark appearance"
-                onSelect={() => run(() => setTheme(resolved === "dark" ? "light" : "dark"))}
+                onSelect={() => run(() => switchTheme(resolved === "dark" ? "light" : "dark"))}
               >
                 {resolved === "dark" ? <SunIcon /> : <MoonIcon />}
                 {resolved === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}

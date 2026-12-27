@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
 import { toast } from "sonner";
+import { LampOrb } from "@/components/alfred/LampOrb";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -120,12 +121,13 @@ export function BriefPage() {
         </Button>
         {error && <p className="text-rose text-sm">Couldn't load your day: {error.message}</p>}
         {!data && !error && (
-          <p role="status" className="text-muted-foreground text-sm">
+          <p role="status" className="text-muted-foreground flex items-center gap-3 text-sm">
+            <LampOrb size={24} state="thinking" />
             Looking at your day
           </p>
         )}
         {data && (
-          <article>
+          <article className="cascade">
             <h1 className="font-display text-foreground text-4xl leading-tight font-medium">
               {new Date(`${data.day}T12:00:00`).toLocaleDateString("en-US", {
                 weekday: "long",

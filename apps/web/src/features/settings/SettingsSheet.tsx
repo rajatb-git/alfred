@@ -137,7 +137,11 @@ export function SettingsSheet() {
               isList && "hidden",
             )}
           >
-            {Page && <Page />}
+            {Page && (
+              <div key={route} className="page-in page-in-right">
+                <Page />
+              </div>
+            )}
           </div>
         </div>
       </SheetContent>

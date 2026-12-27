@@ -2,6 +2,7 @@ import type { PackageRecord } from "@alfred/shared";
 import { PackageCheckIcon, PackageIcon, TruckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { gmailThreadUrl } from "@/features/tools/google/format";
+import { useLivelyList } from "@/hooks/use-lively-list";
 
 const STATUS: Record<PackageRecord["status"], string> = {
   ordered: "Ordered",
@@ -35,8 +36,9 @@ export function PackageList({
   packages: PackageRecord[];
   action?: (item: PackageRecord) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {packages.map((item) => {
         const Icon =
           item.status === "delivered"

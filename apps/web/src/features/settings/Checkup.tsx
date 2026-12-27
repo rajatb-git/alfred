@@ -125,6 +125,14 @@ export function Checkup({
           done, {passed(running)} right. You can leave this page.
         </p>
       )}
+      {running && (
+        <div aria-hidden className="bg-muted/60 mt-3 h-1.5 max-w-md overflow-hidden rounded-full">
+          <div
+            className="bg-brass h-full rounded-full transition-[width] duration-700 ease-out"
+            style={{ width: `${(running.results.length / (running.total || 40)) * 100}%` }}
+          />
+        </div>
+      )}
       {(data?.reports.length ?? 0) > 1 && (
         <ul className="text-muted-foreground mt-3 text-sm">
           {data!.reports.map((item) => (

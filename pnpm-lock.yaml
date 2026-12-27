@@ -162,6 +162,9 @@ importers:
       '@fontsource/cormorant-garamond':
         specifier: ^5.3.1
         version: 5.3.1
+      '@formkit/auto-animate':
+        specifier: 0.11.0
+        version: 0.11.0
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -924,6 +927,9 @@ packages:
 
   '@fontsource/cormorant-garamond@5.3.1':
     resolution: {integrity: sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==}
+
+  '@formkit/auto-animate@0.11.0':
+    resolution: {integrity: sha512-UgxBCHi9eh+PvDbuh+E8tLuqIjhewypZ6ueDFSu8cf3BjdGmTUcrt0AGQzKzoZ/TADlX0vS1xQftZpKx084Wpw==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -6913,6 +6919,8 @@ snapshots:
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@fontsource/cormorant-garamond@5.3.1': {}
+
+  '@formkit/auto-animate@0.11.0': {}
 
   '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:

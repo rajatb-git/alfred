@@ -43,7 +43,7 @@ export function Meter({
       <div aria-hidden className="bg-muted/60 mt-1.5 h-1.5 overflow-hidden rounded-full">
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-500",
+            "bar-fill h-full rounded-full transition-[width] duration-500",
             full > 85 ? "bg-rose" : "bg-brass",
           )}
           style={{ width: `${full}%` }}

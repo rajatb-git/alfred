@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { type Theme, useAppearanceStore } from "@/stores/appearance";
+import { switchTheme, type Theme, useAppearanceStore } from "@/stores/appearance";
 import { PageHeading, Section } from "./parts";
 
 const LIGHT = { bg: "#eef2f1", ink: "#15313a", accent: "#94712f" };
@@ -42,7 +42,6 @@ function ThemePreview({ id }: { id: Theme }) {
 
 export function AppearanceSettings() {
   const theme = useAppearanceStore((s) => s.theme);
-  const setTheme = useAppearanceStore((s) => s.setTheme);
   const reduceMotion = useAppearanceStore((s) => s.reduceMotion);
   const setReduceMotion = useAppearanceStore((s) => s.setReduceMotion);
 
@@ -70,8 +69,9 @@ export function AppearanceSettings() {
             e.preventDefault();
             const at = THEMES.findIndex((option) => option.id === theme);
             const next = THEMES[(at + step + THEMES.length) % THEMES.length]!;
-            setTheme(next.id);
-            e.currentTarget.querySelector<HTMLElement>(`[data-theme="${next.id}"]`)?.focus();
+            const card = e.currentTarget.querySelector<HTMLElement>(`[data-theme="${next.id}"]`);
+            switchTheme(next.id, card);
+            card?.focus();
           }}
         >
           {THEMES.map((option) => {
@@ -85,7 +85,7 @@ export function AppearanceSettings() {
                 aria-checked={chosen}
                 tabIndex={chosen ? 0 : -1}
                 data-theme={option.id}
-                onClick={() => setTheme(option.id)}
+                onClick={(e) => switchTheme(option.id, e.currentTarget)}
                 className={cn(
                   "group/theme focus-visible:ring-ring relative rounded-xl border p-2 text-start outline-none transition-colors focus-visible:ring-2",
                   chosen ? "border-brass/70" : "border-border hover:border-foreground/25",

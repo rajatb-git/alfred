@@ -4,6 +4,7 @@ import { ReceiptTextIcon, RepeatIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { gmailThreadUrl } from "@/features/tools/google/format";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
+import { useLivelyList } from "@/hooks/use-lively-list";
 import { cn } from "@/lib/utils";
 
 /** Bills and subscriptions, each opening the newest email about it. */
@@ -14,8 +15,9 @@ export function BillList({
   bills: BillView[];
   action?: (bill: BillView) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {bills.map((bill) => {
         const Icon = bill.kind === "bill" ? ReceiptTextIcon : RepeatIcon;
         return (

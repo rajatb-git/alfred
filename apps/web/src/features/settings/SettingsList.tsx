@@ -1,6 +1,7 @@
 import type { ManualRecord, MemoryFact, ReminderRecord, ScheduleRecord } from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon, SearchIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -124,7 +125,7 @@ export function SettingsList({ route }: { route: SettingsRoute }) {
       aria-label="Settings pages"
       className={cn(
         "scrollbar-thin border-border/70 w-full shrink-0 overflow-y-auto px-4 pt-4 pb-10 md:block md:w-64 md:border-e md:px-3 md:pb-4",
-        route !== "index" && "hidden",
+        route === "index" ? "page-in-left" : "hidden",
       )}
     >
       <div className="relative md:px-0.5">
@@ -164,20 +165,28 @@ export function SettingsList({ route }: { route: SettingsRoute }) {
                     aria-current={active ? "page" : undefined}
                     onClick={() => openSettings(id)}
                     className={cn(
-                      "focus-visible:ring-ring flex min-h-15 w-full items-center gap-3.5 px-4 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset md:min-h-8 md:gap-2.5 md:rounded-md md:px-2.5 md:py-1",
+                      "focus-visible:ring-ring active:bg-accent/60 relative flex min-h-15 w-full items-center gap-3.5 px-4 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset md:min-h-8 md:gap-2.5 md:rounded-md md:px-2.5 md:py-1",
                       active
-                        ? "md:bg-accent md:text-foreground"
+                        ? "md:text-foreground"
                         : "md:text-muted-foreground md:hover:text-foreground",
                     )}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="settings-page"
+                        aria-hidden
+                        className="bg-accent absolute inset-0 hidden rounded-md md:block"
+                        transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                      />
+                    )}
                     <Icon
                       aria-hidden
                       className={cn(
-                        "text-brass size-5 shrink-0 md:size-4",
+                        "relative text-brass size-5 shrink-0 md:size-4",
                         !active && "md:text-inherit",
                       )}
                     />
-                    <span className="min-w-0 flex-1">
+                    <span className="relative min-w-0 flex-1">
                       <span className="block truncate text-[0.95rem] md:text-sm">{name}</span>
                       {statuses[id] && (
                         <span className="text-muted-foreground block truncate text-[0.8rem] md:hidden">

@@ -2,6 +2,7 @@ import { ChevronDownIcon, ChevronRightIcon, LoaderIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Reveal } from "@/features/tools/web/parts";
 import { cn } from "@/lib/utils";
 
 /** The title of a settings page, what it's for in a line, and the rest for whoever wants it. */
@@ -95,7 +96,9 @@ export function Fold({
           />
         </button>
       </h3>
-      {open && <div className="pt-0.5 pb-6 ps-5">{children}</div>}
+      <Reveal open={open}>
+        <div className="px-1 pt-0.5 pb-6 ps-5">{children}</div>
+      </Reveal>
     </section>
   );
 }
@@ -103,7 +106,7 @@ export function Fold({
 /** A form that stays closed until it's wanted. */
 export function OpensForm({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  if (open) return children;
+  if (open) return <div className="page-in">{children}</div>;
   return (
     <Button variant="outline" className="mt-3" onClick={() => setOpen(true)}>
       {label}

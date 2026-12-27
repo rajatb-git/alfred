@@ -4,6 +4,7 @@ import { MailQuestionIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { gmailThreadUrl } from "@/features/tools/google/format";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
+import { useLivelyList } from "@/hooks/use-lively-list";
 
 /** Conversations that wait for an answer, each opening its email. */
 export function WaitingList({
@@ -13,8 +14,9 @@ export function WaitingList({
   waiting: WaitingReply[];
   action?: (reply: WaitingReply) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {waiting.map((reply) => (
         <li
           key={reply.id}
