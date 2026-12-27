@@ -281,6 +281,8 @@ export type AboutInfo = {
   /** What this version and the ones before it changed, the newest first. */
   changes: { version: string; date: string; title: string }[];
   node: string;
+  /** When this version was built. Missing when Alfred runs from its source. */
+  deployedAt?: string;
   startedAt: string;
   /** Where Alfred keeps its database, uploads and keys. */
   dataDir: string;
