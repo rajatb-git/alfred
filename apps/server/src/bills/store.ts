@@ -59,7 +59,7 @@ export async function getBill(db: Db, id: string): Promise<BillRecord | undefine
 }
 
 /** Companies write their name in several ways: Netflix, Netflix.com and Netflix, Inc. */
-const nameKey = (payee: string) =>
+export const nameKey = (payee: string) =>
   payee
     .toLowerCase()
     .replace(/\b(inc|llc|ltd|limited|corp|co|company|com|usa)\b/g, "")
@@ -148,7 +148,7 @@ export async function saveNews(
   return tell && !bill.hidden ? { payee: bill.payee, tell } : undefined;
 }
 
-const dayWords = (day: string) =>
+export const dayWords = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",
     weekday: "short",
@@ -156,7 +156,7 @@ const dayWords = (day: string) =>
     day: "numeric",
   });
 
-function inDays(day: string, today: string): string {
+export function inDays(day: string, today: string): string {
   const days = daysBetween(today, day);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";

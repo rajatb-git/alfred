@@ -3,8 +3,8 @@ import { z } from "zod";
 import { type Db, run } from "../db/client";
 import { googleErrorMessage } from "../google/client";
 import { bodyText, header, timestampOf } from "../google/gmail/format";
-import { askAboutEmail, type NewMail, unreadMail } from "../google/gmail/new-mail";
-import { DAY_MS, isoDate, localParts, parseIsoDate } from "../lib/zoned-time";
+import { askAboutEmail, dayWritten, type NewMail, unreadMail } from "../google/gmail/new-mail";
+import { DAY_MS, isoDate, localParts } from "../lib/zoned-time";
 import { sendPush } from "../push/push";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { type BillNews, getBill, keepBill, listBills, saveNews } from "./store";
@@ -113,15 +113,7 @@ export async function readEmail(
     const amount = Number(String(value ?? "").replace(/[^\d.]/g, ""));
     return amount > 0 && numbers.has(amount) ? amount : undefined;
   };
-  const dayIn = (value?: string | null) => {
-    const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)/.exec(value ?? "") ?? [];
-    if (!day || !parseIsoDate(`${year}-${month}-${day}`)) return undefined;
-    if (!new RegExp(`(^|\\D)0?${Number(day)}(\\D|$)`).test(email)) return undefined;
-    // With no year in the email it's the first such day after it was sent, whatever the model says.
-    if (email.includes(year!)) return `${year}-${month}-${day}`;
-    const thisYear = `${sentOn.slice(0, 4)}-${month}-${day}`;
-    return thisYear >= sentOn ? thisYear : `${Number(sentOn.slice(0, 4)) + 1}-${month}-${day}`;
-  };
+  const dayIn = (value?: string | null) => dayWritten(email, sentOn, value);
   // The company's own part of the address: netflix.com for info@account.netflix.com.
   const host = /@([\w.-]+)/.exec(from)?.[1]?.toLowerCase() ?? "";
   const sender = /[^.]+\.(?:(?:co|com|org|gov|net)\.)?[^.]+$/.exec(host)?.[0] ?? host;

@@ -6,10 +6,12 @@ import {
   CalendarClockIcon,
   CheckIcon,
   CpuIcon,
+  FileTextIcon,
   InfoIcon,
   KeyRoundIcon,
   LogOutIcon,
   LuggageIcon,
+  MailQuestionIcon,
   MessageSquareIcon,
   MoonIcon,
   PackageIcon,
@@ -21,7 +23,9 @@ import {
   SquareIcon,
   SquarePenIcon,
   SunIcon,
+  SunriseIcon,
   TextCursorInputIcon,
+  Undo2Icon,
   UserRoundIcon,
   WalletIcon,
 } from "lucide-react";
@@ -41,7 +45,7 @@ import { useChatSearch } from "@/features/chats/search";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
-import { closeTrips, openTrips } from "@/features/trips/route";
+import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
 import { useAppearance, useAppearanceStore } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
@@ -240,6 +244,31 @@ export function CommandPalette() {
               >
                 <LuggageIcon />
                 Trips
+              </CommandItem>
+              <CommandItem value="today day morning brief" onSelect={() => run(openBrief)}>
+                <SunriseIcon />
+                Today
+              </CommandItem>
+              <CommandItem
+                value="returns send back refund shops settings"
+                onSelect={() => run(() => openSettings("returns"))}
+              >
+                <Undo2Icon />
+                Returns
+              </CommandItem>
+              <CommandItem
+                value="tax forms taxes w-2 1099 settings"
+                onSelect={() => run(() => openSettings("tax"))}
+              >
+                <FileTextIcon />
+                Tax forms
+              </CommandItem>
+              <CommandItem
+                value="unanswered email replies waiting settings"
+                onSelect={() => run(() => openSettings("replies"))}
+              >
+                <MailQuestionIcon />
+                Unanswered email
               </CommandItem>
               <CommandItem
                 value="packages parcels deliveries tracking shipping settings"

@@ -39,8 +39,11 @@ import {
   ReminderListCard,
   ReminderRemoveCard,
 } from "./reminders/ReminderCards";
+import { RepliesCard } from "./replies/RepliesCards";
+import { ReturnsCard } from "./returns/ReturnsCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
 import { SpendingCard, SpendingChangeCard } from "./spending/SpendingCards";
+import { TaxCard } from "./tax/TaxCards";
 import {
   TripAnswerCard,
   TripCard,
@@ -114,6 +117,14 @@ const toolkit: Toolkit = {
   [TOOL.spendingReport]: { type: "backend", display: "standalone", render: SpendingCard },
   [TOOL.spendingBudget]: { type: "backend", display: "standalone", render: SpendingChangeCard },
   [TOOL.spendingMove]: { type: "backend", display: "standalone", render: SpendingChangeCard },
+  [TOOL.returnsList]: { type: "backend", display: "standalone", render: ReturnsCard },
+  [TOOL.returnsAdd]: { type: "backend", display: "standalone", render: ReturnsCard },
+  [TOOL.returnsDone]: { type: "backend", display: "standalone", render: ReturnsCard },
+  [TOOL.taxList]: { type: "backend", display: "standalone", render: TaxCard },
+  [TOOL.taxAdd]: { type: "backend", display: "standalone", render: TaxCard },
+  [TOOL.taxMark]: { type: "backend", display: "standalone", render: TaxCard },
+  [TOOL.repliesList]: { type: "backend", display: "standalone", render: RepliesCard },
+  [TOOL.repliesDismiss]: { type: "backend", display: "standalone", render: RepliesCard },
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },

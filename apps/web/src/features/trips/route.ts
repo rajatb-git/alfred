@@ -3,10 +3,12 @@ import { openChatPath } from "@/features/chats/address";
 
 const CHANGED = "alfred:trips-route";
 
-export type TripsRoute = { id?: string; today?: boolean };
+/** The page with the owner's day covers the chat as the trips do, so it shares their route. */
+export type TripsRoute = { id?: string; today?: boolean; brief?: boolean };
 
-/** What a trips address opens: "/trips" for them all, "/trips/<id>" for one, or its day. */
+/** What an address opens: "/today" for the day, "/trips" for all the trips, "/trips/<id>" for one, or its day. */
 export function tripsRouteOf(pathname: string): TripsRoute | null {
+  if (/^\/today\/?$/.test(pathname)) return { brief: true };
   const match = /^\/trips(?:\/([\w-]+)(\/today)?)?\/?$/.exec(pathname);
   return match ? { id: match[1], ...(match[2] ? { today: true } : {}) } : null;
 }
@@ -32,6 +34,7 @@ function go(path: string) {
 }
 
 export const openTrips = (id?: string) => go(id ? `/trips/${id}` : "/trips");
+export const openBrief = () => go("/today");
 export const openTripDay = (id: string) => go(`/trips/${id}/today`);
 
 /** Goes back to the chat that's open behind the trips. */

@@ -276,6 +276,20 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX spending_date_idx ON spending(date)`,
   ],
+  // What can still be returned, tax forms, and the emails already read for them. A conversation is
+  // read again when it has a new last email.
+  [
+    `CREATE TABLE returns (id TEXT PRIMARY KEY, item TEXT NOT NULL)`,
+    `CREATE TABLE return_emails (id TEXT PRIMARY KEY)`,
+    `CREATE TABLE tax_papers (id TEXT PRIMARY KEY, paper TEXT NOT NULL)`,
+    `CREATE TABLE tax_emails (id TEXT PRIMARY KEY)`,
+    `CREATE TABLE replies (
+      id TEXT PRIMARY KEY,
+      message_id TEXT NOT NULL,
+      at TEXT NOT NULL,
+      waiting TEXT
+    )`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

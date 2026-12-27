@@ -1,7 +1,7 @@
 import { generateText } from "ai";
 import { type Db, one } from "../../db/client";
 import { allMailClients, type MailClient } from "../../icloud/client";
-import { localStamp } from "../../lib/zoned-time";
+import { localStamp, parseIsoDate } from "../../lib/zoned-time";
 import { createChatModel, resolveDefaultModelId } from "../../models/registry";
 import { googleErrorMessage } from "../client";
 import { bodyText, type GmailMessage, header, timestampOf } from "./format";
@@ -19,7 +19,7 @@ export type NewMail = { client: MailClient; message: GmailMessage; key: string }
  */
 export async function unreadMail(
   db: Db,
-  table: "package_emails" | "trip_emails" | "bill_emails",
+  table: "package_emails" | "trip_emails" | "bill_emails" | "return_emails" | "tax_emails",
   query: string,
 ): Promise<{ mail: NewMail[]; problems: string[] }> {
   const mail: NewMail[] = [];
@@ -100,4 +100,19 @@ Subject: ${header(message, "Subject")}
 ${body.slice(0, BODY_CHARS)}`,
     system,
   );
+}
+
+/** A day the model read in an email, if the email has it. */
+export function dayWritten(
+  email: string,
+  sentOn: string,
+  value?: string | null,
+): string | undefined {
+  const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)/.exec(value ?? "") ?? [];
+  if (!day || !parseIsoDate(`${year}-${month}-${day}`)) return undefined;
+  if (!new RegExp(`(^|\\D)0?${Number(day)}(\\D|$)`).test(email)) return undefined;
+  // With no year in the email it's the first such day after it was sent, whatever the model says.
+  if (email.includes(year!)) return `${year}-${month}-${day}`;
+  const thisYear = `${sentOn.slice(0, 4)}-${month}-${day}`;
+  return thisYear >= sentOn ? thisYear : `${Number(sentOn.slice(0, 4)) + 1}-${month}-${day}`;
 }

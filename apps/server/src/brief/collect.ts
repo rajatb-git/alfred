@@ -1,0 +1,222 @@
+import type { BriefSection, TasksResult, WeatherResult } from "@alfred/shared";
+import { listBills } from "../bills/store";
+import type { Db } from "../db/client";
+import { listAccounts } from "../google/accounts";
+import { listEvents } from "../google/calendar/tools";
+import { watchState } from "../google/gmail/watch";
+import { tasksListTool } from "../google/tasks/tools";
+import { getHome } from "../home/connection";
+import { addDays, isoDate, localParts, parseIsoDate } from "../lib/zoned-time";
+import { listManuals } from "../manuals/store";
+import { mcpManager } from "../mcp/manager";
+import { listServers } from "../mcp/store";
+import { listPackages } from "../packages/store";
+import { listReminders } from "../reminders/store";
+import { listWaiting } from "../replies/check";
+import { listReturns } from "../returns/store";
+import { SETTING } from "../settings/store";
+import { daysOf, dollars, listBanks, reportOf } from "../spending/store";
+import { listPapers } from "../tax/store";
+import { dayOf, listTrips } from "../trips/store";
+import { weatherTool } from "../weather/tools";
+
+type Line = BriefSection["lines"][number];
+
+/** Nothing on the page is worth waiting longer for. */
+const PATIENCE_MS = 15_000;
+const SOON_DAYS = 3;
+const MOST_LINES = 8;
+const OVERVIEW = "get_portfolio_overview";
+
+/** "9:40 AM" for a wall-clock time such as 2027-06-02T09:40. */
+const clock = (local: string) =>
+  new Date(`${local.slice(0, 16)}Z`).toLocaleTimeString("en-US", {
+    timeZone: "UTC",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+/** Everything about the owner's day, a part from each service, and what couldn't be looked at. */
+export async function collect(
+  db: Db,
+  timezone: string,
+): Promise<{ day: string; sections: BriefSection[]; problems: string[] }> {
+  const now = localParts(Date.now(), timezone);
+  const day = isoDate(now);
+  const inDays = (days: number) => isoDate(addDays(parseIsoDate(day)!, days));
+  const soon = inDays(SOON_DAYS);
+  const timeOf = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-US", {
+      timeZone: timezone,
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  const isOn = async (key: string) => (await watchState(db, key)).enabled;
+  const hasGoogle = (await listAccounts(db)).length > 0;
+
+  const parts: Record<string, () => Promise<Line[]>> = {
+    Weather: async () => {
+      if (!(await getHome(db))) return [];
+      const result = (await weatherTool.execute!({}, {} as never)) as WeatherResult;
+      if (result.error) throw new Error(result.error);
+      const alerts = (result.alerts ?? []).map(({ event, until }) => ({
+        text: `${event}${until ? ` until ${until}` : ""}`,
+        isUrgent: true,
+      }));
+      const today = result.days?.find(({ date }) => date === day);
+      return [...alerts, ...(today ? [{ text: today.words.replace(/^[^:]*: /, "") }] : [])];
+    },
+
+    Calendar: async () => {
+      if (!hasGoogle) return [];
+      const { events, errors } = await listEvents(
+        { timeMin: day, timeMax: day },
+        { timeZone: timezone, now: Date.now() },
+      );
+      if (errors?.length && !events.length) throw new Error(errors[0]!.error);
+      return events
+        .filter((event) => event.myResponse !== "declined")
+        .map((event) => ({
+          text: `${event.allDay ? "All day" : timeOf(event.startIso)}: ${event.title}${event.location ? `, at ${event.location}` : ""}`,
+          url: event.htmlLink,
+        }));
+    },
+
+    Travel: async () =>
+      (await listTrips(db)).flatMap((trip) =>
+        trip.bookings.flatMap((booking) => {
+          const on = dayOf(booking.start);
+          const isTomorrow = booking.kind === "flight" && on === inDays(1);
+          if (on !== day && !isTomorrow) return [];
+          const at = booking.start.includes("T") ? ` at ${clock(booking.start)}` : "";
+          const text = `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${at}`;
+          return [{ text, url: isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today` }];
+        }),
+      ),
+
+    "To do": async () => {
+      const reminders = (await listReminders(db))
+        .filter(({ nextAt }) => isoDate(localParts(Date.parse(nextAt), timezone)) === day)
+        .map(({ text, nextAt }) => ({ text: `${timeOf(nextAt)}: ${text}` }));
+      const upkeep = (await listManuals(db)).flatMap(({ product, upkeep: tasks }) =>
+        tasks
+          .filter(({ due }) => due <= day)
+          .map(({ task }) => ({ text: `${product}: ${task}`, url: "/settings/manuals" })),
+      );
+      if (!hasGoogle) return [...reminders, ...upkeep];
+      const result = (await tasksListTool.execute!({}, {} as never)) as TasksResult;
+      const tasks = result.tasks
+        .filter(({ due, done }) => due && due <= day && !done)
+        .map(({ title, due, link }) => ({
+          text: due! < day ? `${title}, overdue` : title,
+          url: link,
+          isUrgent: due! < day,
+        }));
+      return [...reminders, ...tasks, ...upkeep];
+    },
+
+    Bills: async () => {
+      if (!(await isOn(SETTING.bills))) return [];
+      return (await listBills(db, day))
+        .filter(
+          ({ status, trial, due }) =>
+            status === "failed" || ((status === "due" || trial) && due && due <= soon),
+        )
+        .map(({ payee, says, status }) => ({
+          text: `${payee}: ${says}`,
+          url: "/settings/bills",
+          isUrgent: status === "failed",
+        }));
+    },
+
+    Packages: async () => {
+      if (!(await isOn(SETTING.packages))) return [];
+      return (await listPackages(db))
+        .filter(
+          ({ status, expected }) =>
+            status === "out_for_delivery" || (status !== "delivered" && expected === day),
+        )
+        .map(({ sender, items }) => ({
+          text: `Arriving today: ${items ?? "a package"} from ${sender}`,
+          url: "/settings/packages",
+        }));
+    },
+
+    "Waiting for your answer": async () => {
+      if (!(await isOn(SETTING.replies))) return [];
+      return (await listWaiting(db, timezone))
+        .filter(({ on }) => on === "me")
+        .map(({ says }) => ({ text: says, url: "/settings/replies" }));
+    },
+
+    "Last days to return": async () => {
+      if (!(await isOn(SETTING.returns))) return [];
+      return (await listReturns(db, day))
+        .filter(({ by }) => by <= soon)
+        .map(({ item, store, says }) => ({
+          text: `${item} from ${store}. ${says}`,
+          url: "/settings/returns",
+        }));
+    },
+
+    "Tax forms": async () => {
+      if (!(await isOn(SETTING.tax))) return [];
+      return (await listPapers(db, day)).papers
+        .filter(({ status, readyOn }) => status === "late" || (readyOn && readyOn >= inDays(-1)))
+        .map(({ payer, says }) => ({ text: `${payer}: ${says}`, url: "/settings/tax" }));
+    },
+
+    Portfolio: async () => {
+      for (const server of (await listServers(db)).filter(({ enabled }) => enabled)) {
+        const { info, tools } = await mcpManager()
+          .tools(db, server)
+          .catch((error) => {
+            // Any other server that's down has nothing to do with this.
+            if (/portfolio/i.test(server.name)) throw error;
+            return { info: [], tools: {} as Record<string, never> };
+          });
+        if (!info.some(({ name }) => name === OVERVIEW)) continue;
+        const result = await tools[`${server.id}_${OVERVIEW}`].execute({}, {});
+        const { totals } = JSON.parse(result.content[0].text) as {
+          totals: { totalValue: number; todayChange: number; todayChangePct: number };
+        };
+        const change = totals.todayChange;
+        const moved =
+          Math.abs(change) < 0.005
+            ? "with no change on the day"
+            : `${change > 0 ? "up" : "down"} ${dollars(Math.abs(change))} (${Math.abs(totals.todayChangePct).toFixed(1)}%) on the day`;
+        return [
+          {
+            text: `Your portfolio is worth ${dollars(totals.totalValue)} at the latest prices, ${moved}.`,
+          },
+        ];
+      }
+      return [];
+    },
+
+    "Spent yesterday": async () => {
+      if (!(await listBanks(db)).length) return [];
+      const { count, says } = await reportOf(db, daysOf("yesterday", day)!, day);
+      return count ? [{ text: says, url: "/settings/spending" }] : [];
+    },
+  };
+
+  const problems: string[] = [];
+  const sections = await Promise.all(
+    Object.entries(parts).map(async ([title, read]) => {
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const late = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("It didn't answer in time.")), PATIENCE_MS);
+        });
+        return { title, lines: (await Promise.race([read(), late])).slice(0, MOST_LINES) };
+      } catch (error) {
+        problems.push(`${title} couldn't be looked at. ${(error as Error).message}`);
+        return { title, lines: [] };
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+  return { day, sections: sections.filter(({ lines }) => lines.length), problems };
+}

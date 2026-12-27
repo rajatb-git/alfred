@@ -5,14 +5,17 @@ import {
   BookOpenTextIcon,
   CalendarClockIcon,
   CpuIcon,
+  FileTextIcon,
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
+  MailQuestionIcon,
   PackageIcon,
   PaletteIcon,
   PlugIcon,
   ReceiptTextIcon,
   ServerIcon,
+  Undo2Icon,
   UserRoundIcon,
   WalletIcon,
 } from "lucide-react";
@@ -34,6 +37,8 @@ import { MemorySettings } from "./MemorySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { NotificationsSettings } from "./NotificationsSettings";
 import { PackagesSettings } from "./PackagesSettings";
+import { RepliesSettings } from "./RepliesSettings";
+import { ReturnsSettings } from "./ReturnsSettings";
 import {
   closeSettings,
   openSettings,
@@ -44,6 +49,7 @@ import {
 import { SchedulesSettings } from "./SchedulesSettings";
 import { SignInSettings } from "./SignInSettings";
 import { SpendingSettings } from "./SpendingSettings";
+import { TaxSettings } from "./TaxSettings";
 
 /** Each settings page: its name in the menu, its icon and what it shows. */
 const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
@@ -54,6 +60,9 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   packages: { name: "Packages", Icon: PackageIcon, Page: PackagesSettings },
   bills: { name: "Bills", Icon: ReceiptTextIcon, Page: BillsSettings },
   spending: { name: "Spending", Icon: WalletIcon, Page: SpendingSettings },
+  returns: { name: "Returns", Icon: Undo2Icon, Page: ReturnsSettings },
+  tax: { name: "Tax forms", Icon: FileTextIcon, Page: TaxSettings },
+  replies: { name: "Unanswered email", Icon: MailQuestionIcon, Page: RepliesSettings },
   manuals: { name: "Manuals and upkeep", Icon: BookOpenTextIcon, Page: ManualsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },
@@ -127,7 +136,7 @@ export function SettingsSheet() {
           {/* A row that scrolls sideways on phones, a column down the side on wider screens. */}
           <nav
             aria-label="Settings pages"
-            className="border-border/70 flex [scrollbar-width:none] shrink-0 gap-1 overflow-x-auto border-b px-4 py-2 md:w-52 md:flex-col md:overflow-visible md:border-e md:border-b-0 md:px-3 md:py-4"
+            className="border-border/70 flex [scrollbar-width:none] shrink-0 gap-1 overflow-x-auto border-b px-4 py-2 md:w-58 md:flex-col md:overflow-y-auto md:border-e md:border-b-0 md:px-3 md:py-4"
           >
             {SETTINGS_SECTIONS.map((id) => {
               const { name, Icon } = PAGES[id];
@@ -151,7 +160,7 @@ export function SettingsSheet() {
                       transition={{ type: "spring", stiffness: 500, damping: 40 }}
                     />
                   )}
-                  <Icon aria-hidden className={cn("relative size-4", active && "text-brass")} />
+                  <Icon aria-hidden className={cn("relative size-4 shrink-0", active && "text-brass")} />
                   <span className="relative">{name}</span>
                 </button>
               );

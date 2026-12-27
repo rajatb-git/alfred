@@ -4,12 +4,13 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Waiting on you
 
-- **Turn on Drive and contacts:** turn on the Google Drive API and the People API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Google accounts.
+- **Turn on Drive and contacts:** turn on the Google Drive API and the People API in your Google Cloud project, then press **Reconnect and tick it** under each account in Settings, Accounts.
 - **Add a Google Maps key** in Settings, Connections, for places, drive times and YouTube descriptions. The steps are in `docs/setup.md`.
 - **Try these for real.** They've only been tested against pretend versions:
   - contacts, places and drive times;
   - the Uber and Lyft buttons, on your phone;
-  - bills and subscriptions, on your own mail: tell me about any it misses or gets wrong;
+  - iCloud Mail, with your own account. It works with a real mail server here, but not yet with Apple's;
+  - bills, returns, tax forms and unanswered email, on your own mail: tell me about any it misses or gets wrong;
   - Google Drive, package tracking, trips from your email, and Proxmox;
   - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
@@ -20,6 +21,11 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 ## What Alfred does
 
 - **Chat.** Several models, files and pictures, web research with sources, search, archive and undo, queued messages, read aloud and dictation. A reply that seems stuck says so after 90 seconds.
+- **Today.** One page with your weather, calendar, travel, to-dos, bills, packages, unanswered email, last days to return things, tax forms, portfolio and yesterday's spending. It leaves out what has nothing to say. Turn on its notification at the bottom of the page.
+- **iCloud Mail.** Searched and read next to Gmail, and bills, packages, trips and the rest are found in it too. Alfred can't send from it or change it.
+- **Returns.** The last day something can go back, from your order emails or because you told Alfred, with a reminder three days before. Many shops leave the day out of their emails.
+- **Tax forms.** Which W-2s and 1099s are here and which are missing, starting with whoever sent you one last year. You're told when one is ready, corrected or late. No tax advice.
+- **Unanswered email.** Questions you haven't answered in the last three weeks, and people who haven't answered you after three days. Alfred can write the reply, and you approve it.
 - **Google.** Mail, calendar, to-dos and Drive in every connected account. Drive is read-only: Docs, Sheets, Slides, PDFs, Word, Excel and text.
 - **Manuals and upkeep.** "Save the manual for my espresso machine, a Breville BES500" finds and keeps the right one; questions are then answered from its pages. Each product can have its purchase date, its warranty and upkeep that comes round, such as descaling every 3 months. Alfred notifies you at 9 in the morning when something is due, and each week until you say it's done.
 - **Reminders.** "Remind me at 6 to take the bins out", in a chat or out loud, once or repeating. They're sent on time even when the model is busy or off.

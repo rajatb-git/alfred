@@ -5,6 +5,7 @@ import {
   PanelLeftCloseIcon,
   SearchIcon,
   SettingsIcon,
+  SunriseIcon,
 } from "lucide-react";
 import { LampOrb } from "@/components/alfred/LampOrb";
 import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { openSettings } from "@/features/settings/route";
-import { closeTrips, openTrips } from "@/features/trips/route";
+import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
 import { useUi } from "@/stores/ui";
 
 export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigate?: () => void }) {
@@ -53,6 +54,18 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
       >
         <ThreadList />
       </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground -mb-2 justify-start"
+        onClick={() => {
+          onNavigate?.();
+          openBrief();
+        }}
+      >
+        <SunriseIcon />
+        Today
+      </Button>
       <Button
         variant="ghost"
         size="sm"

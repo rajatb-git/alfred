@@ -43,6 +43,14 @@ Each line is working, tested, and described for the owner in `docs/status-report
   switched on in Settings, Bills. The model reads; code checks each amount and day against the
   email, matches emails to a bill, spots price rises and adds up a month (`bills/store.ts`). A
   "payment failed" from an unknown address is ignored, as that's what scams write.
+- **iCloud Mail**, read over IMAP with an app-specific password (`icloud/imap.ts`).
+  `icloud/client.ts` answers the few Gmail addresses that read mail, so everything that reads
+  email takes both through `allMailClients`. It can't write; `getGoogleClient` refuses the account.
+- **Returns, tax forms and unanswered email** (`returns/`, `tax/`, `replies/`), each read by the
+  model and checked in code. They share `google/gmail/watch.ts` for the switch, the half-hourly
+  look and its errors.
+- **Today** (`brief/`): `collect.ts` gathers the day without the model, which only writes the
+  opening line, kept if every name and number in it is real.
 - **Spending.** Card purchases through Plaid's free Trial plan, with its hosted sign-in, so Plaid
   never has to reach the server (`spending/sync.ts`). Code leaves out card payments and transfers,
   sorts by Plaid's categories, adds up and compares (`spending/store.ts`). Monthly budgets, with
@@ -131,7 +139,8 @@ Google Drive took its place. Don't suggest either again.
 
 1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
    owner said "not now" on December 22.
-2. **Ask the cameras:** look back through Frigate's events, with pictures.
+2. **Ask the cameras:** look back through Frigate's events, with pictures. The owner saw little
+   value in it on December 27.
 3. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
 
 Other work:
