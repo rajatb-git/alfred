@@ -80,7 +80,7 @@ async function readAgain(db: Db, { kind, recordId }: SavedMisread, account: stri
   for (const id of ids) await run(db, `DELETE FROM ${emails} WHERE id = ?`, [`${account} ${id}`]);
 }
 
-const shown = ({ text: _, recordId: __, ...misread }: SavedMisread): Misread => misread;
+const shown = ({ recordId: _, ...misread }: SavedMisread): Misread => misread;
 
 /** "That's wrong", for what Alfred read in an email. */
 export const misreadRoutes: ProtectedRoutes = (app, s) => {

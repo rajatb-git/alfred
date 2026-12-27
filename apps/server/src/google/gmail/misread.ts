@@ -2,13 +2,12 @@ import type { Misread, MisreadKind } from "@alfred/shared";
 import { all, type Db, one, run } from "../../db/client";
 import { newId } from "../../lib/ids";
 import { services } from "../../services";
-import { bodyText, type GmailMessage, header } from "./format";
+import { type GmailMessage, header } from "./format";
 
-/** As it's kept: also the start of the email, and what it was about in Alfred's lists. */
-export type SavedMisread = Misread & { text: string; recordId: string };
+/** As it's kept: also what it was in Alfred's lists. */
+export type SavedMisread = Misread & { recordId: string };
 
 const MOST_LESSONS = 6;
-const TEXT_CHARS = 300;
 /** "a bill", for telling the model what an email isn't. */
 const NAMES: Record<MisreadKind, string> = {
   bill: "a bill or a subscription",
@@ -38,7 +37,6 @@ export async function keepMisread(
     ...about,
     from: header(message, "From"),
     subject: header(message, "Subject"),
-    text: bodyText(message).replace(/\s+/g, " ").slice(0, TEXT_CHARS),
   };
   await run(db, "INSERT INTO misreads (id, misread) VALUES (?, ?)", [
     misread.id,
@@ -54,9 +52,11 @@ export async function forgetMisread(db: Db, id: string): Promise<SavedMisread | 
   return row && JSON.parse(row.misread);
 }
 
+const addressOf = (from: string) => (/<([^>]+)>/.exec(from)?.[1] ?? from).toLowerCase();
+
 /** The same kind of email: one sender, and a subject that only differs in its numbers. */
 const shapeOf = (from: string, subject: string) =>
-  `${/<([^>]+)>/.exec(from)?.[1] ?? from} ${subject.replace(/\d+/g, "#")}`.toLowerCase();
+  `${addressOf(from)} ${subject.replace(/\d+/g, "#").toLowerCase()}`;
 
 /** Whether the owner said of an email like this one that it isn't one of these at all. */
 export async function isKnownNot(kind: MisreadKind, message: GmailMessage): Promise<boolean> {
@@ -66,14 +66,33 @@ export async function isKnownNot(kind: MisreadKind, message: GmailMessage): Prom
   );
 }
 
-/** What the model is told of its earlier mistakes, after its instructions. */
+/**
+ * What the model is told of its earlier mistakes, after its instructions. Only the subjects, as
+ * small models copy days and amounts from an example into what they're reading.
+ */
 export async function lessonsFor(kind: MisreadKind): Promise<string> {
-  const lessons = (await listMisreads(services().db, kind)).slice(0, MOST_LESSONS);
+  const lessons = (await listMisreads(services().db, kind))
+    .filter(({ why }) => !why)
+    .slice(0, MOST_LESSONS);
   if (!lessons.length) return "";
-  return `\n\nYou got these emails wrong before. Don't make the same mistakes:\n${lessons
-    .map(
-      ({ from, subject, text, got, why }) =>
-        `- From ${from}, "${subject}": ${text}\n  You read: ${got}\n  The owner says: ${why ?? `it isn't ${NAMES[kind]}.`}`,
-    )
+  return `\n\nThe owner said that these emails weren't ${NAMES[kind]}. Look twice at others like them:\n${lessons
+    .map(({ from, subject }) => `- "${subject.replace(/\d+/g, "#")}" from ${from}`)
     .join("\n")}`;
+}
+
+/**
+ * An email with what the owner corrected in the last ones from its sender. It's said before and
+ * after, as small models don't follow it otherwise.
+ */
+export async function withCorrection(
+  kind: MisreadKind,
+  message: GmailMessage,
+  email: string,
+): Promise<string> {
+  const sender = addressOf(header(message, "From"));
+  const last = (await listMisreads(services().db, kind)).find(
+    ({ why, from }) => why && addressOf(from) === sender,
+  );
+  if (!last) return email;
+  return `The owner's rule for this email: ${last.why}\n\n${email}\n\nRemember the owner's rule: ${last.why}`;
 }

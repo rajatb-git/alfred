@@ -13,6 +13,8 @@ What Alfred can do now, what still needs a look from you, and what's known to be
   - bills, returns, tax forms and unanswered email, on your own mail: tell me about any it misses or gets wrong;
   - Google Drive, package tracking, trips from your email, and Proxmox;
   - a trip's page for the day: the traffic needs a Google Maps key and your phone's location in Home Assistant; gates, delays and their notifications need a FlightAware key. The steps are in `docs/setup.md`;
+  - talking hands-free on your phone: whether Chrome hears you well, and whether he waits long enough before he answers;
+  - home habits, on your own Home Assistant's two weeks of history;
   - the voice assistant on your Home Assistant speaker: how long answers sound, and whether a slow model answers within the 3 minutes it waits;
   - shortcuts, sharing and the keyboard on your phone.
 - **"Get holdings didn't work":** the cause isn't known. Expand that row in the chat and send me what it says.
@@ -21,6 +23,10 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 ## What Alfred does
 
 - **Chat.** Several models, files and pictures, web research with sources, search, archive and undo, queued messages, read aloud and dictation. A reply that seems stuck says so after 90 seconds.
+- **Hands-free talking.** Tap the gold button in the empty message box, or open **Talk to Alfred** from the phone's icon. You speak, he answers out loud and listens again. He asks before anything that needs your OK, and only a plain yes does it. "That's all" ends it. Chrome sends what you say to Google to turn it into text, as it does for dictation.
+- **Home habits.** Off until you turn it on in Settings, Home habits. He finds what you do at home at about the same time most days, and offers to automate it. Nothing is made until you press the button, and Undo takes it away again.
+- **That's wrong.** The thumbs-down beside a bill, return, tax form or unanswered email takes it off the list. He keeps the email as an example for the next ones. If only part was wrong, say what, and he reads it again.
+- **Your week in money.** From Today: what each account did in a week, what you spent against the week before, and the bills of the next seven days. Its switch sends it on Sundays at 9. The first comparison comes a week after this version is installed, and spending waits for Plaid.
 - **Today.** One page with your weather, calendar, travel, to-dos, bills, packages, unanswered email, last days to return things, tax forms, portfolio and yesterday's spending. It leaves out what has nothing to say. Turn on its notification at the bottom of the page.
 - **iCloud Mail.** Searched and read next to Gmail, and bills, packages, trips and the rest are found in it too. Alfred can't send from it or change it.
 - **Time to leave.** For calendar events with an address: "Leave by 9:05 for Dentist", by the traffic from where you are. Turn it on at the bottom of Today. Not yet tried with a real Google key.

@@ -12,13 +12,13 @@ import { misreadRoutes } from "./misread-routes";
 
 afterEach(() => setImap(null));
 
-async function setup(mails: FakeMail[], say: (prompt: string, system: string) => object) {
+async function setup(mails: FakeMail[], say: (prompt: string) => object) {
   const asked: string[] = [];
   setModelOverride(
     () =>
       scriptedModel((prompt) => {
         asked.push(systemText(prompt));
-        return { text: JSON.stringify(say(lastUserText(prompt), systemText(prompt))) };
+        return { text: JSON.stringify(say(lastUserText(prompt))) };
       }),
     [FAKE_MODEL_INFO],
   );
@@ -77,14 +77,14 @@ describe("that's wrong", () => {
         daysAgo: 2,
       },
     ];
-    const { call } = await setup(mails, (_prompt, system) => ({
+    const { call } = await setup(mails, (prompt) => ({
       bills: [
         {
           kind: "bill",
           event: "due",
           payee: "Harbour Bank",
           currency: "USD",
-          amount: system.includes("the whole balance") ? 1284.55 : 40,
+          amount: prompt.includes("the whole balance") ? 1284.55 : 40,
         },
       ],
     }));
@@ -118,7 +118,7 @@ describe("that's wrong", () => {
     expect((await call<ReturnsState>("/api/returns", undefined, "GET")).returns).toEqual([]);
     arrives(order(2, 1));
     await call("/api/returns/check");
-    expect(asked.at(-1)).toContain("You got these emails wrong before");
+    expect(asked.at(-1)).toContain('- "Your order ##" from');
   });
 
   it("does it for a conversation too, and says when the email can't be opened", async () => {

@@ -278,6 +278,15 @@ All of this happens in the app, under Settings:
   Its switch at the bottom also sends it as a notification at the time you pick.
   Two more switches there: **when to leave** for events with an address needs Home Assistant and the
   Google Maps key, and sends the address to Google; **birthdays** come from your Google contacts.
+- **Your week in money**, from the button on Today: what each account did, what you spent and which
+  bills are due. The accounts come from the Portfolio Dashboard. Alfred notes what each is worth
+  every day, so the first comparison comes after a week. Its switch sends it on Sundays at 9.
+- **Home habits:** needs Home Assistant with its logbook, and a token from an administrator. Alfred
+  looks through two weeks of what you did yourself, and offers to automate what you do at about the
+  same time most days. The automations are ordinary ones in Home Assistant.
+- **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
+  unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
+  where you can undo it or say which part was wrong.
 - **Models, Check-up:** tries a model on 40 everyday requests and sample emails, on pretend
   accounts in a process of its own. Run it before you switch models. **Save the results** makes a
   file to share when something should be put right.
@@ -441,8 +450,10 @@ power button. Installed to the home screen, it comes close:
    menu. If Alfred is already there from before this version, remove it and add it again,
    so Android picks up the shortcuts and sharing.
 2. **Talk to Alfred:** touch and hold Alfred's icon. **Talk to Alfred** opens a new chat
-   and starts listening; **New chat** opens one ready to type. Drag either one onto the
-   home screen to keep it a tap away. The first time, allow the microphone when asked.
+   and starts talking hands-free; **New chat** opens one ready to type. Drag either one onto the
+   home screen to keep it a tap away. The first time, allow the microphone when asked. If he stays
+   silent, tap him once: Chrome only lets a page speak after a tap. In the app, the gold button in
+   the empty message box does the same. "That's all" ends it.
 3. **Share to Alfred:** in any app, Share, then Alfred. Text, links, photos and documents
    land in a new chat's message box, for you to add a question and send.
 4. **Side button:** if your phone can open an app from the side button (on Samsung,

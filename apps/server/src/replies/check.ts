@@ -11,7 +11,7 @@ import {
   timestampOf,
   withoutQuotes,
 } from "../google/gmail/format";
-import { lessonsFor } from "../google/gmail/misread";
+import { lessonsFor, withCorrection } from "../google/gmail/misread";
 import { askForJson } from "../google/gmail/new-mail";
 import { GMAIL } from "../google/gmail/tools";
 import type { SavedWatch } from "../google/gmail/watch";
@@ -71,9 +71,10 @@ export async function readEnd(
     .slice(-3)
     .map((part) => withoutQuotes(bodyText(part)).replace(/https?:\/\/\S+/g, ""))
     .join("\n\n");
+  const email = `From: ${from}\nTo: ${to}\nSubject: ${header(message, "Subject")}\n\n${body.slice(-BODY_CHARS)}`;
   const answer = answerSchema.safeParse(
     await askForJson(
-      `From: ${from}\nTo: ${to}\nSubject: ${header(message, "Subject")}\n\n${body.slice(-BODY_CHARS)}`,
+      await withCorrection("reply", message, email),
       `${SYSTEM}${await lessonsFor("reply")}`,
     ),
   );

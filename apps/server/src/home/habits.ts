@@ -32,6 +32,7 @@ const NOTHING: SavedHabits = {
 const CHECK_EVERY_MS = 12 * 60 * 60_000;
 const NOTIFY_HOUR = 9;
 const LOOK_BACK_DAYS = 14;
+const MOST_AT_ONCE = 100;
 /** With less than a week to go by, anything looks like a habit. */
 const LEAST_DAYS = 7;
 const LEAST_TIMES = 5;
@@ -171,22 +172,32 @@ export async function checkHabits(db: Db): Promise<void> {
     if (!home) throw new HomeError("Home Assistant isn't connected.");
     const states = (await (await callHome(home, "/api/states")).json()) as {
       entity_id: string;
-      attributes: { friendly_name?: string; device_class?: string };
+      attributes: { friendly_name?: string; device_class?: string; entity_id?: string[] };
     }[];
     const domains = new Set(Object.keys(ACTIONS).map((key) => key.split(" ")[0]));
     const names = new Map(
       states
-        .filter(({ entity_id }) => domains.has(entity_id.split(".")[0]))
+        .filter(
+          ({ entity_id, attributes }) =>
+            domains.has(entity_id.split(".")[0]) &&
+            // A group does what its members do, and a garage door shouldn't move by itself.
+            !attributes.entity_id &&
+            !["garage", "gate"].includes(attributes.device_class ?? ""),
+        )
         .map(({ entity_id, attributes }) => [entity_id, attributes.friendly_name ?? entity_id]),
     );
     const from = new Date(Date.now() - LOOK_BACK_DAYS * DAY_MS).toISOString();
-    const query = new URLSearchParams({
-      end_time: new Date().toISOString(),
-      entity: [...names.keys()].join(","),
-    });
-    const log = (await (
-      await callHome(home, `/api/logbook/${from}?${query}`)
-    ).json()) as LogEntry[];
+    const ids = [...names.keys()];
+    const log: LogEntry[] = [];
+    // They go in the address, which can't be too long.
+    for (let start = 0; start < ids.length; start += MOST_AT_ONCE) {
+      const query = new URLSearchParams({
+        end_time: new Date().toISOString(),
+        entity: ids.slice(start, start + MOST_AT_ONCE).join(","),
+      });
+      const response = await callHome(home, `/api/logbook/${from}?${query}`);
+      log.push(...((await response.json()) as LogEntry[]));
+    }
     found = habitsIn(log, names, saved.timezone);
   } catch (problem) {
     error = (problem as Error).message;

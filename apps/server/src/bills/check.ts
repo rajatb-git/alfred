@@ -128,7 +128,9 @@ export async function readEmail(
     const ref = String(found.account ?? "")
       .replace(/\D/g, "")
       .slice(-4);
-    const date = dayIn(found.date);
+    const next = dayIn(found.next);
+    // Small models give the day a bill is due as the next one.
+    const date = dayIn(found.date) ?? (found.event === "due" ? next : undefined);
     // Without the day, or an amount, these say nothing.
     if ((found.event === "renews" || found.event === "trial") && !date) return [];
     let amount = amountIn(found.amount);
@@ -140,7 +142,6 @@ export async function readEmail(
     if (["paid", "price"].includes(found.event) && amount === undefined) return [];
     // An offer has a price too, but only for something the owner doesn't have.
     if (found.event === "price" && !ALREADY_THEIRS.test(email)) return [];
-    const next = dayIn(found.next);
     const every = (Object.keys(EVERY) as (keyof typeof EVERY)[]).find((e) => e === found.every);
     return [
       {

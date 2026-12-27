@@ -53,6 +53,18 @@ Each line is working, tested, and described for the owner in `docs/status-report
   opening line, kept if every name and number in it is real.
 - **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
   Today. A location has to look like an address, as Google Maps finds something for any words.
+- **Hands-free talking** (web `features/talk/`): the browser's own speech recognition and voices.
+  `use-talk.ts` listens, sends to the open chat with `voice: true`, says each sentence once it's
+  written, and listens again. Approvals share `saidYes` (shared `voice.ts`) and the spoken questions
+  with the voice assistant (`/api/talk/question`).
+- **Home habits** (`home/habits.ts`): found in code in two weeks of Home Assistant's logbook, less
+  what automations and scripts did. Only things that are safe to do unasked are offered, so never
+  opening or unlocking. The button is the owner's OK.
+- **"That's wrong"** (`google/gmail/misread.ts`): mistakes are kept and told to the model with the
+  next emails. An email shaped like one that wasn't a bill or tax form isn't read at all; orders
+  and conversations still are, as the next one can be about something else.
+- **The week in money** (`money/`): the dashboard has no history for each account, so
+  `account_worth` notes a day's worth for each. All in code, no model.
 - **Card watch** (`spending/watch.ts`): double charges, subscriptions no bill email tells of, and
   refunds missing for what was sent back (`sentBackOn` in `returns/`). All in code, no model.
 - **Check-up** (`checkup/`): `run.ts` is a process of its own with the pretend services and a
@@ -110,8 +122,8 @@ Waiting on the owner, or needs their devices:
    expanded error text from the tool row.
 2. **Robinhood is on hold.** Robinhood's shared sign-in client rejects Alfred's redirect
    address, and only Robinhood can allow it. Don't work on it unless the owner raises it.
-3. **Phone check.** Shortcuts and sharing are untested on a real Android phone; whether
-   Talk to Alfred starts listening by itself is unknown.
+3. **Phone check.** Shortcuts, sharing and hands-free talking are untested on a real Android phone:
+   whether Talk to Alfred listens and speaks without a tap first, and how Chrome's recognition ends.
 4. **Voice check.** The integration is untested on a real Home Assistant Voice device:
    speech length, the yes-or-no turn, and how long a slow model can take before HA gives
    up (the integration waits 180 seconds).
