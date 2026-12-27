@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { repeatWords, whenWords } from "@/features/tools/reminders/ReminderCards";
+import { useLivelyList } from "@/hooks/use-lively-list";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
@@ -56,6 +57,7 @@ export function Reminders() {
     e.preventDefault();
     add.mutate();
   };
+  const rows = useLivelyList();
   return (
     <Section title="Reminders">
       {reminders.data?.length === 0 && (
@@ -63,7 +65,7 @@ export function Reminders() {
           None set. In a chat, or out loud, try “remind me at 6 to take the bins out”.
         </p>
       )}
-      <ul className="mt-1">
+      <ul ref={rows} className="mt-1">
         {reminders.data?.map((reminder) => (
           <li
             key={reminder.id}

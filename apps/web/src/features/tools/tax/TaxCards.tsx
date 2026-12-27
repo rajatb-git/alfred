@@ -4,6 +4,7 @@ import { CircleAlertIcon, CircleCheckIcon, CircleDashedIcon, FileTextIcon } from
 import type { ReactNode } from "react";
 import { gmailThreadUrl } from "@/features/tools/google/format";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
+import { useLivelyList } from "@/hooks/use-lively-list";
 import { cn } from "@/lib/utils";
 
 const ICONS = { ready: CircleCheckIcon, coming: CircleDashedIcon, late: CircleAlertIcon };
@@ -16,8 +17,9 @@ export function TaxList({
   papers: TaxPaperView[];
   action?: (paper: TaxPaperView) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {papers.map((paper) => {
         const Icon = ICONS[paper.status];
         const name = [paper.payer, paper.forms.join(", ")].filter(Boolean).join(", ");

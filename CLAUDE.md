@@ -49,6 +49,9 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
   A settings page has its name, icon and search words in `features/settings/pages.ts`, which also
   puts it in a group; its status in the list is in `SettingsList.tsx`. Keep its intro to one line,
   with the rest in `more`, and its forms closed until asked for (`OpensForm`, `Fold`).
+  Motion is mostly CSS in `styles/globals.css` (`cascade`, `page-in`, `bar-fill`, the lamp's
+  light), as "Calm the animations" turns that off by itself. Lists whose rows come and go take a
+  ref from `useLivelyList`.
   `src/components/ui` (shadcn) and `src/components/assistant-ui` started as copies from
   those projects; add a part back from there when it's needed.
 - `packages/shared`: types and names shared by both apps.

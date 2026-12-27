@@ -4,6 +4,7 @@ import { Undo2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { gmailThreadUrl } from "@/features/tools/google/format";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
+import { useLivelyList } from "@/hooks/use-lively-list";
 
 /** What can still go back, each opening the email it came from. */
 export function ReturnList({
@@ -13,8 +14,9 @@ export function ReturnList({
   returns: ReturnView[];
   action?: (item: ReturnView) => ReactNode;
 }) {
+  const rows = useLivelyList();
   return (
-    <ul className="mt-2">
+    <ul ref={rows} className="mt-2">
       {returns.map((item) => {
         const name = `${item.item} from ${item.store}`;
         return (

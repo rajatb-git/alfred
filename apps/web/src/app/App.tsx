@@ -1,3 +1,4 @@
+import { useAuiState } from "@assistant-ui/react";
 import { PanelLeftIcon } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { useState } from "react";
@@ -56,12 +57,13 @@ function Layout() {
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
   const trips = useTripsRoute();
+  const working = useAuiState((s) => s.thread.isRunning);
   useShortcuts();
   useModelFollowsChat();
   useLaunchAction();
   return (
     <>
-      <div className="study-backdrop" />
+      <div className="study-backdrop" data-busy={working} />
       <WindowDropZone />
       <SettingsSheet />
       <CommandPalette />
@@ -109,12 +111,13 @@ function Layout() {
             </Button>
           )}
           {trips && (
-            <div className="min-h-0 flex-1">
+            // Each page comes in anew.
+            <div key={JSON.stringify(trips)} className="page-in min-h-0 flex-1">
               {trips.brief ? <BriefPage /> : <TripsView id={trips.id} today={trips.today} />}
             </div>
           )}
           {/* Only hidden, so a reply goes on being written behind a trip's page. */}
-          <div className={trips ? "hidden" : "min-h-0 flex-1"}>
+          <div className={trips ? "hidden" : "page-in min-h-0 flex-1"}>
             <Thread components={THREAD_COMPONENTS} />
           </div>
         </main>

@@ -138,6 +138,49 @@
 
   --animate-shimmer: shimmer 2.4s linear infinite;
 
+  @keyframes lamp-on {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+  @keyframes lamp-drift {
+    from {
+      transform: translate3d(-4%, -3%, 0);
+    }
+    to {
+      transform: translate3d(5%, 4%, 0) scale(1.12);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes from-right {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+  }
+  @keyframes from-left {
+    from {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+  }
+  @keyframes message-sent {
+    from {
+      opacity: 0;
+      transform: translateY(36px) scale(0.92);
+    }
+  }
+  @keyframes bar-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
   @keyframes shimmer {
     from {
       background-position: 200% 0;
@@ -430,6 +473,28 @@
       ),
       var(--background);
   }
+  /* The lamp's own light: it comes on when Alfred opens, drifts, and brightens while he works. */
+  .study-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    opacity: 0.75;
+    background: radial-gradient(
+      38rem 30rem at 50% 42%,
+      color-mix(in srgb, var(--brass) 13%, transparent),
+      transparent 70%
+    );
+    transition:
+      opacity 1.2s var(--ease-out-quint),
+      filter 1.2s var(--ease-out-quint);
+    animation:
+      lamp-on 1.8s var(--ease-out-quint) backwards,
+      lamp-drift 26s ease-in-out infinite alternate;
+  }
+  .study-backdrop[data-busy="true"]::before {
+    opacity: 1;
+    filter: brightness(1.8);
+  }
   .study-backdrop::after {
     content: "";
     position: absolute;
@@ -437,6 +502,52 @@
     opacity: 0.035;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
+
+  /* What's inside rises into place, one after another. */
+  .cascade > * {
+    animation: rise 480ms var(--ease-out-quint) backwards;
+  }
+  .cascade > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .cascade > :nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .cascade > :nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .cascade > :nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .cascade > :nth-child(6) {
+    animation-delay: 225ms;
+  }
+  .cascade > :nth-child(n + 7) {
+    animation-delay: 270ms;
+  }
+  /* A page that comes in: from the side it's opened from on a phone, and from below elsewhere. */
+  .page-in {
+    animation: rise 380ms var(--ease-out-quint) backwards;
+  }
+  @media (width < 48rem) {
+    .page-in-right {
+      animation: from-right 340ms var(--ease-out-quint) backwards;
+    }
+    .page-in-left {
+      animation: from-left 340ms var(--ease-out-quint) backwards;
+    }
+  }
+  /* A message that was just sent leaves the box with a little spring. */
+  .message-sent {
+    transform-origin: bottom right;
+    animation: message-sent 460ms var(--ease-spring) backwards;
+  }
+  /* A bar that fills up to its amount. */
+  .bar-fill {
+    transform-origin: left;
+    animation: bar-fill 900ms var(--ease-out-quint) backwards;
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
@@ -449,6 +560,7 @@
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
@@ -458,9 +570,46 @@ html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
+}
+
+/* "How it works" opens smoothly, where the browser can. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 260ms var(--ease-out-quint),
+      content-visibility 260ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+}
+
+/* Another theme spreads over the page from where it was picked; see switchTheme. */
+html.changing-theme * {
+  transition: none !important;
+}
+::view-transition-old(root) {
+  animation: none;
+}
+::view-transition-new(root) {
+  animation: theme-spread 650ms var(--ease-out-quint);
+}
+@keyframes theme-spread {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
 }
 
 /*
