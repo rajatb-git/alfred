@@ -3,7 +3,7 @@ import { type ToolCallMessagePartComponent, useAuiState } from "@assistant-ui/re
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { LampOrb } from "@/components/alfred/LampOrb";
+import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { IconStack, Reveal, SiteIcon, staggerItem } from "./parts";
@@ -132,7 +132,7 @@ export const ResearchCard: ToolCallMessagePartComponent<Args, DeepResearchToolRe
       className="glass my-3 rounded-xl px-4 py-3.5 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.5)]"
     >
       <header className="flex items-start gap-3">
-        <LampOrb state={working ? "thinking" : "idle"} size={22} className="mt-0.5 shrink-0" />
+        <AlfredMark size={22} isWorking={working} className="mt-0.5" />
         <h3 className="font-display text-foreground min-w-0 flex-1 text-[1.2rem] leading-snug font-medium">
           {question || "Researching"}
         </h3>

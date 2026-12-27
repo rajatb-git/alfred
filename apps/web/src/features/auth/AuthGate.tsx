@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LampOrb } from "@/components/alfred/LampOrb";
+import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { LoginScreen } from "./LoginScreen";
 import { useAuthStatus } from "./useAuth";
@@ -10,7 +10,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="grid min-h-dvh place-items-center">
         <div className="study-backdrop" />
-        <LampOrb size={48} />
+        <AlfredMark size={48} isWorking />
       </div>
     );
   }

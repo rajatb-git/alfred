@@ -2,7 +2,7 @@ import type { AuthStatus } from "@alfred/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { type FormEvent, useId, useState } from "react";
-import { LampOrb } from "@/components/alfred/LampOrb";
+import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,7 +77,7 @@ export function LoginScreen({
           transition={{ duration: 1.2, ease: [0.22, 1.2, 0.36, 1], delay: 0.1 }}
           className="mb-10 flex justify-center"
         >
-          <LampOrb size={72} state={busy ? "thinking" : "idle"} />
+          <AlfredMark size={72} isWorking={busy} />
         </motion.div>
         <h1 className="text-center font-display text-5xl font-medium tracking-tight text-foreground">
           {setup ? "Welcome to Alfred" : `${greeting()}.`}

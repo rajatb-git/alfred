@@ -7,7 +7,7 @@ import {
   SettingsIcon,
   SunriseIcon,
 } from "lucide-react";
-import { LampOrb } from "@/components/alfred/LampOrb";
+import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
@@ -23,7 +23,7 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
   return (
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex items-center gap-3 px-2 pt-1 pb-2">
-        <LampOrb size={26} />
+        <AlfredMark size={28} />
         <span className="font-display flex-1 text-2xl font-medium tracking-tight">Alfred</span>
         {onHide && (
           <Button

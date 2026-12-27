@@ -119,7 +119,7 @@ export function AppearanceSettings() {
               Calm the animations
             </Label>
             <p className="text-muted-foreground mt-0.5 max-w-prose text-xs leading-relaxed">
-              Turns off slides, springs and the glowing lamp. Alfred already does this when your
+              Turns off slides, springs and the moving light. Alfred already does this when your
               device asks for less motion.
             </p>
           </div>
