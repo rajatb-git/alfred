@@ -40,6 +40,7 @@ import {
   ReminderRemoveCard,
 } from "./reminders/ReminderCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
+import { SpendingCard, SpendingChangeCard } from "./spending/SpendingCards";
 import {
   TripAnswerCard,
   TripCard,
@@ -110,6 +111,9 @@ const toolkit: Toolkit = {
 
   [TOOL.billsList]: { type: "backend", display: "standalone", render: BillsCard },
   [TOOL.billsUpdate]: { type: "backend", display: "standalone", render: BillUpdateCard },
+  [TOOL.spendingReport]: { type: "backend", display: "standalone", render: SpendingCard },
+  [TOOL.spendingBudget]: { type: "backend", display: "standalone", render: SpendingChangeCard },
+  [TOOL.spendingMove]: { type: "backend", display: "standalone", render: SpendingChangeCard },
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },

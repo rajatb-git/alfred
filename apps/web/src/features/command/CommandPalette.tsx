@@ -23,6 +23,7 @@ import {
   SunIcon,
   TextCursorInputIcon,
   UserRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -253,6 +254,13 @@ export function CommandPalette() {
               >
                 <ReceiptTextIcon />
                 Bills
+              </CommandItem>
+              <CommandItem
+                value="spending budget cards banks plaid money settings"
+                onSelect={() => run(() => openSettings("spending"))}
+              >
+                <WalletIcon />
+                Spending
               </CommandItem>
               <CommandItem
                 value="manuals upkeep warranty instructions appliances products settings"

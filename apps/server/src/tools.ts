@@ -13,6 +13,7 @@ import "./manuals/tools";
 import "./google/drive/tools";
 import "./packages/tools";
 import "./bills/tools";
+import "./spending/tools";
 import "./reminders/tools";
 import "./trips/tools";
 import "./google/contacts/tools";

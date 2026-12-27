@@ -31,6 +31,11 @@ export const SETTING = {
   packages: "packages",
   /** Whether billing emails are read, and how the last look went. */
   bills: "bills",
+  plaid: "plaid",
+  spendingBudgets: "spending.budgets",
+  spendingMerchants: "spending.merchants",
+  spendingTimezone: "spending.timezone",
+  spendingTold: "spending.told",
   /** Whether booking emails are read for trips, and how the last look went. */
   trips: "trips",
   /** The FlightAware and Google Maps keys, sealed. */

@@ -9,6 +9,7 @@ export * from "./packages";
 export * from "./proxmox";
 export * from "./reminders";
 export * from "./schedules";
+export * from "./spending";
 export * from "./system";
 export * from "./tool-names";
 export * from "./trips";

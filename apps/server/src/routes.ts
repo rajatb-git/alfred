@@ -16,6 +16,7 @@ import { proxmoxRoutes } from "./proxmox/routes";
 import { pushRoutes } from "./push/routes";
 import { reminderRoutes } from "./reminders/routes";
 import { scheduleRoutes } from "./schedules/routes";
+import { spendingRoutes } from "./spending/routes";
 import { systemRoutes } from "./system/routes";
 import { threadRoutes } from "./threads/routes";
 import { tripRoutes } from "./trips/routes";
@@ -38,6 +39,7 @@ export const ROUTES: ProtectedRoutes[] = [
   proxmoxRoutes,
   packageRoutes,
   billRoutes,
+  spendingRoutes,
   manualRoutes,
   mcpRoutes,
   sessionRoutes,

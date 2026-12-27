@@ -2,6 +2,7 @@ import type {
   BillsListResult,
   ManualFindResult,
   PackagesListResult,
+  SpendingReport,
   TripsListResult,
 } from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
@@ -14,6 +15,9 @@ const call = (toolName: string, input: Record<string, unknown>): ScriptStep => (
 /** What the fake model does when asked about parcels or manuals. */
 export function thingsStep(text: string): ScriptStep | undefined {
   const lower = text.toLowerCase();
+  if (/\bwhat did we spend\b/.test(lower)) {
+    return call(TOOL.spendingReport, { period: "this_month" });
+  }
   if (/\bwhat bills are due\b/.test(lower)) return call(TOOL.billsList, {});
   if (/\b(arriving|parcels?|packages?)\b/.test(lower)) return call(TOOL.packagesList, {});
   if (/\bsave the manual\b/.test(lower)) {
@@ -76,9 +80,11 @@ export function thingsStep(text: string): ScriptStep | undefined {
 
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|bills|manuals|reminders|trips|weather)_/.test(toolName)) return undefined;
+  if (!/^(packages|bills|spending|manuals|reminders|trips|weather)_/.test(toolName))
+    return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   if (toolName === TOOL.weather) return `${value.now}.`;
+  if (toolName === TOOL.spendingReport) return (value as unknown as SpendingReport).says;
   if (toolName === TOOL.billsList) {
     const { bills, total } = value as unknown as BillsListResult;
     return `${bills.map((bill) => `${bill.payee}: ${bill.says}`).join(" ")} ${total ?? ""}`;

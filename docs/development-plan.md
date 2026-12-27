@@ -43,6 +43,10 @@ Each line is working, tested, and described for the owner in `docs/status-report
   switched on in Settings, Bills. The model reads; code checks each amount and day against the
   email, matches emails to a bill, spots price rises and adds up a month (`bills/store.ts`). A
   "payment failed" from an unknown address is ignored, as that's what scams write.
+- **Spending.** Card purchases through Plaid's free Trial plan, with its hosted sign-in, so Plaid
+  never has to reach the server (`spending/sync.ts`). Code leaves out card payments and transfers,
+  sorts by Plaid's categories, adds up and compares (`spending/store.ts`). Monthly budgets, with
+  one notification when a category goes over.
 - **Manuals and upkeep.** Alfred keeps the things the owner has, with their manuals (found online
   by exact model), purchase and warranty dates, and upkeep that comes round. It answers from the
   matching pages and suggests upkeep the manual states (`manuals/`).
@@ -128,15 +132,13 @@ Google Drive took its place. Don't suggest either again.
 1. **Reading scans and photos**: bills and manuals with no text, read by the vision model. The
    owner said "not now" on December 22.
 2. **Ask the cameras:** look back through Frigate's events, with pictures.
-3. **Budget app** (Actual Budget or Firefly III): "What did we spend on dining this
-   month?", next to the portfolio.
-4. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
+3. **Smaller wins:** Immich (find photos by person, place or thing), Jellyfin or Plex (shows and films).
 
 Other work:
 
-5. **A small Android app** so Alfred can be the phone's default assistant (Android only
+4. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-6. **Another tester round** after any of the above, with the owner's real model.
+5. **Another tester round** after any of the above, with the owner's real model.
 
 ## How to pick this up
 
