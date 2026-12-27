@@ -1,7 +1,7 @@
-import type { SpendingChange, SpendingReport } from "@alfred/shared";
+import type { SpendingAlert, SpendingChange, SpendingCheck, SpendingReport } from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { WalletIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Line, Problem, Waiting } from "@/features/tools/web/parts";
 import { cn } from "@/lib/utils";
 
@@ -133,4 +133,59 @@ export const SpendingChangeCard: ToolCallMessagePartComponent<
   }
   if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
   return <Line icon={icon}>{result.says}</Line>;
+};
+
+/** What may be off on the owner's cards. */
+export function AlertList({
+  alerts,
+  action,
+}: {
+  alerts: SpendingAlert[];
+  action?: (alert: SpendingAlert) => ReactNode;
+}) {
+  return (
+    <ul className="mt-2">
+      {alerts.map((alert) => (
+        <li
+          key={alert.id}
+          className="border-border/70 flex items-start gap-3 border-b py-2.5 last:border-b-0"
+        >
+          <WalletIcon aria-hidden className="text-brass mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="text-foreground">{alert.title}</p>
+            <p className="text-muted-foreground">{alert.says}</p>
+          </div>
+          {action?.(alert)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** spending_check: what's worth a look. */
+export const SpendingCheckCard: ToolCallMessagePartComponent<
+  Record<string, unknown>,
+  SpendingCheck
+> = ({ result, status }) => {
+  const icon = <WalletIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking over your cards
+      </Waiting>
+    );
+  }
+  if (!result.alerts.length) return <Line icon={icon}>{result.note}</Line>;
+  return (
+    <section
+      aria-label="Worth a look on your cards"
+      className="glass-strong border-glass-border my-2 rounded-2xl border px-4 pt-3.5 pb-3 sm:px-5"
+    >
+      <p className="text-muted-foreground flex items-center gap-2 text-xs">
+        <WalletIcon className="size-3.5" />
+        Worth a look on your cards
+      </p>
+      <AlertList alerts={result.alerts} />
+    </section>
+  );
 };

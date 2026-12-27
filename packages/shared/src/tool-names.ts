@@ -66,6 +66,7 @@ export const TOOL = {
   spendingReport: "spending_report",
   spendingBudget: "spending_budget",
   spendingMove: "spending_move",
+  spendingCheck: "spending_check",
   returnsList: "returns_list",
   returnsAdd: "returns_add",
   returnsDone: "returns_done",

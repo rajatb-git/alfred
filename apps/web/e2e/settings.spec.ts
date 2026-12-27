@@ -211,3 +211,16 @@ test("About says which changes are live", async ({ page }) => {
   await expect(page.getByText("One approval for a whole sheet")).toBeVisible();
   await expect(page.getByText(/^Dec 23, 2026, \d+:42/)).toBeVisible();
 });
+
+test("the check-up tries a model on pretend accounts, and lists what it got wrong", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/models");
+  await page.getByRole("button", { name: "Run the check-up" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Checking" })).toBeVisible();
+  // The fake model knows only some of the requests.
+  await expect(page.getByText(/got \d+ of 40 right/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText("Should have: Says 441")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save the results" })).toBeVisible();
+});

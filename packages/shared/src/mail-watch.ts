@@ -20,6 +20,8 @@ export type ReturnRecord = {
   isEstimate?: boolean;
   /** Sent back, kept, or removed. It stays, so that its next email doesn't bring it back. */
   isDone?: boolean;
+  /** The day it was on its way back, so the refund can be looked for on the owner's cards. */
+  sentBackOn?: string;
   /** The day the owner was reminded of. */
   told?: string;
   /** The email it came from; none when the owner said it. */
@@ -79,6 +81,9 @@ export type WaitingReply = {
 export type RepliesState = MailWatch & { waiting: WaitingReply[] };
 export type RepliesResult = { waiting?: WaitingReply[]; note?: string; error?: string };
 
+/** A notification that comes by itself, and what went wrong with it last. */
+export type DayNotice = { enabled: boolean; error: string | null };
+
 /** One part of the owner's day. */
 export type BriefSection = {
   title: string;
@@ -92,4 +97,6 @@ export type Brief = {
   /** What couldn't be looked at just now. */
   problems: string[];
   settings: { enabled: boolean; time: string };
+  /** When to leave for something in the calendar, and birthdays a week ahead. */
+  notices: { leave: DayNotice; birthdays: DayNotice };
 };

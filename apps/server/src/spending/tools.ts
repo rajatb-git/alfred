@@ -1,6 +1,7 @@
 import {
   SPENDING_CATEGORIES,
   type SpendingChange,
+  type SpendingCheck,
   type SpendingReport,
   TOOL,
 } from "@alfred/shared";
@@ -12,6 +13,7 @@ import { todayIn } from "../manuals/upkeep";
 import { services } from "../services";
 import { daysOf, dollars, listBanks, reportOf, setBudget, setMerchant } from "./store";
 import { syncSpending } from "./sync";
+import { listAlerts } from "./watch";
 
 const FRESH_MS = 30 * 60_000;
 const WAIT_MS = 15_000;
@@ -92,11 +94,23 @@ export const spendingMoveTool = createTool({
   },
 });
 
+export const spendingCheckTool = createTool({
+  id: TOOL.spendingCheck,
+  description:
+    "What looks off on the owner's cards: something charged twice, subscriptions, and refunds that never came.",
+  inputSchema: z.object({}),
+  execute: async (_input, { requestContext }): Promise<SpendingCheck> => {
+    const today = todayIn(readContext(requestContext).timezone);
+    const alerts = await listAlerts(services().db, today);
+    return alerts.length ? { alerts } : { alerts, note: "Nothing looks off on their cards." };
+  },
+});
+
 registerToolset({
   id: "spending",
   // The examples, as small models otherwise only say that they've noted it.
   summary:
-    "the owner's card spending: writing down what a shop counts as, as in 'Costco should count as groceries', or a budget, as in 'set a grocery budget of 600'; and how much they spent, on what and where, this month or any time",
+    "the owner's card spending: writing down what a shop counts as, as in 'Costco should count as groceries', or a budget, as in 'set a grocery budget of 600'; how much they spent, on what and where, this month or any time; and whether anything was charged twice or a refund is missing",
   describe: () =>
     "spending_*: the owner's card purchases. In spending_report, says has the total, how it compares and what's left of a budget, in finished sentences: use those, and never add up or compare yourself. Payments to a card and transfers aren't spending, so they're left out. When they say what a shop counts as, call spending_move; it isn't noted until you do. You can't pay, move or dispute anything: say so.",
   tools: async () =>
@@ -105,6 +119,7 @@ registerToolset({
           [TOOL.spendingReport]: spendingReportTool,
           [TOOL.spendingBudget]: spendingBudgetTool,
           [TOOL.spendingMove]: spendingMoveTool,
+          [TOOL.spendingCheck]: spendingCheckTool,
         }
       : {},
 });

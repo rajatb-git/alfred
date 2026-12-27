@@ -9,6 +9,7 @@ import { deleteSetting, SETTING, setSetting } from "../settings/store";
 import { type PlaidError, plaid, plaidKeys, savePlaidKeys } from "./plaid";
 import { daysOf, forgetBank, listBanks, reportOf, setBudget } from "./store";
 import { linking, startLink, syncSpending } from "./sync";
+import { dismissAlert, listAlerts } from "./watch";
 
 const keysSchema = z.object({
   clientId: z.string().trim().min(1, "Paste your Plaid client ID.").max(200),
@@ -28,6 +29,7 @@ async function state(db: Db, timezone: string): Promise<SpendingState> {
     // The tokens stay here.
     banks: (await listBanks(db)).map(({ token: _, cursor: __, ...bank }) => bank),
     month: await reportOf(db, daysOf("this_month", today)!, today),
+    alerts: await listAlerts(db, today),
   };
 }
 
@@ -92,6 +94,11 @@ export const spendingRoutes: ProtectedRoutes = (app, s) => {
       }
     }
     await forgetBank(s.db, bank.id);
+    return c.json(await state(s.db, zone(c)));
+  });
+
+  app.delete("/api/spending/alerts/:id", async (c) => {
+    await dismissAlert(s.db, c.req.param("id"));
     return c.json(await state(s.db, zone(c)));
   });
 

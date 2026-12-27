@@ -12,6 +12,7 @@ import { useCheckOllamaAgain, useMakeDefaultModel, useModels } from "@/features/
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
+import { Checkup } from "./Checkup";
 import { CopyField } from "./CopyField";
 import { Field, FormButtons, PageHeading, Section } from "./parts";
 
@@ -290,6 +291,10 @@ export function ModelsSettings() {
       </Section>
 
       {data && <ContextSize current={data.numCtx} />}
+
+      {data && models.length > 0 && (
+        <Checkup models={models} defaultModelId={data.defaultModelId} />
+      )}
 
       <Section title="Add a model">
         <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">

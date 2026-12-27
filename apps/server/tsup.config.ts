@@ -45,7 +45,7 @@ function builtFrom(): Record<string, string> {
 }
 
 export default defineConfig({
-  entry: { index: "src/index.ts", cli: "src/cli.ts" },
+  entry: { index: "src/index.ts", cli: "src/cli.ts", checkup: "src/checkup/run.ts" },
   format: ["esm"],
   platform: "node",
   target: "node22",

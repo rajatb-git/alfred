@@ -88,6 +88,8 @@ const EVERY = {
   year: /\b(year|annual)/i,
 };
 const BY_ITSELF = /\b(auto-?\s?pay|auto-?renew|automatic|will be (charged|taken|billed|debited))/i;
+const ALREADY_THEIRS =
+  /\byour (?:current |monthly |annual )*(?:plan|subscription|membership|service|price|rate|account)\b/i;
 const FULL_AMOUNT =
   /\b(?:statement balance|new balance|total (?:amount )?due|balance due)\W{0,5}[A-Z]{0,3}\s?[$€£₹]?\s?([\d,.]*\d)/i;
 
@@ -136,6 +138,8 @@ export async function readEmail(
       amount = amountIn(FULL_AMOUNT.exec(email)?.[1]?.replace(/,/g, ""));
     }
     if (["paid", "price"].includes(found.event) && amount === undefined) return [];
+    // An offer has a price too, but only for something the owner doesn't have.
+    if (found.event === "price" && !ALREADY_THEIRS.test(email)) return [];
     const next = dayIn(found.next);
     const every = (Object.keys(EVERY) as (keyof typeof EVERY)[]).find((e) => e === found.every);
     return [

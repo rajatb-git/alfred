@@ -112,6 +112,8 @@ export function installFakePlaid(): void {
     purchase("t2", first, 46.5, "Casa Verde", "FOOD_AND_DRINK_RESTAURANT"),
     purchase("t3", on(0), 5.75, "Slow Drip", "FOOD_AND_DRINK_COFFEE", { pending: true }),
     purchase("t4", on(-45), 62, "Casa Verde", "FOOD_AND_DRINK_RESTAURANT"),
+    purchase("t6", first, 32, "Fernhill Radio Shop", "GENERAL_MERCHANDISE_OTHER"),
+    purchase("t7", first, 32, "Fernhill Radio Shop", "GENERAL_MERCHANDISE_OTHER"),
     purchase("t5", on(-1), -500, "Payment thank you", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
   ];
   setPlaidFetch(createFakePlaid({ history }).fetcher);

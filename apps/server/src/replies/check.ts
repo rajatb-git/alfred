@@ -41,7 +41,7 @@ const MACHINE =
 const addressOf = (person: string) => (/<([^>]+)>/.exec(person)?.[1] ?? person).toLowerCase();
 
 /** Who hasn't answered the end of a conversation, and what was asked there. */
-async function readEnd(
+export async function readEnd(
   messages: GmailMessage[],
   mine: string[],
 ): Promise<Pick<WaitingReply, "on" | "person" | "what"> | undefined> {

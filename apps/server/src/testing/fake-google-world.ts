@@ -233,6 +233,17 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           messageId: "<hotel@casaazul.example>",
         },
         {
+          id: "m-shed",
+          threadId: "t-shed",
+          from: "Rosa Bell <rosa@example.com>",
+          to: HOME,
+          subject: "The garden shed",
+          at: ago(60 * 24 * 4),
+          text: "Hello Alex,\n\nDo you still want the old shed?\n\nRosa",
+          labels: ["INBOX"],
+          messageId: "<shed@example.com>",
+        },
+        {
           id: "m-jacket",
           threadId: "t-jacket",
           from: "Oak & Ember <orders@oakandember.example>",

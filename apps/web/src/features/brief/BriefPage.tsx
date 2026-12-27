@@ -55,6 +55,50 @@ function BriefTime({ settings }: Pick<Brief, "settings">) {
   );
 }
 
+/** Notifications that come by themselves through the day. */
+function Notices({ notices }: Pick<Brief, "notices">) {
+  const client = useQueryClient();
+  const id = useId();
+  const turn = useMutation({
+    mutationFn: ({ name, enabled }: { name: keyof Brief["notices"]; enabled: boolean }) =>
+      api<Brief["notices"]>(
+        `/api/brief/notices/${name}`,
+        jsonBody({ enabled, timezone: browserTimezone() }, "PUT"),
+      ),
+    onSuccess: (saved) =>
+      client.setQueryData<Brief>(queryKeys.brief, (brief) => brief && { ...brief, notices: saved }),
+  });
+  const rows = [
+    { name: "leave", label: "Tell me when to leave for events with an address, by the traffic" },
+    { name: "birthdays", label: "Tell me of birthdays in my contacts a week ahead" },
+  ] as const;
+  return (
+    <div className="mt-4 space-y-4 text-sm">
+      {rows.map(({ name, label }) => (
+        <div key={name}>
+          <div className="flex items-center gap-3">
+            <Switch
+              id={`${id}-${name}`}
+              checked={notices[name].enabled}
+              disabled={turn.isPending}
+              onCheckedChange={(enabled) => turn.mutate({ name, enabled })}
+            />
+            <label htmlFor={`${id}-${name}`}>{label}</label>
+          </div>
+          {turn.isError && turn.variables.name === name && (
+            <p role="alert" className="text-rose mt-1.5">
+              {turn.error.message}
+            </p>
+          )}
+          {notices[name].error && (
+            <p className="text-rose mt-1.5">The last look didn't work: {notices[name].error}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The owner's day on one page, in the place of the chat. */
 export function BriefPage() {
   const { data, error } = useQuery({
@@ -127,6 +171,7 @@ export function BriefPage() {
               </p>
             ))}
             <BriefTime settings={data.settings} />
+            <Notices notices={data.notices} />
           </article>
         )}
       </div>

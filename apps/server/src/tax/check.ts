@@ -50,13 +50,15 @@ const FORMS = /\b(W-?2|1099(?:-[A-Z]{1,4})?|1098(?:-[A-Z])?|1095-[ABC]|5498(?:-[
 
 /** They write "your 1099s are waiting" to sell, and small models believe it. */
 const SELLERS = /turbotax|h&?r ?block|taxact|freetaxusa|taxslayer|jackson ?hewitt|credit ?karma/i;
+const SELLING =
+  /\b((biggest|max(imum)?|bigger) refund|(start|file) (your )?(taxes )?(for )?free|start your taxes)\b/i;
 
 /** What an email says about a tax form, less what the model made up. */
 export async function readTaxEmail(
   { client, message }: NewMail,
   timezone: string,
 ): Promise<TaxNews | undefined> {
-  if (SELLERS.test(header(message, "From"))) return undefined;
+  if (SELLERS.test(header(message, "From")) || SELLING.test(bodyText(message))) return undefined;
   const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
   if (!answer.success || answer.data.kind === "other") return undefined;
   const { kind, payer, expected } = answer.data;

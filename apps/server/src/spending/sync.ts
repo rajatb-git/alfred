@@ -15,6 +15,7 @@ import {
   reportOf,
   type Spent,
 } from "./store";
+import { tellOfAlerts } from "./watch";
 
 const SYNC_EVERY_MS = 3 * 60 * 60_000;
 /** How often to ask after a sign-in that's under way, and while a new bank's history comes in. */
@@ -157,6 +158,7 @@ export function syncSpending(db: Db): Promise<void> {
     if (!keys) return;
     for (const bank of await listBanks(db)) await syncBank(db, keys, bank);
     await tellOfBudgets(db);
+    await tellOfAlerts(db);
   })().finally(() => {
     syncing = undefined;
   });

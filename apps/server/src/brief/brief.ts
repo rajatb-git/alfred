@@ -5,7 +5,9 @@ import { isoDate, localParts } from "../lib/zoned-time";
 import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import { sendPush } from "../push/push";
 import { getSetting, SETTING, setSetting } from "../settings/store";
+import { birthdaysState } from "./birthdays";
 import { collect } from "./collect";
+import { leaveState } from "./leave";
 
 export type SavedBrief = {
   enabled: boolean;
@@ -78,6 +80,7 @@ export async function readBrief(db: Db, timezone: string): Promise<Brief> {
     sections,
     problems,
     settings: { enabled: saved.enabled, time: saved.time },
+    notices: { leave: await leaveState(db), birthdays: await birthdaysState(db) },
   };
 }
 

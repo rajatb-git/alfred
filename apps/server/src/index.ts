@@ -4,7 +4,9 @@ import { createApp, VERSION } from "./app";
 import { currentSetupCode } from "./auth/setup-code";
 import { startBillChecks } from "./bills/check";
 import { bootstrap } from "./bootstrap";
+import { startBirthdays } from "./brief/birthdays";
 import { startBrief } from "./brief/brief";
+import { startLeaving } from "./brief/leave";
 import { startLooking } from "./google/gmail/watch";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
@@ -76,6 +78,9 @@ startLooking(services.db, SETTING.tax, lookForTaxPapers);
 startLooking(services.db, SETTING.replies, lookForReplies);
 // The day's page and its notification, when that's on.
 startBrief(services.db);
+// When to leave for what's in the calendar, and birthdays, when those are on.
+startLeaving(services.db);
+startBirthdays(services.db);
 // Card purchases from Plaid, when banks are connected in Settings.
 startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.

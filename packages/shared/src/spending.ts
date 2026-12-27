@@ -68,6 +68,17 @@ export type SpendingState = {
   linkError: string | null;
   banks: SpendingBank[];
   month: SpendingReport;
+  /** What the owner may want to look into. */
+  alerts: SpendingAlert[];
 };
+
+/** Something on the owner's cards that's worth a look. */
+export type SpendingAlert = {
+  id: string;
+  kind: "double" | "subscription" | "refund";
+  title: string;
+  says: string;
+};
+export type SpendingCheck = { alerts: SpendingAlert[]; note?: string };
 
 export type SpendingChange = { says?: string; error?: string };

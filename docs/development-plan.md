@@ -51,6 +51,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
   look and its errors.
 - **Today** (`brief/`): `collect.ts` gathers the day without the model, which only writes the
   opening line, kept if every name and number in it is real.
+- **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
+  Today. A location has to look like an address, as Google Maps finds something for any words.
+- **Card watch** (`spending/watch.ts`): double charges, subscriptions no bill email tells of, and
+  refunds missing for what was sent back (`sentBackOn` in `returns/`). All in code, no model.
+- **Check-up** (`checkup/`): `run.ts` is a process of its own with the pretend services and a
+  temporary data folder; `cases.ts` has the requests and emails. Add a case when the owner's model
+  gets something new wrong.
 - **Spending.** Card purchases through Plaid's free Trial plan, with its hosted sign-in, so Plaid
   never has to reach the server (`spending/sync.ts`). Code leaves out card payments and transfers,
   sorts by Plaid's categories, adds up and compares (`spending/store.ts`). Monthly budgets, with
@@ -147,7 +154,7 @@ Other work:
 
 4. **A small Android app** so Alfred can be the phone's default assistant (Android only
    allows native apps there). Large; only if the shortcuts aren't enough.
-5. **Another tester round** after any of the above, with the owner's real model.
+5. **What the check-up finds** on the owner's own model, once they've run it.
 
 ## How to pick this up
 
