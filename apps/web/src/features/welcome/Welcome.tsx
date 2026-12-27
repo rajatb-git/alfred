@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { Fragment, useEffect, useState } from "react";
-import { LampOrb } from "@/components/alfred/LampOrb";
+import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { useModels } from "@/features/models/useModels";
 import { openSettings } from "@/features/settings/route";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
@@ -24,7 +24,7 @@ function useNow(): Date {
   return now;
 }
 
-/** A new chat opens on the lamp, a greeting and the date; it says so when Ollama isn't answering. */
+/** A new chat opens on Alfred's mark, a greeting and the date; it says so when Ollama isn't answering. */
 export function Welcome() {
   const now = useNow();
   const { data: accounts = [], isSuccess: accountsKnown } = useGoogleAccounts();
@@ -40,11 +40,11 @@ export function Welcome() {
         initial={{ opacity: 0, scale: 0.3 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ type: "spring", stiffness: 160, damping: 12 }}
-        whileHover={{ scale: 1.08, rotate: 6 }}
+        whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.88 }}
         className="shrink-0"
       >
-        <LampOrb size={52} />
+        <AlfredMark size={56} />
       </motion.div>
       <div className="min-w-0">
         <h1 className="font-display text-foreground text-4xl leading-tight font-medium tracking-tight sm:text-[2.75rem]">
