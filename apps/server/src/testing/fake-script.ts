@@ -3,10 +3,13 @@ import { TOOL } from "@alfred/shared";
 import { googleAnswer, googleStep } from "./fake-script-google";
 import { homeAnswer, homeStep } from "./fake-script-home";
 import {
+  answerNeeded,
   billsIn,
   bookingsIn,
   eventIn,
   parcelsIn,
+  returnIn,
+  taxFormIn,
   thingsAnswer,
   thingsStep,
   tripPart,
@@ -108,6 +111,18 @@ export const defaultFakeScript: Script = (prompt, options) => {
   }
   if (systemText(prompt).includes("list the bills and subscriptions")) {
     return { text: billsIn(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("what was bought can be returned")) {
+    return { text: returnIn(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("about a tax form")) {
+    return { text: taxFormIn(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("whether it needs an answer")) {
+    return { text: answerNeeded(lastUserText(prompt)) };
+  }
+  if (systemText(prompt).includes("owner's morning brief")) {
+    return { text: "Your power bill is due soon, and a parcel comes today." };
   }
   if (systemText(prompt).includes("list the parcels"))
     return { text: parcelsIn(lastUserText(prompt)) };

@@ -5,7 +5,7 @@ test("settings pages: models, memory, appearance, sign-in and about", async ({ p
   await signIn(page);
   await page.keyboard.press("Control+,");
   const pages = page.getByRole("navigation", { name: "Settings pages" });
-  await expect(pages.getByRole("button", { name: "Google accounts" })).toHaveAttribute(
+  await expect(pages.getByRole("button", { name: "Accounts" })).toHaveAttribute(
     "aria-current",
     "page",
   );

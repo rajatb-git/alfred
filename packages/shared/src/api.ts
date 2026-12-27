@@ -12,6 +12,9 @@ export const BUILTIN_TOOLSETS = [
   "packages",
   "bills",
   "spending",
+  "returns",
+  "tax",
+  "replies",
   "manuals",
   "reminders",
   "trips",
@@ -153,6 +156,9 @@ export type GoogleAccountRecord = {
   scopes: string[];
   createdAt: string;
 };
+
+/** The owner's iCloud Mail, which Alfred can only read. */
+export type ICloudState = { email: string | null; needsSignIn: boolean };
 
 export type GoogleStatus = {
   configured: boolean;

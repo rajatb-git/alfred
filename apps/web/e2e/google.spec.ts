@@ -19,7 +19,7 @@ test("connects two Google accounts from settings", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings\/accounts$/);
-  await expect(page.getByRole("heading", { name: "Google accounts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accounts", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Connect a Google account" }).click();
   await expect(page.getByText("Connected alex@fernhill.example")).toBeVisible();
@@ -45,7 +45,7 @@ test("connects two Google accounts from settings", async ({ page }) => {
 
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Google accounts" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Accounts", exact: true })).toHaveCount(0);
 });
 
 test("reads mail, and sends only what the owner approves", async ({ page }) => {

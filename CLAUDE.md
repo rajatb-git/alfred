@@ -32,7 +32,7 @@ What that means here:
 pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScript, Biome.
 
 - `apps/server`: Mastra 1.x on Hono, libSQL, AI SDK UI messages. One folder per feature
-  (`google/`, `home/`, `proxmox/`, `packages/`, `bills/`, `spending/`, `manuals/`, `trips/`, `reminders/`, `weather/`, `places/`,
+  (`google/`, `home/`, `proxmox/`, `packages/`, `bills/`, `spending/`, `returns/`, `tax/`, `replies/`, `brief/`, `icloud/`, `manuals/`, `trips/`, `reminders/`, `weather/`, `places/`,
   `sums/`, `sports/`, `mcp/`,
   `notifications/`, `schedules/`, `voice/`, `web/`, `uploads/`, ...), each with its `routes.ts`, store and
   tools. `app.ts` mounts routes, `routes.ts` lists the signed-in ones, `chat/route.ts` runs
@@ -84,6 +84,8 @@ The Home Assistant integration has its own tests. In a Python 3.13 virtualenv wi
 ```bash
 cd home-assistant && python -m pytest -q
 ```
+
+The fake iCloud (`testing/fake-imap.ts`) takes the password "good-pass-word".
 
 The fake model (`apps/server/src/testing/fake-script*.ts`, `mock-model.ts`) answers set
 phrases: "slow", "take your time", "think", "stubborn", "lost in thought", "get stuck"

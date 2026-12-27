@@ -1,4 +1,5 @@
 import type { GoogleAccountRecord } from "@alfred/shared";
+import { isICloud } from "../icloud/imap";
 import { sendPush } from "../push/push";
 import { services } from "../services";
 import {
@@ -158,6 +159,12 @@ function clientFor(account: GoogleAccountRecord): GoogleClient {
 
 /** A client for the account a tool names (id, email or label), or the default account. */
 export async function getGoogleClient(accountRef?: string): Promise<GoogleClient> {
+  // It would otherwise send from Gmail what was meant to come from iCloud.
+  if (await isICloud(services().db, accountRef)) {
+    throw new GoogleAccountError(
+      "Alfred can only read iCloud Mail. To write, use a Gmail account, or the owner does it in Mail.",
+    );
+  }
   return clientFor(await resolveAccount(services().db, accountRef));
 }
 

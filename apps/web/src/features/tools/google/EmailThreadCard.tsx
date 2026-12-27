@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { uploadUrl } from "@/runtime/attachment-adapter";
 import { Quoted, Reveal, staggerItem, ToolRow } from "../web/parts";
-import { fileSize, gmailThreadUrl, mailDate, personName } from "./format";
+import { fileSize, gmailThreadUrl, isICloudId, mailDate, personName } from "./format";
 import { AccountTag, Prose } from "./parts";
 
 function AttachmentChip({ file }: { file: EmailAttachmentInfo }) {
@@ -100,7 +100,7 @@ export const EmailThreadCard: ToolCallMessagePartComponent<
               rel="noopener noreferrer"
               className="text-muted-foreground hover:text-brass text-xs underline-offset-4 hover:underline"
             >
-              Open in Gmail
+              {isICloudId(result.threadId) ? "Open iCloud Mail" : "Open in Gmail"}
             </a>
           </li>
         </ol>

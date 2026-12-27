@@ -1,0 +1,35 @@
+import { z } from "zod";
+import { safeTimezone } from "../agent/context";
+import type { ProtectedRoutes } from "../app";
+import { todayIn } from "../manuals/upkeep";
+import { getSetting, SETTING, setSetting } from "../settings/store";
+import { NO_BRIEF, readBrief, type SavedBrief } from "./brief";
+
+const saveSchema = z.object({
+  enabled: z.boolean(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Give a time, such as 07:00."),
+  timezone: z.string().max(80),
+});
+
+export const briefRoutes: ProtectedRoutes = (app, s) => {
+  app.get("/api/brief", async (c) =>
+    c.json(await readBrief(s.db, safeTimezone(c.req.query("timezone")))),
+  );
+
+  app.put("/api/brief", async (c) => {
+    const parsed = saveSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]!.message }, 400);
+    const { enabled, time } = parsed.data;
+    const saved = (await getSetting<SavedBrief>(s.db, SETTING.brief)) ?? NO_BRIEF;
+    const timezone = safeTimezone(parsed.data.timezone);
+    // Switched on in the afternoon, the first one comes tomorrow.
+    const now = new Date().toLocaleTimeString("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sentOn = time < now ? todayIn(timezone) : saved.sentOn;
+    await setSetting(s.db, SETTING.brief, { ...saved, enabled, time, timezone, sentOn });
+    return c.json({ enabled, time });
+  });
+};

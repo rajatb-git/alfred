@@ -7,7 +7,10 @@ import type {
   PackagesState,
   ProxmoxCheck,
   ProxmoxRecord,
+  RepliesState,
+  ReturnsState,
   SpendingState,
+  TaxState,
 } from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -122,5 +125,32 @@ export function useSpending() {
     // While a sign-in is under way, or a new bank's history comes in, there's news every few seconds.
     refetchInterval: ({ state: { data } }) =>
       data?.isLinking || data?.banks.some((bank) => bank.isFilling && !bank.error) ? 3000 : false,
+  });
+}
+
+/** What can still go back to a shop. */
+export function useReturns() {
+  return useQuery({
+    queryKey: queryKeys.returns,
+    queryFn: () => api<ReturnsState>("/api/returns"),
+    staleTime: 60_000,
+  });
+}
+
+/** This season's tax forms. */
+export function useTax() {
+  return useQuery({
+    queryKey: queryKeys.tax,
+    queryFn: () => api<TaxState>("/api/tax"),
+    staleTime: 60_000,
+  });
+}
+
+/** Emails that nobody has answered. */
+export function useReplies() {
+  return useQuery({
+    queryKey: queryKeys.replies,
+    queryFn: () => api<RepliesState>("/api/replies"),
+    staleTime: 60_000,
   });
 }

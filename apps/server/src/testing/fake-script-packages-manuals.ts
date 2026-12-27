@@ -2,7 +2,10 @@ import type {
   BillsListResult,
   ManualFindResult,
   PackagesListResult,
+  RepliesResult,
+  ReturnsResult,
   SpendingReport,
+  TaxResult,
   TripsListResult,
 } from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
@@ -19,6 +22,9 @@ export function thingsStep(text: string): ScriptStep | undefined {
     return call(TOOL.spendingReport, { period: "this_month" });
   }
   if (/\bwhat bills are due\b/.test(lower)) return call(TOOL.billsList, {});
+  if (/\bwho's waiting\b/.test(lower)) return call(TOOL.repliesList, {});
+  if (/\bstill return\b/.test(lower)) return call(TOOL.returnsList, {});
+  if (/\btax forms\b/.test(lower)) return call(TOOL.taxList, {});
   if (/\b(arriving|parcels?|packages?)\b/.test(lower)) return call(TOOL.packagesList, {});
   if (/\bsave the manual\b/.test(lower)) {
     return call(TOOL.manualsSave, {
@@ -80,7 +86,11 @@ export function thingsStep(text: string): ScriptStep | undefined {
 
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
-  if (!/^(packages|bills|spending|manuals|reminders|trips|weather)_/.test(toolName))
+  if (
+    !/^(packages|bills|returns|tax|replies|spending|manuals|reminders|trips|weather)_/.test(
+      toolName,
+    )
+  )
     return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
   if (toolName === TOOL.weather) return `${value.now}.`;
@@ -89,6 +99,14 @@ export function thingsAnswer(toolName: string, value: Record<string, unknown>): 
     const { bills, total } = value as unknown as BillsListResult;
     return `${bills.map((bill) => `${bill.payee}: ${bill.says}`).join(" ")} ${total ?? ""}`;
   }
+  if (toolName === TOOL.repliesList) {
+    return (value as RepliesResult).waiting?.map(({ says }) => says).join(" ") || "Nobody.";
+  }
+  if (toolName === TOOL.returnsList) {
+    const { returns = [] } = value as ReturnsResult;
+    return returns.map(({ item, says }) => `${item}: ${says}`).join(" ") || "Nothing.";
+  }
+  if (toolName === TOOL.taxList) return (value as TaxResult).summary ?? "None.";
   if (toolName === TOOL.packagesList) {
     const due = (value as PackagesListResult).packages.filter((p) => p.arrives === "today");
     return due.length
@@ -250,4 +268,24 @@ export function tripPart(prompt: string): string {
             ]
           : [{ title: "Money", text: "Cards work nearly everywhere." }];
   return JSON.stringify({ items });
+}
+
+/** The fake model's reading of emails about returns and tax forms, and of what waits for an answer. */
+export function returnIn(prompt: string): string {
+  if (!prompt.includes("OE-7731")) return '{"kind": "other", "store": "Someone"}';
+  const returnBy = /\d{4}-\d\d-\d\d/.exec(prompt)?.[0];
+  const jacket = { store: "Oak & Ember", item: "Waxed jacket", price: "£120.00", order: "OE-7731" };
+  return JSON.stringify({ kind: "goods", ...jacket, returnBy });
+}
+
+export const taxFormIn = (prompt: string) =>
+  prompt.includes("Harbour")
+    ? '{"kind": "ready", "payer": "Harbour Brokerage"}'
+    : '{"kind": "other", "payer": "Someone"}';
+
+export function answerNeeded(prompt: string): string {
+  const [, question] = /\n\n[\s\S]*?([^.!?\n]{4,120}\?)/.exec(prompt) ?? [];
+  return JSON.stringify(
+    question ? { needsAnswer: true, what: question.trim() } : { needsAnswer: false },
+  );
 }

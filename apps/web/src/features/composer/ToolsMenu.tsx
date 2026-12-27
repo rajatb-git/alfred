@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   LuggageIcon,
   MailIcon,
+  MailQuestionIcon,
   MapPinIcon,
   PackageIcon,
   PlugIcon,
@@ -21,6 +22,7 @@ import {
   ServerIcon,
   SlidersHorizontalIcon,
   TrophyIcon,
+  Undo2Icon,
   WalletIcon,
 } from "lucide-react";
 import { useId } from "react";
@@ -33,7 +35,10 @@ import {
   useMcpServers,
   usePackages,
   useProxmox,
+  useReplies,
+  useReturns,
   useSpending,
+  useTax,
 } from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
@@ -103,6 +108,9 @@ export function ToolsMenu() {
   const { data: packages } = usePackages();
   const { data: bills } = useBills();
   const { data: spending } = useSpending();
+  const { data: returns } = useReturns();
+  const { data: tax } = useTax();
+  const { data: replies } = useReplies();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -206,6 +214,31 @@ export function ToolsMenu() {
       spending?.banks.length
         ? undefined
         : { label: "Connect a card", open: () => openSettings("spending") },
+    ),
+    builtin(
+      "returns",
+      Undo2Icon,
+      "Returns",
+      "What can still go back to a shop",
+      returns?.enabled
+        ? undefined
+        : { label: "Turn on returns", open: () => openSettings("returns") },
+    ),
+    builtin(
+      "tax",
+      FileTextIcon,
+      "Tax forms",
+      "Which are here, and which are missing",
+      tax?.enabled ? undefined : { label: "Turn on tax forms", open: () => openSettings("tax") },
+    ),
+    builtin(
+      "replies",
+      MailQuestionIcon,
+      "Unanswered email",
+      "Who's waiting for an answer",
+      replies?.enabled
+        ? undefined
+        : { label: "Turn on unanswered email", open: () => openSettings("replies") },
     ),
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("reminders", AlarmClockIcon, "Reminders", "Once, or as often as you like"),

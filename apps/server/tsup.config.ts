@@ -56,6 +56,4 @@ export default defineConfig({
   splitting: true,
   // Bundle the workspace package; keep real dependencies external (installed in node_modules).
   noExternal: ["@alfred/shared"],
-  // A test package, which a production install doesn't have.
-  external: ["mailparser"],
 });

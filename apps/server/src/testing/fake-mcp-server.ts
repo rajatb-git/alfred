@@ -134,6 +134,12 @@ export function createFakeMcpServer(
     );
     if (options.dashboard) {
       server.registerTool(
+        "get_portfolio_overview",
+        { description: "Totals and holdings", inputSchema: z.object({}) },
+        () =>
+          text({ totals: { totalValue: 84210.55, todayChange: -312.4, todayChangePct: -0.37 } }),
+      );
+      server.registerTool(
         "call_api",
         {
           description: "Call any other route:\nPOST /import/preview\nPOST /import/commit",

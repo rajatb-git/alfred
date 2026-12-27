@@ -130,8 +130,13 @@ export function fileSize(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
+/** iCloud has no address for one conversation, so its mail opens at the inbox. */
+export const isICloudId = (threadId: string) => /^ic[0-9a-f]{20}$/.test(threadId);
+
 export const gmailThreadUrl = (account: string, threadId: string) =>
-  `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#all/${encodeURIComponent(threadId)}`;
+  isICloudId(threadId)
+    ? "https://www.icloud.com/mail/"
+    : `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#all/${encodeURIComponent(threadId)}`;
 
 export const gmailDraftsUrl = (account: string) =>
   `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#drafts`;

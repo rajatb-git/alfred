@@ -1,8 +1,9 @@
 import { generateText } from "ai";
 import { type Db, one } from "../../db/client";
-import { localStamp } from "../../lib/zoned-time";
+import { allMailClients, type MailClient } from "../../icloud/client";
+import { localStamp, parseIsoDate } from "../../lib/zoned-time";
 import { createChatModel, resolveDefaultModelId } from "../../models/registry";
-import { allGoogleClients, type GoogleClient, googleErrorMessage } from "../client";
+import { googleErrorMessage } from "../client";
 import { bodyText, type GmailMessage, header, timestampOf } from "./format";
 import { GMAIL } from "./tools";
 
@@ -10,7 +11,7 @@ const BODY_CHARS = 5000;
 /** The first look for bills goes back months; more than this would keep the model busy all day. */
 const MOST_EMAILS = 500;
 
-export type NewMail = { client: GoogleClient; message: GmailMessage; key: string };
+export type NewMail = { client: MailClient; message: GmailMessage; key: string };
 
 /**
  * The emails matching a search, in every account, that a feature hasn't read yet, in the order
@@ -18,12 +19,12 @@ export type NewMail = { client: GoogleClient; message: GmailMessage; key: string
  */
 export async function unreadMail(
   db: Db,
-  table: "package_emails" | "trip_emails" | "bill_emails",
+  table: "package_emails" | "trip_emails" | "bill_emails" | "return_emails" | "tax_emails",
   query: string,
 ): Promise<{ mail: NewMail[]; problems: string[] }> {
   const mail: NewMail[] = [];
   const problems: string[] = [];
-  for (const client of await allGoogleClients()) {
+  for (const client of await allMailClients()) {
     try {
       const ids: string[] = [];
       let pageToken: string | undefined;
@@ -99,4 +100,19 @@ Subject: ${header(message, "Subject")}
 ${body.slice(0, BODY_CHARS)}`,
     system,
   );
+}
+
+/** A day the model read in an email, if the email has it. */
+export function dayWritten(
+  email: string,
+  sentOn: string,
+  value?: string | null,
+): string | undefined {
+  const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)/.exec(value ?? "") ?? [];
+  if (!day || !parseIsoDate(`${year}-${month}-${day}`)) return undefined;
+  if (!new RegExp(`(^|\\D)0?${Number(day)}(\\D|$)`).test(email)) return undefined;
+  // With no year in the email it's the first such day after it was sent, whatever the model says.
+  if (email.includes(year!)) return `${year}-${month}-${day}`;
+  const thisYear = `${sentOn.slice(0, 4)}-${month}-${day}`;
+  return thisYear >= sentOn ? thisYear : `${Number(sentOn.slice(0, 4)) + 1}-${month}-${day}`;
 }

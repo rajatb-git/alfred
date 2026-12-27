@@ -232,6 +232,28 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
           labels: ["CATEGORY_UPDATES"],
           messageId: "<hotel@casaazul.example>",
         },
+        {
+          id: "m-jacket",
+          threadId: "t-jacket",
+          from: "Oak & Ember <orders@oakandember.example>",
+          to: HOME,
+          subject: "Your receipt from Oak & Ember",
+          at: ago(60 * 24 * 7),
+          text: `Order OE-7731: Waxed jacket, £120.00. You can return it until ${dateIn(2)}.`,
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<jacket@oakandember.example>",
+        },
+        {
+          id: "m-tax",
+          threadId: "t-tax",
+          from: "Harbour Brokerage <no-reply@harbour.example>",
+          to: HOME,
+          subject: "Your tax form is ready",
+          at: ago(60 * 5),
+          text: "Your 1099-DIV and 1099-INT can now be downloaded in your account.",
+          labels: ["CATEGORY_UPDATES"],
+          messageId: "<tax@harbour.example>",
+        },
         // A subscription that went up, a bill that's nearly due, and a scam about the first.
         ...[62, 32, 2].map((days) => ({
           id: `m-radio-${days}`,

@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
+import { BriefPage } from "@/features/brief/BriefPage";
 import { StillWriting } from "@/features/chats/running";
 import { StuckReply, Waiting } from "@/features/chats/Waiting";
 import { CommandPalette } from "@/features/command/CommandPalette";
@@ -109,7 +110,7 @@ function Layout() {
           )}
           {trips && (
             <div className="min-h-0 flex-1">
-              <TripsView id={trips.id} today={trips.today} />
+              {trips.brief ? <BriefPage /> : <TripsView id={trips.id} today={trips.today} />}
             </div>
           )}
           {/* Only hidden, so a reply goes on being written behind a trip's page. */}

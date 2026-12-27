@@ -12,16 +12,13 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { readContext } from "../../agent/context";
 import { registerToolset } from "../../agent/toolsets";
+import { allMailClients, getMailClient, type MailClient } from "../../icloud/client";
+import { savedICloud } from "../../icloud/imap";
 import { mapLimit } from "../../lib/map-limit";
 import { services } from "../../services";
 import { getUpload, readUploadBytes, saveUpload } from "../../uploads/store";
 import { describeAccounts, listAccounts } from "../accounts";
-import {
-  allGoogleClients,
-  type GoogleClient,
-  getGoogleClient,
-  googleErrorMessage,
-} from "../client";
+import { type GoogleClient, getGoogleClient, googleErrorMessage } from "../client";
 import { findContacts } from "../contacts/tools";
 import {
   attachmentsOf,
@@ -60,7 +57,7 @@ const accountField = z
   .describe("Account email or label; leave out for the default (or all, when searching)");
 
 async function searchOne(
-  client: GoogleClient,
+  client: MailClient,
   query: string,
   max: number,
   timeZone: string,
@@ -89,10 +86,8 @@ async function searchMail(
   options: { account?: string; max?: number; timeZone: string; signal?: AbortSignal },
 ): Promise<GmailSearchResult> {
   const max = options.max ?? 10;
-  const clients = options.account
-    ? [await getGoogleClient(options.account)]
-    : await allGoogleClients();
-  if (!clients.length) return { query, results: [], error: "No Google account is connected." };
+  const clients = options.account ? [await getMailClient(options.account)] : await allMailClients();
+  if (!clients.length) return { query, results: [], error: "No email account is connected." };
   const settled = await Promise.allSettled(
     clients.map((client) => searchOne(client, query, max, options.timeZone, options.signal)),
   );
@@ -233,7 +228,7 @@ const failure = (error: unknown): { error: string } => ({ error: googleErrorMess
 export const gmailSearchTool = createTool({
   id: TOOL.gmailSearch,
   description:
-    "Search the owner's Gmail with Gmail search syntax (from:, to:, subject:, is:unread, newer_than:7d, has:attachment). Without an account it searches every connected account.",
+    "Search the owner's email, in Gmail and iCloud Mail, with Gmail search syntax (from:, to:, subject:, is:unread, newer_than:7d, has:attachment). Without an account it searches every connected account.",
   inputSchema: z.object({
     query: z.string().describe('Gmail search, for example "is:unread newer_than:2d"'),
     account: accountField,
@@ -266,7 +261,7 @@ export const gmailReadThreadTool = createTool({
     { requestContext, abortSignal },
   ): Promise<EmailThreadView> => {
     try {
-      const client = await getGoogleClient(account);
+      const client = await getMailClient(account);
       const thread = await client.request<GmailThread>("GET", `${GMAIL}/threads/${threadId}`, {
         query: { format: "full" },
         signal: abortSignal,
@@ -293,7 +288,7 @@ export const gmailGetAttachmentTool = createTool({
     { abortSignal },
   ): Promise<{ upload?: UploadRecord; note?: string; error?: string }> => {
     try {
-      const client = await getGoogleClient(account);
+      const client = await getMailClient(account);
       const message = await client.request<GmailMessage>("GET", `${GMAIL}/messages/${messageId}`, {
         query: { format: "full" },
         signal: abortSignal,
@@ -624,17 +619,27 @@ registerToolset({
   id: "gmail",
   summary: "the owner's email: search, read, draft, send, reply, label and archive",
   describe: async () => {
-    const accounts = await describeAccounts(services().db);
+    const { db } = services();
+    const iCloud = (await savedICloud(db))?.email;
+    const accounts = [await describeAccounts(db), iCloud && `${iCloud} (iCloud, only to read)`]
+      .filter(Boolean)
+      .join(", ");
     return accounts
       ? `gmail_*: the owner's email in ${accounts}. Search before reading; drafts need no approval, sending, replying and changes are approved by the owner. To write to someone they only name, use the name: it's looked up in their contacts, and they see the address before it goes. Never guess an address.`
       : null;
   },
   tools: async () => {
-    if (!(await listAccounts(services().db)).length) return {};
-    return {
+    const { db } = services();
+    const hasGoogle = (await listAccounts(db)).length > 0;
+    if (!hasGoogle && !(await savedICloud(db))) return {};
+    const reading = {
       [TOOL.gmailSearch]: gmailSearchTool,
       [TOOL.gmailReadThread]: gmailReadThreadTool,
       [TOOL.gmailGetAttachment]: gmailGetAttachmentTool,
+    };
+    if (!hasGoogle) return reading;
+    return {
+      ...reading,
       [TOOL.gmailCreateDraft]: gmailCreateDraftTool,
       [TOOL.gmailSend]: gmailSendTool,
       [TOOL.gmailReply]: gmailReplyTool,

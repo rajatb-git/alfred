@@ -3,6 +3,7 @@ export * from "./bills";
 export * from "./everyday";
 export * from "./google";
 export * from "./home";
+export * from "./mail-watch";
 export * from "./manuals";
 export * from "./notifications";
 export * from "./packages";

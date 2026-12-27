@@ -4,13 +4,19 @@ import { createApp, VERSION } from "./app";
 import { currentSetupCode } from "./auth/setup-code";
 import { startBillChecks } from "./bills/check";
 import { bootstrap } from "./bootstrap";
+import { startBrief } from "./brief/brief";
+import { startLooking } from "./google/gmail/watch";
 import { mcpManager } from "./mcp/manager";
 import { startListening } from "./notifications/listener";
 import { startPackageChecks } from "./packages/check";
 import { startReminders } from "./reminders/run";
+import { lookForReplies } from "./replies/check";
+import { lookForReturns } from "./returns/check";
 import { ROUTES } from "./routes";
 import { startScheduler } from "./schedules/run";
+import { SETTING } from "./settings/store";
 import { startSpending } from "./spending/sync";
+import { lookForTaxPapers } from "./tax/check";
 import { startTrips } from "./trips/check";
 
 const services = await bootstrap(createAgents);
@@ -28,6 +34,7 @@ if (config.fakeServices) {
     { installFakeHomeAssistant },
     { installFakeProxmox },
     { installFakePlaid },
+    { installFakeICloud },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -38,6 +45,7 @@ if (config.fakeServices) {
     import("./testing/fake-home-assistant"),
     import("./testing/fake-proxmox"),
     import("./testing/fake-plaid"),
+    import("./testing/fake-imap"),
   ]);
   if (config.fakeModel)
     setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
@@ -46,6 +54,7 @@ if (config.fakeServices) {
   installFakeHomeAssistant();
   installFakeProxmox();
   installFakePlaid();
+  installFakeICloud();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);
@@ -61,6 +70,12 @@ startReminders(services.db);
 startPackageChecks(services.db);
 // Billing emails, when that's on in Settings.
 startBillChecks(services.db);
+// Last days to return things, tax forms, and emails nobody answered, when they're on in Settings.
+startLooking(services.db, SETTING.returns, lookForReturns);
+startLooking(services.db, SETTING.tax, lookForTaxPapers);
+startLooking(services.db, SETTING.replies, lookForReplies);
+// The day's page and its notification, when that's on.
+startBrief(services.db);
 // Card purchases from Plaid, when banks are connected in Settings.
 startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.

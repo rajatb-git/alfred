@@ -235,6 +235,10 @@ All of this happens in the app, under Settings:
   **People API** (contacts) for the same project in the
   [Google Cloud console](https://console.cloud.google.com/apis/library), then press
   **Reconnect and tick it** under each account.
+- **iCloud Mail:** at [account.apple.com](https://account.apple.com/account/manage), open
+  App-Specific Passwords (it needs two-factor sign-in), make one named Alfred, and paste it in
+  Settings, Accounts with your iCloud address. Alfred can only read it: it can't send from iCloud
+  or change anything there. Changing your Apple password ends it, and then you're notified.
 - **Connections, Maps and places:** one Google key for drives with traffic, places near you and
   what YouTube says about a video. In your Google Cloud project:
   1. Turn on billing, and the
@@ -266,6 +270,11 @@ All of this happens in the app, under Settings:
   Alfred from the internet. Plaid sees your transactions; Alfred only asks to read them. Some
   banks, Capital One among them, want you to sign in again once a year, and you're notified when
   one does. Capital One doesn't share purchases until they've settled.
+- **Returns, Tax forms** and **Unanswered email:** each has its own page and switch, and reads your
+  email every half hour with the model on your own server. The first look at tax forms goes back a
+  year, to see who sent you one last season.
+- **Today**, above Trips in the chat list: your day on one page, from everything that's connected.
+  Its switch at the bottom also sends it as a notification at the time you pick.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under

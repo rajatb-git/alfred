@@ -1,0 +1,133 @@
+import type { Brief } from "@alfred/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepBill } from "../bills/store";
+import { setMcpFetch } from "../mcp/http";
+import { mcpRoutes } from "../mcp/routes";
+import { setModelOverride } from "../models/registry";
+import { setPushSend } from "../push/push";
+import { pushRoutes } from "../push/routes";
+import { saveReturn } from "../returns/store";
+import { getSetting, SETTING, setSetting } from "../settings/store";
+import { createFakeMcpServer } from "../testing/fake-mcp-server";
+import { createHarness, json } from "../testing/harness";
+import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
+import { openingFor, sendBrief } from "./brief";
+import { briefRoutes } from "./routes";
+import "../tools";
+
+const ZONE = "America/Chicago";
+const at = (time: string) => vi.setSystemTime(new Date(`2026-12-28T${time}:00-06:00`));
+
+afterEach(() => {
+  vi.useRealTimers();
+  setPushSend(null);
+  setMcpFetch(null);
+});
+
+async function setup(said: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("06:50");
+  setModelOverride(() => scriptedModel(() => ({ text: said })), [FAKE_MODEL_INFO]);
+  const pushed: { title: string; body: string; url?: string }[] = [];
+  setPushSend((async (_sub: unknown, payload: string) => {
+    pushed.push(JSON.parse(payload));
+    return { statusCode: 201, body: "", headers: {} };
+  }) as never);
+  const h = await createHarness({ routes: [briefRoutes, pushRoutes, mcpRoutes] });
+  const { db } = h.services;
+  const keys = { p256dh: "k", auth: "a" };
+  await h.request(
+    "/api/push/subscriptions",
+    json({ endpoint: "https://push.example.com/1", keys }),
+  );
+  for (const key of [SETTING.bills, SETTING.returns]) {
+    await setSetting(db, key, { enabled: true, timezone: ZONE });
+  }
+  await keepBill(db, {
+    id: "b",
+    payee: "Lakeshore Power",
+    kind: "bill",
+    amount: 98.1,
+    currency: "USD",
+    due: "2026-12-30",
+    status: "due",
+    payments: 1,
+    sender: "power.example",
+    updatedAt: "2026-12-20T15:00:00Z",
+    account: "a@example.com",
+    threadId: "t",
+  });
+  await saveReturn(db, { store: "Oak & Ember", item: "Waxed jacket", by: "2027-02-10" });
+  const body = { enabled: true, time: "07:00", timezone: ZONE };
+  await h.request("/api/brief", { ...json(body), method: "PUT" });
+  const read = async () => (await (await h.request(`/api/brief?timezone=${ZONE}`)).json()) as Brief;
+  return { h, db, pushed, read };
+}
+
+describe("the morning brief", () => {
+  it("comes once, at its time, with only what has something to say", async () => {
+    const opening = "Lakeshore Power wants $98.10 by Wednesday.";
+    // "Wednesday" is written "Wed" in the facts, so the opening is written without the model.
+    const { db, pushed, read } = await setup(opening);
+    await sendBrief(db);
+    expect(pushed).toEqual([]);
+    at("07:01");
+    await sendBrief(db);
+    await sendBrief(db);
+    expect(pushed).toEqual([
+      expect.objectContaining({
+        title: "Your Monday",
+        body: "Lakeshore Power: $98.10 due Wed, Dec 30 (in 2 days).",
+        url: "/today",
+      }),
+    ]);
+    const brief = await read();
+    expect(brief.sections.map(({ title }) => title)).toEqual(["Bills"]);
+    expect(brief.problems).toEqual([]);
+  });
+
+  it("waits for tomorrow when it's switched on after its time, or the morning has gone", async () => {
+    const { db, pushed } = await setup("Hello.");
+    at("13:00");
+    await sendBrief(db);
+    expect(pushed).toEqual([]);
+    expect((await getSetting<{ sentOn?: string }>(db, SETTING.brief))?.sentOn).toBeUndefined();
+  });
+
+  it("says how the portfolio moved, and carries on when it can't be reached", async () => {
+    const { h, read } = await setup("Hello.");
+    const dashboard = createFakeMcpServer({ dashboard: true });
+    setMcpFetch(dashboard.fetch);
+    await h.request(
+      "/api/mcp/servers",
+      json({ name: "Portfolio Dashboard", url: "http://dash.local/mcp" }),
+    );
+    expect((await read()).sections.at(-1)).toEqual({
+      title: "Portfolio",
+      lines: [
+        {
+          text: "Your portfolio is worth $84,210.55 at the latest prices, down $312.40 (0.4%) on the day.",
+        },
+      ],
+    });
+
+    await h.request(
+      "/api/mcp/servers",
+      json({ name: "Portfolio two", url: "http://gone.local/mcp" }),
+    );
+    setMcpFetch(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const { sections, problems } = await read();
+    expect(sections.map(({ title }) => title)).toEqual(["Bills"]);
+    expect(problems[0]).toMatch(/^Portfolio couldn't be looked at\./);
+  });
+
+  it("keeps the model's opening only when all of it is true", async () => {
+    const sections = [{ title: "Bills", lines: [{ text: "Lakeshore Power: $98.10 due Wed" }] }];
+    await setup("The $98.10 for Lakeshore Power is due Wed.");
+    expect(await openingFor(sections)).toBe("The $98.10 for Lakeshore Power is due Wed.");
+    await setup("Lakeshore Power wants $89.10, and Sam called.");
+    expect(await openingFor(sections)).toBe("Lakeshore Power: $98.10 due Wed");
+  });
+});
