@@ -292,6 +292,10 @@ export const MIGRATIONS: string[][] = [
   ],
   // The emails Alfred read wrongly, by what the owner said.
   [`CREATE TABLE misreads (id TEXT PRIMARY KEY, misread TEXT NOT NULL)`],
+  // What each investment account was worth at the end of a day.
+  [
+    `CREATE TABLE account_worth (day TEXT NOT NULL, account TEXT NOT NULL, worth REAL NOT NULL, PRIMARY KEY (day, account))`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {

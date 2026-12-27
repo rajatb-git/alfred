@@ -21,8 +21,10 @@ import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
 import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
+import { MoneyPage } from "@/features/money/MoneyPage";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { DebugPanel } from "@/features/system/DebugPanel";
+import { canTalk } from "@/features/talk/speech";
 import { TalkButton, TalkView } from "@/features/talk/TalkView";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
@@ -40,7 +42,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   standaloneTool: isMcpToolName,
   ComposerExtra: ComposerControls,
   ComposerPopovers,
-  TalkButton,
+  TalkButton: canTalk() ? TalkButton : undefined,
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
@@ -117,7 +119,13 @@ function Layout() {
           {trips && (
             // Each page comes in anew.
             <div key={JSON.stringify(trips)} className="page-in min-h-0 flex-1">
-              {trips.brief ? <BriefPage /> : <TripsView id={trips.id} today={trips.today} />}
+              {trips.brief ? (
+                <BriefPage />
+              ) : trips.money ? (
+                <MoneyPage />
+              ) : (
+                <TripsView id={trips.id} today={trips.today} />
+              )}
             </div>
           )}
           {/* Only hidden, so a reply goes on being written behind a trip's page. */}

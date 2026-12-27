@@ -33,6 +33,7 @@ export const queryKeys = {
   brief: ["brief"] as const,
   checkup: ["checkup"] as const,
   habits: ["habits"] as const,
+  money: ["money"] as const,
   misreads: ["misreads"] as const,
   spending: ["spending"] as const,
   manuals: ["manuals"] as const,

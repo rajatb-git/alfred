@@ -1,13 +1,13 @@
 import type { Brief } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, CircleAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleAlertIcon, WalletIcon } from "lucide-react";
 import { useId } from "react";
 import { toast } from "sonner";
 import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { closeTrips } from "@/features/trips/route";
+import { closeTrips, openMoney } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -172,6 +172,10 @@ export function BriefPage() {
                 {problem}
               </p>
             ))}
+            <Button variant="outline" size="sm" className="mt-8" onClick={openMoney}>
+              <WalletIcon />
+              Your week in money
+            </Button>
             <BriefTime settings={data.settings} />
             <Notices notices={data.notices} />
           </article>

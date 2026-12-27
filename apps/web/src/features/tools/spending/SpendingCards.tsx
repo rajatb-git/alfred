@@ -10,7 +10,7 @@ export const dollars = (amount: number) =>
   amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /** Each category with what was spent, and how much of its budget that is. */
-export function CategoryList({ report }: { report: SpendingReport }) {
+export function CategoryList({ report }: { report: Pick<SpendingReport, "categories"> }) {
   const most = Math.max(...report.categories.map(({ spent }) => spent), 1);
   return (
     <ul className="mt-3 space-y-2.5">

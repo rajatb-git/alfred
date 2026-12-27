@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
-import { canTalk } from "./speech";
 import { type TalkPhase, useTalk } from "./use-talk";
 
 const STATUS: Record<TalkPhase, string> = {
@@ -16,15 +15,13 @@ const STATUS: Record<TalkPhase, string> = {
   paused: "Tap to talk",
 };
 
-/** In the message box, where the browser can listen and speak. */
+/** In the message box while it's empty, where the browser can listen and speak. */
 export function TalkButton() {
   const setTalking = useUi((s) => s.setTalking);
-  if (!canTalk()) return null;
   return (
     <Button
-      variant="ghost"
       size="icon"
-      className="text-muted-foreground hover:text-foreground size-7 rounded-full pointer-coarse:size-9"
+      className="size-7 rounded-full pointer-coarse:size-9"
       aria-label="Talk hands-free"
       title="Talk hands-free"
       onClick={() => setTalking(true)}
@@ -51,7 +48,7 @@ export function TalkView() {
       role="dialog"
       aria-modal="true"
       aria-label="Talking with Alfred"
-      className="glass-strong page-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-10 px-6 text-center"
+      className="bg-background page-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-10 px-6 text-center"
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
       <Button

@@ -145,7 +145,7 @@ export type ThreadComponents = {
   MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
   SuggestionIcon?: ComponentType<{ name: string | undefined }> | undefined;
-  /** Beside voice input: starts talking hands-free. */
+  /** In the place of Send while the message box is empty: starts talking hands-free. */
   TalkButton?: ComponentType | undefined;
   /** The message box's placeholder. */
   composerPlaceholder?: string | undefined;
@@ -672,6 +672,14 @@ const ComposerAction: FC = () => {
       s.composer.submission !== undefined && !(s.thread.isRunning && s.thread.capabilities.cancel),
   );
 
+  const isTalkOffered = useAuiState(
+    (s) =>
+      s.composer.isEmpty &&
+      !s.composer.canCancel &&
+      s.composer.dictation == null &&
+      !shouldShowComposerResume(s),
+  );
+
   return (
     <div className="aui-composer-action-wrapper relative flex items-center justify-between">
       {ComposerExtra ? (
@@ -683,7 +691,6 @@ const ComposerAction: FC = () => {
         <ComposerAddAttachment />
       )}
       <div className="flex items-center gap-1.5">
-        {TalkButton && <TalkButton />}
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate asChild>
@@ -716,8 +723,10 @@ const ComposerAction: FC = () => {
             </ComposerPrimitive.StopDictation>
           </AuiIf>
         </AuiIf>
+        {TalkButton && isTalkOffered && <TalkButton />}
         <AuiIf
           condition={(s) =>
+            !(TalkButton && isTalkOffered) &&
             (!s.composer.canCancel ||
               (s.thread.voice !== undefined && s.composer.submission === undefined) ||
               // While Alfred answers, typing a message brings Send back, to queue it.
