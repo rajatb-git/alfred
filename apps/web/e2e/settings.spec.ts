@@ -203,9 +203,11 @@ test("About says which changes are live", async ({ page }) => {
       { version: "0.12.1", date: "2026-12-23", title: "Look for updates every ten minutes" },
       { version: "0.12.0", date: "2026-12-23", title: "One approval for a whole sheet" },
     ];
-    await route.fulfill({ json: { ...about, version: "0.12.1", changes } });
+    const deployedAt = "2026-12-23T18:42:00Z";
+    await route.fulfill({ json: { ...about, version: "0.12.1", changes, deployedAt } });
   });
   await page.goto("/settings/about");
   await expect(page.getByRole("definition").filter({ hasText: /^0\.12\.1$/ })).toBeVisible();
   await expect(page.getByText("One approval for a whole sheet")).toBeVisible();
+  await expect(page.getByText(/^Dec 23, 2026, \d+:42/)).toBeVisible();
 });

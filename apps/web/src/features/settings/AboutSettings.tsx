@@ -12,6 +12,9 @@ const SEARCH_NAMES: Record<AboutInfo["search"]["provider"], string> = {
   wikipedia: "Wikipedia only",
 };
 
+const dateAndTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export function AboutSettings() {
   const about = useQuery({ queryKey: ["about"], queryFn: () => api<AboutInfo>("/api/about") });
   const info = about.data;
@@ -31,8 +34,14 @@ export function AboutSettings() {
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Version</dt>
             <dd className="text-foreground">{info.version}</dd>
+            {info.deployedAt && (
+              <>
+                <dt className="text-muted-foreground">Deployed on</dt>
+                <dd className="text-foreground">{dateAndTime(info.deployedAt)}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Running since</dt>
-            <dd className="text-foreground">{shortDate(info.startedAt)}</dd>
+            <dd className="text-foreground">{dateAndTime(info.startedAt)}</dd>
             <dt className="text-muted-foreground">Address</dt>
             <dd className="text-foreground [overflow-wrap:anywhere]">{info.publicUrl}</dd>
             <dt className="text-muted-foreground">Ollama</dt>

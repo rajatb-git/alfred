@@ -40,6 +40,7 @@ export const sessionRoutes: ProtectedRoutes = (app, s) => {
       version: VERSION,
       changes: JSON.parse(process.env.ALFRED_CHANGES ?? "[]"),
       node: process.version,
+      deployedAt: process.env.ALFRED_DEPLOYED_AT,
       startedAt: STARTED_AT,
       dataDir: s.config.dataDir,
       publicUrl: s.config.publicUrl,

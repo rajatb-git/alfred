@@ -160,7 +160,10 @@ export function SettingsSheet() {
                       transition={{ type: "spring", stiffness: 500, damping: 40 }}
                     />
                   )}
-                  <Icon aria-hidden className={cn("relative size-4 shrink-0", active && "text-brass")} />
+                  <Icon
+                    aria-hidden
+                    className={cn("relative size-4 shrink-0", active && "text-brass")}
+                  />
                   <span className="relative">{name}</span>
                 </button>
               );

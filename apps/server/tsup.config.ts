@@ -51,7 +51,8 @@ export default defineConfig({
   target: "node22",
   sourcemap: true,
   clean: true,
-  env: builtFrom(),
+  // The install script and the updater build right before they start Alfred.
+  env: { ...builtFrom(), ALFRED_DEPLOYED_AT: new Date().toISOString() },
   // The pretend services become files of their own, loaded only in demo mode.
   splitting: true,
   // Bundle the workspace package; keep real dependencies external (installed in node_modules).
