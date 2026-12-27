@@ -7,10 +7,12 @@ import type {
   PackagesState,
   ProxmoxCheck,
   ProxmoxRecord,
+  SpendingState,
 } from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryClient, queryKeys } from "@/lib/query";
+import { browserTimezone } from "@/stores/chat-settings";
 
 export const serversKey = [...queryKeys.mcp, "servers"] as const;
 export const statusKey = (id: string) => [...queryKeys.mcp, "status", id] as const;
@@ -105,5 +107,20 @@ export function useBills() {
     queryKey: queryKeys.bills,
     queryFn: () => api<BillsState>("/api/bills"),
     staleTime: 60_000,
+  });
+}
+
+/** The owner's time zone, which says when a day and a month start. */
+export const spendingQuery = () => `?${new URLSearchParams({ timezone: browserTimezone() })}`;
+
+/** The banks that are connected, and this month's spending. */
+export function useSpending() {
+  return useQuery({
+    queryKey: queryKeys.spending,
+    queryFn: () => api<SpendingState>(`/api/spending${spendingQuery()}`),
+    staleTime: 60_000,
+    // While a sign-in is under way, or a new bank's history comes in, there's news every few seconds.
+    refetchInterval: ({ state: { data } }) =>
+      data?.isLinking || data?.banks.some((bank) => bank.isFilling && !bank.error) ? 3000 : false,
   });
 }

@@ -10,6 +10,7 @@ import { startPackageChecks } from "./packages/check";
 import { startReminders } from "./reminders/run";
 import { ROUTES } from "./routes";
 import { startScheduler } from "./schedules/run";
+import { startSpending } from "./spending/sync";
 import { startTrips } from "./trips/check";
 
 const services = await bootstrap(createAgents);
@@ -26,6 +27,7 @@ if (config.fakeServices) {
     { installFakeGoogle },
     { installFakeHomeAssistant },
     { installFakeProxmox },
+    { installFakePlaid },
   ] = await Promise.all([
     import("./models/registry"),
     import("./testing/mock-model"),
@@ -35,6 +37,7 @@ if (config.fakeServices) {
     import("./testing/fake-google-world"),
     import("./testing/fake-home-assistant"),
     import("./testing/fake-proxmox"),
+    import("./testing/fake-plaid"),
   ]);
   if (config.fakeModel)
     setModelOverride(() => scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO, SPARE_MODEL_INFO]);
@@ -42,6 +45,7 @@ if (config.fakeServices) {
   installFakeGoogle(config);
   installFakeHomeAssistant();
   installFakeProxmox();
+  installFakePlaid();
 }
 const app = await createApp(services, ROUTES);
 const setupCode = await currentSetupCode(services);
@@ -57,6 +61,8 @@ startReminders(services.db);
 startPackageChecks(services.db);
 // Billing emails, when that's on in Settings.
 startBillChecks(services.db);
+// Card purchases from Plaid, when banks are connected in Settings.
+startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.
 startTrips(services.db);
 

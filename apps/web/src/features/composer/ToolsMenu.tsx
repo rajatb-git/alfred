@@ -21,6 +21,7 @@ import {
   ServerIcon,
   SlidersHorizontalIcon,
   TrophyIcon,
+  WalletIcon,
 } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import {
   useMcpServers,
   usePackages,
   useProxmox,
+  useSpending,
 } from "@/features/connections/queries";
 import { modelLabel } from "@/features/models/format";
 import { useCurrentModel } from "@/features/models/useModels";
@@ -100,6 +102,7 @@ export function ToolsMenu() {
   const { data: proxmox } = useProxmox();
   const { data: packages } = usePackages();
   const { data: bills } = useBills();
+  const { data: spending } = useSpending();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -194,6 +197,15 @@ export function ToolsMenu() {
       "Bills",
       "What's due, and your subscriptions",
       bills?.enabled ? undefined : { label: "Turn on bills", open: () => openSettings("bills") },
+    ),
+    builtin(
+      "spending",
+      WalletIcon,
+      "Spending",
+      "What your cards were used for, and budgets",
+      spending?.banks.length
+        ? undefined
+        : { label: "Connect a card", open: () => openSettings("spending") },
     ),
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("reminders", AlarmClockIcon, "Reminders", "Once, or as often as you like"),

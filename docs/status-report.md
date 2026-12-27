@@ -49,7 +49,16 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Search.** Finding manuals needs SearXNG, Brave or Tavily. Trip pages are better with one.
 - **Stopping at once.** Stop pressed before a reply has begun puts your message back in the box. In a new chat, that chat stays in the list.
 
-## Latest: which changes are live
+## Latest: what your cards were used for
+
+- **Set it up** in Settings, **Spending**: a free Plaid account, its two keys, then "Connect a card" for Capital One and for the Robinhood Gold Card. You sign in on Plaid's page or the bank's own, never in Alfred.
+- **Ask:** "What did we spend on dining this month?", "How much at Costco last month?", "Set a grocery budget of 600", or "Costco should count as groceries". The answer comes with a card showing each category and purchase.
+- **Budgets:** a notification the first time a category goes over in a month.
+- **What isn't counted:** paying the card itself, transfers and cash back. Refunds are taken off.
+- **Who sees it:** Plaid does, as well as your bank. Alfred asks only to read transactions, and your own model does the answering.
+- **Not tried with a real bank yet.** It's built from Plaid's documentation, and tested against a stand-in for Plaid.
+
+## Before that: which changes are live
 
 - **The version is now the pull request:** 0.13.0 has everything up to #13, and 0.13.1 has one more change after it. It used to say 0.1.0 whatever was running.
 - **Settings, About** lists the last ten changes that are in the version that's running. The notification after an update names the version too.
@@ -156,5 +165,5 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 ## Checks
 
-- Server: 385 tests pass. Web: 92. Home Assistant integration: 3. Browser: 83.
+- Server: 393 tests pass. Web: 92. Home Assistant integration: 3. Browser: 84.
 - Biome and TypeScript are clean, and the server build works.

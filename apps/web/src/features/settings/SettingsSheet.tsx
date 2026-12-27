@@ -14,6 +14,7 @@ import {
   ReceiptTextIcon,
   ServerIcon,
   UserRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { type ComponentType, useEffect } from "react";
@@ -42,6 +43,7 @@ import {
 } from "./route";
 import { SchedulesSettings } from "./SchedulesSettings";
 import { SignInSettings } from "./SignInSettings";
+import { SpendingSettings } from "./SpendingSettings";
 
 /** Each settings page: its name in the menu, its icon and what it shows. */
 const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: ComponentType }> = {
@@ -51,6 +53,7 @@ const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; Page: Com
   schedules: { name: "Reminders and schedules", Icon: CalendarClockIcon, Page: SchedulesSettings },
   packages: { name: "Packages", Icon: PackageIcon, Page: PackagesSettings },
   bills: { name: "Bills", Icon: ReceiptTextIcon, Page: BillsSettings },
+  spending: { name: "Spending", Icon: WalletIcon, Page: SpendingSettings },
   manuals: { name: "Manuals and upkeep", Icon: BookOpenTextIcon, Page: ManualsSettings },
   models: { name: "Models", Icon: CpuIcon, Page: ModelsSettings },
   memory: { name: "Memory", Icon: BookmarkIcon, Page: MemorySettings },

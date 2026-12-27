@@ -259,6 +259,13 @@ All of this happens in the app, under Settings:
   connected. The model on your own server reads your billing emails; nothing about them leaves it.
   The first look goes back 100 days, and 400 for yearly plans, so it can keep the model busy for a
   while. After that it looks every half hour. Alfred can't pay or cancel anything.
+- **Spending:** Settings, Spending shows what your cards were used for, through
+  [Plaid](https://plaid.com). Make a free Plaid account, ask for the Trial plan (US and Canada, 10
+  connections, and removing one doesn't give it back), and paste the client ID and the Production
+  secret from Keys. Then connect each card: you sign in on Plaid's page, and nothing has to reach
+  Alfred from the internet. Plaid sees your transactions; Alfred only asks to read them. Some
+  banks, Capital One among them, want you to sign in again once a year, and you're notified when
+  one does. Capital One doesn't share purchases until they've settled.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
   manual, or add a PDF. Or ask in a chat: "Save the manual for my Breville BES500 espresso
   machine". Finding one online needs a search engine (SearXNG, Brave or Tavily) set up. Under

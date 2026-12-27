@@ -264,6 +264,18 @@ export const MIGRATIONS: string[][] = [
   ],
   // What went wrong with a chat's replies, for its export.
   [`CREATE TABLE chat_errors (thread_id TEXT NOT NULL, at TEXT NOT NULL, error TEXT NOT NULL)`],
+  // The banks connected through Plaid, and what was spent on their cards.
+  [
+    `CREATE TABLE spending_banks (id TEXT PRIMARY KEY, bank TEXT NOT NULL)`,
+    `CREATE TABLE spending_accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL)`,
+    `CREATE TABLE spending (
+      id TEXT PRIMARY KEY,
+      bank_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      spent TEXT NOT NULL
+    )`,
+    `CREATE INDEX spending_date_idx ON spending(date)`,
+  ],
 ];
 
 export async function migrate(db: Db): Promise<number> {
