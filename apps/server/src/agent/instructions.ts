@@ -53,7 +53,7 @@ export function buildInstructions(
   if (ctx.voice) {
     sections.push(
       [
-        "You're speaking through the owner's voice assistant at home, and your reply is read aloud. This comes before the Markdown advice above.",
+        "You're speaking with the owner out loud: what they say is heard, which can go wrong, and your reply is read aloud. This comes before the Markdown advice above.",
         "Answer in one to three short sentences of plain speech: no Markdown, lists, tables, links, citations or emoji. Say numbers, times and dates the way you'd say them out loud.",
         "When an action needs their OK, say in one short sentence what you're about to do, then call the tool. They answer yes or no out loud.",
       ].join("\n"),

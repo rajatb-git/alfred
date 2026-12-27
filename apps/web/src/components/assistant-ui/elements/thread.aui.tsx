@@ -145,6 +145,8 @@ export type ThreadComponents = {
   MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
   SuggestionIcon?: ComponentType<{ name: string | undefined }> | undefined;
+  /** Beside voice input: starts talking hands-free. */
+  TalkButton?: ComponentType | undefined;
   /** The message box's placeholder. */
   composerPlaceholder?: string | undefined;
   standaloneTool?: ((toolName: string) => boolean) | undefined;
@@ -663,7 +665,7 @@ const ComposerQueue: FC = () => {
 };
 
 const ComposerAction: FC = () => {
-  const { ComposerExtra } = useContext(ThreadComponentsContext);
+  const { ComposerExtra, TalkButton } = useContext(ThreadComponentsContext);
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     (s) =>
@@ -681,6 +683,7 @@ const ComposerAction: FC = () => {
         <ComposerAddAttachment />
       )}
       <div className="flex items-center gap-1.5">
+        {TalkButton && <TalkButton />}
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate asChild>

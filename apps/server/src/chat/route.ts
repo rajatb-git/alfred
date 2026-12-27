@@ -342,7 +342,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
   app.post("/api/chat", async (c) => {
     const parsed = chatRequestBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid chat request" }, 400);
-    const reply = await startReply(s, parsed.data);
+    const reply = await startReply(s, parsed.data, { voice: parsed.data.voice });
     if ("error" in reply) return c.json({ error: reply.error }, 503);
     const response = createUIMessageStreamResponse({ stream: reply.stream });
     return new Response(neverSilent(response.body!, BEAT_MS), response);

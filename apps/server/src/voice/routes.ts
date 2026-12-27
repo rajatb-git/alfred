@@ -1,5 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { BUILTIN_TOOLSETS, type ProxmoxAction, TOOL, type ToolsetId } from "@alfred/shared";
+import {
+  BUILTIN_TOOLSETS,
+  type ProxmoxAction,
+  saidYes,
+  TOOL,
+  type ToolsetId,
+} from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -39,15 +45,6 @@ const turnBody = z.object({
   conversationId: z.string().regex(/^[\w-]{1,80}$/),
   timezone: z.string().max(80).optional(),
 });
-
-const YES =
-  /^\s*(yes|yeah|yep|yup|sure|ok|okay|do it|go ahead|please do|confirm(ed)?|absolutely|of course)\b/i;
-const BUT_NOT = /\b(no|not|don't|dont|cancel|stop|wait|never)\b/i;
-
-/** True when what was said is a plain yes. Anything else counts as no. */
-export function saidYes(text: string): boolean {
-  return YES.test(text) && !BUT_NOT.test(text);
-}
 
 type ToolPart = {
   type: string;
@@ -221,8 +218,29 @@ export function voiceRoutes(s: Services): Hono {
   return app;
 }
 
+const askingBody = z.object({
+  parts: z
+    .array(z.object({ toolName: z.string(), args: z.any() }))
+    .min(1)
+    .max(20),
+});
+
 /** Making and removing the voice key, from Settings. The key is shown once and kept hashed. */
 export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
+  // Talking hands-free in the app: what to ask out loud before an action that needs an OK.
+  app.post("/api/talk/question", async (c) => {
+    const parsed = askingBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "There's nothing to ask about." }, 400);
+    const parts = parsed.data.parts.map(({ toolName, args }) => ({
+      type: `tool-${toolName}`,
+      state: "approval-requested",
+      input: args,
+    })) as ToolPart[];
+    const message = { id: "asking", role: "assistant", parts } as unknown as UIMessage;
+    const question = `Should I ${parts.map(describeAction).join(", and ")}?`;
+    return c.json({ speech: (await beforeAsking(s, message)) + question });
+  });
+
   app.get("/api/voice-key", async (c) => {
     const stored = await getSetting<VoiceKey>(s.db, SETTING.voiceKey);
     return c.json({ createdAt: stored?.createdAt ?? null });

@@ -23,6 +23,7 @@ import { MessageTiming } from "@/features/messages/MessageTiming";
 import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { DebugPanel } from "@/features/system/DebugPanel";
+import { TalkButton, TalkView } from "@/features/talk/TalkView";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { useTripsRoute } from "@/features/trips/route";
@@ -39,6 +40,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   standaloneTool: isMcpToolName,
   ComposerExtra: ComposerControls,
   ComposerPopovers,
+  TalkButton,
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
@@ -56,6 +58,7 @@ function Layout() {
   const [open, setOpen] = useState(false);
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
+  const isTalking = useUi((st) => st.isTalking);
   const trips = useTripsRoute();
   const working = useAuiState((s) => s.thread.isRunning);
   useShortcuts();
@@ -68,6 +71,7 @@ function Layout() {
       <SettingsSheet />
       <CommandPalette />
       <DebugPanel />
+      {isTalking && <TalkView />}
       <div className="flex h-dvh overflow-hidden">
         <motion.aside
           initial={false}

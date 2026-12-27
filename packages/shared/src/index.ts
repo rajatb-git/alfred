@@ -15,5 +15,6 @@ export * from "./spending";
 export * from "./system";
 export * from "./tool-names";
 export * from "./trips";
+export * from "./voice";
 export * from "./weather";
 export * from "./web";
