@@ -60,8 +60,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Home habits** (`home/habits.ts`): found in code in two weeks of Home Assistant's logbook, less
   what automations and scripts did. Only things that are safe to do unasked are offered, so never
   opening or unlocking. The button is the owner's OK.
-- **"That's wrong"** (`google/gmail/misread.ts`): mistakes are kept and told to the model with the
-  next emails. An email shaped like one that wasn't a bill or tax form isn't read at all; orders
+- **"That's wrong"** (`google/gmail/misread.ts`): the model is told of its mistakes with the next
+  emails, by subject only, as small models copy days and amounts from an example. A correction stands
+  before and after that sender's emails; said once, it wasn't followed. An email shaped like one that wasn't a bill or tax form isn't read at all; orders
   and conversations still are, as the next one can be about something else.
 - **The week in money** (`money/`): the dashboard has no history for each account, so
   `account_worth` notes a day's worth for each. All in code, no model.
