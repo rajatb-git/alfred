@@ -20,7 +20,7 @@ test("connects a card through Plaid, sets a budget, and says what was spent", as
   const bank = page.getByRole("listitem", { name: "Capital One" });
   await expect(bank).toContainText("Venture, ending 4421");
   // A coffee and four purchases. Paying the card isn't spending.
-  await expect(page.getByText("$200.45")).toBeVisible();
+  await expect(page.getByText("$200.45", { exact: true })).toBeVisible();
 
   const double = page.getByRole("listitem").filter({ hasText: "may have charged you twice" });
   await expect(double).toContainText("$32.00");

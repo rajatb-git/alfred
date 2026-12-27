@@ -27,11 +27,25 @@ export function ReturnsSettings() {
   });
   return (
     <div>
-      <PageHeading title="Returns">
-        Alfred reads your order emails for the last day something can go back, and reminds you three
-        days before. Many shops leave that day out of their emails. You can tell Alfred in a chat
-        instead, such as "I can return the boots to REI until January 20". Tick what you sent back:
-        with your cards connected, you hear about it if the refund doesn't come.
+      <PageHeading
+        title="Returns"
+        more={
+          <>
+            <p>
+              Alfred reads your order emails for the last day, and reminds you three days before.
+            </p>
+            <p>
+              Many shops leave that day out of their emails. You can tell Alfred in a chat instead,
+              such as “I can return the boots to REI until January 20”.
+            </p>
+            <p>
+              Tick what you sent back: with your cards connected, you hear about it if the refund
+              doesn't come.
+            </p>
+          </>
+        }
+      >
+        Until when things you bought can go back.
       </PageHeading>
       <MailSwitch
         path="/api/returns"
@@ -63,7 +77,7 @@ export function ReturnsSettings() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-8"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
                     aria-label={`I sent back ${item.item}`}
                     title="I sent it back"
                     disabled={change.isPending}
@@ -74,7 +88,7 @@ export function ReturnsSettings() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-8"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
                     aria-label={`I'm keeping ${item.item}`}
                     title="I'm keeping it"
                     disabled={change.isPending}

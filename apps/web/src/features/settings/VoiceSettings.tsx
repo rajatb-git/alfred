@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { CopyField } from "./CopyField";
-import { Section, shortDate } from "./parts";
+import { Fold, shortDate } from "./parts";
 
 const voiceKey = ["voice-key"] as const;
 
@@ -41,7 +41,11 @@ export function VoiceSettings() {
   const createdAt = stored.data?.createdAt;
 
   return (
-    <Section title="Voice assistant">
+    <Fold
+      title="Voice assistant"
+      status={createdAt ? "Has a key" : "Talk to Alfred through Home Assistant"}
+      isOn={Boolean(createdAt)}
+    >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         Talk to Alfred through Home Assistant's voice assistant. Add the Alfred integration in Home
         Assistant, then give it this address and a key. Locks, the alarm, garage doors and sending
@@ -77,6 +81,6 @@ export function VoiceSettings() {
           </p>
         )}
       </div>
-    </Section>
+    </Fold>
   );
 }

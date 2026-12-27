@@ -584,9 +584,16 @@ export function NotificationsSettings() {
 
   return (
     <div>
-      <PageHeading title="Notifications">
-        Alfred sends its notifications to this app on your phone. It can also listen to Frigate, the
-        Portfolio Dashboard or anything else on your MQTT broker, and pass on only what matters.
+      <PageHeading
+        title="Notifications"
+        more={
+          <p>
+            Alfred sends its notifications to this app. It can also listen to Frigate, the Portfolio
+            Dashboard or anything else on your MQTT broker, and pass on only what matters.
+          </p>
+        }
+      >
+        What reaches your phone.
       </PageHeading>
 
       <ThisDevice />

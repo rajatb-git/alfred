@@ -18,7 +18,7 @@ async function withAccounts(page: Page) {
 test("connects two Google accounts from settings", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/settings\/accounts$/);
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("heading", { name: "Accounts", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Connect a Google account" }).click();

@@ -14,7 +14,7 @@ import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { Checkup } from "./Checkup";
 import { CopyField } from "./CopyField";
-import { Field, FormButtons, PageHeading, Section } from "./parts";
+import { Field, FormButtons, More, PageHeading, Section } from "./parts";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -168,29 +168,38 @@ function ContextSize({ current }: { current: number }) {
   return (
     <Section title="Context size">
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
-        How much the model holds at once: Alfred's instructions, the tools it has loaded and the
-        chat so far. Mail, calendar, home and MCP tools load only in the chats that need them. When
-        a chat doesn't fit, Ollama drops its start, your question included. Bigger needs more of the
-        graphics card's memory; a model that can't go so far uses its own limit.
+        How much of a chat the model holds at once.
       </p>
-      <Field label="Tokens of context">
-        {(id) => (
-          <select
-            id={id}
-            value={current}
-            disabled={save.isPending}
-            onChange={(e) => save.mutate(Number(e.target.value))}
-            className="border-input bg-background/60 mt-1 h-9 w-full max-w-60 rounded-md border px-2 text-sm"
-          >
-            {sizes.map((size) => (
-              <option key={size} value={size}>
-                {size.toLocaleString()}
-                {size === 32768 ? " (suggested)" : ""}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <More>
+        <p>
+          That's Alfred's instructions, the tools it has loaded and the chat so far. When a chat
+          doesn't fit, Ollama drops its start, your question included.
+        </p>
+        <p>
+          Bigger needs more of the graphics card's memory; a model that can't go so far uses its own
+          limit.
+        </p>
+      </More>
+      <div className="mt-3">
+        <Field label="Tokens of context">
+          {(id) => (
+            <select
+              id={id}
+              value={current}
+              disabled={save.isPending}
+              onChange={(e) => save.mutate(Number(e.target.value))}
+              className="border-input bg-background/60 mt-1 h-9 w-full max-w-60 rounded-md border px-2 text-sm"
+            >
+              {sizes.map((size) => (
+                <option key={size} value={size}>
+                  {size.toLocaleString()}
+                  {size === 32768 ? " (suggested)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
     </Section>
   );
 }
@@ -204,9 +213,16 @@ export function ModelsSettings() {
 
   return (
     <div>
-      <PageHeading title="Models">
-        Alfred thinks with these models, which Ollama runs on your own hardware. Pick one for a
-        single chat from the message box; the one marked here is where every new chat starts.
+      <PageHeading
+        title="Models"
+        more={
+          <p>
+            Ollama runs these models. Pick one for a single chat from the message box; the one
+            marked here is where every new chat starts.
+          </p>
+        }
+      >
+        What Alfred thinks with, on your own hardware.
       </PageHeading>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">

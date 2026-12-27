@@ -27,6 +27,7 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await page.goto("/settings/tax");
   await page.getByLabel("Find my tax forms in my email").click();
   await expect(page.getByText("Harbour Brokerage, 1099-DIV, 1099-INT")).toBeVisible();
+  await page.getByRole("button", { name: "Add a form you expect" }).click();
   await page.getByLabel("Who else sends you one").fill("Lumen Studio");
   await page.getByLabel("Form, if you know it").fill("w-2");
   await page.getByRole("button", { name: "Add", exact: true }).click();

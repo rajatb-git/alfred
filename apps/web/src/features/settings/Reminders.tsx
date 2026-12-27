@@ -9,7 +9,7 @@ import { repeatWords, whenWords } from "@/features/tools/reminders/ReminderCards
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
-import { Field, Section } from "./parts";
+import { Field, OpensForm, Section } from "./parts";
 
 const REPEATS: Record<RepeatUnit, string> = {
   day: "Every day",
@@ -79,7 +79,7 @@ export function Reminders() {
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground size-8 shrink-0"
+              className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
               aria-label={`Remove the reminder “${reminder.text}”`}
               onClick={() => remove.mutate(reminder.id)}
             >
@@ -88,52 +88,54 @@ export function Reminders() {
           </li>
         ))}
       </ul>
-      <form onSubmit={submit} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Field label="Remind me to">
+      <OpensForm label="Add a reminder">
+        <form onSubmit={submit} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Field label="Remind me to">
+              {(id) => (
+                <Input
+                  id={id}
+                  required
+                  maxLength={300}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <Field label="When">
             {(id) => (
               <Input
                 id={id}
+                type="datetime-local"
                 required
-                maxLength={300}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
+                value={starts}
+                onChange={(e) => setStarts(e.target.value)}
               />
             )}
           </Field>
-        </div>
-        <Field label="When">
-          {(id) => (
-            <Input
-              id={id}
-              type="datetime-local"
-              required
-              value={starts}
-              onChange={(e) => setStarts(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="How often">
-          {(id) => (
-            <select
-              id={id}
-              value={unit}
-              onChange={(e) => setUnit(e.target.value as RepeatUnit | "")}
-              className="border-input bg-background/60 h-9 w-full rounded-md border px-2 text-sm"
-            >
-              <option value="">Once</option>
-              {Object.entries(REPEATS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Button type="submit" variant="outline" disabled={add.isPending} className="w-fit">
-          Set reminder
-        </Button>
-      </form>
+          <Field label="How often">
+            {(id) => (
+              <select
+                id={id}
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as RepeatUnit | "")}
+                className="border-input bg-background/60 h-9 w-full rounded-md border px-2 text-sm"
+              >
+                <option value="">Once</option>
+                {Object.entries(REPEATS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Button type="submit" variant="outline" disabled={add.isPending} className="w-fit">
+            Set reminder
+          </Button>
+        </form>
+      </OpensForm>
     </Section>
   );
 }

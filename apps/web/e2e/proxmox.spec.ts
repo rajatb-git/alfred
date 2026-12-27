@@ -9,6 +9,7 @@ test("connects Proxmox, shows the server, and asks before turning a machine off"
 }) => {
   await signIn(page);
   await page.goto("/settings/connections");
+  await page.getByRole("button", { name: /^Proxmox/ }).click();
   await page.getByRole("button", { name: "Connect Proxmox" }).click();
   await page.getByLabel("Proxmox address").fill("192.168.1.10");
   await page.getByLabel("Token ID").fill("alfred@pve!alfred");

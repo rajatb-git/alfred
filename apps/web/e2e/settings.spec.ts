@@ -45,11 +45,12 @@ test("settings pages: models, memory, appearance, sign-in and about", async ({ p
   // Sign-in: this browser is listed.
   await pages.getByRole("button", { name: "Sign-in" }).click();
   await expect(page.getByText("This browser")).toBeVisible();
+  await page.getByRole("button", { name: "Change the password" }).click();
   await expect(page.getByLabel("Current password")).toBeVisible();
 
   // About: the version and the shortcuts.
   await pages.getByRole("button", { name: "About" }).click();
-  await expect(page.getByText("Version")).toBeVisible();
+  await expect(page.getByText("Version", { exact: true })).toBeVisible();
   await expect(page.getByText("Search chats and commands")).toBeVisible();
 });
 
@@ -223,4 +224,35 @@ test("the check-up tries a model on pretend accounts, and lists what it got wron
   await expect(page.getByText(/got \d+ of 40 right/)).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Should have: Says 441")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save the results" })).toBeVisible();
+});
+
+test("on a phone, settings are a list that opens each page and comes back", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open chats" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  const list = page.getByRole("navigation", { name: "Settings pages" });
+  // How each one stands shows in the list.
+  await expect(list.getByRole("button", { name: /^Appearance (Dark|Light)/ })).toBeVisible();
+  await list.getByRole("button", { name: /^Memory/ }).click();
+  await expect(page.getByRole("heading", { name: "Memory" })).toBeVisible();
+  await expect(list).toBeHidden();
+
+  // Back with the button on the page, and with the phone's own.
+  await page.getByRole("button", { name: "All settings" }).click();
+  await expect(list).toBeVisible();
+  await page.getByLabel("Find a setting").fill("plaid");
+  await expect(list.getByRole("button")).toHaveCount(1);
+  await list.getByRole("button", { name: /^Spending/ }).click();
+  await expect(page.getByRole("heading", { name: "Spending" })).toBeVisible();
+  await page.goBack();
+  await expect(list).toBeVisible();
+
+  // Closing from inside a page leaves the settings altogether.
+  await list.getByRole("button", { name: /^Spending/ }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

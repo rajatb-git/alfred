@@ -7,6 +7,7 @@ test("a voice key for Home Assistant is made, shown once, and removed", async ({
   const section = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Voice assistant" }) });
+  await section.getByRole("button", { name: /^Voice assistant/ }).click();
   await section.getByRole("button", { name: /^Make a (new )?key$/ }).click();
   const key = (await section.getByText(/^alfred_/).textContent())?.trim() ?? "";
   expect(key).toMatch(/^alfred_[\w-]{40,}$/);
@@ -18,6 +19,7 @@ test("a voice key for Home Assistant is made, shown once, and removed", async ({
 
   // After a reload the key is gone from the page; only when it was made is shown.
   await page.reload();
+  await section.getByRole("button", { name: /^Voice assistant/ }).click();
   await expect(section.getByText(/^alfred_/)).toHaveCount(0);
   await expect(section.getByText(/^A key made on /)).toBeVisible();
 

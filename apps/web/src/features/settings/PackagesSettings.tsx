@@ -45,9 +45,16 @@ export function PackagesSettings() {
 
   return (
     <div>
-      <PageHeading title="Packages">
-        Alfred reads your shipping emails to keep track of what's on its way, so you can ask what's
-        arriving today. It looks every half hour, and notifies you when something is delivered.
+      <PageHeading
+        title="Packages"
+        more={
+          <p>
+            Alfred looks every half hour, and notifies you when something is delivered. Ask in a
+            chat what's arriving today.
+          </p>
+        }
+      >
+        What's on its way to you, from your shipping emails.
       </PageHeading>
       <label htmlFor={switchId} className="mt-5 flex items-center gap-2.5 text-sm">
         <Switch
@@ -89,7 +96,7 @@ export function PackagesSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8 shrink-0"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
                   aria-label={`Remove the package from ${item.sender}`}
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(item)}

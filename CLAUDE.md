@@ -46,6 +46,9 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
   pages of their own, at `/trips`), `src/runtime/` for the
   assistant-ui adapters, `src/app/` for the shell. `public/sw.js` is the service worker
   (push, share target). Playwright tests are in `e2e/`.
+  A settings page has its name, icon and search words in `features/settings/pages.ts`, which also
+  puts it in a group; its status in the list is in `SettingsList.tsx`. Keep its intro to one line,
+  with the rest in `more`, and its forms closed until asked for (`OpensForm`, `Fold`).
   `src/components/ui` (shadcn) and `src/components/assistant-ui` started as copies from
   those projects; add a part back from there when it's needed.
 - `packages/shared`: types and names shared by both apps.

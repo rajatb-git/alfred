@@ -56,7 +56,7 @@ export function AppearanceSettings() {
         <div
           role="radiogroup"
           aria-label="Theme"
-          className="mt-3 grid gap-3 sm:grid-cols-3"
+          className="mt-3 grid grid-cols-3 gap-2 sm:gap-3"
           onKeyDown={(e) => {
             // Arrow keys move the choice, as with any group of radio buttons.
             const keys: Record<string, number> = {
@@ -95,7 +95,9 @@ export function AppearanceSettings() {
                   <ThemePreview id={option.id} />
                 </div>
                 <p className="text-foreground mt-2 px-0.5 text-sm font-medium">{option.name}</p>
-                <p className="text-muted-foreground px-0.5 pb-0.5 text-xs">{option.note}</p>
+                <p className="text-muted-foreground px-0.5 pb-0.5 text-xs max-sm:sr-only">
+                  {option.note}
+                </p>
                 {chosen && (
                   <motion.span
                     layoutId="theme-ring"

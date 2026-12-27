@@ -322,7 +322,7 @@ function AccountRow({ account, index }: { account: GoogleAccountRecord; index: n
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground size-8 shrink-0"
+            className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
             ref={optionsRef}
             aria-label={`Options for ${account.email}`}
           >
@@ -387,10 +387,16 @@ export function AccountsSettings() {
 
   return (
     <div>
-      <PageHeading title="Accounts">
-        Alfred reads mail, calendars, to-dos and Drive files in your Google accounts, and mail in
-        iCloud. Sending, replying, changing events and deleting always wait for your OK first. It
-        never changes your files.
+      <PageHeading
+        title="Accounts"
+        more={
+          <p>
+            Sending, replying, changing events and deleting always wait for your OK first. Alfred
+            never changes your files.
+          </p>
+        }
+      >
+        Whose mail, calendar, to-dos and files Alfred can read.
       </PageHeading>
 
       {status.isError && (

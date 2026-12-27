@@ -31,7 +31,7 @@ import {
 } from "@/features/connections/queries";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
-import { Field, FormButtons, Section } from "./parts";
+import { Field, Fold, FormButtons } from "./parts";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -236,7 +236,7 @@ function HomeRow({
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground size-8 shrink-0"
+            className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
             ref={(element) => {
               optionsRef(element);
               focusRef(element);
@@ -283,7 +283,11 @@ export function HomeAssistantSettings() {
   const addRef = useFocusOnClose<HTMLButtonElement>(adding);
 
   return (
-    <Section title="Home Assistant">
+    <Fold
+      title="Home Assistant"
+      status={home.data ? `Connected to ${new URL(home.data.url).host}` : "Run your home"}
+      isOn={Boolean(home.data)}
+    >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         Alfred can see every device, change anything, read the history and logbook, edit
         automations, look through cameras and send notifications. Locks, the alarm and garage doors
@@ -323,6 +327,6 @@ export function HomeAssistantSettings() {
           )}
         </AnimatePresence>
       )}
-    </Section>
+    </Fold>
   );
 }

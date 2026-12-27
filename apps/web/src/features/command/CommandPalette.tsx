@@ -1,33 +1,17 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
-  BellIcon,
-  BookmarkIcon,
-  BookOpenTextIcon,
-  CalendarClockIcon,
   CheckIcon,
   CpuIcon,
-  FileTextIcon,
-  InfoIcon,
-  KeyRoundIcon,
   LogOutIcon,
   LuggageIcon,
-  MailQuestionIcon,
   MessageSquareIcon,
   MoonIcon,
-  PackageIcon,
-  PaletteIcon,
   PanelLeftIcon,
-  PlugIcon,
-  ReceiptTextIcon,
-  ServerIcon,
   SquareIcon,
   SquarePenIcon,
   SunIcon,
   SunriseIcon,
   TextCursorInputIcon,
-  Undo2Icon,
-  UserRoundIcon,
-  WalletIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -44,7 +28,8 @@ import { signOut } from "@/features/auth/useAuth";
 import { useChatSearch } from "@/features/chats/search";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
-import { openSettings } from "@/features/settings/route";
+import { PAGES } from "@/features/settings/pages";
+import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
 import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
 import { useAppearance, useAppearanceStore } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
@@ -209,34 +194,9 @@ export function CommandPalette() {
             )}
 
             <CommandGroup heading="Settings">
-              <CommandItem
-                value="accounts google gmail icloud calendar drive settings"
-                onSelect={() => run(() => openSettings("accounts"))}
-              >
-                <UserRoundIcon />
-                Accounts
-                <Keys id="settings" />
-              </CommandItem>
-              <CommandItem
-                value="connections home assistant proxmox mcp settings"
-                onSelect={() => run(() => openSettings("connections"))}
-              >
-                <PlugIcon />
-                Connections
-              </CommandItem>
-              <CommandItem
-                value="notifications alerts mqtt broker frigate portfolio phone push settings"
-                onSelect={() => run(() => openSettings("notifications"))}
-              >
-                <BellIcon />
-                Notifications
-              </CommandItem>
-              <CommandItem
-                value="reminders scheduled prompts schedule routine daily morning brief settings"
-                onSelect={() => run(() => openSettings("schedules"))}
-              >
-                <CalendarClockIcon />
-                Reminders and schedules
+              <CommandItem value="today day morning brief" onSelect={() => run(openBrief)}>
+                <SunriseIcon />
+                Today
               </CommandItem>
               <CommandItem
                 value="trips travel flights hotels holiday vacation"
@@ -245,80 +205,6 @@ export function CommandPalette() {
                 <LuggageIcon />
                 Trips
               </CommandItem>
-              <CommandItem value="today day morning brief" onSelect={() => run(openBrief)}>
-                <SunriseIcon />
-                Today
-              </CommandItem>
-              <CommandItem
-                value="returns send back refund shops settings"
-                onSelect={() => run(() => openSettings("returns"))}
-              >
-                <Undo2Icon />
-                Returns
-              </CommandItem>
-              <CommandItem
-                value="tax forms taxes w-2 1099 settings"
-                onSelect={() => run(() => openSettings("tax"))}
-              >
-                <FileTextIcon />
-                Tax forms
-              </CommandItem>
-              <CommandItem
-                value="unanswered email replies waiting settings"
-                onSelect={() => run(() => openSettings("replies"))}
-              >
-                <MailQuestionIcon />
-                Unanswered email
-              </CommandItem>
-              <CommandItem
-                value="packages parcels deliveries tracking shipping settings"
-                onSelect={() => run(() => openSettings("packages"))}
-              >
-                <PackageIcon />
-                Packages
-              </CommandItem>
-              <CommandItem
-                value="bills subscriptions payments due renewals settings"
-                onSelect={() => run(() => openSettings("bills"))}
-              >
-                <ReceiptTextIcon />
-                Bills
-              </CommandItem>
-              <CommandItem
-                value="spending budget cards banks plaid money settings"
-                onSelect={() => run(() => openSettings("spending"))}
-              >
-                <WalletIcon />
-                Spending
-              </CommandItem>
-              <CommandItem
-                value="manuals upkeep warranty instructions appliances products settings"
-                onSelect={() => run(() => openSettings("manuals"))}
-              >
-                <BookOpenTextIcon />
-                Manuals and upkeep
-              </CommandItem>
-              <CommandItem
-                value="models ollama default model context size settings"
-                onSelect={() => run(() => openSettings("models"))}
-              >
-                <CpuIcon />
-                Models
-              </CommandItem>
-              <CommandItem
-                value="infrastructure system storage disk memory processor debug mode settings"
-                onSelect={() => run(() => openSettings("infrastructure"))}
-              >
-                <ServerIcon />
-                Infrastructure
-              </CommandItem>
-              <CommandItem
-                value="memory facts remember forget settings"
-                onSelect={() => run(() => openSettings("memory"))}
-              >
-                <BookmarkIcon />
-                Memory
-              </CommandItem>
               <CommandItem
                 value="theme light dark appearance"
                 onSelect={() => run(() => setTheme(resolved === "dark" ? "light" : "dark"))}
@@ -326,27 +212,20 @@ export function CommandPalette() {
                 {resolved === "dark" ? <SunIcon /> : <MoonIcon />}
                 {resolved === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
               </CommandItem>
-              <CommandItem
-                value="appearance theme motion animations settings"
-                onSelect={() => run(() => openSettings("appearance"))}
-              >
-                <PaletteIcon />
-                Appearance
-              </CommandItem>
-              <CommandItem
-                value="sign-in password browsers devices settings"
-                onSelect={() => run(() => openSettings("sign-in"))}
-              >
-                <KeyRoundIcon />
-                Password and signed-in browsers
-              </CommandItem>
-              <CommandItem
-                value="about version keyboard shortcuts data backup"
-                onSelect={() => run(() => openSettings("about"))}
-              >
-                <InfoIcon />
-                About and shortcuts
-              </CommandItem>
+              {SETTINGS_SECTIONS.map((id) => {
+                const { name, words, Icon } = PAGES[id];
+                return (
+                  <CommandItem
+                    key={id}
+                    value={`${name} ${words} settings`}
+                    onSelect={() => run(() => openSettings(id))}
+                  >
+                    <Icon />
+                    {name}
+                    {id === "accounts" && <Keys id="settings" />}
+                  </CommandItem>
+                );
+              })}
               <CommandItem value="sign out log out" onSelect={() => run(signOut)}>
                 <LogOutIcon />
                 Sign out

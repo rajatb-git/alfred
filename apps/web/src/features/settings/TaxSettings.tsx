@@ -10,7 +10,7 @@ import { TaxList } from "@/features/tools/tax/TaxCards";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { MailSwitch } from "./MailSwitch";
-import { Field, PageHeading, Section } from "./parts";
+import { Field, OpensForm, PageHeading, Section } from "./parts";
 
 export function TaxSettings() {
   const client = useQueryClient();
@@ -49,10 +49,19 @@ export function TaxSettings() {
   };
   return (
     <div>
-      <PageHeading title="Tax forms">
-        Alfred keeps a list of the tax forms you should get, such as W-2s and 1099s. It notices the
-        emails that say one is ready, and tells you when one is late. Whoever sent you one last year
-        is on the list already. It only collects them, and gives no tax advice.
+      <PageHeading
+        title="Tax forms"
+        more={
+          <>
+            <p>
+              Alfred notices the emails that say a form is ready, and tells you when one is late.
+              Whoever sent you one last year is on the list already.
+            </p>
+            <p>It only collects them, and gives no tax advice.</p>
+          </>
+        }
+      >
+        Which W-2s and 1099s are here, and which are missing.
       </PageHeading>
       <MailSwitch
         path="/api/tax"
@@ -85,7 +94,7 @@ export function TaxSettings() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-8"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
                     aria-label={`I have the form from ${paper.payer}`}
                     title="I have it"
                     disabled={change.isPending}
@@ -97,7 +106,7 @@ export function TaxSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10"
                   aria-label={`Take ${paper.payer} off the list`}
                   title="It won't come"
                   disabled={change.isPending}
@@ -108,35 +117,37 @@ export function TaxSettings() {
               </span>
             )}
           />
-          <form onSubmit={submit} className="mt-5 flex flex-wrap items-end gap-3">
-            <Field label="Who else sends you one">
-              {(id) => (
-                <Input
-                  id={id}
-                  required
-                  maxLength={80}
-                  placeholder="Your employer"
-                  value={payer}
-                  onChange={(e) => setPayer(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="Form, if you know it">
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={40}
-                  placeholder="W-2"
-                  className="w-36"
-                  value={form}
-                  onChange={(e) => setForm(e.target.value)}
-                />
-              )}
-            </Field>
-            <Button type="submit" variant="outline" disabled={add.isPending || !payer.trim()}>
-              Add
-            </Button>
-          </form>
+          <OpensForm label="Add a form you expect">
+            <form onSubmit={submit} className="mt-5 flex flex-wrap items-end gap-3">
+              <Field label="Who else sends you one">
+                {(id) => (
+                  <Input
+                    id={id}
+                    required
+                    maxLength={80}
+                    placeholder="Your employer"
+                    value={payer}
+                    onChange={(e) => setPayer(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Form, if you know it">
+                {(id) => (
+                  <Input
+                    id={id}
+                    maxLength={40}
+                    placeholder="W-2"
+                    className="w-36"
+                    value={form}
+                    onChange={(e) => setForm(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Button type="submit" variant="outline" disabled={add.isPending || !payer.trim()}>
+                Add
+              </Button>
+            </form>
+          </OpensForm>
         </Section>
       )}
     </div>

@@ -151,10 +151,11 @@ test("tells the weather where the owner is, alerts first", async ({ page }) => {
 test("takes a Google Maps or FlightAware key only when it works", async ({ page }) => {
   await signIn(page);
   await page.goto("/settings/connections");
-  for (const [service, refusal] of [
-    ["Google Maps", "Google turned the key down"],
-    ["FlightAware", "FlightAware turned the key down"],
+  for (const [title, service, refusal] of [
+    ["Maps and places", "Google Maps", "Google turned the key down"],
+    ["Flight status", "FlightAware", "FlightAware turned the key down"],
   ] as const) {
+    await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
     await page.getByRole("button", { name: `Add a ${service} key` }).click();
     await page.getByLabel(`${service} key`).fill("wrong-key");
     await page.getByRole("button", { name: "Save key" }).click();

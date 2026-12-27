@@ -250,16 +250,25 @@ export function SpendingSettings() {
 
   return (
     <div>
-      <PageHeading title="Spending">
-        What your cards were used for, brought in by Plaid. Ask Alfred what you spent, on what and
-        where, and set budgets. You hear about double charges, subscriptions that send no email, and
-        refunds that don't come.
+      <PageHeading
+        title="Spending"
+        more={
+          <>
+            <p>
+              Ask Alfred what you spent, on what and where, and set budgets. You hear about double
+              charges, subscriptions that send no email, and refunds that don't come.
+            </p>
+            <p>
+              Plaid, a company that connects banks to apps, brings your transactions in, so it sees
+              them too. You sign in on Plaid's page or your bank's own: Alfred never sees the
+              password, and only asks to read transactions. He adds them up here, and your own model
+              answers about them.
+            </p>
+          </>
+        }
+      >
+        What your cards were used for.
       </PageHeading>
-      <p className="text-muted-foreground mt-3 max-w-prose text-sm leading-relaxed">
-        Plaid, a company that connects banks to apps, sees your transactions too. You sign in on
-        Plaid's page or your bank's own, so Alfred never sees the password, and he only asks to read
-        transactions. He adds them up here, and your own model answers about them.
-      </p>
       {state.isError && (
         <p className="text-rose mt-4 text-sm">Couldn't load your spending: {state.error.message}</p>
       )}
@@ -338,7 +347,7 @@ export function SpendingSettings() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground size-8 shrink-0"
+                className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
                 aria-label={`Take "${alert.title}" off the list`}
                 title="It's fine"
                 disabled={dismiss.isPending}

@@ -30,7 +30,7 @@ import {
 } from "@/features/connections/queries";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
-import { Field, FormButtons, Section } from "./parts";
+import { Field, Fold, FormButtons } from "./parts";
 
 type SaveInput = { url: string; tokenId: string; secret?: string };
 
@@ -187,7 +187,7 @@ function ProxmoxRow({
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground size-8 shrink-0"
+            className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
             ref={(element) => {
               optionsRef(element);
               focusRef(element);
@@ -234,7 +234,11 @@ export function ProxmoxSettings() {
   const addRef = useFocusOnClose<HTMLButtonElement>(adding);
 
   return (
-    <Section title="Proxmox">
+    <Fold
+      title="Proxmox"
+      status={proxmox.data ? "Connected" : "Look after your server"}
+      isOn={Boolean(proxmox.data)}
+    >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         Alfred can see your virtual machines and containers, storage and backups, start a machine
         and back one up. Shutting down, stopping and rebooting wait for your OK.
@@ -253,6 +257,6 @@ export function ProxmoxSettings() {
           Connect Proxmox
         </Button>
       )}
-    </Section>
+    </Fold>
   );
 }

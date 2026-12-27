@@ -62,7 +62,7 @@ export function BillsSettings() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground size-8"
+                    className="text-muted-foreground size-8 pointer-coarse:size-10"
                     aria-label={`Mark ${bill.payee} as paid`}
                     title="Mark as paid"
                     disabled={change.isPending}
@@ -74,7 +74,7 @@ export function BillsSettings() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="text-muted-foreground size-8 pointer-coarse:size-10"
                   aria-label={`Remove ${bill.payee}`}
                   title="Remove"
                   disabled={change.isPending}
@@ -96,10 +96,19 @@ export function BillsSettings() {
 
   return (
     <div>
-      <PageHeading title="Bills">
-        Alfred reads your billing emails to keep track of what's due and what you subscribe to. It
-        looks every half hour, and notifies you three days before a bill is due, before a trial ends
-        or a yearly plan renews, and when a price goes up. It can't pay or cancel anything.
+      <PageHeading
+        title="Bills"
+        more={
+          <>
+            <p>
+              Alfred looks every half hour. It notifies you three days before a bill is due, before
+              a trial ends or a yearly plan renews, and when a price goes up.
+            </p>
+            <p>It can't pay or cancel anything.</p>
+          </>
+        }
+      >
+        What's due and what you subscribe to, from your billing emails.
       </PageHeading>
       <label htmlFor={switchId} className="mt-5 flex items-center gap-2.5 text-sm">
         <Switch
