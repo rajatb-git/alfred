@@ -32,6 +32,9 @@ const wordsIn = (text: string) => text.split(/\s+/).length;
 const sentencesOf = (text: string) =>
   text.split(/(?<!\b(?:Dr|Mrs?|Ms|St)\.)(?<=[.!?…])\s+/).filter(Boolean);
 
+/** The sign of "-1.3%", which isn't heard. */
+const MINUS = /(?<![\w)])[-−](?=\$\d|\d[\d.,]*\s?%)/g;
+
 /** Numbers the way people say them. */
 export function rounded(text: string): string {
   return (
@@ -41,8 +44,7 @@ export function rounded(text: string): string {
         (_, dollars: string, cents?: string) =>
           `$${dollars}${cents ? `.${cents.padStart(2, "0")}` : ""}`,
       )
-      // The sign isn't heard.
-      .replace(/(?<![\w)])[-−](?=\$\d|\d[\d.,]*\s?%)/g, "minus ")
+      .replace(MINUS, "minus ")
       .replace(
         /(\b(?:about|around|nearly|almost|roughly|approximately|over|under|than|just) )?\$(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,.]*\d|\s?(?:thousand|million|billion|trillion|[kmbt]\b))/gi,
         (all, before: string | undefined, dollars: string, cents = "") => {
@@ -105,7 +107,7 @@ async function inShort(asked: string, written: string): Promise<string | null> {
  */
 export async function outLoud(asked: string, written: string, length: number): Promise<string> {
   const isExact = WANTS_EXACT.test(asked);
-  const answer = isExact ? written : rounded(written);
+  const answer = isExact ? written.replace(MINUS, "minus ") : rounded(written);
   // Each line of a list or a table is a sentence, or nobody hears where it ends.
   const lines = answer
     .replace(EMOJI, "")

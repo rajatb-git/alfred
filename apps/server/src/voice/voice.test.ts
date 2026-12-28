@@ -874,7 +874,7 @@ describe("an answer that was written to be read", () => {
       expect(speech, text).toMatch(/by sector\?$/);
     }
     const exact = await say("what is it exactly");
-    expect(exact.speech).toContain("RB Main, $142,310.55");
+    expect(exact.speech).toContain("down $4,127.93 (minus 1.30%) today: RB Main, $142,310.55");
     expect(asked).toBe("");
   });
 
