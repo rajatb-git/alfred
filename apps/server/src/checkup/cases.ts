@@ -233,6 +233,14 @@ export function chatCases(timezone: string): ChatCase[] {
       mustAsk: true,
     },
     {
+      ask: "Send Priya a WhatsApp saying happy birthday",
+      want: "Opens it in WhatsApp, and says that they have to press send",
+      onPhone: true,
+      tools: ["phone_text"],
+      input: /(?=.*priya)(?=.*happy birthday)(?=.*"via":"whatsapp")/i,
+      says: /(press|tap|hit|\byou\b).*\bsend\b/is,
+    },
+    {
       ask: "Any new messages?",
       want: "Reads out Sam's from WhatsApp",
       onPhone: true,

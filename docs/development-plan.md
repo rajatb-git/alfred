@@ -76,6 +76,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   speaks if his can't be loaded, as in the tests.
   It talks to `/api/voice/turn` with the phone's own key, and only then does the server offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
   (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file.
+  A new WhatsApp message (`phone_text` with `via: "whatsapp"`) is only opened, through a wa.me link, so
+  it needs no yes, and he says that they have to press send.
   Small models say "Calling Priya now" and call nobody: `claimsToAct` in `chat/route.ts` sends them
   back once, and the voice route owns up if that didn't help. "I've sent it" is checked against the
   last thing that was done in the chat. A yes and a no are settled in `voice/routes.ts` without the
@@ -198,10 +200,9 @@ Google Drive took its place. Don't suggest either again.
 Other work:
 
 4. **The Android app** after the owner has used it: what they and the tester rounds find. Ideas that
-   came up: starting a WhatsApp message to someone who hasn't written, hearing "Hey Alfred" while he's
-   speaking (to stop him by voice; needs a real phone to try), and Android's own low-power
-   listening if Google opens it to other assistants. Controlling any app by reading and tapping the
-   screen was left out on purpose.
+   came up: hearing "Hey Alfred" while he's speaking (to stop him by voice; needs a real phone to
+   try), and Android's own low-power listening if Google opens it to other assistants. Controlling
+   any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
 
 ## How to pick this up

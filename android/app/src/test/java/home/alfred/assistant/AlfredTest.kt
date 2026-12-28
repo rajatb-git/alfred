@@ -31,6 +31,7 @@ import android.service.notification.StatusBarNotification
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.telephony.SmsManager
+import android.telephony.TelephonyManager
 import android.util.Base64
 import android.widget.TextView
 import java.util.Calendar
@@ -636,6 +637,63 @@ class AlfredTest {
         val play = intent("""{"do":"play","what":"Miles Davis"}""")!!
         assertEquals("com.google.android.apps.youtube.music", play.`package`)
         assertEquals("Miles Davis", play.getStringExtra(SearchManager.QUERY))
+    }
+
+    private fun whatsapp(number: String) =
+        """{"do":"whatsapp","number":"$number","name":"Dave","text":"Happy birthday & see you?"}"""
+
+    @Test
+    fun opensTheirChatInWhatsappWithTheTextWrittenIn() {
+        val sim = shadowOf(app.getSystemService(TelephonyManager::class.java))
+        fun problem(number: String) = assertThrows(PhoneProblem::class.java) { intent(whatsapp(number)) }.message
+        val missing = "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead."
+        assertEquals(missing, problem("+13125550123"))
+
+        install("com.whatsapp.w4b", "WhatsApp Business")
+        assertEquals("com.whatsapp.w4b", intent(whatsapp("+13125550123"))?.`package`)
+        install("com.whatsapp", "WhatsApp")
+        sim.setSimCountryIso("us")
+        val chat = intent(whatsapp("3125550123"))!!
+        assertEquals(Intent.ACTION_VIEW, chat.action)
+        assertEquals("com.whatsapp", chat.`package`)
+        assertEquals("https://wa.me/13125550123?text=Happy%20birthday%20%26%20see%20you%3F", chat.dataString)
+        // A number that has its country keeps it, whatever the SIM's is.
+        assertEquals("/442079460958", intent(whatsapp("+442079460958"))?.data?.path)
+        sim.setSimCountryIso("gb")
+        assertEquals("/442079460958", intent(whatsapp("02079460958"))?.data?.path)
+        for (wrong in listOf("5550123", "3125550123", "*100#")) {
+            assertTrue(problem(wrong)!!.startsWith("I can't open WhatsApp for Dave, as $wrong isn't a full phone number."))
+        }
+    }
+
+    @Test
+    fun saysThatAWhatsappMessageStillHasToBeSent() {
+        install("com.whatsapp", "WhatsApp")
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        Prefs(app).answersLocked = true
+        answer("I've sent it.", """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
+        open()
+        hear("send Dave a WhatsApp saying happy birthday")
+        waitFor(R.id.status, "Unlock your phone first")
+        assertNull(shadowOf(app).nextStartedActivity)
+        keyguard.setKeyguardLocked(false)
+        ShadowLooper.idleMainLooper()
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).spokenTextList.toList()
+        assertEquals(
+            listOf("Unlock your phone first", "I've written your message to Dave, but it hasn't gone. Press send in WhatsApp."),
+            said,
+        )
+        assertEquals("com.whatsapp", shadowOf(app).nextStartedActivity.`package`)
+    }
+
+    @Test
+    fun saysSoWhenThereIsNoWhatsapp() {
+        answer("I'm opening WhatsApp.", """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
+        open()
+        hear("send Dave a WhatsApp saying happy birthday")
+        waitFor(R.id.words, "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead.")
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test

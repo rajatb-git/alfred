@@ -6,6 +6,8 @@ export type PhoneAction =
   | { do: "navigate"; to: string; by: "car" | "foot" | "bike" }
   | { do: "call"; number: string }
   | { do: "text"; number: string; name: string; text: string }
+  /** Opens their chat with the text written in. Only the owner can press send there. */
+  | { do: "whatsapp"; number: string; name: string; text: string }
   /** Answers a message through its notification; `key` is Android's for that. */
   | { do: "reply"; key: string; name: string; text: string }
   /** `days` are for one that repeats, with 0 for Sunday. */

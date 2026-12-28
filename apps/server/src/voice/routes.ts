@@ -90,7 +90,7 @@ type ToolPart = {
     action?: ProxmoxAction;
     trip?: string;
     text?: string;
-    isSms?: boolean;
+    via?: "whatsapp" | "sms";
     alias?: string;
     response?: "accepted" | "declined" | "tentative";
     archive?: boolean;
@@ -203,14 +203,16 @@ async function beforeAsking(
   }
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
-    const { message: answered } = input.isSms ? {} : messageFrom(notifications, input.to, heard);
+    const { message: answered } = messageFrom(notifications, input.to, heard, input.via);
     const words = forTheEar(input.text ?? "");
     if (answered?.group) {
       return `Your answer in the group ${answered.group} on ${answered.app}, for everyone there: ${words} `;
     }
     if (answered) return `Your answer to ${answered.from} on ${answered.app}: ${words} `;
     const who = await numberOf(input.to);
-    if (!("problem" in who)) return `Your text message to ${who.name}: ${words} `;
+    // The message they'd answer in WhatsApp can be gone by the time they say yes.
+    const kind = input.via === "whatsapp" ? "WhatsApp" : "text";
+    if (!("problem" in who)) return `Your ${kind} message to ${who.name}: ${words} `;
   }
   const proxmox = await getProxmox(s.db);
   if (!proxmox) return "";
