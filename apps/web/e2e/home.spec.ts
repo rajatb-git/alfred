@@ -124,6 +124,7 @@ test("asks about two actions in turn, and a message in between leaves the first 
   await send(page, "Unlock the door and open the garage");
   const unlock = page.getByRole("region", { name: /^Unlock Front door$/i });
   const garage = page.getByRole("region", { name: /^Open Garage door$/i });
+  await expect(page.getByText("Next: opening garage door")).toBeVisible();
   await unlock.getByRole("button", { name: "Unlock", exact: true }).click();
   await expect(unlock.getByText("Unlocked Front Door")).toBeVisible();
   await expect(garage.getByText("Garage doors always wait for your OK.")).toBeVisible();

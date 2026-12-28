@@ -112,7 +112,7 @@ export function Line({
   );
 }
 
-/** While a tool runs, or once it was stopped before it answered. */
+/** While a tool runs or waits its turn, or once it was stopped before it answered. */
 export function Waiting({
   icon,
   status,
@@ -123,9 +123,18 @@ export function Waiting({
   children: string;
 }) {
   const stopped = status.type === "incomplete";
+  // Of several actions, the next one starts only once the owner has answered the one before it.
+  const isNext = status.type === "requires-action";
+  if (stopped || isNext) {
+    return (
+      <Line icon={icon}>
+        {stopped ? "Stopped" : "Next"}: {children.toLowerCase()}
+      </Line>
+    );
+  }
   return (
-    <Line icon={icon} busy={!stopped}>
-      {stopped ? `Stopped: ${children.toLowerCase()}` : children}
+    <Line icon={icon} busy>
+      {children}
     </Line>
   );
 }
