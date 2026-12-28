@@ -58,6 +58,7 @@
             <RadioButton android:id="@+id/listen_car" style="@style/Choice" android:text="@string/listen_car" />
             <RadioButton android:id="@+id/listen_always" style="@style/Choice" android:text="@string/listen_always" />
         </RadioGroup>
+        <TextView android:id="@+id/hears" style="@style/Note" />
 
         <Switch
             android:id="@+id/locked"

@@ -46,7 +46,9 @@ export function PhoneSettings() {
   });
   const createdAt = stored.data?.createdAt;
   const usedAt = stored.data?.usedAt;
-  const query = fresh && new URLSearchParams({ address: window.location.origin, key: fresh });
+  // Once the phone has got through, the link has done its work.
+  const query =
+    fresh && !usedAt && new URLSearchParams({ address: window.location.origin, key: fresh });
 
   return (
     <Fold
@@ -69,13 +71,9 @@ export function PhoneSettings() {
           <Button variant="outline" asChild>
             <a href={APK}>Get the app</a>
           </Button>
-          {!fresh && (
+          {!query && (
             <Button variant="outline" onClick={() => make.mutate()} disabled={make.isPending}>
-              {usedAt
-                ? "Connect a different phone"
-                : createdAt
-                  ? "Make a new link"
-                  : "Connect this phone"}
+              Connect a phone
             </Button>
           )}
           {createdAt && (
@@ -116,9 +114,11 @@ export function PhoneSettings() {
             </p>
           </div>
         )}
-        {createdAt && !fresh && (
+        {createdAt && !query && (
           <p className="text-muted-foreground text-sm">
-            Connected on {shortDate(createdAt)}. Connecting another one disconnects this one.
+            {usedAt
+              ? `Connected on ${shortDate(usedAt)}. Connect a phone again if Alfred's address changes. A new link ends the one before.`
+              : "The last link hasn't been used yet. If it's lost, connect a phone again for a new one."}
           </p>
         )}
       </div>

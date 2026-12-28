@@ -115,7 +115,7 @@ class AssistantService : VoiceInteractionService() {
     private fun update() {
         val isAllowed = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val isScreenOn = getSystemService(PowerManager::class.java).isInteractive
-        val listens = isAllowed && !isTalking &&
+        val listens = isAllowed && !isTalking && Prefs(this).address != null &&
             shouldListen(Prefs(this).listen, isScreenOn, isCharging, isInCar())
         if (listens == (wakeWord?.isListening == true)) return
         wakeWord?.stop()
@@ -157,6 +157,8 @@ class AssistantService : VoiceInteractionService() {
 
     companion object {
         private var running: AssistantService? = null
+
+        val isListening get() = running?.wakeWord?.isListening == true
 
         /** Two can't have the microphone at once, so he doesn't listen for his name meanwhile. */
         var isTalking = false

@@ -8,7 +8,8 @@
     <string name="speaking">Tap to interrupt</string>
     <string name="idle">Tap to talk</string>
     <string name="unlock_first">Unlock your phone first</string>
-    <string name="cannot_hear">The phone couldn\'t turn that into text (error %1$d). Try again.</string>
+    <string name="cannot_hear">The phone couldn\'t turn that into words. Try again.</string>
+    <string name="no_signal">There\'s no signal to turn that into words. Try again when there is.</string>
     <string name="no_speech_service">This phone has no speech recognition. Install or turn on Speech Recognition and Synthesis from Google.</string>
     <string name="no_app_for_that">There\'s no app on this phone for that.</string>
     <string name="no_such_app">There\'s no app called %1$s on this phone.</string>
@@ -16,7 +17,9 @@
     <string name="new_message">%1$s on %2$s: %3$s</string>
     <string name="message_waiting">%1$s wrote on %2$s. Unlock your phone to hear it.</string>
     <string name="answer_question">Would you like to answer?</string>
-    <string name="phone_refused">The phone couldn\'t do that. It said: %1$s</string>
+    <string name="phone_refused">The phone couldn\'t do that. Try again, or do it on the phone yourself.</string>
+    <string name="press_send">I\'ve written your text to %1$s, but it hasn\'t gone. Press send in the app that opens.</string>
+    <string name="press_call">I\'ve put the number in. Press the call button to ring.</string>
     <string name="no_flashlight">This phone has no flashlight.</string>
     <string name="disturb_not_allowed">Alfred isn\'t allowed to change do not disturb yet. Allow it in his app.</string>
     <string name="still_quiet">Do not disturb is still on. You turned it on yourself, so only you can turn it off.</string>
@@ -25,13 +28,15 @@
     <string name="left_early">You left before Alfred was done, so nothing was done on the phone.</string>
     <string name="text_not_sent">Your text to %1$s didn\'t go. Check the signal and try again.</string>
     <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
-    <string name="too_slow">Alfred took too long to answer.</string>
+    <string name="too_slow">Alfred took too long to answer. Ask him again.</string>
     <string name="wrong_key">This phone isn\'t connected to Alfred any more. Connect it again from his Settings.</string>
     <string name="odd_answer">Alfred answered in a way this app doesn\'t know. Get the newest version at the bottom of the Alfred assistant app.</string>
 
     <!-- Setting up -->
     <string name="title">Alfred</string>
     <string name="ready">He\'s ready. Hold the power button, or talk to him here.</string>
+    <string name="not_answering">He isn\'t answering. What\'s wrong is under Connection.</string>
+    <string name="moved">If his address has changed, connect this phone again from his Settings.</string>
     <string name="still_to_do">Still to do: %1$s.</string>
     <string name="to_connect">connect him</string>
     <string name="to_hear">allow the microphone</string>
@@ -40,7 +45,8 @@
     <string name="disconnect">Disconnect</string>
     <string name="disconnect_question">Disconnect this phone from Alfred? To connect it again you need a new link from his Settings.</string>
     <string name="checking">Checking the connection to %1$s</string>
-    <string name="allow_there">Android won\'t ask again. Allow it under Permissions here.</string>
+    <string name="allow_there">Android didn\'t allow that. You can allow it on Alfred\'s page in Android, under Permissions. If it calls that a restricted setting, choose “Allow restricted settings” from the menu on that page first.</string>
+    <string name="open_page">Open the page</string>
     <string name="no_car">Without that he can\'t tell your car, so he only listens while charging.</string>
     <string name="android_page">Alfred\'s page in Android</string>
     <string name="android_page_note">If Android calls something a restricted setting, open this, choose “Allow restricted settings” from its menu, and try again. It\'s only in that menu once Android has refused.</string>
@@ -48,7 +54,7 @@
     <string name="newest">Get the newest version</string>
     <string name="apk" translatable="false">https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk</string>
     <string name="connection">Connection</string>
-    <string name="not_connected">On this phone, open Alfred in the browser. In Settings, Connections, Alfred on your phone, press Connect this phone, then Finish in the app.</string>
+    <string name="not_connected">On this phone, open Alfred in the browser. In Settings, Connections, Alfred on your phone, press Connect a phone, then Finish in the app.</string>
     <string name="connected">Connected to %1$s</string>
     <string name="paste">Paste the link instead</string>
     <string name="not_a_link">That isn\'t the link from Alfred\'s settings. Copy it there first.</string>
@@ -62,7 +68,7 @@
     <string name="assistant">Your phone\'s assistant</string>
     <string name="assistant_off">Choose Alfred as the digital assistant app, and he answers the power button or the swipe from a corner in place of Gemini.</string>
     <string name="assistant_stopped">Android has stopped running Alfred, though he\'s still chosen. Choose another assistant app, then Alfred again.</string>
-    <string name="assistant_on">Alfred is your assistant.</string>
+    <string name="assistant_on">Alfred is your assistant. If holding the power button opens something else, set that button to the digital assistant in Android\'s settings.</string>
     <string name="choose">Choose</string>
     <string name="calls">Calls and texts</string>
     <string name="calls_off">Allow both, and Alfred calls and texts for you. Without it he opens the call or the text, and you press the button.</string>
@@ -81,6 +87,9 @@
     <string name="screen_note">Ask “what\'s this?” or “navigate here”, and he looks at what was showing when you opened him. It\'s sent to your own Alfred only when what you say may be about it, and he doesn\'t keep the picture.</string>
     <string name="hey_alfred">Listen for “Hey Alfred”</string>
     <string name="hey_alfred_note">It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
+    <string name="hears_now">He\'s listening now.</string>
+    <string name="hears_later">He isn\'t listening now, as the phone isn\'t charging or in the car.</string>
+    <string name="hears_nothing">He isn\'t listening now. Check that he\'s your assistant and may use the microphone, then choose Off and this again.</string>
     <string name="listen_never">Off</string>
     <string name="listen_screen">While the screen is on</string>
     <string name="listen_car">While charging, or connected to your car</string>

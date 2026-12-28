@@ -54,6 +54,7 @@ class MainActivity : Activity() {
                 return@setOnClickListener askFirst(getString(R.string.disconnect_question), R.string.disconnect) {
                     prefs.disconnect()
                     refresh()
+                    AssistantService.update()
                 }
             }
             val clip = getSystemService(ClipboardManager::class.java).primaryClip
@@ -136,6 +137,7 @@ class MainActivity : Activity() {
         if (listen == Listen.CHARGING_OR_CAR) wanted += Manifest.permission.BLUETOOTH_CONNECT
         if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), ASKED_TO_LISTEN)
         AssistantService.update()
+        showListening()
     }
 
     /** Asks first, as any web page can open this link with an address of its own. */
@@ -165,6 +167,23 @@ class MainActivity : Activity() {
         refresh()
         checkConnection()
         AssistantService.update()
+        showListening()
+    }
+
+    /** Whether "Hey Alfred" is heard now, once he has had a moment to start. */
+    private fun showListening() {
+        val hears = findViewById<TextView>(R.id.hears)
+        hears.visibility = if (prefs.listen == Listen.NEVER) View.GONE else View.VISIBLE
+        hears.text = ""
+        hears.postDelayed({
+            hears.setText(
+                when {
+                    AssistantService.isListening -> R.string.hears_now
+                    prefs.listen == Listen.CHARGING_OR_CAR -> R.string.hears_later
+                    else -> R.string.hears_nothing
+                },
+            )
+        }, 2_000)
     }
 
     override fun onRequestPermissionsResult(code: Int, asked: Array<String>, results: IntArray) {
@@ -176,8 +195,7 @@ class MainActivity : Activity() {
         }
         // After two refusals Android says nothing, and the button would seem dead.
         if (code == ASKED && refused.any { !shouldShowRequestPermissionRationale(it) }) {
-            Toast.makeText(this, R.string.allow_there, Toast.LENGTH_LONG).show()
-            openAndroidPage()
+            askFirst(getString(R.string.allow_there), R.string.open_page) { openAndroidPage() }
         }
     }
 
@@ -188,9 +206,11 @@ class MainActivity : Activity() {
         thread {
             val problem = connectionProblem(this)
             runOnUiThread {
-                if (prefs.address == address) {
-                    findViewById<TextView>(R.id.connection).text = problem ?: getString(R.string.connected, address)
-                }
+                if (prefs.address != address || isDestroyed) return@runOnUiThread
+                findViewById<TextView>(R.id.connection).text =
+                    if (problem == null) getString(R.string.connected, address)
+                    else "$problem ${getString(R.string.moved)}"
+                if (problem != null) findViewById<TextView>(R.id.todo).setText(R.string.not_answering)
             }
         }
     }

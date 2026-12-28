@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { send, signIn } from "./helpers";
 
 test.use({
   userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 7) Chrome/140.0 Mobile Safari/537.36",
@@ -15,7 +15,7 @@ test("connects the Android app with a link only it can open, and disconnects it"
     "href",
     /releases\/latest\/download\/alfred\.apk$/,
   );
-  await page.getByRole("button", { name: "Connect this phone" }).click();
+  await page.getByRole("button", { name: "Connect a phone" }).click();
   const link = await page.getByRole("link", { name: "Finish in the app" }).getAttribute("href");
   expect(link).toMatch(/^intent:\/\/connect\?.*#Intent;scheme=alfred;package=home\.alfred\./);
 
@@ -25,6 +25,7 @@ test("connects the Android app with a link only it can open, and disconnects it"
   await expect(page.getByText("Waiting for the phone to connect")).toBeVisible();
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
   await expect(page.getByText("A phone is connected")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
 
   // What's said on the phone has a fold of its own, out of the way of the chats.
   const said = await page.request.post("/api/voice/turn", {
@@ -33,13 +34,26 @@ test("connects the Android app with a link only it can open, and disconnects it"
   });
   expect(said.status()).toBe(200);
   await page.getByRole("button", { name: "Disconnect the phone" }).click();
-  await expect(page.getByRole("button", { name: "Connect this phone" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
+  await expect(page.getByText("Make him your Android phone's assistant")).toBeVisible();
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(401);
 
+  // A chat of their own first, as the search box comes with it.
   await page.goto("/");
-  await page.getByText(/^Voice chats \(/).click();
+  await send(page, "Tell me about lighthouses");
+  await expect(page.getByText(/You said: Tell me about lighthouses/)).toBeVisible();
+  await page.goto("/");
   const voice = page.getByRole("list", { name: "Voice chats" });
-  await voice.getByRole("button", { name: "Voice: good evening", exact: true }).click();
-  await expect(page.getByText("good evening", { exact: true })).toBeVisible();
+  const chat = voice.getByRole("button", { name: /^good evening/ });
+  await page.getByLabel("Search chats", { exact: true }).fill("evening");
+  await expect(chat).toBeVisible();
+  await expect(page.getByText("No chats mention that")).toHaveCount(0);
+  await page.getByLabel("Search chats", { exact: true }).fill("");
+  await expect(chat).toBeHidden();
+  await page.getByText(/^Voice chats \(/).click();
+  await page.getByRole("button", { name: "Delete all voice chats" }).click();
+  await page.getByRole("button", { name: "Keep them" }).click();
+  await expect(chat).toBeVisible();
+  await page.getByRole("button", { name: "Delete all voice chats" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText(/^Voice chats \(/)).toHaveCount(0);
 });

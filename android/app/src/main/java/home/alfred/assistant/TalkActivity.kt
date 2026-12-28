@@ -19,6 +19,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.text.method.ScrollingMovementMethod
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
@@ -37,6 +38,7 @@ private val EMERGENCY = Regex("(please )?(call|dial|phone|ring) (911|112|999)\\W
 
 /** With nothing more to say, he gets out of the way, as there may be a map under him. */
 private const val CLOSES_AFTER_MS = 20_000
+private const val THINKING_MS = 8_000L
 
 /**
  * A conversation out loud, over whatever is on the screen: it listens, asks Alfred, says his
@@ -73,6 +75,11 @@ class TalkActivity : Activity(), RecognitionListener {
     /** Counts what was asked, as an answer can come after they've asked something else. */
     private var asked = 0
     private val close = Runnable { finish() }
+    /** A slow model takes a while, and silence sounds as if nothing was heard. */
+    private val stillThinking: Runnable = Runnable {
+        beep.startTone(ToneGenerator.TONE_PROP_PROMPT, 150)
+        window.decorView.postDelayed(stillThinking, THINKING_MS)
+    }
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
     private lateinit var pulse: ObjectAnimator
@@ -207,6 +214,8 @@ class TalkActivity : Activity(), RecognitionListener {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         AssistantService.isTalking = isBusy
         closeLater()
+        window.decorView.removeCallbacks(stillThinking)
+        if (next == Phase.THINKING) window.decorView.postDelayed(stillThinking, THINKING_MS)
     }
 
     private fun closeLater() {
@@ -281,7 +290,11 @@ class TalkActivity : Activity(), RecognitionListener {
                 hearsOnPhone = false
                 listen()
             }
-            else -> complain(getString(R.string.cannot_hear, error))
+            else -> {
+                Log.w("Alfred", "Speech recognition failed: $error")
+                val isOffline = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                complain(getString(if (isOffline) R.string.no_signal else R.string.cannot_hear))
+            }
         }
     }
 
@@ -324,7 +337,9 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun answer(reply: Reply) {
         todo += reply.actions
         needsOk = reply.needsOk
-        val saying = { tell(reply.speech) { if (reply.asksBack) listen() else act() } }
+        // What he can only open for them, he mustn't say he's doing.
+        val left = if (reply.asksBack) null else todo.firstNotNullOfOrNull { leftToDo(this, it) }
+        val saying = { tell(left ?: reply.speech) { if (reply.asksBack) listen() else act() } }
         // Nothing opens over the lock, so he asks for that before he says that it's done.
         if (needsOk || todo.any(::opensSomething)) unlocked(then = saying) else saying()
     }
@@ -372,7 +387,8 @@ class TalkActivity : Activity(), RecognitionListener {
             complain(problem.message.orEmpty())
         } catch (problem: Exception) {
             // Such as the flashlight while the camera is open.
-            complain(getString(R.string.phone_refused, problem.message))
+            Log.w("Alfred", "The phone refused", problem)
+            complain(getString(R.string.phone_refused))
         }
         todo.clear()
         if (opens.isEmpty()) return

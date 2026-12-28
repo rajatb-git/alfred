@@ -244,6 +244,8 @@ class AlfredTest {
                 ShadowLooper.idleMainLooper()
             }
             assertTrue(connection.text.startsWith("This phone isn't connected to Alfred any more."))
+            val top = again.findViewById<TextView>(R.id.todo).text.toString()
+            assertEquals("He isn't answering. What's wrong is under Connection.", top)
             again.findViewById<android.view.View>(R.id.paste).performClick()
             assertEquals("alfred_key", Prefs(app).key)
             (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -322,6 +324,16 @@ class AlfredTest {
     }
 
     @Test
+    fun neverSaysItSendsATextThatItOnlyOpens() {
+        val text = """{"do":"text","number":"5550100111","name":"Sam","text":"Late"}"""
+        answer("Sending your text to Sam.", """"continueConversation":false,"needsOk":false,"actions":[$text]""")
+        open()
+        hear("yes")
+        waitFor(R.id.words, "I've written your text to Sam, but it hasn't gone. Press send in the app that opens.")
+        assertEquals(Intent.ACTION_SENDTO, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
     fun getsOutOfTheWayByItselfAndWhenTheyLeave() {
         answer("Good evening.")
         open()
@@ -364,7 +376,7 @@ class AlfredTest {
         answer("Sending it.", """"continueConversation":false,"actions":[$text]""")
         open()
         hear("yes")
-        waitFor(R.id.words, "The phone couldn't do that. It said: Sms is not supported")
+        waitFor(R.id.words, "The phone couldn't do that. Try again, or do it on the phone yourself.")
     }
 
     /** Simulated phones have no SMS service to ask how long a text can be. */

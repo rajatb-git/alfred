@@ -18,6 +18,7 @@ import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
+import android.util.Log
 import android.view.KeyEvent
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -111,6 +112,13 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
     return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
+/** What they have to do themselves, when he can only open the call or the text, or null. */
+fun leftToDo(context: Context, action: JSONObject): String? = when (action.optString("do")) {
+    "text" -> intentFor(context, action)?.let { context.getString(R.string.press_send, action.getString("name")) }
+    "call" -> if (intentFor(context, action)?.action == Intent.ACTION_DIAL) context.getString(R.string.press_call) else null
+    else -> null
+}
+
 /** Does something on the phone that opens nothing. What fails later is told to `failed`, on any thread. */
 fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
     val audio = context.getSystemService(AudioManager::class.java)
@@ -120,7 +128,8 @@ fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
             try {
                 sendText(context, action, failed)
             } catch (problem: Exception) {
-                failed(context.getString(R.string.phone_refused, problem.message))
+                Log.w("Alfred", "The text didn't go", problem)
+                failed(context.getString(R.string.phone_refused))
             }
         }
 

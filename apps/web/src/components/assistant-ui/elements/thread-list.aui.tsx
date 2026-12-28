@@ -33,11 +33,23 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRunningChats } from "@/features/chats/running";
 import { useChatSearch } from "@/features/chats/search";
+import { shortDate } from "@/features/settings/parts";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { UNDO_DELETE_MS, undoDelete } from "@/runtime/thread-list-adapter";
 import { browserTimezone } from "@/stores/chat-settings";
@@ -133,51 +145,121 @@ export const ThreadListItems: FC<ComponentPropsWithoutRef<"div"> & { searchQuery
       </AuiIf>
       <AuiIf condition={(s) => !s.threads.isLoading}>
         <ThreadListItemGroups searchQuery={searchQuery} />
-        <FoldedChats title="Voice chats" isVoice />
-        <FoldedChats title="Archived chats" />
+        <FoldedChats title="Voice chats" isVoice searchQuery={searchQuery} />
+        <FoldedChats title="Archived chats" searchQuery={searchQuery} />
       </AuiIf>
     </div>
   );
 };
 
+type ChatItem = { title?: string; remoteId?: string };
+
+/** Whether a chat has the words searched for in its title, or in what was said in it. */
+const isFound = (item: ChatItem | undefined, query: string, snippets: Map<string, string>) =>
+  !query ||
+  (item?.title || "New Chat").toLowerCase().includes(query) ||
+  snippets.has(item?.remoteId ?? "");
+
+const isVoiceChat = (id: string) => id.startsWith("voice-");
+
 /**
  * Archived chats, folded away under the list, each with a way back. What was said by voice
  * starts out archived and has its own fold.
  */
-const FoldedChats: FC<{ title: string; isVoice?: boolean }> = ({ title, isVoice = false }) => {
+const FoldedChats: FC<{ title: string; isVoice?: boolean; searchQuery: string }> = ({
+  title,
+  isVoice = false,
+  searchQuery,
+}) => {
   const aui = useAui();
   const allArchived = useAuiState((s) => s.threads.archivedThreadIds);
   const threadItems = useAuiState((s) => s.threads.threadItems);
-  const archivedIds = allArchived.filter((id) => id.startsWith("voice-") === isVoice);
-  if (!archivedIds.length) return null;
-  const titles = new Map(threadItems.map((item) => [item.id, item.title]));
+  const snippets = useContext(SearchSnippets);
+  const [isClearing, setIsClearing] = useState(false);
+  const query = searchQuery.trim().toLowerCase();
+  const items = new Map(threadItems.map((item) => [item.id, item]));
+  const ids = allArchived
+    .filter((id) => isVoiceChat(id) === isVoice && isFound(items.get(id), query, snippets))
+    .sort((a, b) => Number(items.get(b)?.lastMessageAt) - Number(items.get(a)?.lastMessageAt));
+  if (!ids.length) return null;
+
+  const clear = async () => {
+    try {
+      for (const id of ids)
+        await api(`/api/threads/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch {
+      toast.error("Not all of them were deleted. Try again.");
+    }
+    await aui.threads().reload();
+  };
+
   return (
-    <details className="group/archived mt-3 px-2.5 text-sm">
+    // While searching it's open, as what was found is in it.
+    <details
+      key={query ? "found" : "all"}
+      open={Boolean(query)}
+      className="group/archived mt-3 px-2.5 text-sm"
+    >
       <summary className="text-muted-foreground hover:text-foreground cursor-pointer py-1.5 text-xs select-none">
-        {title} ({archivedIds.length})
+        {title} ({ids.length})
       </summary>
       <ul aria-label={title} className="mt-1 flex flex-col gap-0.5">
-        {archivedIds.map((id) => (
-          <li key={id} className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              className="h-8 min-w-0 flex-1 justify-start truncate px-2 font-normal"
-              onClick={() => aui.threads().switchToThread(id, { unarchive: true })}
-            >
-              <span className="truncate">{titles.get(id) || "New chat"}</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              aria-label={`Restore ${titles.get(id) || "New chat"}`}
-              onClick={() => aui.threads().item({ id }).unarchive()}
-            >
-              <ArchiveRestoreIcon className="size-4" />
-            </Button>
-          </li>
-        ))}
+        {ids.map((id) => {
+          const { title: name, lastMessageAt } = items.get(id) ?? {};
+          const shown = (isVoice ? name?.replace(/^Voice: /, "") : name) || "New chat";
+          return (
+            <li key={id} className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                className="h-8 min-w-0 flex-1 justify-start gap-2 px-2 font-normal"
+                onClick={() => aui.threads().switchToThread(id, { unarchive: true })}
+              >
+                <span className="truncate">{shown}</span>
+                {isVoice && lastMessageAt && (
+                  <span className="text-muted-foreground ms-auto shrink-0 text-xs">
+                    {shortDate(lastMessageAt.toISOString())}
+                  </span>
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                aria-label={`Restore ${shown}`}
+                onClick={() => aui.threads().item({ id }).unarchive()}
+              >
+                <ArchiveRestoreIcon className="size-4" />
+              </Button>
+            </li>
+          );
+        })}
       </ul>
+      {isVoice && !query && (
+        <Button
+          variant="ghost"
+          className="text-muted-foreground mt-1 h-8 px-2 text-xs font-normal"
+          onClick={() => setIsClearing(true)}
+        >
+          Delete all voice chats
+        </Button>
+      )}
+      <AlertDialog open={isClearing} onOpenChange={setIsClearing}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {ids.length} voice chats?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They can't be brought back. What Alfred did for you in them stays done, and voice
+              chats you've moved into your list are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep them</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void clear()}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </details>
   );
 };
@@ -247,14 +329,7 @@ export const useThreadListGroups = (searchQuery = "") => {
     const dates = threadIds.map((id) => itemsById.get(id)?.lastMessageAt);
     const filteredIndices = threadIds
       .map((id, index) => ({ id, index }))
-      .filter(({ id }) => {
-        const item = itemsById.get(id);
-        return (
-          !query ||
-          (item?.title || "New Chat").toLowerCase().includes(query) ||
-          snippets.has(item?.remoteId ?? "")
-        );
-      })
+      .filter(({ id }) => isFound(itemsById.get(id), query, snippets))
       .map(({ index }) => index);
     if (startOfToday === undefined || !filteredIndices.some((index) => dates[index])) {
       return { threadIds, filteredIndices, groups: null };
@@ -282,9 +357,16 @@ export const useThreadListGroups = (searchQuery = "") => {
 
 const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({ searchQuery = "" }) => {
   const { threadIds, filteredIndices, groups } = useThreadListGroups(searchQuery);
-  const query = searchQuery.trim();
+  const query = searchQuery.trim().toLowerCase();
+  const snippets = useContext(SearchSnippets);
+  const isInFold = useAuiState((s) =>
+    s.threads.threadItems.some(
+      (item) => s.threads.archivedThreadIds.includes(item.id) && isFound(item, query, snippets),
+    ),
+  );
 
   if (query && filteredIndices.length === 0) {
+    if (isInFold) return null;
     return (
       <div data-slot="aui_thread-list-empty" className="text-muted-foreground px-2.5 py-4 text-sm">
         No chats mention that
