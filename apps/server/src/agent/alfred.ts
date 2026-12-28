@@ -5,7 +5,7 @@ import { listFacts } from "../memory/store";
 import { createChatModel } from "../models/registry";
 import { services } from "../services";
 import { readContext } from "./context";
-import { buildInstructions } from "./instructions";
+import { buildInstructions, screenNote } from "./instructions";
 import { buildTools, describeToolsets } from "./toolsets";
 
 export const ALFRED_AGENT_ID = "alfred";
@@ -26,7 +26,8 @@ export function createAlfredAgent(): Agent {
         listFacts(services().db),
         describeToolsets(ctx),
       ]);
-      return buildInstructions(ctx, { facts, toolsets });
+      const instructions = buildInstructions(ctx, { facts, toolsets });
+      return ctx.screen ? [instructions, screenNote(ctx.screen)] : instructions;
     },
     model: ({ requestContext }) => createChatModel(readContext(requestContext).modelId),
     tools: async ({ requestContext }) => buildTools(readContext(requestContext)),

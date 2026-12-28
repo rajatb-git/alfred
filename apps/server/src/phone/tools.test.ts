@@ -136,11 +136,11 @@ describe("what the phone is told to do", () => {
     ]);
     expect(await told(TOOL.phoneAlarm, { time: "6:05", days: ["monday", "friday"] })).toEqual([
       { do: "alarm", hour: 6, minute: 5, days: [1, 5] },
-      "An alarm for 6:05 AM every Monday and Friday",
+      "Setting an alarm for 6:05 AM every Monday and Friday",
     ]);
     expect(await told(TOOL.phoneTimer, { minutes: 90, label: "Bread" })).toEqual([
       { do: "timer", seconds: 5400, label: "Bread" },
-      "A timer for 1 hour and 30 minutes",
+      "Starting a timer for 1 hour and 30 minutes",
     ]);
     expect(await told(TOOL.phoneMusic, { play: "Miles Davis" })).toEqual([
       { do: "play", what: "Miles Davis" },
@@ -158,7 +158,7 @@ describe("what the phone is told to do", () => {
     expect((await volume("Up")).to).toBe("up");
     expect(await told(TOOL.phoneSet, { setting: "do_not_disturb", to: "on" })).toEqual([
       { do: "disturb", isOn: true },
-      "Do not disturb on",
+      "Turning on do not disturb",
     ]);
   });
 
