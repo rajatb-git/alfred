@@ -25,16 +25,21 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-private val NO = Regex(
-    "(no|nope|not now|later|no,? thanks?|no,? thank you|cancel|stop|never ?mind|ignore( it)?)\\W*",
+/**
+ * Help can't wait for a server, or for a model that may not do it: "Alfred, call 911 now", or
+ * "call an ambulance". Not a longer number that starts with these.
+ */
+private val EMERGENCY = Regex(
+    "\\W*((hey |okay |ok )?alfred\\W+|please |quick(ly)? |can you |could you )*(call|dial|phone|ring) (for )?" +
+        "((911|9-1-1|9 1 1|nine one one|112|999)(?![\\s-]*\\d)\\b.*|" +
+        "(an |the )?(ambulance|police|fire department|fire brigade|emergency services)\\W*((right )?now|please|quick(ly)?)?\\W*)",
     RegexOption.IGNORE_CASE,
 )
-/** Help can't wait for a server, or for a model that may not do it. */
-private val EMERGENCY = Regex("(please )?(call|dial|phone|ring) (911|112|999)\\W*", RegexOption.IGNORE_CASE)
 
 /** With nothing more to say, he gets out of the way, as there may be a map under him. */
 private const val CLOSES_AFTER_MS = 20_000
@@ -53,7 +58,8 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private val conversation = "phone-${UUID.randomUUID()}"
-    private val network = Executors.newSingleThreadExecutor()
+    // More than one, so a "cancel" doesn't wait for the answer it's meant to stop.
+    private val network = Executors.newCachedThreadPool()
     private var phase = Phase.IDLE
     private var recognizer: SpeechRecognizer? = null
     private var hearsOnPhone = true
@@ -68,8 +74,8 @@ class TalkActivity : Activity(), RecognitionListener {
     private val todo = mutableListOf<JSONObject>()
     /** He has asked whether he should, and only a yes will do. */
     private var needsOk = false
-    /** They cut in before he had done what he last said, so it doesn't happen. */
-    private var wasCutShort = false
+    /** The last answer that arrived and wasn't cut short, so Alfred knows what the phone has done. */
+    private var lastAnswer = ""
     /** What goes on once the phone is unlocked, while he waits for that. */
     private var whenUnlocked: (() -> Unit)? = null
     /** Counts what was asked, as an answer can come after they've asked something else. */
@@ -154,13 +160,13 @@ class TalkActivity : Activity(), RecognitionListener {
             }
         }
         stopAll()
-        if (Prefs(this).answersLocked) read()
-        else unlocked(intent.getStringExtra(WHILE_LOCKED).orEmpty(), read)
+        val whileLocked = intent.getStringExtra(WHILE_LOCKED).orEmpty()
+        if (Prefs(this).answersLocked || whileLocked == message) read() else unlocked(whileLocked, read)
     }
 
     /** A tap, the button or his name while he's busy: what he was about to do is off. */
     private fun listenInstead() {
-        wasCutShort = todo.isNotEmpty() || whenUnlocked != null || phase == Phase.THINKING
+        if (todo.isNotEmpty() || whenUnlocked != null) lastAnswer = ""
         todo.clear()
         whenUnlocked = null
         listenIfAllowed()
@@ -196,6 +202,7 @@ class TalkActivity : Activity(), RecognitionListener {
         if (whenUnlocked == null) return
         whenUnlocked = null
         if (todo.isEmpty() && !needsOk) return finish()
+        lastAnswer = ""
         todo.clear()
         needsOk = false
         tell(getString(R.string.still_locked)) { finish() }
@@ -313,33 +320,44 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun ask(text: String) {
         val answered = readOut
         readOut = null
-        // "Would you like to answer?" is over with a no.
-        if (answered != null && NO.matches(text)) return finish()
-        EMERGENCY.matchEntire(text.trim())?.let {
-            todo += JSONObject().put("do", "call").put("number", it.groupValues[3])
-            return act()
+        if (EMERGENCY.matches(text)) {
+            val isAmerican = Locale.getDefault().country in setOf("US", "CA")
+            val number = Regex("112|999").find(text)?.value ?: if (isAmerican || '9' in text) "911" else "112"
+            todo += JSONObject().put("do", "call").put("number", number)
+            return tell(getString(R.string.press_call)) { act() }
         }
         show(Phase.THINKING, text)
         val isLocked = isLocked()
-        val cutShort = wasCutShort
-        wasCutShort = false
         val turn = ++asked
         network.execute {
             val reply = try {
-                say(this, text, conversation, answered, isLocked, cutShort)
+                say(this, text, conversation, answered, isLocked, lastAnswer)
             } catch (problem: ServerProblem) {
-                Reply(problem.message.orEmpty(), asksBack = false, needsOk = false, actions = emptyList())
+                Reply(problem.message.orEmpty(), asksBack = false, needsOk = false, actions = emptyList(), id = null)
             }
-            runOnUiThread { if (turn == asked && phase == Phase.THINKING && !isDestroyed) answer(reply) }
+            runOnUiThread {
+                if (turn == asked && phase == Phase.THINKING && !isDestroyed) answer(reply, answered != null)
+            }
         }
     }
 
-    private fun answer(reply: Reply) {
+    private fun answer(reply: Reply, isAboutMessage: Boolean) {
+        // Without one, it never arrived.
+        reply.id?.let { lastAnswer = it }
         todo += reply.actions
         needsOk = reply.needsOk
         // What he can only open for them, he mustn't say he's doing.
         val left = if (reply.asksBack) null else todo.firstNotNullOfOrNull { leftToDo(this, it) }
-        val saying = { tell(left ?: reply.speech) { if (reply.asksBack) listen() else act() } }
+        val saying = {
+            tell(left ?: reply.speech) {
+                when {
+                    reply.asksBack -> listen()
+                    // A message he read out by himself is dealt with, so he gets out of the way.
+                    isAboutMessage && todo.isEmpty() -> finish()
+                    else -> act()
+                }
+            }
+        }
         // Nothing opens over the lock, so he asks for that before he says that it's done.
         if (needsOk || todo.any(::opensSomething)) unlocked(then = saying) else saying()
     }
@@ -370,31 +388,38 @@ class TalkActivity : Activity(), RecognitionListener {
 
     /** Says what went wrong, as they may not be looking. */
     private fun complain(problem: String) {
-        if (!isDestroyed) tell(problem) { rest() }
-        else Toast.makeText(applicationContext, problem, Toast.LENGTH_LONG).show()
+        if (!isDestroyed && !isFinishing) tell(problem) { rest() }
+        // By then there may be a map over him, so he opens again to say it.
+        else AssistantService.readOut(problem, problem, false)
     }
 
     /** Does on the phone what he was asked to, once the music has the sound back. */
     private fun act() {
         rest()
         val opens = mutableListOf<Intent>()
-        try {
-            for (action in todo) {
+        val problems = mutableListOf<String>()
+        for (action in todo) {
+            // One that can't be done doesn't keep the others from happening.
+            try {
                 val intent = intentFor(this, action)
                 if (intent == null) doHere(this, action) { runOnUiThread { complain(it) } } else opens += intent
+            } catch (problem: PhoneProblem) {
+                problems += problem.message.orEmpty()
+            } catch (problem: Exception) {
+                // Such as the flashlight while the camera is open.
+                Log.w("Alfred", "The phone refused", problem)
+                problems += getString(R.string.phone_refused)
             }
-        } catch (problem: PhoneProblem) {
-            complain(problem.message.orEmpty())
-        } catch (problem: Exception) {
-            // Such as the flashlight while the camera is open.
-            Log.w("Alfred", "The phone refused", problem)
-            complain(getString(R.string.phone_refused))
         }
         todo.clear()
-        if (opens.isEmpty()) return
+        if (problems.isEmpty()) open(opens) else tell(problems.joinToString(" ")) { open(opens) }
+    }
+
+    private fun open(intents: List<Intent>) {
+        if (intents.isEmpty()) return rest()
         unlocked {
             try {
-                opens.forEach(::startActivity)
+                intents.forEach(::startActivity)
                 finish()
             } catch (_: ActivityNotFoundException) {
                 complain(getString(R.string.no_app_for_that))

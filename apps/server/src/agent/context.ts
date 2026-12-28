@@ -16,6 +16,8 @@ export type AlfredContext = {
   onPhone?: boolean;
   /** What they just said to it. */
   said?: string;
+  /** What he has said in this conversation, messages he read out by himself included. */
+  heard?: string;
   /** What's among the phone's notifications. Undefined when the app isn't allowed to see them. */
   notifications?: PhoneNotification[];
   /** What was on the phone's screen. Never kept: only what's said about it is. */

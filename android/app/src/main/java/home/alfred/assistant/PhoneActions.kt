@@ -191,7 +191,9 @@ fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
     }
 }
 
-private fun sendText(context: Context, action: JSONObject, failed: (String) -> Unit) {
+private fun sendText(screen: Context, action: JSONObject, failed: (String) -> Unit) {
+    // Whether it went is known after Maps may have opened and that screen is gone.
+    val context = screen.applicationContext
     val messages = context.getSystemService(SmsManager::class.java)
     // A long one goes in parts.
     val parts = messages.divideMessage(action.getString("text"))

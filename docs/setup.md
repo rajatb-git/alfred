@@ -513,23 +513,25 @@ top to bottom in the app:
 - "Navigate to home", or to any place or address. Home and work are your zones in Home Assistant.
   He can't stop directions once they run, so he opens Maps for that.
 - "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, and asks when a
-  name fits several. Emergency numbers open the dialer for you to press, as Android wants. Texts are
-  SMS, not WhatsApp.
+  name fits several. "Call 911" opens the dialer at once, even without a connection to Alfred, and you
+  press the call button, as Android wants. Texts are SMS, not WhatsApp.
 - "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
   clock. Android lets no other app change or cancel them, so he opens the clock for that. For once on
   a later day he offers a reminder instead.
 - "Play Miles Davis" in YouTube Music, or in the phone's usual music app without it. "Pause", "Next".
 - "Any new messages?", "Tell Sam I'm on my way". He answers in the app the message came from, such as
-  WhatsApp, while it's still among your notifications.
+  WhatsApp, while it's still among your notifications. In a group he answers when you name the group,
+  or after he read its message out, and says that everyone there will see it.
 - "What's this?", "Is this place any good?", "Navigate here", about what was showing when you opened
   him. Banks and other apps can hide their screens.
 - "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
 - Everything you can ask him in the chat: your calendar, mail, home, trips and reminders.
 
-**Saying yes and no.** He reads back what he's about to send, book or change, and waits. Only a plain
-yes does it. "Yes, but make it 7" gets you a new one to say yes to, and silence is a no. To stop him
-before he does something, tap him or press the button while he's still talking, and say "cancel"; he
-can't hear you while he speaks. A low tone every few seconds means he's still thinking.
+**Saying yes and no.** He reads back what he's about to send, book or change, and waits. A yes in your
+own words does it, such as "yes, send it to Sam". "Yes, but make it 7" gets you a new one to say yes
+to, and silence is a no. To stop him, tap him or press the button while he's thinking or talking, and
+say "cancel"; he can't hear you while he speaks. Lights and the like go on at once, so for those he
+tells you if it was too late. A low tone every few seconds means he's still thinking.
 
 After a message he read out by himself, he takes an answer to it and nothing else. He closes by
 himself 20 seconds after his last word, or as soon as nobody answers a message he read out.

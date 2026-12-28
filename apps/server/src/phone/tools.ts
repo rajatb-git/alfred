@@ -38,6 +38,10 @@ const SCREEN_TEXT = 4000;
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
+/** A name as its words, to compare whole words with. */
+const plain = (name: string) =>
+  ` ${(name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
+
 /** Whose number it is: one that was said, or the one number that fits in their contacts. */
 export async function numberOf(
   who: string,
@@ -46,7 +50,20 @@ export async function numberOf(
   if (/^\+?[\d\s().*#-]{3,}$/.test(who.trim())) {
     return { name: who.trim(), number: who.replace(/[^\d+*#]/g, "") };
   }
-  const { contacts, error, errors } = await findContacts(who);
+  const { contacts: close, error, errors } = await findContacts(who);
+  // It also finds the start of a name and where someone works, which is too loose to ring them.
+  const contacts = close.filter(({ name }) =>
+    plain(who)
+      .trim()
+      .split(" ")
+      .every((word) => plain(name).includes(` ${word} `)),
+  );
+  if (close.length && !contacts.length) {
+    const names = close.slice(0, 3).map(({ name }) => name);
+    return {
+      problem: `Nobody is called just ${who}. Ask whether they mean ${names.join(" or ")}.`,
+    };
+  }
   // The same person can be in several accounts.
   const numbers = new Map<string, { name: string; number: string; kind: string }>();
   for (const { name, phones = [] } of contacts) {
@@ -163,22 +180,32 @@ const phoneNotificationsTool = createTool({
 export function messageFrom(
   notifications: PhoneNotification[] | undefined,
   who: string,
+  /** What he has said in this conversation. */
+  heard = "",
 ): { message?: PhoneNotification; problem?: string } {
-  // Whole words, so Sam isn't Samantha.
-  const plain = (name: string) =>
-    ` ${(name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
-  const wanted = plain(who);
-  const fits = (notifications ?? []).filter(
-    ({ canReply, from, app }) =>
-      canReply && (plain(from).includes(wanted) || plain(app) === wanted),
-  );
+  const wanted = plain(who).replace(/^ (the|group|chat) | (group|chat) $/g, " ");
+  const fits = (notifications ?? []).filter(({ canReply, from, group, app }) => {
+    // A group is named in full, so Mom isn't "Mom's Book Club".
+    if (group && [plain(group), plain(from)].includes(wanted)) return canReply;
+    // Whole words, so Sam isn't Samantha.
+    const sender = group ? from.slice(0, -` in ${group}`.length) : from;
+    return canReply && (plain(sender).includes(wanted) || plain(app) === wanted);
+  });
   const exact = fits.filter(({ from }) => plain(from) === wanted);
-  const found = exact.length ? exact : fits;
+  const direct = fits.filter(({ group }) => !group);
+  const found = exact.length ? exact : direct.length ? direct : fits;
   if (new Set(found.map(({ from }) => from)).size > 1) {
     const names = [...new Set(found.map(({ from, app }) => `${from} on ${app}`))];
     return { problem: `Ask which one they mean: ${names.join(", ")}.` };
   }
-  return { message: found[0] };
+  const [message] = found;
+  const { group, from = "", app } = message ?? {};
+  const isNamed = !group || [plain(group), plain(from)].includes(wanted);
+  const wasReadOut = [from, group].some((name) => heard.includes(`${name} on ${app}: `));
+  if (isNamed || wasReadOut) return { message };
+  return {
+    problem: `Ask whether it's for the group ${group}, where everyone reads it, or only for ${who}. For the group, use ${group} as who it's to. For only them, set isSms.`,
+  };
 }
 
 const phoneTextTool = createTool({
@@ -194,14 +221,20 @@ const phoneTextTool = createTool({
   requireApproval: async ({ to, isSms }, { requestContext } = {}) => {
     const { message, problem } = isSms
       ? {}
-      : messageFrom(contextInView(requestContext)?.notifications, to);
+      : messageFrom(
+          contextInView(requestContext)?.notifications,
+          to,
+          contextInView(requestContext)?.heard,
+        );
     if (message || problem) return Boolean(message);
     return !("problem" in (await numberOf(to)));
   },
   execute: async ({ to, text, isSms }, { requestContext }): Promise<PhoneResult> => {
-    const { message, problem } = isSms
-      ? {}
-      : messageFrom(readContext(requestContext).notifications, to);
+    if (to.includes("@")) {
+      return { error: "NOT SENT. That's an email address, so load gmail and use gmail_send." };
+    }
+    const { notifications, heard } = readContext(requestContext);
+    const { message, problem } = isSms ? {} : messageFrom(notifications, to, heard);
     if (problem) return { error: `NOT SENT. ${problem}` };
     if (message) {
       const { key, from, app } = message;
@@ -225,7 +258,7 @@ const phoneScreenTool = createTool({
     if (!canSeeScreen) {
       return {
         error:
-          "Alfred isn't allowed to see the phone's screen. They can turn that on in his app, under Your screen.",
+          "Alfred isn't allowed to see the phone's screen. They can turn that on in his app, with Let him see your screen.",
       };
     }
     if (!screen) {

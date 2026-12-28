@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -29,6 +30,7 @@ private val OWN_SOUND = setOf(
 /** People often send a few in a row, which are read together. */
 private const val WAIT_MS = 2_500L
 private const val BUSY_MS = 5_000L
+private const val OPENING_MS = 5_000L
 private const val MOST = 20
 
 /** One line of a conversation. `sender` is null for what the owner wrote. */
@@ -58,6 +60,7 @@ class MessageService : NotificationListenerService() {
 
     /** The newest message of each conversation that was read out. */
     private val readUntil = mutableMapOf<String, Long>()
+    private var opensUntil = 0L
 
     override fun onListenerConnected() {
         running = this
@@ -89,10 +92,13 @@ class MessageService : NotificationListenerService() {
     private fun fromOf(posted: StatusBarNotification): String {
         val extras = posted.notification.extras
         val sender = linesOf(posted.notification).lastOrNull { it.sender != null }?.sender
-        val group = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+        val group = groupOf(posted)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        return if (sender == null) title else if (group.isNullOrBlank()) sender else "$sender in $group"
+        return if (sender == null) title else if (group == null) sender else "$sender in $group"
     }
+
+    private fun groupOf(posted: StatusBarNotification) =
+        posted.notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.ifBlank { null }
 
     private fun shown(): List<StatusBarNotification> = activeNotifications.orEmpty().filter {
         val isSummary = it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
@@ -104,7 +110,7 @@ class MessageService : NotificationListenerService() {
         val all = shown().sortedByDescending { it.postTime }.map { posted ->
             val extras = posted.notification.extras
             val lines = linesOf(posted.notification).filter { it.sender != null }
-            val isGroup = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) != null
+            val isGroup = groupOf(posted) != null
             val texts = if (lines.isNotEmpty()) {
                 lines.takeLast(5).map { if (isGroup) "${it.sender}: ${it.text}" else it.text }
             } else {
@@ -115,6 +121,7 @@ class MessageService : NotificationListenerService() {
                 .put("key", posted.key)
                 .put("app", appOf(posted).take(100))
                 .put("from", fromOf(posted).take(200))
+                .put("group", if (lines.isEmpty()) null else groupOf(posted)?.take(200))
                 .put("texts", JSONArray(texts.map { it.take(1_000) }))
                 .put("isMessage", isMessage(posted.notification))
                 .put("canReply", replyOf(posted.notification) != null)
@@ -148,7 +155,8 @@ class MessageService : NotificationListenerService() {
             audio.mode != AudioManager.MODE_NORMAL ||
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
         if (!isWanted || isQuiet) return
-        if (AssistantService.isTalking) {
+        // He takes a moment to open, and a second message mustn't take the first one's place.
+        if (AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil) {
             handler.postDelayed({ readOut(key) }, key, BUSY_MS)
             return
         }
@@ -156,13 +164,20 @@ class MessageService : NotificationListenerService() {
         val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
         if (fresh.isEmpty()) return
         readUntil[key] = fresh.maxOf { it.at }
+        val several = fresh.map { it.sender }.distinct().size > 1
         // Each is a sentence of its own when it's said, however it was written.
-        val said = fresh.joinToString(" ") { if (it.text.lastOrNull()?.isLetterOrDigit() == true) "${it.text}." else it.text }
-        val words = getString(R.string.new_message, fromOf(posted), appOf(posted), said)
+        val said = fresh.joinToString(" ") {
+            val text = if (it.text.lastOrNull()?.isLetterOrDigit() == true) "${it.text}." else it.text
+            if (several) getString(R.string.one_wrote, it.sender, text) else text
+        }
+        val from = groupOf(posted)?.takeIf { several } ?: fromOf(posted)
+        val words = getString(R.string.new_message, from, appOf(posted), said)
         val canReply = replyOf(posted.notification) != null
+        opensUntil = SystemClock.uptimeMillis() + OPENING_MS
         AssistantService.readOut(
             if (canReply) "$words ${getString(R.string.answer_question)}" else words,
-            getString(R.string.message_waiting, fromOf(posted), appOf(posted)),
+            if (several) getString(R.string.messages_waiting, from, appOf(posted))
+            else getString(R.string.message_waiting, from, appOf(posted)),
             canReply,
         )
     }

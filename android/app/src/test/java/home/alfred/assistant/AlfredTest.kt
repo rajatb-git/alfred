@@ -76,6 +76,7 @@ class AlfredTest {
     private val keys = mutableListOf<String?>()
     private var answers = mutableListOf<String>()
     private var status = 200
+    @Volatile private var slowly = 0L
     private val failures = mutableListOf<String>()
     private val alfred = MockWebServer()
     private lateinit var talk: ActivityController<TalkActivity>
@@ -86,8 +87,12 @@ class AlfredTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.path == "/api/voice/check") return MockResponse().setResponseCode(if (status == 200) 204 else status)
                 keys += request.getHeader("Authorization")
-                asked += JSONObject(request.body.readUtf8())
-                return MockResponse().setResponseCode(status).setBody(answers.removeFirst())
+                val answer = synchronized(answers) {
+                    asked += JSONObject(request.body.readUtf8())
+                    answers.removeFirst()
+                }
+                Thread.sleep(slowly)
+                return MockResponse().setResponseCode(status).setBody(answer)
             }
         }
         alfred.start()
@@ -274,20 +279,59 @@ class AlfredTest {
 
     @Test
     fun cuttingInMeansItDoesntHappen() {
-        answer("Directions to Springfield.", """"continueConversation":false,"needsOk":false,"actions":[$timer]""")
-        answer("Okay, I won't.")
+        fun doing(id: String, action: String = "") =
+            """"continueConversation":false,"needsOk":false,"actions":[$action],"answerId":"$id""""
+        answer("Good evening.", doing("one"))
+        answer("Directions to Springfield.", doing("two", timer))
+        answer("Okay, I won't.", doing("three"))
+        answer("Good night.", doing("four"))
         // His voice isn't ready yet, so he's still speaking when they tap.
         talk = Robolectric.buildActivity(TalkActivity::class.java).setup()
+        fun tap() = talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+        hear("good evening")
+        waitFor(R.id.words, "Good evening.")
+        tap()
         hear("navigate to Spring Street")
         waitFor(R.id.words, "Directions to Springfield.")
-        talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+        tap()
         waitFor(R.id.status, "Listening")
         hear("no, cancel")
-        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
         waitFor(R.id.words, "Okay, I won't.")
-        waitFor(R.id.status, "Tap to talk")
-        assertEquals(listOf(false, true), asked.map { it.getBoolean("wasCutShort") })
+        tap()
+        hear("good night")
+        waitFor(R.id.words, "Good night.")
+        // Alfred is told which answers were taken in, and not the one that was cut short.
+        assertEquals(listOf("", "one", "", "three"), asked.map { it.getString("lastAnswer") })
         assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aCancelDoesntWaitForTheAnswerItStops() {
+        answer("Turning on the lamp.")
+        answer("Okay, I've stopped.")
+        slowly = 3_000
+        open()
+        hear("turn on the lamp")
+        waitFor(R.id.status, "Thinking")
+        while (asked.isEmpty()) Thread.sleep(20)
+        slowly = 0
+        val start = System.currentTimeMillis()
+        talk.newIntent(Intent(app, TalkActivity::class.java))
+        hear("no, cancel")
+        waitFor(R.id.words, "Okay, I've stopped.")
+        assertTrue(System.currentTimeMillis() - start < 2_000)
+    }
+
+    @Test
+    fun oneThatCantBeDoneDoesntDropTheRest() {
+        val quiet = """{"do":"disturb","isOn":true}"""
+        val away = """{"do":"navigate","to":"1,2","by":"car"}"""
+        answer("Directions home.", """"continueConversation":false,"needsOk":false,"actions":[$quiet,$away]""")
+        open()
+        hear("do not disturb, and navigate home")
+        waitFor(R.id.words, "Alfred isn't allowed to change do not disturb yet. Allow it in his app.")
+        ShadowLooper.idleMainLooper()
+        assertEquals("google.navigation:q=1,2&mode=d", shadowOf(app).nextStartedActivity.dataString)
     }
 
     @Test
@@ -351,11 +395,19 @@ class AlfredTest {
 
     @Test
     fun emergencyNumbersDontWaitForTheServer() {
-        open()
-        hear("Call 911.")
-        ShadowLooper.idleMainLooper()
-        assertEquals("tel:911", shadowOf(app).nextStartedActivity.dataString)
+        for (words in listOf("Call 911.", "Alfred, call 911 now", "call 9-1-1 my wife fell", "Call an ambulance")) {
+            open()
+            hear(words)
+            ShadowLooper.idleMainLooper()
+            assertEquals(words, "tel:911", shadowOf(app).nextStartedActivity?.dataString)
+        }
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("I've put the number in. Press the call button to ring.", said.toString())
         assertTrue(asked.isEmpty())
+        answer("Calling the lost property office.")
+        open()
+        hear("call the police lost property office")
+        waitFor(R.id.words, "Calling the lost property office.")
     }
 
     @Test
@@ -534,9 +586,10 @@ class AlfredTest {
 
         talk.newIntent(intent.putExtra(READ_OUT, words))
         waitFor(R.id.status, "Listening")
+        answer("Okay.")
         hear("No thanks.")
+        waitFor(R.id.words, "Okay.")
         assertTrue(talk.get().isFinishing)
-        assertEquals(1, asked.size)
     }
 
     @Test

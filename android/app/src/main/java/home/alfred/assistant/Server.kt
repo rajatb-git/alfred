@@ -18,6 +18,8 @@ class Reply(
     /** What he asked is whether to go ahead. */
     val needsOk: Boolean,
     val actions: List<JSONObject>,
+    /** Its number, or null when no answer came. */
+    val id: String?,
 )
 
 /** What went wrong, in words for the owner. */
@@ -81,7 +83,7 @@ fun say(
     conversation: String,
     readOut: String? = null,
     isLocked: Boolean = false,
-    wasCutShort: Boolean = false,
+    lastAnswer: String = "",
 ): Reply {
     val prefs = Prefs(context)
     val answer = call(
@@ -93,7 +95,7 @@ fun say(
             .put("timezone", TimeZone.getDefault().id)
             .put("readOut", readOut)
             .put("isLocked", isLocked)
-            .put("wasCutShort", wasCutShort)
+            .put("lastAnswer", lastAnswer)
             .put("notifications", MessageService.running?.view())
             .put("canSeeScreen", prefs.seesScreen)
             .put("screen", if (prefs.seesScreen && isAboutTheScreen(text)) Screen.view() else null),
@@ -105,6 +107,7 @@ fun say(
             speech = json.getString("speech"),
             asksBack = json.getBoolean("continueConversation"),
             needsOk = json.optBoolean("needsOk"),
+            id = json.optString("answerId").ifEmpty { null },
             actions = List(actions?.length() ?: 0) { actions!!.getJSONObject(it) },
         )
     } catch (_: JSONException) {

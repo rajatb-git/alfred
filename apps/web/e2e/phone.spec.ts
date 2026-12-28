@@ -49,6 +49,10 @@ test("connects the Android app with a link only it can open, and disconnects it"
   await expect(page.getByText("No chats mention that")).toHaveCount(0);
   await page.getByLabel("Search chats", { exact: true }).fill("");
   await expect(chat).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByPlaceholder("Find a chat, a model or a setting").fill("evening");
+  await expect(page.getByRole("option", { name: /Voice: good evening/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByText(/^Voice chats \(/).click();
   await page.getByRole("button", { name: "Delete all voice chats" }).click();
   await page.getByRole("button", { name: "Keep them" }).click();

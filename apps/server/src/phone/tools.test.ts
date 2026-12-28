@@ -10,7 +10,7 @@ import { googleRoutes } from "../google/routes";
 import { installFakeGoogle } from "../testing/fake-google-world";
 import { createHarness } from "../testing/harness";
 import "../tools";
-import { numberOf } from "./tools";
+import { messageFrom, numberOf } from "./tools";
 
 afterEach(() => {
   setGoogleFetch(null);
@@ -79,10 +79,33 @@ describe("whose number it is", () => {
     const problem = async (who: string, kind?: string) =>
       ((await numberOf(who, kind)) as { problem: string }).problem;
     expect(await problem("Sam")).toBe("Ask which one they mean: Sam Carter, Sam Lee.");
+    expect(await problem("Pri")).toBe(
+      "Nobody is called just Pri. Ask whether they mean Priya Shah.",
+    );
     expect(await problem("dentist")).toMatch(/^Ask which of Dentist's numbers: /);
     expect(await problem("Sam Carter", "work")).toMatch(/no work number for Sam Carter/);
     expect(await problem("Quinn")).toBe("Quiet Quinn has no number in their contacts.");
     expect(await problem("Zelda")).toMatch(/^Nobody called Zelda/);
+  });
+});
+
+describe("which message is answered", () => {
+  it("goes by whole names, and by a group's whole name", () => {
+    const one = (from: string, group?: string) => ({
+      key: from,
+      app: "WhatsApp",
+      from: group ? `${from} in ${group}` : from,
+      group,
+      texts: ["Hi"],
+      isMessage: true,
+      canReply: true,
+    });
+    const club = one("Dana", "Mom's Book Club");
+    expect(messageFrom([club], "Mom")).toEqual({ message: undefined });
+    expect(messageFrom([club], "the Mom's book club group").message).toBe(club);
+    expect(messageFrom([club], "Dana").problem).toMatch(/for the group Mom's Book Club, where/);
+    expect(messageFrom([club, one("Dana")], "Dana").message?.key).toBe("Dana");
+    expect(messageFrom([one("Samantha Lee")], "Sam")).toEqual({ message: undefined });
   });
 });
 
@@ -161,6 +184,8 @@ describe("what the phone is told to do", () => {
       error: "NOT CALLED. Ask which one they mean: Sam Carter, Sam Lee.",
     });
     expect((await use(TOOL.phoneTimer, {})).error).toMatch(/how long/);
+    const email = { to: "sam@example.com", text: "Hello" };
+    expect((await use(TOOL.phoneText, email)).error).toMatch(/use gmail_send/);
     expect((await use(TOOL.phoneSet, { setting: "flashlight", to: "blue" })).error).toBeTruthy();
     expect((await use(TOOL.phoneMusic, {})).error).toBeTruthy();
   });

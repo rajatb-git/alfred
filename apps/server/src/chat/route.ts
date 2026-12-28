@@ -104,23 +104,38 @@ const NOTHING_DONE =
 
 /** "Calling Priya now", or "I'll play it": what an answer says of something it's doing. */
 const IS_DOING =
-  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip|cancel|(message|inform|tell|let)(?! you))\b|^\W*((okay|ok|sure|certainly|alright|all right|right away|of course|yes|now|got it|great|I['’]m|I am)[,.!]* ){0,3}(calling|playing|opening(?! (hours|times))|setting|starting|sending|texting|turning|pausing|skipping|navigating)\b/i;
-/** "I have sent it". */
-const HAS_DONE =
-  /\b(I['’]ve|I have|has been|have been)( now| just| also)? (called|sent|set|started|stopped|cancell?ed|turned|opened|texted|paused|changed|informed|told)\b/i;
+  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip|cancel|(message|inform|tell|let)(?! you))\b|^\W*((okay|ok|sure|certainly|alright|all right|right away|of course|yes|now|got it|great|I['’]m|I am)[,.!]* ){0,3}(calling|playing|opening|setting|starting|sending|texting|turning|pausing|skipping|navigating)(?! (hours|times|at|from|on|in|with|by|is|are|was)\b)\b/i;
+const DONE =
+  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told|added|moved|deleted|removed|booked|unlocked|locked|archived|saved|scheduled|replied)";
+/** "I've already sent it", "Message sent", "Your timer is set". */
+const HAS_DONE = new RegExp(
+  `\\bI(['’]ve| have)?( already| now| just| also| successfully)* ${DONE}\\b|` +
+    `\\b(it|that|(your|the)( \\w+)? (text|message|email|reply|timer|alarm|reminder|event|appointment|call))(['’]s| is| was| has been| have been)( already| now| just)* (sent|delivered|cancell?ed|deleted|unlocked)\\b|` +
+    "\\b(timer|alarm|reminder) (is|has been|was)( already| now)? (set|on|running)\\b|" +
+    "^\\W*(message|text|email|reply) sent\\b|^\\W*(all )?done[.!]",
+  "i",
+);
+/** "I'll set a timer if you like" is an offer. */
+const OFFERS =
+  /\?$|\b(if you|if that|when you|once you|tell me|let me know|just say|would you|want me)\b/i;
 const ASKS_WHETHER = /^\W*(did|have|has|is|are|was|were)\b/i;
+/** The tools that change something, by their names. */
+const ACTS =
+  /^tool-(phone_(?!notifications|screen)|home_(call|save|delete|notify)|proxmox_(power|backup)|\w+_(add|create|update|delete|remove|save|send|reply|modify|respond|mark|done|dismiss|book|build|keep|prompt|budget|move)\b)/;
+
+type ActingPart = { type: string; output?: { error?: unknown } };
 
 /** Whether an answer that used no tool claims to have done something. `before` is the chat so far. */
 export function claimsToAct(answer: string, before: UIMessage[]): boolean {
-  if (IS_DOING.test(answer)) return true;
-  // "I've set it" is right of something done before, or when they ask whether it was.
-  const hasActed = before.some(({ parts }) =>
-    parts.some((part) => {
-      const { output } = part as { output?: { error?: unknown } };
-      return output && !output.error;
-    }),
-  );
-  return !hasActed && HAS_DONE.test(answer) && !ASKS_WHETHER.test(textOf(before.at(-1)!));
+  const said = answer.split(/(?<=[.!?])\s+/).filter((sentence) => !OFFERS.test(sentence));
+  if (said.some((sentence) => IS_DOING.test(sentence))) return true;
+  if (!said.some((sentence) => HAS_DONE.test(sentence))) return false;
+  // "I've sent it" is right when that's the last thing that was done. When it was declined, or
+  // never reached the phone, it's wrong whatever they asked.
+  const parts = before.flatMap((message) => message.parts as ActingPart[]);
+  const latest = parts.findLast((part) => ACTS.test(part.type));
+  if (latest) return !latest.output || Boolean(latest.output.error);
+  return !ASKS_WHETHER.test(textOf(before.at(-1)!));
 }
 const NOT_CALLED =
   "You called no tool, so nothing has happened on their phone, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
@@ -139,6 +154,15 @@ const SAVE_EVERY_MS = 2000;
 
 /** The replies being written, by chat, so the Stop button can end one. */
 const running = new Map<string, AbortController>();
+/** When each of those has been saved. */
+const saving = new Map<string, Promise<unknown>>();
+
+/** Ends the reply being written in a chat, if there is one, and waits until it's saved. */
+export async function stopReply(threadId: string): Promise<void> {
+  running.get(threadId)?.abort();
+  await saving.get(threadId)?.catch(() => undefined);
+}
+
 /** How many replies are being written; an update waits for them. */
 export const repliesRunning = () => running.size;
 /** Each reply in progress so far, for a page opened part way through: its text, the tools it
@@ -155,7 +179,7 @@ export async function startReply(
   body: ParsedChatRequest,
   options: Pick<
     AlfredContext,
-    "voice" | "onPhone" | "said" | "notifications" | "screen" | "canSeeScreen"
+    "voice" | "onPhone" | "said" | "heard" | "notifications" | "screen" | "canSeeScreen"
   > & { onlyTools?: string[] } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
@@ -241,12 +265,14 @@ export async function startReply(
         const said = text.replace(PLEASANTRY, "");
         const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
         if (!isFinal || wasTold) return undefined;
-        if (options.onlyTools && !called.size) {
+        const asked = textOf(body.messages.at(-1) as UIMessage);
+        const isQuestion = /\?$|^\W*(who|what|which|when|where|why|how|did|is|are)\b/i.test(asked);
+        if (options.onlyTools && !called.size && !isQuestion) {
           wasTold = true;
           return { continue: true, feedback: NOT_SENT };
         }
-        const isClaim = !called.size && !said.includes("?");
-        if (options.onPhone && isClaim && claimsToAct(said, body.messages as UIMessage[])) {
+        const before = body.messages as UIMessage[];
+        if (options.onPhone && !called.size && claimsToAct(said, before)) {
           wasTold = true;
           return { continue: true, feedback: NOT_CALLED };
         }
@@ -346,9 +372,11 @@ export async function startReply(
   ).finally(() => {
     if (running.get(body.id) === controller) {
       running.delete(body.id);
+      saving.delete(body.id);
       writingSince.delete(body.id);
     }
   });
+  saving.set(body.id, saved);
   return { stream: toBrowser, saved };
 }
 

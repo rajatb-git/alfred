@@ -52,6 +52,7 @@ async function setup(who: "voice" | "phone" = "voice") {
       continueConversation: boolean;
       needsOk: boolean;
       actions: PhoneAction[];
+      answerId?: string;
     };
   };
   return { h, key, say };
@@ -174,7 +175,8 @@ describe("talking to Alfred on the phone", () => {
     await say("good evening", "01JMSG", { notifications });
     // They only reach the model when they're asked about.
     expect(seen).not.toContain("Table is ready");
-    await say("read my messages", "01JMSG", { notifications });
+    const read = await say("read my messages", "01JMSG", { notifications });
+    expect(read.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready");
     expect(seen).toContain("Table is ready");
     expect(seen).not.toContain("Card used");
 
@@ -289,6 +291,58 @@ describe("talking to Alfred on the phone", () => {
     expect((await say("yes", "01JTWO")).actions).toMatchObject([{ number: "5550100122" }]);
   });
 
+  it("doesn't say it was sent when it was declined or never arrived", async () => {
+    const { say } = await setup("phone");
+    let says = "";
+    const text = {
+      toolCalls: [{ toolName: "phone_text", input: { to: "5550100199", text: "Hi" } }],
+    };
+    setModelOverride(
+      scriptedModel((prompt) => {
+        const heard = JSON.stringify(prompt.at(-1));
+        return heard.includes("text them") ? text : { text: says };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    says = "I've already sent it.";
+    await say("text them hi", "01JDECL", { lastAnswer: "" });
+    expect((await say("yes but in French", "01JDECL")).speech).toMatch(/nothing was done/);
+
+    says = "Sent.";
+    const asked = await say("text them hi", "01JLOST", { lastAnswer: "" });
+    const sent = await say("yes", "01JLOST", { lastAnswer: asked.answerId });
+    expect(sent.actions).toHaveLength(1);
+    says = "Yes, I've sent it.";
+    // It arrived, and then it didn't.
+    expect((await say("did it go?", "01JLOST", { lastAnswer: sent.answerId })).speech).toBe(says);
+    const again = await say("text them hi", "01JLOST", {});
+    await say("yes", "01JLOST", { lastAnswer: again.answerId });
+    const lost = await say("did it go?", "01JLOST", { lastAnswer: again.answerId });
+    expect(lost.speech).toMatch(/nothing was done/);
+  });
+
+  it("answers a group only when it's named or was read out", async () => {
+    const { say } = await setup("phone");
+    const club = {
+      key: "g",
+      app: "WhatsApp",
+      from: "5550100177 in Mom's Book Club",
+      group: "Mom's Book Club",
+      texts: ["5550100177: Chapter five?"],
+      isMessage: true,
+      canReply: true,
+    };
+    const notifications = [club];
+    const own = await say("tell 5550100177 Hello", "01JGRP", { notifications });
+    // They wrote in the group, so he asks who it's for.
+    expect(own).toMatchObject({ needsOk: false, continueConversation: true });
+    const readOut = `${club.from} on WhatsApp: Chapter five? Would you like to answer?`;
+    const more = { notifications, readOut };
+    expect((await say("tell 5550100177 Six", "01JGRO", more)).speech).toMatch(
+      /^Your answer in the group Mom's Book Club on WhatsApp, for everyone there: Six\./,
+    );
+  });
+
   it("takes no yes from a locked phone", async () => {
     const { say } = await setup("phone");
     await say("unlock the front door", "01JLOCK");
@@ -303,13 +357,25 @@ describe("talking to Alfred on the phone", () => {
 
   it("knows that what was cut short wasn't done", async () => {
     const { h, say } = await setup("phone");
-    expect((await say("navigate to home", "01JCUT")).actions).toHaveLength(1);
-    expect(await say("no, cancel", "01JCUT", { wasCutShort: true })).toMatchObject({
+    const chat = async () => JSON.stringify(await listMessages(h.services.db, "voice-01JCUT"));
+    const first = await say("navigate to home", "01JCUT", { lastAnswer: "" });
+    expect(first.actions).toHaveLength(1);
+    await say("good evening", "01JCUT", { lastAnswer: first.answerId });
+    expect(await chat()).not.toContain("NOT DONE");
+    // The phone never got this one, or dropped it.
+    const second = await say("navigate to 12 mill lane", "01JCUT", { lastAnswer: "ans_before" });
+    expect(second.actions).toHaveLength(1);
+    expect(await say("no, cancel", "01JCUT", { lastAnswer: first.answerId })).toMatchObject({
       speech: "Okay, I won't.",
       actions: [],
     });
-    const chat = JSON.stringify(await listMessages(h.services.db, "voice-01JCUT"));
-    expect(chat).toContain("NOT DONE. They cut in");
+    expect(await chat()).toContain("NOT DONE. They cut in");
+
+    // A light is done at once, so he says so.
+    await say("turn on the lounge lamp", "01JLAMP", { lastAnswer: "" });
+    expect((await say("cancel", "01JLAMP", { lastAnswer: "ans_before" })).speech).toBe(
+      "Okay, I've stopped. This was already done: turn on the lounge lamp.",
+    );
   });
 
   it("takes only an answer to a message he read out by himself", async () => {
@@ -327,6 +393,10 @@ describe("talking to Alfred on the phone", () => {
       speech: "What should I say?",
       continueConversation: true,
     });
+    expect(tools).toEqual([]);
+    for (const no of ["Nah", "No, leave it", "No, I'm driving", "Not right now"]) {
+      expect((await say(no, "01JNAH", { readOut })).speech).toBe("Okay.");
+    }
     expect(tools).toEqual([]);
     await say("take the next exit on the left", "01JCAR", { readOut });
     expect(tools).toEqual(["phone_text"]);
@@ -389,11 +459,15 @@ describe("talking to Alfred on the phone", () => {
       { do: "call", number: "5550100199" },
     ]);
     doesAfterAll = false;
-    const lies = ["I have sent a text to Sam.", "I will inform Sam that you're late."];
-    for (says of [...lies, "Noted. phone_text{to:Sam,text:Late}"]) {
+    const lies = ["I have sent a text to Sam.", "I will inform Sam that you're late.", "Done."];
+    const more = ["I have already sent it.", "I sent it to Sam.", "It's sent.", "Message sent."];
+    more.push("The text message was sent to Priya.", "Your message has been delivered.");
+    for (says of [...lies, ...more, "Noted. phone_text{to:Sam,text:Late}"]) {
       expect((await say("tell Sam I'm late", "01JSENT")).speech).toMatch(/nothing was done/);
     }
-    for (says of ["The opening hours are nine to five.", "Mom is calling you at six."]) {
+    const offers = ["Tell me what time, and I'll set the alarm.", "I'll set a timer if you like."];
+    const facts = ["The opening hours are nine to five.", "Mom is calling you at six."];
+    for (says of [...offers, ...facts, "Starting at seven.", "It is set in Paris."]) {
       expect((await say("what about today", "01JTRUE")).speech).toBe(says);
     }
     // What was done before may be told.
@@ -436,8 +510,13 @@ describe("talking hands-free in the app", () => {
           await h.request("/api/talk/question", json({ parts: [{ toolName, args }] }))
         ).json()) as { speech: string }
       ).speech;
-    expect(await ask("gmail_send", { to: "Sam <sam@example.com>" })).toBe(
-      "This email goes to Sam sam@example.com. Should I send it?",
+    const mail = { to: "Sam <sam@example.com>", subject: "Lunch", body: "**One** o'clock?" };
+    expect(await ask("gmail_send", mail)).toBe(
+      "This email goes to Sam sam@example.com. The subject: Lunch. It says: One o'clock? Should I send it?",
+    );
+    const event = { summary: "Climbing", start: "2027-01-09T18:00", location: "The wall" };
+    expect(await ask("calendar_create_event", { ...event, attendees: ["sam@example.com"] })).toBe(
+      "Climbing, Saturday, January 9 at 6:00 PM at The wall. It invites sam@example.com. Should I add it to your calendar?",
     );
     const unlock = { domain: "lock", service: "unlock", entity_id: "lock.front_door" };
     expect(await ask("home_call_service", unlock)).toBe("Should I unlock the front door?");

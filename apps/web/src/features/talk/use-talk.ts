@@ -2,6 +2,7 @@ import { saidYes } from "@alfred/shared";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, jsonBody } from "@/lib/api";
+import { browserTimezone } from "@/stores/chat-settings";
 import { newRecognition, type Recognition, spoken, wholeSentences } from "./speech";
 
 export type TalkPhase = "listening" | "thinking" | "speaking" | "paused";
@@ -49,6 +50,8 @@ export function useTalk(close: () => void) {
       : [];
   const waitingNow = useRef(waiting);
   waitingNow.current = waiting;
+  /** What he asked about, such as "unlock the front door". */
+  const askedFor = useRef("");
 
   const stopListening = useCallback(() => {
     const current = recognition.current;
@@ -72,7 +75,7 @@ export function useTalk(close: () => void) {
         aui.thread().append(text);
         return;
       }
-      const approved = saidYes(text);
+      const approved = saidYes(text, askedFor.current);
       const message = aui.thread().message({ index: aui.thread().getState().messages.length - 1 });
       for (const { toolCallId } of asked) {
         void message.part({ toolCallId }).respondToToolApproval({
@@ -172,9 +175,11 @@ export function useTalk(close: () => void) {
     if (asked.length) {
       isOver.current = false;
       const parts = asked.map(({ toolName, args }) => ({ toolName, args }));
-      void api<{ speech: string }>("/api/talk/question", jsonBody({ parts }))
-        .catch(() => ({ speech: "Should I go ahead?" }))
-        .then(({ speech }) => {
+      const question = { parts, timezone: browserTimezone() };
+      void api<{ speech: string; asked: string }>("/api/talk/question", jsonBody(question))
+        .catch(() => ({ speech: "Should I go ahead?", asked: "" }))
+        .then(({ speech, asked: action }) => {
+          askedFor.current = action;
           isOver.current = true;
           say(speech);
         });

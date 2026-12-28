@@ -52,6 +52,7 @@ export function CommandPalette() {
   const aui = useAui();
   const threadIds = useAuiState((s) => s.threads.threadIds);
   const threadItems = useAuiState((s) => s.threads.threadItems);
+  const archivedIds = useAuiState((s) => s.threads.archivedThreadIds);
   const currentThread = useAuiState((s) => s.threads.mainThreadId);
   const running = useAuiState((s) => s.thread.isRunning);
   const { data: models } = useModels();
@@ -64,11 +65,13 @@ export function CommandPalette() {
   const snippets = useChatSearch(query);
   const chats = useMemo(() => {
     const byId = new Map(threadItems.map((t) => [t.id, t]));
-    return threadIds.map((id) => {
+    // Archived ones, which voice chats are too, only once they're looked for.
+    const ids = query.trim() ? [...threadIds, ...archivedIds] : threadIds;
+    return ids.map((id) => {
       const title = byId.get(id)?.title || "New chat";
       return { id, title, snippet: snippets.get(byId.get(id)?.remoteId ?? "") };
     });
-  }, [threadIds, threadItems, snippets]);
+  }, [threadIds, archivedIds, threadItems, snippets, query]);
   const run = (action: () => void) => {
     setOpen(false);
     setQuery("");
@@ -152,7 +155,9 @@ export function CommandPalette() {
                     key={`${chat.id} ${chat.snippet ?? ""}`}
                     value={`chat ${chat.id}`}
                     keywords={[chat.title, chat.snippet ?? ""]}
-                    onSelect={() => run(() => aui.threads.switchToThread(chat.id))}
+                    onSelect={() =>
+                      run(() => aui.threads.switchToThread(chat.id, { unarchive: true }))
+                    }
                   >
                     <MessageSquareIcon />
                     <span className="min-w-0">

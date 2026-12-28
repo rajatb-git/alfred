@@ -26,8 +26,10 @@ export const phoneNotificationSchema = z.object({
   key: z.string().max(500),
   /** Such as WhatsApp. */
   app: z.string().max(100),
-  /** Who wrote it, for a message, or its title. */
+  /** Who wrote it, for a message, or its title. In a group, "Sam in Family". */
   from: z.string().max(200),
+  /** The group it's in, whose members would all read an answer. */
+  group: z.string().max(200).optional(),
   /** What it says, the oldest first. */
   texts: z.array(z.string().max(1000)).max(10),
   isMessage: z.boolean(),

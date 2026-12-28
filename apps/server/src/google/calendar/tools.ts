@@ -440,7 +440,7 @@ function attendeeList(addresses: string[] | undefined) {
   }));
 }
 
-const eventUrl = (calendarId: string, eventId: string) =>
+export const eventUrl = (calendarId: string, eventId: string) =>
   `${CALENDAR}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
 
 const notifyField = z
