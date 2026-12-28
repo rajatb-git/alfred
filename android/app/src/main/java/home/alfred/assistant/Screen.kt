@@ -25,7 +25,9 @@ object Screen {
     }
 
     /** As Alfred's server takes it. */
-    fun view(): JSONObject {
+    fun view(): JSONObject? {
+        // Opened from his own app, there was nothing under him.
+        if (app == null && text == null && picture == null) return null
         val small = picture?.let {
             val scale = LONGEST_SIDE.toFloat() / maxOf(it.width, it.height, LONGEST_SIDE)
             // A picture straight from the screen can't be read until it's copied.
@@ -35,7 +37,7 @@ object Screen {
                 .compress(Bitmap.CompressFormat.JPEG, 80, jpeg)
             Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
         }
-        return JSONObject().put("app", app).put("url", url).put("text", text?.take(MOST_TEXT)).put("picture", small)
+        return JSONObject().put("app", app).put("url", url?.take(2_000)).put("text", text?.take(MOST_TEXT)).put("picture", small)
     }
 }
 

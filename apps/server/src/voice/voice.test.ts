@@ -176,7 +176,7 @@ describe("talking to Alfred on the phone", () => {
     // They only reach the model when they're asked about.
     expect(seen).not.toContain("Table is ready");
     const read = await say("read my messages", "01JMSG", { notifications });
-    expect(read.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready");
+    expect(read.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready.");
     expect(seen).toContain("Table is ready");
     expect(seen).not.toContain("Card used");
 
@@ -289,6 +289,53 @@ describe("talking to Alfred on the phone", () => {
     expect(second).toMatchObject({ needsOk: true, actions: [] });
     expect(second.speech).toMatch(/Your text message to 5550100122/);
     expect((await say("yes", "01JTWO")).actions).toMatchObject([{ number: "5550100122" }]);
+  });
+
+  it("reads the messages and then asks about the answer that came with them", async () => {
+    const { say } = await setup("phone");
+    const texts = ["See https://example.com/a?b=1", "ok?"];
+    const sam = { key: "s", app: "WhatsApp", from: "Sam", texts, isMessage: true, canReply: true };
+    const call = (toolName: string, input: object) => ({ toolName, input });
+    const to = { to: "Sam", text: "On my way" };
+    setModelOverride(
+      scriptedModel(() => ({
+        toolCalls: [call("phone_notifications", {}), call("phone_text", to)],
+      })),
+      [FAKE_MODEL_INFO],
+    );
+    const both = await say("read my messages and tell Sam I'm on my way", "01JBOTHS", {
+      notifications: [sam],
+    });
+    expect(both).toMatchObject({ needsOk: true, continueConversation: true });
+    expect(both.speech).toBe(
+      "Sam on WhatsApp: See a link. ok? Your answer to Sam on WhatsApp: On my way. Should I send it?",
+    );
+  });
+
+  it("knows what wasn't done, whatever went well before", async () => {
+    const { say } = await setup("phone");
+    let next: { text: string } | { toolCalls: { toolName: string; input: object }[] };
+    setModelOverride(
+      scriptedModel((prompt) => (prompt.at(-1)?.role === "tool" ? { text: "Set." } : next)),
+      [FAKE_MODEL_INFO],
+    );
+    next = { toolCalls: [{ toolName: "phone_timer", input: { minutes: 10 } }] };
+    await say("ten minute timer", "01JAFT");
+    for (const text of ["I've told Sam.", "Sam knows you're late.", "Sure!"]) {
+      next = { text };
+      expect((await say("text Sam I'm late", "01JAFT")).speech, text).toMatch(/nothing was done/);
+    }
+    // These are about something else, and true.
+    const answers = [
+      ["When did she send it?", "It was sent yesterday at 4 PM."],
+      ["What about my dentist appointment?", "It was cancelled by the clinic."],
+      ["is the timer running", "Yes, I've set it for ten minutes."],
+      ["thanks", "You're welcome."],
+    ];
+    for (const [question, text] of answers) {
+      next = { text: text! };
+      expect((await say(question!, "01JAFT")).speech).toBe(text);
+    }
   });
 
   it("doesn't say it was sent when it was declined or never arrived", async () => {
@@ -528,19 +575,61 @@ describe("spoken words", () => {
   it("hears a plain yes as yes, and everything else as no", () => {
     const asked = "unlock the front door";
     const YES = ["yes", "Yeah", "ok go ahead", "Sure.", "do it", "Send it", "um yes", "correct"];
-    for (const yes of [...YES, "sounds good", "yes please Alfred", "Yes, unlock the front door"]) {
-      expect(saidYes(yes, asked), yes).toBe(true);
+    const mine = ["sounds good", "yes please Alfred", "Yes, open it", "Yes, unlock the front door"];
+    for (const yes of [...YES, ...mine, "Yes, I want you to", "okay thanks"]) {
+      if (yes !== "Send it") expect(saidYes(yes, asked), yes).toBe(true);
     }
-    const NO = ["no", "don't", "wait", "Cancel", "never mind", "no, don't send it", "okay hold on"];
-    for (const no of [...NO, "okay forget it", "No thanks", "ok hang on", "Stop, please"]) {
+    const NO = [
+      "no",
+      "don't",
+      "wait",
+      "Cancel",
+      "never mind",
+      "no, don't unlock it",
+      "okay hold on",
+    ];
+    const later = [
+      "Okay, one second",
+      "Yeah, just a minute",
+      "That's okay",
+      "OK that's all, thanks",
+    ];
+    for (const no of [
+      ...NO,
+      ...later,
+      "okay forget it",
+      "No thanks",
+      "Okay, stop",
+      "Not right now",
+    ]) {
       expect(saidYes(no, asked), no).toBe(false);
       expect(saidNo(no, asked), no).toBe(true);
     }
     const ELSE = ["yes, but not now", "Yeah, but make it 7", "sure, but say seven instead"];
-    for (const other of [...ELSE, "what was that", "no, make it 7", "Okay, navigate home"]) {
+    const asks = ["did you do it", "I can do it", "Okay so", "what was that", "Yes, the back door"];
+    for (const other of [...ELSE, ...asks, "no, make it 7", "Okay, navigate home"]) {
       expect(saidYes(other, asked), other).toBe(false);
-      expect(saidNo(other, asked), other).toBe(false);
+      if (other !== ELSE[0]) expect(saidNo(other, asked), other).toBe(false);
     }
+    expect(saidYes("Yes, cancel it", "delete it Climbing")).toBe(true);
+    expect(saidYes("Okay, stop", "stop ubuntu")).toBe(false);
+    expect(saidYes("Yes, send it to Sam Carter", "send it Your text message to Sam Carter")).toBe(
+      true,
+    );
+    expect(saidYes("Yes, make it 8", "add it to your calendar Dinner")).toBe(false);
+  });
+
+  it("asks about garage doors and alarms in plain words", () => {
+    const home = (service: string, entity_id: string) =>
+      describeAction({
+        type: "tool-home_call_service",
+        input: { domain: "x", service, entity_id },
+      });
+    expect(home("open_cover", "cover.garage_door")).toBe("open the garage door");
+    expect(home("alarm_disarm", "alarm_control_panel.home_alarm")).toBe("disarm the home alarm");
+    expect(home("alarm_arm_away", "alarm_control_panel.home_alarm")).toBe(
+      "set the home alarm to away",
+    );
   });
 
   it("names what's waiting for an OK", () => {

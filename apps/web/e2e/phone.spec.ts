@@ -54,6 +54,10 @@ test("connects the Android app with a link only it can open, and disconnects it"
   await expect(page.getByRole("option", { name: /Voice: good evening/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByText(/^Voice chats \(/).click();
+  // Looking at one leaves it in the fold.
+  await chat.click();
+  await expect(page.getByText("good evening", { exact: true }).first()).toBeVisible();
+  await expect(chat).toBeVisible();
   await page.getByRole("button", { name: "Delete all voice chats" }).click();
   await page.getByRole("button", { name: "Keep them" }).click();
   await expect(chat).toBeVisible();

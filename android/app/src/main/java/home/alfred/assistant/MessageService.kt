@@ -31,6 +31,7 @@ private val OWN_SOUND = setOf(
 private const val WAIT_MS = 2_500L
 private const val BUSY_MS = 5_000L
 private const val OPENING_MS = 5_000L
+private val LINK = Regex("(https?://|www\\.)\\S+")
 private const val MOST = 20
 
 /** One line of a conversation. `sender` is null for what the owner wrote. */
@@ -97,8 +98,10 @@ class MessageService : NotificationListenerService() {
         return if (sender == null) title else if (group == null) sender else "$sender in $group"
     }
 
+    /** WhatsApp adds how many are new: "Family (2 messages)". */
     private fun groupOf(posted: StatusBarNotification) =
-        posted.notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.ifBlank { null }
+        posted.notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            ?.replace(Regex(" \\(\\d+ [^)]*\\)$"), "")?.ifBlank { null }
 
     private fun shown(): List<StatusBarNotification> = activeNotifications.orEmpty().filter {
         val isSummary = it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
@@ -167,7 +170,9 @@ class MessageService : NotificationListenerService() {
         val several = fresh.map { it.sender }.distinct().size > 1
         // Each is a sentence of its own when it's said, however it was written.
         val said = fresh.joinToString(" ") {
-            val text = if (it.text.lastOrNull()?.isLetterOrDigit() == true) "${it.text}." else it.text
+            // Read out, an address on the web takes a minute.
+            val plain = it.text.replace(LINK, getString(R.string.a_link))
+            val text = if (plain.lastOrNull()?.isLetterOrDigit() == true) "$plain." else plain
             if (several) getString(R.string.one_wrote, it.sender, text) else text
         }
         val from = groupOf(posted)?.takeIf { several } ?: fromOf(posted)

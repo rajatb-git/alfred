@@ -12,7 +12,7 @@ import {
 import { googleFetch } from "./http";
 import { GoogleReconnectError, refreshAccessToken } from "./oauth";
 
-class GoogleApiError extends Error {
+export class GoogleApiError extends Error {
   override name = "GoogleApiError";
   constructor(
     message: string,

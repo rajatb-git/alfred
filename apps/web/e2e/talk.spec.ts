@@ -68,6 +68,9 @@ test("talks hands-free: listens, says the answer, and takes a spoken yes or no",
   await hear(page, "unlock the front door");
   await expect.poll(() => said(page)).toContain("Should I unlock the front door?");
   await expect(talk.getByRole("status")).toHaveText("Listening");
+  // The question stays up until they speak, and the keyboard stays with him.
+  await expect(talk.getByText("Should I unlock the front door?")).toBeVisible();
+  await expect(talk.getByRole("button", { name: "Pause" })).toBeFocused();
   await hear(page, "no, leave it");
   await expect(talk.getByRole("status")).toHaveText("Listening");
   await hear(page, "unlock the front door");
@@ -84,6 +87,22 @@ test("talks hands-free: listens, says the answer, and takes a spoken yes or no",
   await expect(page.getByText("unlock the front door", { exact: true })).toHaveCount(2);
   await expect(page.getByText(/^Unlocked Front Door/)).toBeVisible();
   await page.evaluate(() => fetch("/api/home", { method: "DELETE" }));
+});
+
+test("Escape ends it after they've talked, and Tab stays inside", async ({ page }) => {
+  await pretendSpeech(page);
+  await signIn(page);
+  await page.getByRole("button", { name: "Talk hands-free" }).click();
+  const talk = page.getByRole("dialog", { name: "Talking with Alfred" });
+  await hear(page, "good evening to you");
+  await expect.poll(() => said(page)).toContain("You said: good evening to you.");
+  await expect(talk.getByRole("status")).toHaveText("Listening");
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Tab");
+    expect(await talk.evaluate((view) => view.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(talk).toHaveCount(0);
 });
 
 test("the Talk to Alfred shortcut starts talking", async ({ page }) => {

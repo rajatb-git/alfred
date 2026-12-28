@@ -434,9 +434,9 @@ mail, calendar, tasks, the portfolio, the web and your home.
    **Alfred**. Leave **Prefer handling commands locally** on: Home Assistant then switches
    lights and the like itself, at once, and passes everything else to Alfred.
 
-Each conversation is kept in Alfred, folded away under **Voice chats** below your chats. Opening
-one moves it into the list. Answers are kept short and plain, as they're spoken. When something
-needs your OK (locks, the alarm, garage doors, sending mail), Alfred asks out loud and the voice
+Each conversation is kept in Alfred, folded away under **Voice chats** below your chats. The
+button beside one moves it into the list. Answers are kept short and plain, as they're spoken. When
+something needs your OK (locks, the alarm, garage doors, sending mail), Alfred asks out loud and the voice
 assistant listens for your answer: a plain "yes" does it, anything else doesn't. Anyone who can
 talk to the voice assistant can say yes.
 
@@ -487,14 +487,15 @@ the app builds the next one.
 2. Back on that page press **Connect a phone**, then **Finish in the app**, and **Connect**.
 3. In the app, allow the microphone.
 4. Press **Choose** and pick Alfred assistant as the digital assistant app. If holding the power button
-   opens something else, set the button to the digital assistant too. On a Samsung that's under
-   Settings, Advanced features, Side button.
+   opens something else, set the button to the digital assistant too. On a Pixel that's under
+   Settings, System, Gestures, **Press & hold power button**; on a Samsung under Settings, Advanced
+   features, Side button. If yours can't, swipe up from a bottom corner instead.
 
 That's all he needs, and the top of the app says when he's ready. The rest is what he may do, from
 top to bottom in the app:
 
 - **Listen for "Hey Alfred":** never, while the screen is on, while charging or connected to your car,
-  or always. Listening keeps the phone awake, so more of it uses more battery. For the car, Android
+  or always. Say it and wait for the beep, as he misses what you say before it. Listening keeps the phone awake, so more of it uses more battery. For the car, Android
   asks to let Alfred find nearby devices, to know which is a car. The app says whether he's listening.
 - **Answer while the phone is locked:** off, he asks you to unlock it first, and only says who wrote
   when a message comes in. On, anyone holding your phone can ask him about your mail, calendar and
@@ -533,6 +534,9 @@ to, and silence is a no. To stop him, tap him or press the button while he's thi
 say "cancel"; he can't hear you while he speaks. Lights and the like go on at once, so for those he
 tells you if it was too late. A low tone every few seconds means he's still thinking.
 
+Press the volume buttons while he's open to change how loud he is. Since Android 17 that's a volume of
+its own, apart from the music's.
+
 After a message he read out by himself, he takes an answer to it and nothing else. He closes by
 himself 20 seconds after his last word, or as soon as nobody answers a message he read out.
 
@@ -550,6 +554,15 @@ answered, not the picture.
   you've tapped **Build number** seven times under About phone), get Google's
   [platform tools](https://developer.android.com/tools/releases/platform-tools) on the computer,
   connect the two with a cable, and run `adb install alfred.apk` beside the downloaded file.
+- **Unverified developer.** Google is bringing in a check on who made an app, worldwide during 2027.
+  If your phone starts refusing Alfred or his updates for that, install over USB as above, which
+  isn't checked, or turn on **Allow apps from unverified developers** in Developer options, which
+  takes a day the first time. Google also has a
+  [free account](https://developer.android.com/developer-verification) for your own phones.
+- **"App not installed", over a trial copy.** The versions GitHub builds are signed with your own key,
+  and a trial copy with another, so Android won't put one over the other. Remove the trial copy,
+  install the new one, and do steps 2 to 4 and the permissions again. Your chats are on your server,
+  so they stay.
 - **"Restricted setting"**, which Android 13 and later may say for messages, and Android 15 for texts.
   Try once, so Android refuses. Then press **Alfred's page in Android** at the bottom of the app,
   choose **Allow restricted settings** from its menu, and try again.

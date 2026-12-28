@@ -17,7 +17,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
-import { claimsToAct, OWNS_UP, PLEASANTRY, startReply, stopReply } from "../chat/route";
+import { claimsToAct, isActing, OWNS_UP, PLEASANTRY, startReply, stopReply } from "../chat/route";
+import { forTheEar } from "../lib/for-the-ear";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
 import { messageFrom, numberOf } from "../phone/tools";
@@ -121,7 +122,10 @@ export function describeAction(part: ToolPart): string {
   if (domain && service) {
     const things = [entity_id ?? []].flat().map((id) => id.split(".").at(-1) ?? id);
     const what = things.length ? ` the ${things.join(" and the ")}` : "";
-    return `${service}${what}`.replace(/_/g, " ");
+    const [, mode] = /^alarm_arm_(\w+)$/.exec(service) ?? [];
+    if (mode) return `set${what || " the alarm"} to ${mode}`.replace(/_/g, " ");
+    // Home Assistant's open_cover is "open" to anyone else, and alarm_disarm "disarm".
+    return `${service.replace(/_cover$|^alarm_/g, "")}${what}`.replace(/_/g, " ");
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
@@ -143,7 +147,7 @@ export function describeAction(part: ToolPart): string {
       : `mark ${them} as ${markRead ? "read" : "unread"}`;
   }
   if (tool === TOOL.homeSaveAutomation) return `save the automation ${part.input?.alias ?? ""}`;
-  return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
+  return `go ahead with ${tool.replace(/^mcp_/, "").replace(/_/g, " ")}`;
 }
 
 /** What's said of a reply. An answer he was sent back from is a step of only words before another. */
@@ -200,7 +204,7 @@ async function beforeAsking(
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
     const { message: answered } = input.isSms ? {} : messageFrom(notifications, input.to, heard);
-    const words = /[.!?…]$/.test(input.text ?? "") ? input.text : `${input.text}.`;
+    const words = forTheEar(input.text ?? "");
     if (answered?.group) {
       return `Your answer in the group ${answered.group} on ${answered.app}, for everyone there: ${words} `;
     }
@@ -317,11 +321,10 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
         ?.filter((part) => part.output)
         .map((part) => part.toolCallId),
     );
-    // "Yes, send it to Sam" and "yes, cancel climbing" are a plain yes, but words of a message
-    // that was read back aren't: "yeah, 7" may be a change.
-    const about = waiting.map(({ input }) => (input?.to ? [input.to].flat().join(" ") : ""));
-    const isSending = asked.includes("send it");
-    const known = `${asked} ${isSending ? about.join(" ") : (readBack.get(chatId) ?? "")}`;
+    // "Yes, send it to Sam" and "yes, cancel climbing" are a plain yes. So who or what he read back
+    // counts, but not the rest: "yes, make it 8" isn't one because the date had an 8 in it.
+    const [subject = ""] = (readBack.get(chatId) ?? "").split(/[:,]|\. /);
+    const known = `${asked} ${subject.replace(/\S*\d\S*/g, "")}`;
     const isYes = saidYes(text, known);
     // Of two texts at once, the second is asked about after the first, whatever they said to it.
     const hasMore = (last?.parts as ToolPart[] | undefined)?.some(
@@ -439,10 +442,13 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     const actions = new Map(
       results.flatMap(({ action }) => (action ? [[JSON.stringify(action), action] as const] : [])),
     );
-    const didNothing = !message?.parts.some((part) => part.type.startsWith("tool-"));
+    const used = ((message?.parts ?? []) as ToolPart[]).filter(
+      ({ output, toolCallId }) => output && !done.has(toolCallId),
+    );
+    const hasActed = used.some((part) => isActing(part) && !part.output?.error);
     // One that's written out, as phone_text{to:Sam}, wasn't called.
     const isWrittenOut = /\w\{\w+:/.test(speech);
-    if (didNothing && (isWrittenOut || claimsToAct(speech, messages))) {
+    if (!hasActed && !needsOk && (isWrittenOut || claimsToAct(speech, messages, used.length > 0))) {
       // Small models say it's done with nothing done, even when they're told so.
       answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
     } else if (speech === NO_ANSWER && actions.size) {
@@ -451,8 +457,11 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     // Told to read messages word for word, a small model still sums them up, and gets them wrong.
     const messagesRead = results.length === 1 && results[0]?.say;
     if (messagesRead && ASKS_TO_READ.test(text)) {
+      const question = waitingParts(message).map(describeAction).join(", and ");
       answer.speech = messagesRead.slice(0, PHONE_LENGTH);
-      answer.continueConversation = false;
+      // "Read my messages and tell Sam I'm on my way."
+      if (needsOk) answer.speech += ` ${before}Should I ${question}?`;
+      else answer.continueConversation = false;
     }
     // Told that he can't, a small model still says "I have stopped the navigation".
     const cannot = results.find(({ says }) => says?.startsWith("I can't"))?.says;

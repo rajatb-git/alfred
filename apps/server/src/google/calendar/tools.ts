@@ -29,6 +29,7 @@ import { services } from "../../services";
 import { describeAccounts, listAccounts } from "../accounts";
 import {
   allGoogleClients,
+  GoogleApiError,
   type GoogleClient,
   getGoogleClient,
   googleErrorMessage,
@@ -448,6 +449,21 @@ const notifyField = z
   .optional()
   .describe("Email the guests about it (default true when there are guests)");
 
+/** "January 8", said in December, is easily put in the year that's ending. */
+function pastProblem(
+  start: string,
+  inThePast: boolean | undefined,
+  requestContext: Record<string, unknown> | undefined,
+): string | undefined {
+  const { timezone = "UTC", now = new Date() } = contextInView(requestContext) ?? {};
+  const isPast = parseWhen(start, timezone).ms < new Date(now).getTime() - DAY_MS;
+  if (!isPast || inThePast) return undefined;
+  const today = isoDate(localParts(new Date(now).getTime(), timezone));
+  return `NOT DONE. ${start} is in the past, as today is ${today}. If they mean the coming one, use that year. Only if they do want it in the past, set inThePast.`;
+}
+
+const inThePast = z.boolean().optional().describe("true only when they want it on a day gone by");
+
 export const calendarCreateEventTool = createTool({
   id: TOOL.calendarCreateEvent,
   description:
@@ -470,6 +486,7 @@ export const calendarCreateEventTool = createTool({
     notifyAttendees: notifyField,
     account: accountField,
     calendarId: z.string().optional().describe("Default: the account's main calendar"),
+    inThePast,
   }),
   requireApproval: true,
   // An untitled event, or one with times that don't work, is sent back before the owner is asked.
@@ -478,6 +495,7 @@ export const calendarCreateEventTool = createTool({
     let error = input.summary.trim() ? undefined : "Give the event a title.";
     try {
       eventTimes(input.start, input.end, input.durationMinutes, timeZone);
+      error ??= pastProblem(input.start, input.inThePast, requestContext);
     } catch (problem) {
       if (!(problem instanceof CalendarInputError)) throw problem;
       error ??= problem.message;
@@ -536,6 +554,24 @@ const eventRef = {
   calendarId: z.string().optional().describe("Default: the account's main calendar"),
 };
 
+/** A small model makes up an event's id, so that's sent back before the owner is asked. */
+async function eventIsThere(input: { eventId: string; account?: string; calendarId?: string }) {
+  try {
+    const client = await getGoogleClient(input.account);
+    await client.request("GET", eventUrl(input.calendarId ?? "primary", input.eventId));
+  } catch (error) {
+    // Anything else, such as no connection, is told when it's tried.
+    if (!(error instanceof GoogleApiError) || error.status !== 404) return undefined;
+    return {
+      proceed: false as const,
+      output: {
+        error: `NOT DONE. No event has the id "${input.eventId}". If it isn't on the calendar yet, use calendar_create_event. Otherwise get its id from calendar_list_events.`,
+      },
+    };
+  }
+  return undefined;
+}
+
 export const calendarUpdateEventTool = createTool({
   id: TOOL.calendarUpdateEvent,
   description:
@@ -550,8 +586,13 @@ export const calendarUpdateEventTool = createTool({
     attendees: z.array(z.string()).optional().describe("The full new guest list"),
     addMeet: z.boolean().optional(),
     notifyAttendees: notifyField,
+    inThePast,
   }),
   requireApproval: true,
+  beforeApproval: async (input, { requestContext }) => {
+    const error = input.start && pastProblem(input.start, input.inThePast, requestContext);
+    return error ? { proceed: false, output: { error } } : eventIsThere(input);
+  },
   execute: async (input, { requestContext, abortSignal }): Promise<CalendarChangeResult> => {
     const { timeZone } = situation(requestContext);
     try {
@@ -623,6 +664,7 @@ export const calendarDeleteEventTool = createTool({
   description: "Delete an event from a calendar. The owner approves it first.",
   inputSchema: z.object({ ...eventRef, notifyAttendees: notifyField }),
   requireApproval: true,
+  beforeApproval: eventIsThere,
   execute: async (input, { requestContext, abortSignal }): Promise<CalendarChangeResult> => {
     const { timeZone } = situation(requestContext);
     try {
@@ -657,6 +699,7 @@ export const calendarRespondTool = createTool({
     comment: z.string().optional().describe("A short note for the organiser"),
   }),
   requireApproval: true,
+  beforeApproval: eventIsThere,
   execute: async (input, { requestContext, abortSignal }): Promise<CalendarChangeResult> => {
     const { timeZone } = situation(requestContext);
     try {

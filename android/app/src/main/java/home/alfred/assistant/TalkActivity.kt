@@ -102,12 +102,15 @@ class TalkActivity : Activity(), RecognitionListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.talk)
         window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        findViewById<TextView>(R.id.words).movementMethod = ScrollingMovementMethod()
+        findViewById<TextView>(R.id.words).apply {
+            movementMethod = ScrollingMovementMethod()
+            // Until something is said.
+            hint = resources.getStringArray(R.array.examples).random()
+        }
         findViewById<View>(R.id.outside).setOnClickListener { finish() }
         findViewById<View>(R.id.mark).setOnClickListener {
             when (phase) {
                 Phase.LISTENING -> act()
-                Phase.THINKING -> Unit
                 else -> listenInstead()
             }
         }
@@ -128,7 +131,10 @@ class TalkActivity : Activity(), RecognitionListener {
             @Deprecated("Android still asks for it")
             override fun onError(id: String) = runOnUiThread { spoken() }
         })
-        open()
+        // On Android 17 the buttons change his own volume, and before that the music's.
+        volumeControlStream = sound.volumeControlStream
+        // Once he's on the screen, as Android 17 keeps an app that isn't silent.
+        window.decorView.post { open() }
     }
 
     /** His name or the button again, with this still open. */
@@ -161,7 +167,9 @@ class TalkActivity : Activity(), RecognitionListener {
         }
         stopAll()
         val whileLocked = intent.getStringExtra(WHILE_LOCKED).orEmpty()
-        if (Prefs(this).answersLocked || whileLocked == message) read() else unlocked(whileLocked, read)
+        // Asking for the PIN at each message would have pockets tapping it in.
+        if (!isLocked() || Prefs(this).answersLocked || whileLocked == message) read()
+        else tell(whileLocked) { finish() }
     }
 
     /** A tap, the button or his name while he's busy: what he was about to do is off. */
@@ -180,10 +188,10 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     /** Asks for the phone to be unlocked, out loud, as they may not be looking. */
-    private fun unlocked(words: String = getString(R.string.unlock_first), then: () -> Unit) {
+    private fun unlocked(then: () -> Unit) {
         if (!isLocked()) return then()
         whenUnlocked = then
-        tell(words) {
+        tell(getString(R.string.unlock_first)) {
             rest()
             findViewById<TextView>(R.id.status).setText(R.string.unlock_first)
         }
@@ -211,6 +219,7 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun show(next: Phase, words: String? = null) {
         phase = next
         findViewById<TextView>(R.id.status).setText(next.status)
+        findViewById<View>(R.id.mark).contentDescription = getString(next.status)
         if (words != null) findViewById<TextView>(R.id.words).apply { text = words; scrollTo(0, 0) }
         val isBusy = next != Phase.IDLE
         if (isBusy && next != Phase.SPEAKING) pulse.start() else pulse.cancel()
@@ -359,7 +368,7 @@ class TalkActivity : Activity(), RecognitionListener {
             }
         }
         // Nothing opens over the lock, so he asks for that before he says that it's done.
-        if (needsOk || todo.any(::opensSomething)) unlocked(then = saying) else saying()
+        if (needsOk || todo.any(::opensSomething)) unlocked(saying) else saying()
     }
 
     private fun opensSomething(action: JSONObject) = try {

@@ -42,6 +42,8 @@ private val READ_OUT_CHOICES = mapOf(
 /** Setting up: connecting to Alfred, making him the assistant, and when he listens for his name. */
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
+    /** Whether Alfred answers this phone. Null until that's known. */
+    private var answers: Boolean? = null
     private val messageService by lazy { ComponentName(this, MessageService::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +55,7 @@ class MainActivity : Activity() {
             if (prefs.address != null) {
                 return@setOnClickListener askFirst(getString(R.string.disconnect_question), R.string.disconnect) {
                     prefs.disconnect()
+                    answers = null
                     refresh()
                     AssistantService.update()
                 }
@@ -146,8 +149,8 @@ class MainActivity : Activity() {
             ?: return Toast.makeText(this, R.string.not_a_link, Toast.LENGTH_LONG).show()
         askFirst(getString(R.string.connect_question, address), R.string.connect) {
             prefs.connect(address, key)
-            refresh()
             checkConnection()
+            refresh()
         }
     }
 
@@ -164,8 +167,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        refresh()
         checkConnection()
+        refresh()
         AssistantService.update()
         showListening()
     }
@@ -179,6 +182,7 @@ class MainActivity : Activity() {
             hears.setText(
                 when {
                     AssistantService.isListening -> R.string.hears_now
+                    !AssistantService.isRunning -> R.string.hears_not_yet
                     prefs.listen == Listen.CHARGING_OR_CAR -> R.string.hears_later
                     else -> R.string.hears_nothing
                 },
@@ -203,14 +207,18 @@ class MainActivity : Activity() {
     private fun checkConnection() {
         val address = prefs.address ?: return
         findViewById<TextView>(R.id.connection).text = getString(R.string.checking, address)
+        answers = null
         thread {
             val problem = connectionProblem(this)
             runOnUiThread {
                 if (prefs.address != address || isDestroyed) return@runOnUiThread
-                findViewById<TextView>(R.id.connection).text =
-                    if (problem == null) getString(R.string.connected, address)
-                    else "$problem ${getString(R.string.moved)}"
-                if (problem != null) findViewById<TextView>(R.id.todo).setText(R.string.not_answering)
+                answers = problem == null
+                findViewById<TextView>(R.id.connection).text = when (problem) {
+                    null -> getString(R.string.connected, address)
+                    getString(R.string.wrong_key) -> problem
+                    else -> "$problem ${getString(R.string.moved)}"
+                }
+                refresh()
             }
         }
     }
@@ -231,8 +239,12 @@ class MainActivity : Activity() {
             R.string.to_hear.takeIf { !canHear },
             R.string.to_choose.takeIf { !isAssistant },
         ).joinToString(", ", transform = ::getString)
-        findViewById<TextView>(R.id.todo).text =
-            if (missing.isEmpty()) getString(R.string.ready) else getString(R.string.still_to_do, missing)
+        findViewById<TextView>(R.id.todo).text = when {
+            answers == false -> getString(R.string.not_answering)
+            missing.isNotEmpty() -> getString(R.string.still_to_do, missing)
+            answers == null -> getString(R.string.trying)
+            else -> getString(R.string.ready)
+        }
         if (address == null) findViewById<TextView>(R.id.connection).setText(R.string.not_connected)
         findViewById<Button>(R.id.paste).setText(if (address == null) R.string.paste else R.string.disconnect)
         findViewById<TextView>(R.id.microphone)

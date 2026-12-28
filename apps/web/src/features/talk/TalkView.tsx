@@ -40,16 +40,30 @@ export function TalkView() {
     focusComposerEnd();
   }, [setTalking]);
   const { phase, heard, saying, problem, listen, pause } = useTalk(close);
+  const view = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLButtonElement>(null);
-  useEffect(() => mark.current?.focus(), []);
+  useEffect(() => {
+    mark.current?.focus();
+    // The message box behind this takes the focus whenever a reply starts.
+    const keepFocus = ({ target }: FocusEvent) => {
+      if (!view.current?.contains(target as Node)) mark.current?.focus();
+    };
+    const onKeyDown = ({ key }: KeyboardEvent) => key === "Escape" && close();
+    document.addEventListener("focusin", keepFocus);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("focusin", keepFocus);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [close]);
 
   return (
     <div
+      ref={view}
       role="dialog"
       aria-modal="true"
       aria-label="Talking with Alfred"
       className="bg-background page-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-10 px-6 text-center"
-      onKeyDown={(e) => e.key === "Escape" && close()}
     >
       <Button
         variant="ghost"
@@ -64,8 +78,9 @@ export function TalkView() {
         ref={mark}
         type="button"
         aria-label={phase === "listening" ? "Pause" : "Talk"}
-        disabled={phase === "thinking"}
-        onClick={phase === "listening" ? pause : listen}
+        // Not disabled, as it would lose the focus.
+        aria-disabled={phase === "thinking"}
+        onClick={phase === "thinking" ? undefined : phase === "listening" ? pause : listen}
         className={cn(
           "focus-visible:ring-ring relative rounded-[22%] outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-offset-8 focus-visible:ring-offset-transparent",
           phase === "listening" && "talk-rings",
@@ -80,7 +95,8 @@ export function TalkView() {
           {STATUS[phase]}
         </p>
         <p className="font-display text-foreground mt-3 text-2xl leading-snug sm:text-3xl">
-          {phase === "listening" || phase === "thinking" ? heard : saying}
+          {/* What he asked stays until they speak. */}
+          {phase === "listening" ? heard || saying : phase === "thinking" ? heard : saying}
         </p>
         {problem && <p className="text-rose mt-3 text-sm">{problem}</p>}
       </div>

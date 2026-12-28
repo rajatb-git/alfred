@@ -102,43 +102,78 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
-/** "Calling Priya now", or "I'll play it": what an answer says of something it's doing. */
-const IS_DOING =
-  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip|cancel|(message|inform|tell|let)(?! you))\b|^\W*((okay|ok|sure|certainly|alright|all right|right away|of course|yes|now|got it|great|I['’]m|I am)[,.!]* ){0,3}(calling|playing|opening|setting|starting|sending|texting|turning|pausing|skipping|navigating)(?! (hours|times|at|from|on|in|with|by|is|are|was)\b)\b/i;
 const DONE =
-  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told|added|moved|deleted|removed|booked|unlocked|locked|archived|saved|scheduled|replied)";
-/** "I've already sent it", "Message sent", "Your timer is set". */
-const HAS_DONE = new RegExp(
+  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told(?! you)|added(?! up)|put|moved|deleted|removed|booked|unlocked|locked|archived|saved|scheduled|replied|reminded)";
+/** "I've already sent it", and "I'll set it", of which nothing comes after this answer. */
+const SAYS_I_DID = new RegExp(
   `\\bI(['’]ve| have)?( already| now| just| also| successfully)* ${DONE}\\b|` +
-    `\\b(it|that|(your|the)( \\w+)? (text|message|email|reply|timer|alarm|reminder|event|appointment|call))(['’]s| is| was| has been| have been)( already| now| just)* (sent|delivered|cancell?ed|deleted|unlocked)\\b|` +
+    "\\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip|cancel|add|remind|put|(message|inform|tell|let)(?! you))\\b",
+  "i",
+);
+/** "Calling Priya now". */
+const SAYS_IT_STARTS =
+  /^\W*((okay|ok|sure|certainly|alright|all right|right away|of course|yes|now|got it|great|I['’]m|I am)[,.!]* ){0,3}(calling|playing|opening|setting|starting|sending|texting|turning|pausing|skipping|navigating)(?! (hours|times|at|from|on|in|with|by|is|are|was)\b)\b/i;
+/** "Message sent", "Your timer is set". */
+const SAYS_IT_IS_DONE = new RegExp(
+  "\\b(it|that|(your|the)( \\w+)? (text|message|email|reply|timer|alarm|reminder|event|appointment|call))(['’]s| is| was| has been| have been)( already| now| just)* (sent|delivered|cancell?ed|deleted|unlocked)\\b|" +
     "\\b(timer|alarm|reminder) (is|has been|was)( already| now)? (set|on|running)\\b|" +
     "^\\W*(message|text|email|reply) sent\\b|^\\W*(all )?done[.!]",
   "i",
 );
-/** "I'll set a timer if you like" is an offer. */
-const OFFERS =
-  /\?$|\b(if you|if that|when you|once you|tell me|let me know|just say|would you|want me)\b/i;
+/** To something he was asked to do, "Sure!" and "The door is now locked" say that it's done too. */
+const SAYS_YES =
+  /^\W*(sure|okay|ok|certainly|alright|all right|of course|got it|consider it)\b|\bnow\b/i;
+/** "I'll set a timer if you like" is an offer, and "I can't" is true. */
+const CLAIMS_NOTHING =
+  /\?$|\b(if you|if that|when you|once you|tell me|let me know|just say|would you|want me|(can)?not|unable|failed|sorry|no (way|tool))\b|n['’]t\b/i;
+
+/** What's asked of him to do, rather than to tell. */
+const REQUEST =
+  /^\W*((okay|ok|hey|alfred|please|now|then|also|and|can you|could you|would you|will you|i want you to|i need you to|quickly)\W+)*(text|message|email|call(?! (it|me))|ring|phone|dial|send(?! me)|reply|tell(?! (me|us|a|an)\b)|let \w+ know|navigate|take me|set|start|pause|resume|skip|play|turn|switch|open|close|lock|unlock|arm|disarm|add(?! \d)|put|book (a|an|the|me|us)|schedule|cancel|delete|remove|archive|remind me (?!wh|how)|remember that)\s+\w/i;
+const ASKS_ABOUT = /^\W*(who|what|which|when|where|why|how)\b/i;
 const ASKS_WHETHER = /^\W*(did|have|has|is|are|was|were)\b/i;
-/** The tools that change something, by their names. */
-const ACTS =
-  /^tool-(phone_(?!notifications|screen)|home_(call|save|delete|notify)|proxmox_(power|backup)|\w+_(add|create|update|delete|remove|save|send|reply|modify|respond|mark|done|dismiss|book|build|keep|prompt|budget|move)\b)/;
 
-type ActingPart = { type: string; output?: { error?: unknown } };
+/** "Ten minute timer", "lights off". */
+const SHORT_REQUEST =
+  /\b(timer|alarm)( (for|at)\b|\W*$)|\blights? (on|off)\W*$|^\W*remember (that|this)\b/i;
+const isRequest = (text: string) =>
+  text.split(/[.?!,;]|\b(?:and|then)\b/i).some((clause) => REQUEST.test(clause)) ||
+  (SHORT_REQUEST.test(text) && !ASKS_ABOUT.test(text) && !ASKS_WHETHER.test(text));
 
-/** Whether an answer that used no tool claims to have done something. `before` is the chat so far. */
-export function claimsToAct(answer: string, before: UIMessage[]): boolean {
-  const said = answer.split(/(?<=[.!?])\s+/).filter((sentence) => !OFFERS.test(sentence));
-  if (said.some((sentence) => IS_DOING.test(sentence))) return true;
-  if (!said.some((sentence) => HAS_DONE.test(sentence))) return false;
+/** The tools that only look something up, by their names. */
+const LOOKS_UP =
+  /(^|_)(use_tools|search|read|list|lists|get|find|states|history|logbook|status|report|check|today|notifications|screen|scores|calculate|money|time|habits|snapshot|drive|research|page|attachment)(_|$)/;
+type AnyPart = { type: string; output?: { error?: unknown } };
+
+/** Whether a part of a reply is a tool that changes something. */
+export const isActing = ({ type }: { type: string }) =>
+  type.startsWith("tool-") && !LOOKS_UP.test(type.slice(5));
+
+/**
+ * Whether an answer for which nothing was done claims that something was. `before` is the chat so
+ * far, and `hasLooked` whether he looked something up for this answer.
+ */
+export function claimsToAct(answer: string, before: UIMessage[], hasLooked = false): boolean {
+  const claims = answer.split(/(?<=[.!?])\s+/).filter((said) => !CLAIMS_NOTHING.test(said));
+  const has = (pattern: RegExp) => claims.some((sentence) => pattern.test(sentence));
+  const claimsMore = has(SAYS_IT_STARTS) || has(SAYS_IT_IS_DONE);
+  const asked = textOf(before.at(-1)!);
+  if (isRequest(asked)) {
+    if (has(SAYS_I_DID) || claimsMore || has(SAYS_YES)) return true;
+    // "Turn off the heating" and nothing done: whatever he tells of it, such as "The heating is
+    // off", isn't so. Unless it was that way already, or it's what he looked up.
+    return !hasLooked && claims.some((sentence) => !/\balready\b/i.test(sentence));
+  }
+  // "When did she send it?" gets "It was sent at three", which claims nothing.
+  if (!has(SAYS_I_DID) && (ASKS_ABOUT.test(asked) || !claimsMore)) return false;
   // "I've sent it" is right when that's the last thing that was done. When it was declined, or
   // never reached the phone, it's wrong whatever they asked.
-  const parts = before.flatMap((message) => message.parts as ActingPart[]);
-  const latest = parts.findLast((part) => ACTS.test(part.type));
+  const latest = before.flatMap(({ parts }) => parts as AnyPart[]).findLast(isActing);
   if (latest) return !latest.output || Boolean(latest.output.error);
-  return !ASKS_WHETHER.test(textOf(before.at(-1)!));
+  return !ASKS_WHETHER.test(asked);
 }
 const NOT_CALLED =
-  "You called no tool, so nothing has happened on their phone, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
+  "You called no tool for that, so nothing has been done, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
 
 const NOT_SENT =
   "You called no tool, so nothing was sent. If what they said is their answer to the message that was read out to them, call phone_text with it now. If they asked about the message, answer that.";
@@ -272,7 +307,8 @@ export async function startReply(
           return { continue: true, feedback: NOT_SENT };
         }
         const before = body.messages as UIMessage[];
-        if (options.onPhone && !called.size && claimsToAct(said, before)) {
+        const hasActed = [...called].some((name) => isActing({ type: `tool-${name}` }));
+        if (options.onPhone && !hasActed && claimsToAct(said, before, called.size > 0)) {
           wasTold = true;
           return { continue: true, feedback: NOT_CALLED };
         }
