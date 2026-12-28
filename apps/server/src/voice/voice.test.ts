@@ -460,10 +460,116 @@ describe("talking to Alfred on the phone", () => {
       ),
       [FAKE_MODEL_INFO],
     );
-    expect((await say("ten minute timer", "01JMUTE")).speech).toBe("A timer for 10 minutes.");
+    expect((await say("ten minute timer", "01JMUTE")).speech).toBe(
+      "Starting a timer for 10 minutes.",
+    );
     // What's only polite doesn't hold up the timer.
     words = "Ten minutes, starting now. Is there anything else I can help you with?";
     expect((await say("ten minute timer", "01JPOLITE")).continueConversation).toBe(false);
+  });
+
+  it("answers with what the phone does, without asking the model again", async () => {
+    const { h, say } = await setup("phone");
+    const call = (name: string, input: object) => ({ toolName: `phone_${name}`, input });
+    const ten = call("timer", { minutes: 10 });
+    const jazz = call("music", { play: "jazz" });
+    const sam = "5550100199";
+    let next: { toolName: string; input: object }[] = [];
+    let asked = 0;
+    setModelOverride(
+      scriptedModel((prompt) => {
+        asked++;
+        return prompt.at(-1)?.role === "tool"
+          ? { text: "That isn't all of it." }
+          : { toolCalls: next };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const timer = "Starting a timer for 10 minutes.";
+    const atOnce: [string, typeof next, string][] = [
+      ["Set a ten minute timer, please", [ten], timer],
+      ["okay Alfred, can you start a timer for 10 minutes?", [ten], timer],
+      ["play some jazz and set a timer for ten minutes", [jazz, ten], `Playing jazz. ${timer}`],
+      [
+        "wake me up at 7 a.m. tomorrow",
+        [call("alarm", { time: "07:00" })],
+        "Setting an alarm for 7:00 AM.",
+      ],
+      ["play What Is Love", [call("music", { play: "What Is Love" })], "Playing What Is Love."],
+      [
+        "cancel my timer",
+        [call("timer", { change: true })],
+        "I can't change or cancel your timers myself, so I'm opening them for you.",
+      ],
+    ];
+    for (const [i, [text, calls, speech]] of atOnce.entries()) {
+      next = calls;
+      asked = 0;
+      const said = await say(text, `01JONCE${i}`);
+      expect(said, text).toMatchObject({ speech, continueConversation: false, needsOk: false });
+      expect(said.actions, text).toHaveLength(calls.length);
+      expect(asked, text).toBe(1);
+      const chat = await listMessages(h.services.db, `voice-01JONCE${i}`);
+      expect(JSON.stringify(chat.at(-1)!.content), text).toContain(JSON.stringify(speech));
+    }
+
+    // Whatever isn't surely all of it is for the model.
+    const goesOn: [string, typeof next][] = [
+      ["set a timer for ten minutes and will it rain", [ten]],
+      ["set a timer for ten minutes what's the capital of France", [ten]],
+      ["set a timer for ten minutes turn off the lights", [ten]],
+      ["set a timer for ten minutes and another for ten minutes", [ten]],
+      ["set timers for 10 and 15 minutes", [ten]],
+      ["set a timer for 20 minutes", [ten]],
+      ["don't set a timer for ten minutes", [ten]],
+      ["how long is the timer", [ten]],
+      ["call 5550100199 and send him a message", [call("call", { who: sam })]],
+      ["play jazz and call Zelda", [jazz, call("call", { who: "Zelda" })]],
+      ["play jazz and turn on the hallway light", [jazz, { toolName: "home_states", input: {} }]],
+    ];
+    for (const [i, [text, calls]] of goesOn.entries()) {
+      next = calls;
+      asked = 0;
+      expect((await say(text, `01JMORE${i}`)).speech, text).toBe("That isn't all of it.");
+      expect(asked, text).toBe(2);
+    }
+  });
+
+  it("says that a text goes out as soon as they've said yes, unless they asked for more", async () => {
+    const { say } = await setup("phone");
+    const to = "5550100199";
+    let asked = 0;
+    setModelOverride(
+      scriptedModel((prompt) => {
+        asked++;
+        if (prompt.at(-1)?.role === "tool") return { text: "And it won't rain." };
+        if (JSON.stringify(prompt.at(-1)).includes("a text to"))
+          return { text: "What should I say?" };
+        return { toolCalls: [{ toolName: "phone_text", input: { to, text: "I'm late" } }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await say(`tell ${to} that I'm late`, "01JSOON");
+    expect(await say("yes", "01JSOON")).toMatchObject({
+      speech: `Sending your text to ${to}.`,
+      actions: [{ do: "text", number: to }],
+      needsOk: false,
+      continueConversation: false,
+    });
+    expect(asked).toBe(1);
+
+    await say(`tell ${to} that I'm late and will it rain`, "01JRAIN");
+    expect((await say("yes", "01JRAIN")).speech).toBe("And it won't rain.");
+
+    // What they asked for before he had to ask something still counts.
+    for (const [text, speech] of [
+      [`send a text to ${to}`, `Sending your text to ${to}.`],
+      [`send a text to ${to} and will it rain`, "And it won't rain."],
+    ] as const) {
+      expect((await say(text, `01J${text.length}`)).continueConversation).toBe(true);
+      await say("I'm late", `01J${text.length}`);
+      expect((await say("yes", `01J${text.length}`)).speech, text).toBe(speech);
+    }
   });
 
   it("says itself what he can't do, when the model says that he did", async () => {

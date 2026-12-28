@@ -452,7 +452,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
       // Small models say it's done with nothing done, even when they're told so.
       answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
     } else if (speech === NO_ANSWER && actions.size) {
-      answer.speech = `${results.flatMap(({ says }) => says ?? []).join(". ")}.`;
+      answer.speech = `${[...new Set(results.flatMap(({ says }) => says ?? []))].join(". ")}.`;
     }
     // Told to read messages word for word, a small model still sums them up, and gets them wrong.
     const messagesRead = results.length === 1 && results[0]?.say;

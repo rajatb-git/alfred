@@ -19,6 +19,7 @@ import { destinationOf } from "../places/tools";
 /**
  * What Alfred can do on the owner's phone. These only work out what's meant: the app reads
  * `action` from the answer, and does it once Alfred has spoken (android/, PhoneActions.kt).
+ * `says` is the whole answer when that was all they asked for (`phoneAnswer` in chat/route.ts).
  */
 const starts = (
   action: PhoneAction,
@@ -125,7 +126,7 @@ const phoneNavigateTool = createTool({
     if ("problem" in target) return { error: target.problem };
     const { name, address, point } = target;
     const where = point ? `${point.latitude},${point.longitude}` : (address ?? name);
-    return starts({ do: "navigate", to: where, by }, `Directions to ${name}`);
+    return starts({ do: "navigate", to: where, by }, `Starting directions to ${name}`);
   },
 });
 
@@ -244,8 +245,11 @@ const phoneTextTool = createTool({
     const { message, problem } = isSms ? {} : messageFrom(notifications, to, heard);
     if (problem) return { error: `NOT SENT. ${problem}` };
     if (message) {
-      const { key, from, app } = message;
-      return starts({ do: "reply", key, name: from, text }, `Your answer to ${from} on ${app}`);
+      const { key, from, group, app } = message;
+      return starts(
+        { do: "reply", key, name: from, text },
+        `Sending your answer to ${group ? `the group ${group}` : from} on ${app}`,
+      );
     }
     const found = await numberOf(to);
     if ("problem" in found) return { error: `NOT SENT. ${found.problem}` };
@@ -363,7 +367,7 @@ const phoneAlarmTool = createTool({
     const repeats = days?.length ? days.map((day) => DAYS.indexOf(day)) : undefined;
     return starts(
       { do: "alarm", hour, minute, days: repeats, label },
-      `An alarm for ${spoken}${named ? ` every ${named}` : ""}`,
+      `Setting an alarm for ${spoken}${named ? ` every ${named}` : ""}`,
     );
   },
 });
@@ -394,7 +398,7 @@ const phoneTimerTool = createTool({
       .filter(([count]) => count)
       .map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`)
       .join(" and ");
-    return starts({ do: "timer", seconds: total, label }, `A timer for ${long}`);
+    return starts({ do: "timer", seconds: total, label }, `Starting a timer for ${long}`);
   },
 });
 
@@ -411,9 +415,9 @@ const phoneMusicTool = createTool({
     if (!control) return { error: "Ask what they'd like to hear." };
     const says = {
       pause: "Pausing the music",
-      resume: "The music goes on",
-      next: "The next song",
-      previous: "The song before",
+      resume: "Resuming the music",
+      next: "Skipping to the next song",
+      previous: "Going back to the previous song",
     }[control];
     return starts({ do: "music", control }, says);
   },
@@ -450,13 +454,13 @@ const phoneSetTool = createTool({
         : Number(/\d+/.exec(wanted)?.[0] ?? Number.NaN);
       if (Number.isNaN(percent)) return { error: "Ask how loud, in percent." };
       const level = Math.min(100, percent);
-      return starts({ do: "volume", to: level }, `The volume at ${level}%`);
+      return starts({ do: "volume", to: level }, `Setting the volume to ${level}%`);
     }
     if (wanted !== "on" && wanted !== "off") return { error: "Say on or off." };
     const isOn = wanted === "on";
     return setting === "flashlight"
-      ? starts({ do: "flashlight", isOn }, `The flashlight ${wanted}`)
-      : starts({ do: "disturb", isOn }, `Do not disturb ${wanted}`);
+      ? starts({ do: "flashlight", isOn }, `Turning ${wanted} the flashlight`)
+      : starts({ do: "disturb", isOn }, `Turning ${wanted} do not disturb`);
   },
 });
 
