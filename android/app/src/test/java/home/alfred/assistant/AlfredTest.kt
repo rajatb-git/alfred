@@ -76,6 +76,9 @@ class AlfredTest {
     private val keys = mutableListOf<String?>()
     private var answers = mutableListOf<String>()
     private var status = 200
+    /** What the connection check answers when there's a newer version. */
+    private var check = ""
+    private val builds = mutableListOf<String?>()
     @Volatile private var slowly = 0L
     private val failures = mutableListOf<String>()
     private val alfred = MockWebServer()
@@ -85,7 +88,11 @@ class AlfredTest {
     fun setUp() {
         alfred.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.path == "/api/voice/check") return MockResponse().setResponseCode(if (status == 200) 204 else status)
+                synchronized(builds) { builds += request.getHeader("X-App-Build") }
+                if (request.path == "/api/voice/check") {
+                    val code = if (status == 200 && check.isEmpty()) 204 else status
+                    return MockResponse().setResponseCode(code).setBody(check)
+                }
                 keys += request.getHeader("Authorization")
                 val answer = synchronized(answers) {
                     asked += JSONObject(request.body.readUtf8())
@@ -258,6 +265,30 @@ class AlfredTest {
             val todo = again.findViewById<TextView>(R.id.todo).text.toString()
             assertEquals("Still to do: connect him, make him your assistant.", todo)
         }
+    }
+
+    @Test
+    fun saysWhenANewerVersionIsReady() {
+        fun shownOnceChecked(): String {
+            val setup = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            val until = System.currentTimeMillis() + 5_000
+            while (setup.findViewById<TextView>(R.id.connection).text.startsWith("Checking") && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertTrue(setup.findViewById<TextView>(R.id.connection).text.startsWith("Connected"))
+            return setup.findViewById<TextView>(R.id.version).text.toString()
+        }
+        assertEquals("Version 1.1", shownOnceChecked())
+        check = """{"newVersion":"1.18"}"""
+        assertEquals("Version 1.1. Version 1.18 is ready.", shownOnceChecked())
+        // He's told which one this is, by the check and by what's said.
+        answers += """{"speech":"Hello.","continueConversation":false}"""
+        say(app, "hello", "01J")
+        assertEquals(listOf("1", "1", "1"), builds)
+        // Such as the sign-in page of a hotel's Wi-Fi.
+        check = "<html>"
+        assertThrows(ServerProblem::class.java) { newerVersion(app) }
     }
 
     @Test

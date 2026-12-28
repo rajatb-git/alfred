@@ -64,6 +64,7 @@
     <string name="android_page">Alfred\'s page in Android</string>
     <string name="android_page_note">If Android calls something a restricted setting, open this, choose “Allow restricted settings” from its menu, and try again. It\'s only in that menu once Android has refused.</string>
     <string name="version">Version %1$s</string>
+    <string name="newer">Version %1$s. Version %2$s is ready.</string>
     <string name="newest">Get the newest version</string>
     <string name="apk" translatable="false">https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk</string>
     <string name="connection">Connection</string>
