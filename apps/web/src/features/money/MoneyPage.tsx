@@ -8,7 +8,7 @@ import { CountUp } from "@/components/alfred/CountUp";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CategoryList, dollars } from "@/features/tools/spending/SpendingCards";
-import { showChat } from "@/features/trips/route";
+import { openInPlace, showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ function Part({
       <h2 className="text-foreground text-sm font-semibold">{title}</h2>
       {missing ? (
         <p className="text-muted-foreground mt-1.5 text-sm">
-          <a href={missing.url} className="underline underline-offset-4">
+          <a href={missing.url} onClick={openInPlace} className="underline underline-offset-4">
             {missing.text}
           </a>
         </p>
@@ -162,7 +162,11 @@ export function MoneyPage() {
                     key={id}
                     className={cn("leading-relaxed", isUrgent ? "text-rose" : "text-foreground/85")}
                   >
-                    <a href="/settings/bills" className="underline-offset-4 hover:underline">
+                    <a
+                      href="/settings/bills"
+                      onClick={openInPlace}
+                      className="underline-offset-4 hover:underline"
+                    >
                       {payee}
                     </a>
                     : {says}

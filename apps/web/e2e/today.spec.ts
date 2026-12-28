@@ -37,11 +37,15 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await page.getByRole("button", { name: "Take Lumen Studio off the list" }).click();
   await expect(page.getByText("Lumen Studio, W-2")).toHaveCount(0);
 
-  await page.goto("/settings/replies");
+  // Opened over the day's page, so writing an answer has to bring the chat back.
+  await page.goto("/today");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Unanswered email" }).click();
   await page.getByLabel("Find email that needs an answer").click();
   const shed = page.getByRole("listitem").filter({ hasText: "The garden shed" });
   await expect(shed).toContainText("Rosa Bell wrote");
   await shed.getByRole("button", { name: /^Write to Rosa/ }).click();
+  await expect(composer(page)).toBeVisible();
   await expect(composer(page)).toHaveValue(/^Write an answer to Rosa Bell about "The garden shed"/);
   await composer(page).fill("");
 
@@ -53,6 +57,14 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByRole("heading", { name: "Last days to return" })).toBeVisible();
+  // A line opens its page over this one, which shows what changed there once that's closed.
+  const returnLine = page.getByRole("link", { name: /Waxed jacket/ });
+  await returnLine.click();
+  await jacket.getByRole("button", { name: "I sent back Waxed jacket" }).click();
+  await expect(jacket).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(returnLine).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
   await expect(page.getByText(/Rosa Bell wrote/)).toBeVisible();
   await page.getByLabel("Notify me of this every day at").click();

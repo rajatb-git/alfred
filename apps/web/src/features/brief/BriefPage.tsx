@@ -7,7 +7,7 @@ import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { openMoney, showChat } from "@/features/trips/route";
+import { openInPlace, openMoney, showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -154,7 +154,7 @@ export function BriefPage() {
                           href={url}
                           className={link}
                           {...(url.startsWith("/")
-                            ? {}
+                            ? { onClick: openInPlace }
                             : { target: "_blank", rel: "noopener noreferrer" })}
                         >
                           {text}

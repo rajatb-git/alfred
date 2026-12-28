@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { openChatPath } from "@/features/chats/address";
+import { openSettings, settingsSectionOf } from "@/features/settings/route";
 
 /** The pages with the owner's day and week of money cover the chat as the trips do, and share their route. */
 export type TripsRoute = { id?: string; today?: boolean; brief?: boolean; money?: boolean };
@@ -36,3 +37,14 @@ export const openTripDay = (id: string) => go(`/trips/${id}/today`);
 
 /** Goes back to the chat that's open behind Settings, the trips or another page. */
 export const showChat = () => go(openChatPath());
+
+/** For a link to one of Alfred's own pages: opens it without loading the app again. */
+export function openInPlace(event: MouseEvent<HTMLAnchorElement>) {
+  // With a key held, the browser opens it in a new tab or window.
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const path = event.currentTarget.pathname;
+  const settings = settingsSectionOf(path);
+  if (settings) openSettings(settings);
+  else go(path);
+}

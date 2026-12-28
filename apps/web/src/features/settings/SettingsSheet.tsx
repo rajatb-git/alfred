@@ -72,6 +72,7 @@ function useConnectResult() {
 }
 
 export function SettingsSheet() {
+  const client = useQueryClient();
   const route = useSettingsRoute();
   const isList = route === "index";
   const Page = route && CONTENT[route === "index" ? "accounts" : route];
@@ -104,6 +105,9 @@ export function SettingsSheet() {
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           focusComposerEnd();
+          // Today and the week in money may be behind them, showing what was just changed here.
+          void client.invalidateQueries({ queryKey: queryKeys.brief });
+          void client.invalidateQueries({ queryKey: queryKeys.money });
         }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
