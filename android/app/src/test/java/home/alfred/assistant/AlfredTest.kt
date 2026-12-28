@@ -272,7 +272,7 @@ class AlfredTest {
     fun speaksAPieceAtATimeAndSpellsOutLongNumbers() {
         val words = "Your text message to (555) 010-0122: I'm running late. Should I send it to him?\nOk :)\n…"
         val spoken = listOf(
-            "Your text message to five five five zero one zero zero one two two:",
+            "Your text message to five five five, zero one zero, zero one two two:",
             "I'm running late.",
             // On its own, a word or two makes the voice ramble.
             "Should I send it to him? Ok :)",

@@ -42,15 +42,18 @@ private fun spellOut(words: String) = words
     }
     .replace(Regex("\\b\\d{1,3}(,\\d{3})+\\b")) { inWords(it.value) }
     .replace(Regex("°\\s?[FC]?\\b"), " degrees")
-    // Said as one number, a phone number can't be followed.
+    // Said as one number, a phone number can't be followed. This way he still gets one wrong now and then.
     .replace(Regex("\\+?\\(?\\d[\\d() -]{5,}\\d|\\d{5,}")) { number ->
-        number.value.filter(Char::isDigit).map { DIGITS[it - '0'] }.joinToString(" ")
+        number.value.filter(Char::isDigit)
+            .replace(Regex("(\\d{3})(\\d{3})(\\d{4})$"), "$1,$2,$3")
+            .replace(Regex("\\d")) { digit -> " ${DIGITS[digit.value.toInt()]}" }
+            .trim()
     }
 
 /** Each piece is made while the one before it is heard, so he starts right away. */
 fun piecesOf(words: String): List<String> = spellOut(words)
     // A long one is also parted at a comma, or he'd be silent until all of it is made.
-    .split(Regex("(?<=[.!?…:])\\s+|(?<=[^.!?…:]{50},)\\s+|\\n+"))
+    .split(Regex("(?<=[.!?…:])\\s+|(?<=[^.!?…:]{60},)\\s+|\\n+"))
     .filter { piece -> piece.any(Char::isLetterOrDigit) }
     .fold(emptyList()) { pieces, piece ->
         val last = pieces.lastOrNull()
