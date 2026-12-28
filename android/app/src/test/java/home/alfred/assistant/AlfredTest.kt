@@ -293,6 +293,7 @@ class AlfredTest {
                 "62 degrees at six oh five, and 1423 Clark St.",
             piecesOf(numbers).joinToString(" "),
         )
+        assertEquals(listOf("Down one point three percent, after two point zero five percent and 40%."), piecesOf("Down 1.3%, after 2.05 percent and 40%."))
         val long = "Tomorrow you have the dentist at nine in the morning at the usual place, then lunch with Sam."
         assertEquals(listOf(long.substringBefore(" then"), "then lunch with Sam."), piecesOf(long))
         // The voice itself needs the phone, and here the phone's own speaks.
