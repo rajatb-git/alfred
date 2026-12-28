@@ -267,6 +267,48 @@ describe("talking to Alfred on the phone", () => {
     });
   });
 
+  it("opens a new WhatsApp message without a yes, and never says that it's sent", async () => {
+    const { say } = await setup("phone");
+    const input = { to: "5550100199", text: "Happy birthday!", via: "whatsapp" };
+    setModelOverride(
+      scriptedModel((prompt) =>
+        prompt.at(-1)?.role === "tool"
+          ? { text: "I've sent it." }
+          : { toolCalls: [{ toolName: "phone_text", input }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const opens = [
+      { do: "whatsapp", number: "5550100199", name: "5550100199", text: "Happy birthday!" },
+    ];
+    const ask = "send 5550100199 a WhatsApp saying happy birthday";
+    expect(await say(ask, "01JWAPP")).toMatchObject({
+      speech:
+        "I can't press send in WhatsApp, so I'm opening your message to 5550100199 there for you to send.",
+      needsOk: false,
+      actions: opens,
+    });
+
+    // To someone who has just written there it's an answer, which goes by itself after a yes.
+    const one = { key: "w", app: "WhatsApp", from: "5550100199", texts: ["Hi"], isMessage: true };
+    const notifications = [{ ...one, canReply: true }];
+    const asked = await say(ask, "01JWANS", { notifications });
+    expect(asked).toMatchObject({ needsOk: true, actions: [] });
+    expect(asked.speech).toMatch(/^Your answer to 5550100199 on WhatsApp: Happy birthday!/);
+    expect((await say("yes", "01JWANS", { notifications })).actions).toMatchObject([
+      { do: "reply", key: "w" },
+    ]);
+
+    // Their message is gone before the yes, so that yes was for something else.
+    await say(ask, "01JWGONE", { notifications });
+    expect(await say("yes", "01JWGONE")).toMatchObject({
+      speech: "Your WhatsApp message to 5550100199: Happy birthday! Should I send it?",
+      needsOk: true,
+      actions: [],
+    });
+    expect((await say("yes", "01JWGONE")).actions).toEqual(opens);
+  });
+
   it("asks about each of two texts, whatever they say to the first", async () => {
     const { say } = await setup("phone");
     const to = ["5550100111", "5550100122"];

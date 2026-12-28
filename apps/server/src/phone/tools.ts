@@ -136,8 +136,15 @@ const phoneCallTool = createTool({
   inputSchema: z.object({
     who: z.string().min(2).max(100).describe("A name as they said it, or a phone number"),
     kind: z.enum(["mobile", "home", "work"]).optional().describe("Only when they say which"),
+    onWhatsapp: z.boolean().optional().describe("true when they want the call on WhatsApp"),
   }),
-  execute: async ({ who, kind }): Promise<PhoneResult> => {
+  execute: async ({ who, kind, onWhatsapp }): Promise<PhoneResult> => {
+    if (onWhatsapp) {
+      return {
+        error:
+          "NOT CALLED. Alfred can't call on WhatsApp. Say so. Ask whether an ordinary call will do.",
+      };
+    }
     const found = await numberOf(who, kind);
     if ("problem" in found) return { error: `NOT CALLED. ${found.problem}` };
     return starts({ do: "call", number: found.number }, `Calling ${found.name}`);
@@ -189,9 +196,12 @@ export function messageFrom(
   who: string,
   /** What he has said in this conversation. */
   heard = "",
+  via?: "whatsapp" | "sms",
 ): { message?: PhoneNotification; problem?: string } {
+  if (via === "sms") return {};
   const wanted = plain(who).replace(/^ (the|group|chat) | (group|chat) $/g, " ");
   const fits = (notifications ?? []).filter(({ canReply, from, group, app }) => {
+    if (via === "whatsapp" && !/^whatsapp/i.test(app)) return false;
     // A group is named in full, so Mom isn't "Mom's Book Club".
     if (group && [plain(group), plain(from)].includes(wanted)) return canReply;
     // Whole words, so Sam isn't Samantha.
@@ -210,38 +220,42 @@ export function messageFrom(
   const isNamed = !group || [plain(group), plain(from)].includes(wanted);
   const wasReadOut = [from, group].some((name) => heard.includes(`${name} on ${app}: `));
   if (isNamed || wasReadOut) return { message };
+  // "Send Dana a WhatsApp" is for her own chat, not for a group she wrote in.
+  if (via === "whatsapp") return {};
   return {
-    problem: `Ask whether it's for the group ${group}, where everyone reads it, or only for ${who}. For the group, use ${group} as who it's to. For only them, set isSms.`,
+    problem: `Ask whether it's for the group ${group}, where everyone reads it, or only for ${who}. For the group, use ${group} as who it's to. For only them, set via to sms, or to whatsapp if they want it there.`,
   };
 }
 
 const phoneTextTool = createTool({
   id: TOOL.phoneText,
   description:
-    "Write to someone from the phone, for text, message, tell or answer someone. If they just wrote, in WhatsApp or another app, it's an answer there; otherwise it's a text message (SMS). Alfred asks them before it goes.",
+    "Write to someone from the phone, for text, message, tell or answer someone. If they just wrote, in WhatsApp or another app, it's an answer there; otherwise it's a text message (SMS), or with via whatsapp, a new message in WhatsApp. Alfred asks them before anything goes.",
   inputSchema: z.object({
     to: z.string().min(2).max(200).describe("A name as they said it, or a phone number"),
     text: z.string().min(1).max(1000).describe("The message itself, as the owner would write it"),
-    isSms: z.boolean().optional().describe("true only when they insist on a text message"),
+    via: z
+      .enum(["whatsapp", "sms"])
+      .optional()
+      .describe(
+        "whatsapp when they say WhatsApp, sms only when they insist on a text message. Otherwise leave it out.",
+      ),
   }),
   // With nobody to send it to it never goes, so there's nothing to approve yet.
-  requireApproval: async ({ to, isSms }, { requestContext } = {}) => {
-    const { message, problem } = isSms
-      ? {}
-      : messageFrom(
-          contextInView(requestContext)?.notifications,
-          to,
-          contextInView(requestContext)?.heard,
-        );
+  requireApproval: async ({ to, via }, { requestContext } = {}) => {
+    const { notifications, heard } = contextInView(requestContext) ?? {};
+    const { message, problem } = messageFrom(notifications, to, heard, via);
     if (message || problem) return Boolean(message);
+    // It's only opened in WhatsApp, where they press send themselves.
+    if (via === "whatsapp") return false;
     return !("problem" in (await numberOf(to)));
   },
-  execute: async ({ to, text, isSms }, { requestContext }): Promise<PhoneResult> => {
+  execute: async ({ to, text, via }, { requestContext }): Promise<PhoneResult> => {
     if (to.includes("@")) {
       return { error: "NOT SENT. That's an email address, so load gmail and use gmail_send." };
     }
     const { notifications, heard } = readContext(requestContext);
-    const { message, problem } = isSms ? {} : messageFrom(notifications, to, heard);
+    const { message, problem } = messageFrom(notifications, to, heard, via);
     if (problem) return { error: `NOT SENT. ${problem}` };
     if (message) {
       const { key, from, app } = message;
@@ -249,6 +263,13 @@ const phoneTextTool = createTool({
     }
     const found = await numberOf(to);
     if ("problem" in found) return { error: `NOT SENT. ${found.problem}` };
+    if (via === "whatsapp") {
+      return starts(
+        { do: "whatsapp", ...found, text },
+        `I can't press send in WhatsApp, so I'm opening your message to ${found.name} there for you to send`,
+        `NOT SENT. Alfred can't press send in WhatsApp. Say that it opens with the message to ${found.name} written, and that they have to press send. Ask nothing.`,
+      );
+    }
     return starts({ do: "text", ...found, text }, `Sending your text to ${found.name}`);
   },
 });
@@ -465,7 +486,7 @@ registerToolset({
   always: true,
   describe: (ctx) =>
     ctx.onPhone
-      ? "phone_*: you're on the owner's phone, and these do things there: directions, calls, texts, reading and answering messages, seeing what's on the screen, alarms, timers, music, opening apps, volume, flashlight and do not disturb. Do what they ask with one, straight away. When a name fits several people, ask which one."
+      ? "phone_*: you're on the owner's phone, and these do things there: directions, calls, texts, WhatsApp messages, reading and answering messages, seeing what's on the screen, alarms, timers, music, opening apps, volume, flashlight and do not disturb. Do what they ask with one, straight away. When a name fits several people, ask which one."
       : null,
   tools: (ctx) =>
     ctx.onPhone
