@@ -1,4 +1,4 @@
-import { useAuiState } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import { PanelLeftIcon } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthGate } from "@/features/auth/AuthGate";
 import { BriefPage } from "@/features/brief/BriefPage";
+import { useFreshStart } from "@/features/chats/address";
 import { StillWriting } from "@/features/chats/running";
 import { StuckReply, Waiting } from "@/features/chats/Waiting";
 import { CommandPalette } from "@/features/command/CommandPalette";
@@ -28,7 +29,7 @@ import { canTalk } from "@/features/talk/speech";
 import { TalkButton, TalkView } from "@/features/talk/TalkView";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
-import { useTripsRoute } from "@/features/trips/route";
+import { showChat, useTripsRoute } from "@/features/trips/route";
 import { TripsView } from "@/features/trips/TripsView";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
 import { Welcome } from "@/features/welcome/Welcome";
@@ -66,6 +67,13 @@ function Layout() {
   useShortcuts();
   useModelFollowsChat();
   useLaunchAction();
+  const aui = useAui();
+  useFreshStart(() => {
+    // Not in the middle of something: talking out loud, or a reply that's still being written.
+    if (isTalking || working) return;
+    showChat();
+    void aui.threads.switchToNewThread();
+  });
   return (
     <>
       <div className="study-backdrop" data-busy={working} />

@@ -84,10 +84,45 @@ export type RepliesResult = { waiting?: WaitingReply[]; note?: string; error?: s
 /** A notification that comes by itself, and what went wrong with it last. */
 export type DayNotice = { enabled: boolean; error: string | null };
 
+/** Something that matters today: a flight, a weather warning, or a line of the day. */
+export type Watched = {
+  id: string;
+  /** "Flight", "Weather warning", or the part of the day it's from, such as "Bills". */
+  topic: string;
+  level: "good" | "watch" | "bad";
+  /** "AA 41 to Newark", or "4:00 PM: Dentist". */
+  title: string;
+  /** "Tomorrow at 5:00 PM", or "in 45 minutes". */
+  when?: string;
+  /** What it comes to, in a sentence. */
+  says?: string;
+  /** Why, the worst first. */
+  reasons: string[];
+  url?: string;
+};
+
+/** The one or two things that matter most right now, for the card on the new chat page. */
+export type Watching = {
+  checkedAt: string;
+  watched: Watched[];
+  /** How many other things the day has. */
+  more: number;
+  /** The model is still choosing, or a service hasn't answered yet. */
+  isChoosing: boolean;
+};
+
 /** One part of the owner's day. */
 export type BriefSection = {
   title: string;
-  lines: { text: string; url?: string; isUrgent?: boolean }[];
+  lines: {
+    text: string;
+    url?: string;
+    isUrgent?: boolean;
+    /** When it starts, for what has a time. */
+    at?: string;
+    /** The booking of a trip it's from. */
+    booking?: string;
+  }[];
 };
 export type Brief = {
   /** Today, as 2026-12-27. */

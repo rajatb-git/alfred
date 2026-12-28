@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { settingsSectionOf } from "@/features/settings/route";
 import { tripsRouteOf } from "@/features/trips/route";
 
@@ -11,6 +11,21 @@ function chatIdOf(pathname: string): string | undefined {
 /** "/chat/<id>" for a saved chat, "/" for a new one. */
 const chatPath = (chatId: string | undefined) =>
   chatId ? `/chat/${encodeURIComponent(chatId)}` : "/";
+
+/** Away for this long, the app opens on a new chat and not where it was left. */
+const AWAY_MS = 30 * 60_000;
+const LEFT_AT = "alfred:left-at";
+/** Whether they come back after that long. Asked once each time, as the app is then open again. */
+function wasAway(): boolean {
+  const leftAt = localStorage.getItem(LEFT_AT);
+  localStorage.removeItem(LEFT_AT);
+  return Boolean(leftAt) && Date.now() - Number(leftAt) > AWAY_MS;
+}
+
+// The phone brings an app it had put away back with its last address. A link or a notification is
+// a visit of its own, and opens what it names.
+const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+if (wasAway() && visit?.type !== "navigate") window.history.replaceState(null, "", "/");
 
 let openChat: string | undefined = chatIdOf(window.location.pathname);
 
@@ -44,4 +59,18 @@ export function useChatAddress() {
     }
   }, []);
   return { threadId: chatId, onThreadIdChange };
+}
+
+/** Runs `start` when the owner comes back after a while to an app that was open all along. */
+export function useFreshStart(start: () => void) {
+  const latest = useRef(start);
+  latest.current = start;
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === "hidden") localStorage.setItem(LEFT_AT, `${Date.now()}`);
+      else if (wasAway()) latest.current();
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
 }
