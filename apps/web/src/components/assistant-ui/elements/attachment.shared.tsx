@@ -83,7 +83,7 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
   const tile = primitives.renderTooltipTrigger(
     <div
       className={cn(
-        "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
+        "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 shrink-0 overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
         src ? "cursor-zoom-in active:scale-[0.96]" : openUrl ? "cursor-pointer" : "cursor-default",
         isError && "after:ring-destructive/60 dark:after:ring-destructive/60",
       )}
@@ -128,12 +128,21 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
       )}
     </div>,
   );
+  // Files look alike, and a phone has no pointer to show their names, or what went wrong.
+  const caption = (!isImage || errorMessage) && (
+    <div className={cn("max-w-44 text-xs", isComposer && "pe-7")}>
+      <p aria-hidden className="line-clamp-2 [overflow-wrap:anywhere]">
+        {name}
+      </p>
+      {errorMessage && <p className="text-destructive mt-0.5">{errorMessage}</p>}
+    </div>
+  );
   return (
     <TooltipProvider>
       <Tooltip>
         <AttachmentPrimitive.Root
           className={cn(
-            "aui-attachment-root relative",
+            "aui-attachment-root relative flex shrink-0 items-center gap-2",
             isComposer && "animate-in fade-in-0 zoom-in-95 duration-200 motion-reduce:animate-none",
             isImage && !isComposer && "aui-attachment-root-message only:*:first:size-24",
           )}
@@ -154,13 +163,15 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open ${name}`}
-              className="focus-visible:ring-ring/50 block rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] outline-none focus-visible:ring-2"
+              className="focus-visible:ring-ring/50 flex items-center gap-2 rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] outline-none focus-visible:ring-2"
             >
               {tile}
+              {caption}
             </a>
           ) : (
             tile
           )}
+          {!openUrl && caption}
           {isComposer &&
             primitives.renderRemove(
               <TooltipIconButton
@@ -183,7 +194,7 @@ const AttachmentUI: FC<AttachmentProps> = ({ primitives }) => {
 
 export const UserMessageAttachments: FC<AttachmentProps> = ({ primitives }) => {
   return (
-    <div className="aui-user-message-attachments-end col-span-full col-start-1 row-start-1 flex w-full flex-row justify-end gap-2 empty:hidden">
+    <div className="aui-user-message-attachments-end col-span-full col-start-1 row-start-1 flex w-full flex-row flex-wrap justify-end gap-2 empty:hidden">
       <MessagePrimitive.Attachments>
         {() => <AttachmentUI primitives={primitives} />}
       </MessagePrimitive.Attachments>
