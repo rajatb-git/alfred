@@ -46,6 +46,8 @@ class Voice(
     private var engine: OfflineTts? = null
     /** Counts what he's told to say, so that what came before it stops. */
     @Volatile private var turn = 0
+    /** What he's heard through while he speaks. */
+    private var playing: AudioTrack? = null
 
     init {
         worker.execute {
@@ -74,7 +76,8 @@ class Voice(
     }
 
     fun say(words: String) {
-        val mine = ++turn
+        stop()
+        val mine = turn
         worker.execute {
             val engine = engine ?: return@execute onMissing()
             val sample = WaveReader.readWave(assets, "voice.wav")
@@ -96,7 +99,10 @@ class Voice(
                 .build()
             // Or a short sentence would wait for the two seconds to be full.
             track.setStartThresholdInFrames(rate / 10)
-            track.play()
+            synchronized(this) {
+                playing = track
+                if (mine == turn) track.play()
+            }
             var written = 0
             for (piece in piecesOf(words)) {
                 if (mine != turn) break
@@ -110,16 +116,18 @@ class Voice(
             // What's written still has to be heard. A phone that plays nothing mustn't keep him here.
             val until = System.currentTimeMillis() + 3_000
             while (mine == turn && track.playbackHeadPosition < written && System.currentTimeMillis() < until) Thread.sleep(20)
-            Log.i("Alfred", "Said $written samples, heard ${track.playbackHeadPosition}")
-            track.pause()
-            track.flush()
-            track.release()
+            synchronized(this) {
+                playing = null
+                track.release()
+            }
             if (mine == turn) onDone()
         }
     }
 
-    fun stop() {
+    fun stop() = synchronized(this) {
         turn++
+        // At once, as he may be busy making the next piece.
+        playing?.pause()
     }
 
     fun release() {
