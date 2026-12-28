@@ -145,6 +145,8 @@ export type ThreadComponents = {
   MessageFooterExtra?: ComponentType | undefined;
   /** The icon beside a new-chat suggestion, from its `custom.icon`. */
   SuggestionIcon?: ComponentType<{ name: string | undefined }> | undefined;
+  /** In the place of Send while the message box is empty: starts talking hands-free. */
+  TalkButton?: ComponentType | undefined;
   /** The message box's placeholder. */
   composerPlaceholder?: string | undefined;
   standaloneTool?: ((toolName: string) => boolean) | undefined;
@@ -663,11 +665,19 @@ const ComposerQueue: FC = () => {
 };
 
 const ComposerAction: FC = () => {
-  const { ComposerExtra } = useContext(ThreadComponentsContext);
+  const { ComposerExtra, TalkButton } = useContext(ThreadComponentsContext);
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     (s) =>
       s.composer.submission !== undefined && !(s.thread.isRunning && s.thread.capabilities.cancel),
+  );
+
+  const isTalkOffered = useAuiState(
+    (s) =>
+      s.composer.isEmpty &&
+      !s.composer.canCancel &&
+      s.composer.dictation == null &&
+      !shouldShowComposerResume(s),
   );
 
   return (
@@ -713,8 +723,10 @@ const ComposerAction: FC = () => {
             </ComposerPrimitive.StopDictation>
           </AuiIf>
         </AuiIf>
+        {TalkButton && isTalkOffered && <TalkButton />}
         <AuiIf
           condition={(s) =>
+            !(TalkButton && isTalkOffered) &&
             (!s.composer.canCancel ||
               (s.thread.voice !== undefined && s.composer.submission === undefined) ||
               // While Alfred answers, typing a message brings Send back, to queue it.

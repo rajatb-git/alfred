@@ -2,6 +2,7 @@ import { BUILTIN_TOOLSETS, type ToolsetId } from "@alfred/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { enabledMcpToolsets } from "@/features/connections/queries";
+import { useUi } from "./ui";
 
 type ChatSettingsState = {
   /** null means the server's default model. */
@@ -86,5 +87,13 @@ export function chatRequestExtras() {
   const { modelId, toolsets, think, mcpOff } = useChatSettings.getState();
   const servers = enabledMcpToolsets().filter((id) => !mcpOff.includes(id.slice("mcp:".length)));
   const all = [...toolsets.filter((id) => !id.startsWith("mcp:")), ...servers];
-  return { modelId: modelId ?? undefined, toolsets: all, think, timezone: browserTimezone() };
+  // Out loud, a quick answer beats a thought-out one.
+  const voice = useUi.getState().isTalking;
+  return {
+    modelId: modelId ?? undefined,
+    toolsets: all,
+    think: think && !voice,
+    voice,
+    timezone: browserTimezone(),
+  };
 }

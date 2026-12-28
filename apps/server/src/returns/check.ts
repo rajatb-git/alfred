@@ -47,7 +47,7 @@ export async function readReturn(
   const hasTime = /\d+[\s-]*days?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d[-/]\d/i;
   if (!isAbout || !(hasTime.test(email) || /return|refund/i.test(subject))) return undefined;
 
-  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
+  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM, "return"));
   if (!answer.success) return undefined;
   const isReturned =
     answer.data.kind === "returned" || /\brefund|received your return/i.test(subject);

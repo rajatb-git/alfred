@@ -38,7 +38,7 @@ const after = (day: string, every: Every) => {
 export const money = (amount: number, currency: string) =>
   amount.toLocaleString("en-US", { style: "currency", currency });
 
-const allBills = async (db: Db): Promise<BillRecord[]> =>
+export const allBills = async (db: Db): Promise<BillRecord[]> =>
   (await all<{ bill: string }>(db, "SELECT bill FROM bills")).map(({ bill }) => JSON.parse(bill));
 
 export const keepBill = (db: Db, bill: BillRecord) =>

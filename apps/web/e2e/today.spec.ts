@@ -67,6 +67,17 @@ test("finds return dates, tax forms and unanswered email, and puts them on the d
   await expect(page.getByLabel(/^Tell me of birthdays/)).toBeChecked();
   await page.getByLabel(/^Tell me of birthdays/).click();
   await expect(page.getByLabel(/^Tell me of birthdays/)).not.toBeChecked();
+  await page.getByRole("button", { name: "Your week in money" }).click();
+  await expect(page).toHaveURL(/\/money$/);
+  await expect(page.getByRole("heading", { name: "Your week in money" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bills this week" })).toBeVisible();
+  const sundays = page.getByLabel("Notify me of this every Sunday at 9 in the morning");
+  await sundays.click();
+  await expect(sundays).toBeChecked();
+  await page.reload();
+  await expect(sundays).toBeChecked();
+  await sundays.click();
+  await expect(sundays).not.toBeChecked();
   await page.getByRole("button", { name: "Back to the chat" }).click();
   await expect(composer(page)).toBeVisible();
 

@@ -5,7 +5,10 @@ type UiState = {
   paletteOpen: boolean;
   /** Desktop only: the chat list folded away. Phones always use the sheet. */
   sidebarHidden: boolean;
+  /** The owner is talking with Alfred hands-free. */
+  isTalking: boolean;
   setPaletteOpen: (open: boolean) => void;
+  setTalking: (isTalking: boolean) => void;
   toggleSidebar: () => void;
 };
 
@@ -14,6 +17,8 @@ export const useUi = create<UiState>()(
     (set) => ({
       paletteOpen: false,
       sidebarHidden: false,
+      isTalking: false,
+      setTalking: (isTalking) => set({ isTalking }),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
     }),

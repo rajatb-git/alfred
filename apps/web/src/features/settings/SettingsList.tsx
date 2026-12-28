@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   useBills,
+  useHabits,
   useHomeAssistant,
   useMcpServers,
   usePackages,
@@ -40,6 +41,7 @@ function useStatuses(): Partial<Record<SettingsSection, string>> {
   const returns = useReturns().data;
   const tax = useTax().data;
   const replies = useReplies().data;
+  const habits = useHabits().data;
   const models = useModels().data;
   const { resolved } = useAppearance();
   const push = useQuery({
@@ -99,6 +101,7 @@ function useStatuses(): Partial<Record<SettingsSection, string>> {
         ? `${tax.papers.filter(({ status }) => status === "ready").length} of ${tax.papers.length} ${tax.papers.length === 1 ? "form" : "forms"} here`
         : "Off"),
     manuals: manuals && count(manuals.length, "product"),
+    habits: habits && (habits.enabled ? `${habits.habits.length || "Nothing"} to offer` : "Off"),
     models: model ? modelLabel(model) : models && "No model",
     memory: facts && count(facts.length, "memory", "memories"),
     appearance: resolved === "dark" ? "Dark" : "Light",

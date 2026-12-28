@@ -10,7 +10,7 @@ import { browserTimezone } from "@/stores/chat-settings";
 import { timeAgo } from "./parts";
 
 /**
- * Switches on something Alfred reads the email for, and shows when it last looked. `path` answers
+ * Switches on something Alfred looks for by himself, and shows when he last did. `path` answers
  * each change with the page's new state, which is kept under `queryKey`.
  */
 export function MailSwitch({
@@ -19,12 +19,14 @@ export function MailSwitch({
   watch,
   label,
   firstLook,
+  busyLabel = "Reading emails",
 }: {
   path: string;
   queryKey: readonly string[];
   watch: MailWatch | undefined;
   label: string;
   firstLook: string;
+  busyLabel?: string;
 }) {
   const client = useQueryClient();
   const id = useId();
@@ -64,7 +66,7 @@ export function MailSwitch({
             onClick={() => check.mutate()}
           >
             {check.isPending && <LoaderIcon className="animate-spin motion-reduce:animate-none" />}
-            {check.isPending ? "Reading emails" : "Look now"}
+            {check.isPending ? busyLabel : "Look now"}
           </Button>
           {watch.checkedAt && !check.isPending && (
             <p className="text-muted-foreground text-sm">Last looked {timeAgo(watch.checkedAt)}</p>

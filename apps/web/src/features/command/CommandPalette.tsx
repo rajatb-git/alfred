@@ -12,6 +12,7 @@ import {
   SunIcon,
   SunriseIcon,
   TextCursorInputIcon,
+  WalletIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -30,7 +31,7 @@ import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { PAGES } from "@/features/settings/pages";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
-import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
+import { closeTrips, openBrief, openMoney, openTrips } from "@/features/trips/route";
 import { switchTheme, useAppearance } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
@@ -196,6 +197,13 @@ export function CommandPalette() {
               <CommandItem value="today day morning brief" onSelect={() => run(openBrief)}>
                 <SunriseIcon />
                 Today
+              </CommandItem>
+              <CommandItem
+                value="money week accounts portfolio spending bills"
+                onSelect={() => run(openMoney)}
+              >
+                <WalletIcon />
+                Your week in money
               </CommandItem>
               <CommandItem
                 value="trips travel flights hotels holiday vacation"

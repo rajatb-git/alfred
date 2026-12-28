@@ -1,3 +1,4 @@
+import { saidYes } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { buildInstructions } from "../agent/instructions";
@@ -10,7 +11,7 @@ import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel, systemText } from "../testing/mock-model";
 import { getThread } from "../threads/store";
 import "../tools";
-import { describeAction, saidYes, voiceKeyRoutes } from "./routes";
+import { describeAction, voiceKeyRoutes } from "./routes";
 
 const TOKEN = "ha-long-lived-token";
 let home: FakeHomeAssistant;
@@ -106,6 +107,24 @@ describe("talking to Alfred through Home Assistant", () => {
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("talking hands-free in the app", () => {
+  it("asks who an email goes to and what would happen, in the words of the voice assistant", async () => {
+    const { h } = await setup();
+    const ask = async (toolName: string, args: object) =>
+      (
+        (await (
+          await h.request("/api/talk/question", json({ parts: [{ toolName, args }] }))
+        ).json()) as { speech: string }
+      ).speech;
+    expect(await ask("gmail_send", { to: "Sam <sam@example.com>" })).toBe(
+      "This email goes to Sam sam@example.com. Should I send it?",
+    );
+    const unlock = { domain: "lock", service: "unlock", entity_id: "lock.front_door" };
+    expect(await ask("home_call_service", unlock)).toBe("Should I unlock the front door?");
+    expect((await h.anonymous("/api/talk/question", json({ parts: [] }))).status).toBe(401);
   });
 });
 

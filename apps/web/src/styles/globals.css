@@ -144,6 +144,24 @@
       rotate: 360deg;
     }
   }
+  @keyframes tie-talk {
+    25% {
+      rotate: -9deg;
+    }
+    75% {
+      rotate: 9deg;
+    }
+  }
+  @keyframes ring-out {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.7);
+    }
+  }
   @keyframes mark-glow {
     50% {
       box-shadow:
@@ -344,6 +362,9 @@
     transform-origin: 256px 170px;
     transition: rotate 500ms var(--ease-spring);
   }
+  .talk-words .alfred-mark__tie {
+    animation: tie-talk 700ms ease-in-out infinite;
+  }
   .alfred-mark:hover .alfred-mark__tie {
     rotate: -14deg;
   }
@@ -352,6 +373,21 @@
   }
   .alfred-mark[data-working="true"] .alfred-mark__tie {
     animation: tie-twirl 1.8s cubic-bezier(0.5, 0, 0.2, 1.15) infinite;
+  }
+
+  /* Talking: rings go out while he listens. */
+  .talk-rings::before,
+  .talk-rings::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 22%;
+    border: 2px solid color-mix(in srgb, var(--brass) 70%, transparent);
+    pointer-events: none;
+    animation: ring-out 2.4s var(--ease-out-quint) infinite;
+  }
+  .talk-rings::after {
+    animation-delay: 1.2s;
   }
 
   /* The room: a dim study. */

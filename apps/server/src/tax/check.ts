@@ -59,7 +59,7 @@ export async function readTaxEmail(
   timezone: string,
 ): Promise<TaxNews | undefined> {
   if (SELLERS.test(header(message, "From")) || SELLING.test(bodyText(message))) return undefined;
-  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM));
+  const answer = answerSchema.safeParse(await askAboutEmail(message, timezone, SYSTEM, "tax"));
   if (!answer.success || answer.data.kind === "other") return undefined;
   const { kind, payer, expected } = answer.data;
   const about = `${header(message, "Subject")} ${bodyText(message)}`;

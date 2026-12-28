@@ -29,6 +29,19 @@ test("finds bills and subscriptions in the mail, and says what's due", async ({ 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row("Fernhill Radio")).toHaveCount(1);
 
+  // What he read wrongly goes off the list, and stays where it can be undone or put right.
+  await page.getByRole("button", { name: "That's wrong: Fernhill Radio" }).click();
+  await expect(page.getByRole("heading", { name: "What you said was wrong" })).toBeVisible();
+  await expect(page.getByText(/^Alfred read: Fernhill Radio\. £11\.99/)).toBeVisible();
+  await expect(page.getByText("No subscriptions in your email.")).toBeVisible();
+  await page.getByRole("button", { name: "Only part was wrong" }).click();
+  await page.getByLabel("What's wrong with it").fill("It's my radio subscription");
+  await page.getByRole("button", { name: "Read it again" }).click();
+  await expect(page.getByText("You said: It's my radio subscription")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fernhill Radio" })).toBeVisible();
+  await page.getByRole("button", { name: "Forget this" }).click();
+  await expect(page.getByRole("heading", { name: "What you said was wrong" })).toHaveCount(0);
+
   await page.goto("/");
   await send(page, "What bills are due?");
   const card = page.getByRole("region", { name: "Your bills" });

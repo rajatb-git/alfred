@@ -21,8 +21,11 @@ import { WindowDropZone } from "@/features/composer/WindowDropZone";
 import { useMcpServers } from "@/features/connections/queries";
 import { MessageTiming } from "@/features/messages/MessageTiming";
 import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
+import { MoneyPage } from "@/features/money/MoneyPage";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
 import { DebugPanel } from "@/features/system/DebugPanel";
+import { canTalk } from "@/features/talk/speech";
+import { TalkButton, TalkView } from "@/features/talk/TalkView";
 import { isMcpToolName } from "@/features/tools/mcp/format";
 import { AlfredToolFallback } from "@/features/tools/mcp/McpToolCard";
 import { useTripsRoute } from "@/features/trips/route";
@@ -39,6 +42,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   standaloneTool: isMcpToolName,
   ComposerExtra: ComposerControls,
   ComposerPopovers,
+  TalkButton: canTalk() ? TalkButton : undefined,
   Welcome,
   SuggestionIcon,
   MessageFooterExtra: MessageTiming,
@@ -56,6 +60,7 @@ function Layout() {
   const [open, setOpen] = useState(false);
   const sidebarHidden = useUi((st) => st.sidebarHidden);
   const toggleSidebar = useUi((st) => st.toggleSidebar);
+  const isTalking = useUi((st) => st.isTalking);
   const trips = useTripsRoute();
   const working = useAuiState((s) => s.thread.isRunning);
   useShortcuts();
@@ -68,6 +73,7 @@ function Layout() {
       <SettingsSheet />
       <CommandPalette />
       <DebugPanel />
+      {isTalking && <TalkView />}
       <div className="flex h-dvh overflow-hidden">
         <motion.aside
           initial={false}
@@ -113,7 +119,13 @@ function Layout() {
           {trips && (
             // Each page comes in anew.
             <div key={JSON.stringify(trips)} className="page-in min-h-0 flex-1">
-              {trips.brief ? <BriefPage /> : <TripsView id={trips.id} today={trips.today} />}
+              {trips.brief ? (
+                <BriefPage />
+              ) : trips.money ? (
+                <MoneyPage />
+              ) : (
+                <TripsView id={trips.id} today={trips.today} />
+              )}
             </div>
           )}
           {/* Only hidden, so a reply goes on being written behind a trip's page. */}

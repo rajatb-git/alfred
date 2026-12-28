@@ -13,6 +13,7 @@ export const SETTINGS_SECTIONS = [
   "spending",
   "tax",
   "manuals",
+  "habits",
   "models",
   "memory",
   "appearance",

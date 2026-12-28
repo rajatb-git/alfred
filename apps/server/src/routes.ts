@@ -5,6 +5,7 @@ import { briefRoutes } from "./brief/routes";
 import { chatRoutes } from "./chat/route";
 import { checkupRoutes } from "./checkup/routes";
 import { feedbackRoutes } from "./feedback/routes";
+import { misreadRoutes } from "./google/gmail/misread-routes";
 import { googlePreviewRoutes } from "./google/preview-routes";
 import { googleRoutes } from "./google/routes";
 import { homeRoutes } from "./home/routes";
@@ -13,6 +14,7 @@ import { manualRoutes } from "./manuals/routes";
 import { mcpRoutes } from "./mcp/routes";
 import { memoryRoutes } from "./memory/routes";
 import { modelRoutes } from "./models/routes";
+import { moneyRoutes } from "./money/routes";
 import { notificationRoutes } from "./notifications/routes";
 import { packageRoutes } from "./packages/routes";
 import { proxmoxRoutes } from "./proxmox/routes";
@@ -41,11 +43,13 @@ export const ROUTES: ProtectedRoutes[] = [
   webRoutes,
   googleRoutes,
   googlePreviewRoutes,
+  misreadRoutes,
   iCloudRoutes,
   returnRoutes,
   taxRoutes,
   replyRoutes,
   briefRoutes,
+  moneyRoutes,
   checkupRoutes,
   homeRoutes,
   proxmoxRoutes,

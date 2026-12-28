@@ -1,5 +1,6 @@
 import type {
   BillsState,
+  HabitsState,
   HomeAssistantRecord,
   HomeAssistantStatus,
   McpServerRecord,
@@ -151,6 +152,15 @@ export function useReplies() {
   return useQuery({
     queryKey: queryKeys.replies,
     queryFn: () => api<RepliesState>("/api/replies"),
+    staleTime: 60_000,
+  });
+}
+
+/** What the owner does at home most days, and what of it is automated. */
+export function useHabits() {
+  return useQuery({
+    queryKey: queryKeys.habits,
+    queryFn: () => api<HabitsState>("/api/habits"),
     staleTime: 60_000,
   });
 }

@@ -8,7 +8,9 @@ import { startBirthdays } from "./brief/birthdays";
 import { startBrief } from "./brief/brief";
 import { startLeaving } from "./brief/leave";
 import { startLooking } from "./google/gmail/watch";
+import { startHabits } from "./home/habits";
 import { mcpManager } from "./mcp/manager";
+import { startMoney } from "./money/week";
 import { startListening } from "./notifications/listener";
 import { startPackageChecks } from "./packages/check";
 import { startReminders } from "./reminders/run";
@@ -81,6 +83,10 @@ startBrief(services.db);
 // When to leave for what's in the calendar, and birthdays, when those are on.
 startLeaving(services.db);
 startBirthdays(services.db);
+// What the owner does at home most days, when that's on.
+startHabits(services.db);
+// What the accounts are worth each day, and the week's money on Sundays.
+startMoney(services.db);
 // Card purchases from Plaid, when banks are connected in Settings.
 startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.

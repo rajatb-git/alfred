@@ -90,3 +90,27 @@ export type HomeNotifyResult = {
   target?: string;
   error?: string;
 };
+
+/** Something the owner does at home at about the same time most days. */
+export type HomeHabit = {
+  id: string;
+  /** "You turn off the Porch Light around 11:05 PM most nights, on 9 of the last 10 days." */
+  says: string;
+  /** What the automation would be called, such as "Turn off the Porch Light at 11:05 PM". */
+  name: string;
+  entities: string[];
+  service: string;
+  /** On the owner's clock, as 23:05. */
+  time: string;
+  onlyWeekdays: boolean;
+};
+
+export type HabitsState = {
+  enabled: boolean;
+  checkedAt: string | null;
+  error: string | null;
+  habits: HomeHabit[];
+  /** The ones Alfred made an automation of. */
+  automated: HomeHabit[];
+};
+export type HabitsResult = { habits?: HomeHabit[]; note?: string; error?: string };

@@ -39,6 +39,8 @@ export const SETTING = {
   replies: "replies",
   brief: "brief",
   leave: "leave",
+  habits: "home.habits",
+  money: "money",
   birthdays: "birthdays",
   plaid: "plaid",
   spendingBudgets: "spending.budgets",

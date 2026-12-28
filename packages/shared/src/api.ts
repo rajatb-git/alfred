@@ -76,6 +76,8 @@ export const chatRequestBodySchema = z.object({
     .default([...BUILTIN_TOOLSETS])
     .transform((list) => list.filter(isToolsetId)),
   think: z.boolean().optional(),
+  /** The owner is talking hands-free, so the reply is read aloud. */
+  voice: z.boolean().optional(),
   timezone: z.string().default("UTC"),
 });
 export type ParsedChatRequest = z.output<typeof chatRequestBodySchema>;

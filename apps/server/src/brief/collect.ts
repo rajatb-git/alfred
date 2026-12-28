@@ -8,8 +8,7 @@ import { tasksListTool } from "../google/tasks/tools";
 import { getHome } from "../home/connection";
 import { addDays, isoDate, localParts, parseIsoDate } from "../lib/zoned-time";
 import { listManuals } from "../manuals/store";
-import { mcpManager } from "../mcp/manager";
-import { listServers } from "../mcp/store";
+import { readAccounts } from "../money/accounts";
 import { listPackages } from "../packages/store";
 import { listReminders } from "../reminders/store";
 import { listWaiting } from "../replies/check";
@@ -28,7 +27,6 @@ type Line = BriefSection["lines"][number];
 const PATIENCE_MS = 15_000;
 const SOON_DAYS = 3;
 const MOST_LINES = 12;
-const ACCOUNTS = "get_accounts";
 
 /** "9:40 AM" for a wall-clock time such as 2027-06-02T09:40. */
 const clock = (local: string) =>
@@ -172,50 +170,32 @@ export async function collect(
     },
 
     Portfolio: async () => {
-      for (const server of (await listServers(db)).filter(({ enabled }) => enabled)) {
-        const { info, tools } = await mcpManager()
-          .tools(db, server)
-          .catch((error) => {
-            // Any other server that's down has nothing to do with this.
-            if (/portfolio/i.test(server.name)) throw error;
-            return { info: [], tools: {} as Record<string, never> };
-          });
-        if (!info.some(({ name }) => name === ACCOUNTS)) continue;
-        const said = await tools[`${server.id}_${ACCOUNTS}`].execute({}, {});
-        const { accounts } = JSON.parse(said.content[0].text) as {
-          accounts: { id: string; name: string; totalValue: number }[];
-        };
-        // How each one moved comes from its holdings, as the dashboard only adds that up for all.
-        const all = await tools[`${server.id}_call_api`]
-          ?.execute({ method: "GET", path: "/dashboard" }, {})
-          .catch(() => undefined);
-        const list: string = all?.content?.[0]?.text ?? "";
-        let holdings: { accountId: string; marketValue: number; percentChange?: number }[] = [];
-        try {
-          holdings = JSON.parse(list.slice(list.indexOf("\n") + 1));
-        } catch {
-          // A long list is cut short, and then the worth has to do.
-        }
-        return accounts
-          .filter(({ totalValue }) => totalValue)
-          .sort((a, b) => b.totalValue - a.totalValue)
-          .map(({ id, name, totalValue }) => {
-            const own = holdings.filter(({ accountId }) => accountId === id);
-            const worth = own.reduce((sum, { marketValue }) => sum + marketValue, 0);
-            const before = own.reduce(
-              (sum, { marketValue, percentChange = 0 }) =>
-                sum + marketValue / (1 + percentChange / 100),
-              0,
-            );
-            const change = worth - before;
-            const moved =
-              Math.abs(change) < 0.005
-                ? ""
-                : `, ${change > 0 ? "up" : "down"} ${dollars(Math.abs(change))} (${Math.abs((change / before) * 100).toFixed(1)}%) on the day`;
-            return { text: `${name}: ${dollars(totalValue)}${moved}` };
-          });
+      const found = await readAccounts(db);
+      if (!found) return [];
+      // How each one moved comes from its holdings, as the dashboard only adds that up for all.
+      const all = await found.getPage("/dashboard").catch(() => undefined);
+      const list = all?.content?.[0]?.text ?? "";
+      let holdings: { accountId: string; marketValue: number; percentChange?: number }[] = [];
+      try {
+        holdings = JSON.parse(list.slice(list.indexOf("\n") + 1));
+      } catch {
+        // A long list is cut short, and then the worth has to do.
       }
-      return [];
+      return found.accounts.map(({ id, name, totalValue }) => {
+        const own = holdings.filter(({ accountId }) => accountId === id);
+        const worth = own.reduce((sum, { marketValue }) => sum + marketValue, 0);
+        const before = own.reduce(
+          (sum, { marketValue, percentChange = 0 }) =>
+            sum + marketValue / (1 + percentChange / 100),
+          0,
+        );
+        const change = worth - before;
+        const moved =
+          Math.abs(change) < 0.005
+            ? ""
+            : `, ${change > 0 ? "up" : "down"} ${dollars(Math.abs(change))} (${Math.abs((change / before) * 100).toFixed(1)}%) on the day`;
+        return { text: `${name}: ${dollars(totalValue)}${moved}` };
+      });
     },
 
     "On your cards": async () => {
