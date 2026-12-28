@@ -59,4 +59,6 @@ export const SETTING = {
   /** The hashed key Home Assistant's Alfred integration signs in with. */
   voiceKey: "voice.key",
   phoneKey: "phone.key",
+  /** The newest version of the phone app, and whether the owner was told of it. */
+  phoneApp: "phone.app",
 } as const;

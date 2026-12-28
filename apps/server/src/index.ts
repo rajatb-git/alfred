@@ -13,6 +13,7 @@ import { mcpManager } from "./mcp/manager";
 import { startMoney } from "./money/week";
 import { startListening } from "./notifications/listener";
 import { startPackageChecks } from "./packages/check";
+import { startPhoneUpdates } from "./phone/updates";
 import { startReminders } from "./reminders/run";
 import { lookForReplies } from "./replies/check";
 import { lookForReturns } from "./returns/check";
@@ -91,6 +92,8 @@ startMoney(services.db);
 startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.
 startTrips(services.db);
+// New versions of the phone app, while a phone is connected.
+startPhoneUpdates(services.db);
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[alfred] v${VERSION} listening on http://${info.address}:${info.port}`);
