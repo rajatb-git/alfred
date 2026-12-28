@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BUILTIN_TOOLSETS,
+  type PhoneAction,
   type PhoneResult,
   type ProxmoxAction,
   saidYes,
@@ -11,7 +12,7 @@ import type { UIMessage } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
-import { startReply } from "../chat/route";
+import { CLAIMS, startReply } from "../chat/route";
 import { recipientsOf } from "../google/gmail/tools";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
@@ -237,16 +238,23 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     const { speech, continueConversation } = spokenReply(message);
     const answer = { speech: (await beforeAsking(s, message)) + speech, continueConversation };
     if (!c.get("onPhone")) return c.json(answer);
+    // Small models say it's done with nothing done, even when they're told so.
+    const didNothing = !message?.parts.some((part) => part.type.startsWith("tool-"));
+    if (didNothing && CLAIMS.test(speech) && !speech.includes("?")) {
+      answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
+    }
+    // A small model can call the same tool twice, and nobody should be rung twice.
+    const actions = new Map<string, PhoneAction>();
+    for (const part of (message?.parts ?? []) as ToolPart[]) {
+      const { action } = part.output ?? {};
+      if (!part.type.startsWith("tool-phone_") || done.has(part.toolCallId) || !action) continue;
+      actions.set(JSON.stringify(action), action);
+    }
     return c.json({
       ...answer,
       // The phone has to be unlocked before a yes counts.
       needsOk: waitingParts(message).length > 0,
-      actions: ((message?.parts ?? []) as ToolPart[]).flatMap((part) =>
-        // An answer with an OK in it has the parts from before the question too.
-        part.type.startsWith("tool-phone_") && !done.has(part.toolCallId)
-          ? (part.output?.action ?? [])
-          : [],
-      ),
+      actions: [...actions.values()],
     });
   });
 

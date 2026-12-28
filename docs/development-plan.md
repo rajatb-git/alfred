@@ -57,11 +57,14 @@ Each line is working, tested, and described for the owner in `docs/status-report
   `use-talk.ts` listens, sends to the open chat with `voice: true`, says each sentence once it's
   written, and listens again. Approvals share `saidYes` (shared `voice.ts`) and the spoken questions
   with the voice assistant (`/api/talk/question`).
-- **The Android app** (`android/`, stage 1 of 4): Alfred as the phone's assistant, "Hey Alfred", and
-  directions. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
+- **The Android app** (`android/`, stages 1 and 2 of 4): Alfred as the phone's assistant, "Hey Alfred",
+  directions, calls, texts, alarms, timers, music, opening apps, volume, flashlight and do not disturb. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
   listens when `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own,
   both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
-  offer `phone/tools.ts`, whose result the phone acts on (`PhoneActions.kt`). "Hey Alfred" is
+  offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
+  (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file.
+  Small models say "Calling Priya now" and call nobody: `CLAIMS` in `chat/route.ts` sends them back
+  once, and the voice route owns up if that didn't help. "Hey Alfred" is
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
@@ -175,10 +178,8 @@ Google Drive took its place. Don't suggest either again.
 
 Other work:
 
-4. **The Android app's next stages**, once stage 1 works on the owner's phone: phone actions (calls,
-   texts, alarms, timers, music, opening apps, volume, flashlight, do not disturb); reading out
-   notifications and answering messages; asking about what's on the screen. Sending a message asks
-   first. Controlling any app by reading and tapping the screen was left out on purpose.
+4. **The Android app's next stages:** 3, reading out notifications and answering messages, WhatsApp
+   included; 4, asking about what's on the screen. Sending a message asks first. Controlling any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
 
 ## How to pick this up

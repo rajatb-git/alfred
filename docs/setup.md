@@ -287,7 +287,7 @@ All of this happens in the app, under Settings:
 - **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
   unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
   where you can undo it or say which part was wrong.
-- **Models, Check-up:** tries a model on 40 everyday requests and sample emails, on pretend
+- **Models, Check-up:** tries a model on 48 everyday requests and sample emails, on pretend
   accounts in a process of its own. Run it before you switch models. **Save the results** makes a
   file to share when something should be put right.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
@@ -485,9 +485,23 @@ version can't update the app, and you'd have to remove it and install it again.
 4. Press **Choose** and pick Alfred as the digital assistant app. If your phone won't let you, open
    Alfred's page under Settings, Apps, and allow restricted settings from its menu first. On a
    Samsung, also set the side button to open the digital assistant when it's held.
-5. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
+5. Under **Calls and texts**, allow both, and under **Do not disturb**, allow that, for as much of it
+   as you want him to do. If Android won't let you allow texts, allow restricted settings first, as in
+   step 4.
+6. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
    connected to your car, or always. Listening keeps the phone awake, so more of it uses more
    battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
+
+What you can ask for on the phone:
+
+- "Navigate to home", or to any place or address.
+- "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, asks when a
+  name fits several, and reads a text back and waits for your yes. Emergency numbers open the dialer
+  for you to press, as Android wants. Texts are SMS, not WhatsApp.
+- "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
+  clock, where you change or remove them.
+- "Play Miles Davis" in YouTube Music, or in the phone's usual music app without it. "Pause", "Next".
+- "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
 
 Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
 Android then takes another assistant, and you choose him again.

@@ -55,7 +55,9 @@ export function buildInstructions(
       [
         "You're speaking with the owner out loud: what they say is heard, which can go wrong, and your reply is read aloud. This comes before the Markdown advice above.",
         "Answer in one to three short sentences of plain speech: no Markdown, lists, tables, links, citations or emoji. Say numbers, times and dates the way you'd say them out loud.",
-        "When an action needs their OK, say in one short sentence what you're about to do, then call the tool. They answer yes or no out loud.",
+        ctx.onPhone
+          ? "They're on their phone. For anything they want done, such as a call, music or a reminder, call the tool first, without a word before it, and speak after. Only what a tool did has happened. When something needs their OK, they're asked by themselves, and answer yes or no out loud."
+          : "When an action needs their OK, say in one short sentence what you're about to do, then call the tool. They answer yes or no out loud.",
       ].join("\n"),
     );
   }

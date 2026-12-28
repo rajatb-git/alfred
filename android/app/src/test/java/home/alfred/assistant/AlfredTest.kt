@@ -258,7 +258,10 @@ class AlfredTest {
 
         assertNull(intent(text))
         here(text)
-        val sent = shadowOf(app.getSystemService(SmsManager::class.java)).lastSentMultipartTextMessageParams
+        val messages = shadowOf(app.getSystemService(SmsManager::class.java))
+        val until = System.currentTimeMillis() + 5_000
+        while (messages.lastSentMultipartTextMessageParams == null && System.currentTimeMillis() < until) Thread.sleep(20)
+        val sent = messages.lastSentMultipartTextMessageParams
         assertEquals("+15550100199", sent.destinationAddress)
         assertEquals(listOf("Running late"), sent.parts)
         sent.sentIntents[0].send(app, SmsManager.RESULT_ERROR_NO_SERVICE, null)

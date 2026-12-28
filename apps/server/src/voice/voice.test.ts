@@ -144,6 +144,34 @@ describe("talking to Alfred on the phone", () => {
     expect((await say("no", "01JNO")).actions).toEqual([]);
   });
 
+  it("never says it's calling when it isn't", async () => {
+    const { say } = await setup("phone");
+    let says = "Calling 5550100199 now.";
+    let doesAfterAll = false;
+    setModelOverride(
+      scriptedModel((prompt) => {
+        const wasTold = JSON.stringify(prompt).includes("You called no tool");
+        const isDone = prompt.at(-1)?.role === "tool";
+        if (doesAfterAll && wasTold && !isDone) {
+          return { toolCalls: [{ toolName: "phone_call", input: { who: "5550100199" } }] };
+        }
+        return { text: says };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    expect(await say("call 5550100199", "01JLIES")).toMatchObject({
+      speech: "I'm sorry, that didn't work, and nothing was done. Ask me again.",
+      actions: [],
+    });
+    doesAfterAll = true;
+    expect((await say("call 5550100199", "01JTOLD")).actions).toEqual([
+      { do: "call", number: "5550100199" },
+    ]);
+    // What was done before may be told.
+    says = "Yes, I've set it for 6:30.";
+    expect((await say("did you set my alarm?", "01JASKS")).speech).toBe(says);
+  });
+
   it("asks before a lock, and says that it needs an OK", async () => {
     const { say } = await setup("phone");
     expect(await say("unlock the front door")).toMatchObject({ needsOk: true, actions: [] });

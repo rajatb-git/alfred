@@ -47,10 +47,11 @@ async function setup() {
   clearAccessTokens();
   const { url } = await (await h.request("/api/google/connect")).json();
   await h.request(url);
-  setGoogleFetch(((input: string, init?: RequestInit) =>
-    input.startsWith("https://people.googleapis.com/")
-      ? Promise.resolve(Response.json({ connections: PEOPLE }))
-      : google.fetcher(input, init)) as never);
+  setGoogleFetch(async (url, init) =>
+    url.startsWith("https://people.googleapis.com/")
+      ? Response.json({ connections: PEOPLE })
+      : google.fetcher(url, init),
+  );
   const tools = await buildTools(ON_PHONE);
   const use = (name: string, input: object) =>
     tools[name].execute(input, {}) as Promise<PhoneResult>;

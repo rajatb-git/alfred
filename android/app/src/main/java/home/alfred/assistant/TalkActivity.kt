@@ -245,7 +245,7 @@ class TalkActivity : Activity(), RecognitionListener {
         try {
             for (action in todo) {
                 val intent = intentFor(this, action)
-                if (intent == null) doHere(this, action, ::complain) else opens += intent
+                if (intent == null) doHere(this, action) { runOnUiThread { complain(it) } } else opens += intent
             }
         } catch (problem: PhoneProblem) {
             complain(problem.message.orEmpty())

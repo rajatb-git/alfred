@@ -24,7 +24,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 ## What Alfred does
 
 - **Chat.** Several models, files and pictures, web research with sources, search, archive and undo, queued messages, read aloud and dictation. A reply that seems stuck says so after 90 seconds.
-- **Your phone's assistant.** An Android app that puts Alfred where Gemini is: hold the power button, or say "Hey Alfred", talk, and he answers out loud. "Navigate to home" starts Google Maps. You choose when he listens: off, while the screen is on, while charging or in the car, or always. More phone actions come next. How to install it is in `docs/setup.md`.
+- **Your phone's assistant.** An Android app that puts Alfred where Gemini is: hold the power button, or say "Hey Alfred", talk, and he answers out loud. "Navigate to home" starts Google Maps. He also calls, texts (read back first), sets alarms and timers, plays music, opens apps, and changes the volume, flashlight and do not disturb. You choose when he listens: off, while the screen is on, while charging or in the car, or always. Reading and answering your messages comes next. How to install it is in `docs/setup.md`.
 - **Hands-free talking.** Tap the gold button in the empty message box, or open **Talk to Alfred** from the phone's icon. You speak, he answers out loud and listens again. He asks before anything that needs your OK, and only a plain yes does it. "That's all" ends it. Chrome sends what you say to Google to turn it into text, as it does for dictation.
 - **Home habits.** Off until you turn it on in Settings, Home habits. He finds what you do at home at about the same time most days, and offers to automate it. Nothing is made until you press the button, and Undo takes it away again.
 - **That's wrong.** The thumbs-down beside a bill, return, tax form or unanswered email takes it off the list. He keeps the email as an example for the next ones. If only part was wrong, say what, and he reads it again.
@@ -34,7 +34,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Time to leave.** For calendar events with an address: "Leave by 9:05 for Dentist", by the traffic from where you are. Turn it on at the bottom of Today. Not yet tried with a real Google key.
 - **Birthdays.** From your Google contacts, on Today and as a notification a week ahead.
 - **Card watch.** In Settings, Spending: double charges, subscriptions that send no email, and refunds that didn't come two weeks after you sent something back. Needs your cards connected.
-- **Check-up.** In Settings, Models: tries a model on 40 everyday requests with pretend accounts, and lists what it got wrong.
+- **Check-up.** In Settings, Models: tries a model on 48 everyday requests with pretend accounts, and lists what it got wrong.
 - **Returns.** The last day something can go back, from your order emails or because you told Alfred, with a reminder three days before. Many shops leave the day out of their emails.
 - **Tax forms.** Which W-2s and 1099s are here and which are missing, starting with whoever sent you one last year. You're told when one is ready, corrected or late. No tax advice.
 - **Unanswered email.** Questions you haven't answered in the last three weeks, and people who haven't answered you after three days. Alfred can write the reply, and you approve it.

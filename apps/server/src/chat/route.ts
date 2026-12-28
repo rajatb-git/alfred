@@ -97,6 +97,15 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
+/**
+ * "Calling Priya now", or "I'll play it": what an answer says of something it's doing. Not "I've
+ * set it", which is right when they ask whether it was.
+ */
+export const CLAIMS =
+  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip)\b|^\W*(\w+[,.!]* ){0,2}(calling|playing|opening|setting|starting|sending|texting|turning|pausing|skipping|navigating)\b/i;
+const NOT_CALLED =
+  "You called no tool, so nothing has happened on their phone, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
+
 /** What an answer says when it owns up to something not having worked. */
 const OWNS_UP = /\?|n['’]t\b|\bnot\b|\bunable\b|\bfailed\b|\berror\b|\bsorry\b/i;
 
@@ -206,6 +215,10 @@ export async function startReply(
         const said = text.replace(PLEASANTRY, "");
         const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
         if (!isFinal || wasTold) return undefined;
+        if (options.onPhone && !called.size && !said.includes("?") && CLAIMS.test(said)) {
+          wasTold = true;
+          return { continue: true, feedback: NOT_CALLED };
+        }
         // "I've noted that", when the tool that would have said it can't.
         const isFalse = Boolean(lastOutput?.error) && !OWNS_UP.test(said);
         if (!isPromise && !isFalse) return undefined;

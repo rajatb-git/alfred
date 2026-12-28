@@ -19,6 +19,7 @@ import android.provider.MediaStore
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import android.view.KeyEvent
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 private const val YOUTUBE_MUSIC = "com.google.android.apps.youtube.music"
@@ -105,11 +106,18 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
     return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-/** Does something on the phone that opens nothing. What only fails later is told to `failed`. */
+/** Does something on the phone that opens nothing. What fails later is told to `failed`, on any thread. */
 fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
     val audio = context.getSystemService(AudioManager::class.java)
     when (action.optString("do")) {
-        "text" -> sendText(context, action, failed)
+        // The phone's messaging can take its time, and the screen shouldn't wait for it.
+        "text" -> thread {
+            try {
+                sendText(context, action, failed)
+            } catch (problem: Exception) {
+                failed(context.getString(R.string.phone_refused, problem.message))
+            }
+        }
 
         "music" -> {
             val key = when (action.getString("control")) {

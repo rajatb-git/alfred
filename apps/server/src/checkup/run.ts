@@ -143,17 +143,21 @@ async function pretend({ db, config }: Services): Promise<string> {
 /** Says something to Alfred in a new chat, and looks at what he did. */
 async function tryChat(
   s: Services,
-  { ask, tools, input, mustAsk, says }: ChatCase,
+  { ask, onPhone, tools, input, mustAsk, says }: ChatCase,
   serverId: string,
 ): Promise<Pick<CheckupResult, "isOk" | "got">> {
-  const reply = await startReply(s, {
-    id: `check-${Math.random().toString(36).slice(2)}`,
-    messages: [{ id: "q", role: "user", parts: [{ type: "text", text: ask }] }],
-    trigger: "submit-message",
-    toolsets: [...BUILTIN_TOOLSETS, `mcp:${serverId}`],
-    think: false,
-    timezone,
-  });
+  const reply = await startReply(
+    s,
+    {
+      id: `check-${Math.random().toString(36).slice(2)}`,
+      messages: [{ id: "q", role: "user", parts: [{ type: "text", text: ask }] }],
+      trigger: "submit-message",
+      toolsets: [...BUILTIN_TOOLSETS, `mcp:${serverId}`],
+      think: false,
+      timezone,
+    },
+    { voice: onPhone, onPhone },
+  );
   if ("error" in reply) throw new Error(reply.error);
   void reply.stream.cancel();
   const message: UIMessage | undefined = await reply.saved;
