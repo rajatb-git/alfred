@@ -51,7 +51,11 @@ jobs:
             echo "::error::Add the signing key first: see 'As your phone's assistant' in docs/setup.md."
             exit 1
           fi
-          echo "$KEY" | base64 -d > "$ALFRED_KEYSTORE"
+          if ! echo "$KEY" | base64 -di > "$ALFRED_KEYSTORE" ||
+            ! keytool -list -keystore "$ALFRED_KEYSTORE" -storepass "$ALFRED_KEYSTORE_PASSWORD" -alias alfred > /dev/null; then
+            echo "::error::ANDROID_KEY and ANDROID_KEY_PASSWORD don't fit together. Copy the long line again, up to and without the prompt after it, and check the password."
+            exit 1
+          fi
           gradle assembleRelease
           cp app/build/outputs/apk/release/app-release.apk alfred.apk
           gh release create "android-$ALFRED_BUILD" alfred.apk \

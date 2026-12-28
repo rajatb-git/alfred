@@ -1,6 +1,7 @@
 package home.alfred.assistant
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.Application
 import android.app.KeyguardManager
 import android.app.Notification
@@ -56,6 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowCameraCharacteristics
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSmsManager
 import org.robolectric.shadows.ShadowSpeechRecognizer
@@ -80,6 +82,7 @@ class AlfredTest {
     fun setUp() {
         alfred.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/voice/check") return MockResponse().setResponseCode(if (status == 200) 204 else status)
                 keys += request.getHeader("Authorization")
                 asked += JSONObject(request.body.readUtf8())
                 return MockResponse().setResponseCode(status).setBody(answers.removeFirst())
@@ -200,6 +203,54 @@ class AlfredTest {
         app.getSharedPreferences("alfred", 0).edit().clear().commit()
         Robolectric.buildActivity(TalkActivity::class.java).setup()
         assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component?.className)
+    }
+
+    @Test
+    fun aLockedPhoneOnlySaysWhoWrote() {
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        val message = Intent(app, TalkActivity::class.java)
+            .putExtra(READ_OUT, "Sam on WhatsApp: The test results are back.")
+            .putExtra(WHILE_LOCKED, "Sam wrote on WhatsApp. Unlock your phone to hear it.")
+        talk = Robolectric.buildActivity(TalkActivity::class.java, message).setup()
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        waitFor(R.id.status, "Unlock your phone first")
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        assertEquals(listOf("Sam wrote on WhatsApp. Unlock your phone to hear it."), said.spokenTextList.toList())
+        keyguard.setKeyguardLocked(false)
+        waitFor(R.id.words, "Sam on WhatsApp: The test results are back.")
+    }
+
+    @Test
+    fun theSetupSaysWhatsLeftAndWhetherAlfredAnswers() {
+        val setup = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun shows(id: Int, wanted: String) {
+            val until = System.currentTimeMillis() + 5_000
+            while (setup.findViewById<TextView>(id).text.toString() != wanted && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertEquals(wanted, setup.findViewById<TextView>(id).text.toString())
+        }
+        shows(R.id.connection, "Connected to http://127.0.0.1:${alfred.port}")
+        shows(R.id.todo, "Still to do: make him your assistant.")
+        status = 401
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().let { again ->
+            val until = System.currentTimeMillis() + 5_000
+            val connection = again.findViewById<TextView>(R.id.connection)
+            while ("any more" !in connection.text && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertTrue(connection.text.startsWith("This phone isn't connected to Alfred any more."))
+            again.findViewById<android.view.View>(R.id.paste).performClick()
+            assertEquals("alfred_key", Prefs(app).key)
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            ShadowLooper.idleMainLooper()
+            assertNull(Prefs(app).key)
+            val todo = again.findViewById<TextView>(R.id.todo).text.toString()
+            assertEquals("Still to do: connect him, make him your assistant.", todo)
+        }
     }
 
     @Test

@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 
+test.use({
+  userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 7) Chrome/140.0 Mobile Safari/537.36",
+});
+
 test("connects the Android app with a link only it can open, and disconnects it", async ({
   page,
 }) => {

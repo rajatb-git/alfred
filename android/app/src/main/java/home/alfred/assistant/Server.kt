@@ -32,34 +32,25 @@ fun readLink(link: Uri?): Pair<String, String>? {
     return if (isWeb && !key.isNullOrBlank()) address!! to key else null
 }
 
-/**
- * Sends what was said to Alfred and waits for his answer, which can take a slow model minutes.
- * Everything with the same `conversation` is one chat. `readOut` is what this answers, when he
- * read out a message by himself.
- */
-fun say(context: Context, text: String, conversation: String, readOut: String? = null): Reply {
+/** Asks Alfred's server something, and gives back what it answers. */
+private fun call(context: Context, path: String, body: JSONObject? = null): String {
     val prefs = Prefs(context)
     val address = prefs.address ?: throw ServerProblem(context.getString(R.string.wrong_key))
     val host = Uri.parse(address).host
-    val body = JSONObject()
-        .put("text", text)
-        .put("conversationId", conversation)
-        .put("timezone", TimeZone.getDefault().id)
-        .put("readOut", readOut)
-        .put("notifications", MessageService.running?.view())
-        .put("canSeeScreen", prefs.seesScreen)
-        .put("screen", if (prefs.seesScreen && isAboutTheScreen(text)) Screen.view() else null)
-    val answer = try {
-        val connection = URL("$address/api/voice/turn").openConnection() as HttpURLConnection
-        connection.requestMethod = "POST"
-        connection.doOutput = true
+    try {
+        val connection = URL("$address$path").openConnection() as HttpURLConnection
         connection.connectTimeout = 10_000
+        // A slow model can take minutes to answer.
         connection.readTimeout = 180_000
         connection.setRequestProperty("Authorization", "Bearer ${prefs.key}")
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.outputStream.use { it.write(body.toString().toByteArray()) }
-        when (connection.responseCode) {
-            200 -> connection.inputStream.bufferedReader().use { it.readText() }
+        if (body != null) {
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        }
+        return when (connection.responseCode) {
+            200, 204 -> connection.inputStream.bufferedReader().use { it.readText() }
             401 -> throw ServerProblem(context.getString(R.string.wrong_key))
             else -> throw ServerProblem(context.getString(R.string.no_answer, host))
         }
@@ -70,6 +61,34 @@ fun say(context: Context, text: String, conversation: String, readOut: String? =
     } catch (_: IOException) {
         throw ServerProblem(context.getString(R.string.no_answer, host))
     }
+}
+
+/** What's wrong with the connection, or null when Alfred answers and knows this phone. */
+fun connectionProblem(context: Context): String? = try {
+    call(context, "/api/voice/check")
+    null
+} catch (problem: ServerProblem) {
+    problem.message
+}
+
+/**
+ * Sends what was said to Alfred and waits for his answer. Everything with the same `conversation`
+ * is one chat. `readOut` is what this answers, when he read out a message by himself.
+ */
+fun say(context: Context, text: String, conversation: String, readOut: String? = null): Reply {
+    val prefs = Prefs(context)
+    val answer = call(
+        context,
+        "/api/voice/turn",
+        JSONObject()
+            .put("text", text)
+            .put("conversationId", conversation)
+            .put("timezone", TimeZone.getDefault().id)
+            .put("readOut", readOut)
+            .put("notifications", MessageService.running?.view())
+            .put("canSeeScreen", prefs.seesScreen)
+            .put("screen", if (prefs.seesScreen && isAboutTheScreen(text)) Screen.view() else null),
+    )
     return try {
         val json = JSONObject(answer)
         val actions = json.optJSONArray("actions")

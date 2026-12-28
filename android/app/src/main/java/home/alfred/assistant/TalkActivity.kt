@@ -114,12 +114,20 @@ class TalkActivity : Activity(), RecognitionListener {
         // Only this once: opened again by his name, there's nothing to read out.
         intent.removeExtra(READ_OUT)
         val canReply = intent.getBooleanExtra(CAN_REPLY, false)
-        stopAll()
-        tell(message) {
-            if (!canReply) return@tell rest()
-            readOut = message
-            listenIfAllowed()
+        val read = {
+            tell(message) {
+                if (canReply) {
+                    readOut = message
+                    listenIfAllowed()
+                } else {
+                    rest()
+                }
+            }
         }
+        stopAll()
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (!isLocked || Prefs(this).answersLocked) read()
+        else tell(intent.getStringExtra(WHILE_LOCKED).orEmpty()) { unlocked(read) }
     }
 
     private fun listenIfAllowed() {

@@ -160,7 +160,11 @@ class MessageService : NotificationListenerService() {
         val said = fresh.joinToString(" ") { if (it.text.lastOrNull()?.isLetterOrDigit() == true) "${it.text}." else it.text }
         val words = getString(R.string.new_message, fromOf(posted), appOf(posted), said)
         val canReply = replyOf(posted.notification) != null
-        AssistantService.readOut(if (canReply) "$words ${getString(R.string.answer_question)}" else words, canReply)
+        AssistantService.readOut(
+            if (canReply) "$words ${getString(R.string.answer_question)}" else words,
+            getString(R.string.message_waiting, fromOf(posted), appOf(posted)),
+            canReply,
+        )
     }
 
     companion object {

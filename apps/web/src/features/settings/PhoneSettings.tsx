@@ -10,6 +10,13 @@ import { Fold, shortDate } from "./parts";
 const phoneKey = ["phone-key"] as const;
 const APK = "https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk";
 
+const isAndroid = /Android/i.test(navigator.userAgent);
+/** An address on the home network, which the phone can't reach from elsewhere. */
+const isOnlyAtHome =
+  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(local|lan|home)$|^[^.]+$/.test(
+    window.location.hostname,
+  );
+
 /** Connects the Android app, which makes Alfred the phone's assistant. */
 export function PhoneSettings() {
   const client = useQueryClient();
@@ -66,16 +73,31 @@ export function PhoneSettings() {
         </div>
         {query && (
           <div className="space-y-3">
-            <Button asChild>
-              {/* Only Alfred's own app can open this, so no other app sees the key. */}
-              <a
-                href={`intent://connect?${query}#Intent;scheme=alfred;package=home.alfred.assistant;end`}
-              >
-                <SmartphoneIcon />
-                Finish in the app
-              </a>
-            </Button>
-            <CopyField label="Or paste this in the app" value={`alfred://connect?${query}`} />
+            {isAndroid && (
+              <Button asChild>
+                {/* Only Alfred's own app can open this, so no other app sees the key. */}
+                <a
+                  href={`intent://connect?${query}#Intent;scheme=alfred;package=home.alfred.assistant;end`}
+                >
+                  <SmartphoneIcon />
+                  Finish in the app
+                </a>
+              </Button>
+            )}
+            <div>
+              <p className="text-foreground text-sm">
+                {isAndroid
+                  ? "If that opens nothing, install the app first, or copy this and paste it there:"
+                  : "Copy this to your phone, and paste it in the app:"}
+              </p>
+              <CopyField label="Link for the app" value={`alfred://connect?${query}`} />
+            </div>
+            {isOnlyAtHome && (
+              <p className="text-rose text-sm">
+                {window.location.hostname} may only work at home. To use Alfred when you're out,
+                open him at the address you use there, and connect the phone from that.
+              </p>
+            )}
             <p className="text-muted-foreground text-sm">
               Alfred won't show this again. Whoever has it can talk to him as you.
             </p>

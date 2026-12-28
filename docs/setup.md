@@ -467,36 +467,54 @@ openssl pkcs12 -export -name alfred -inkey key.pem -in cert.pem -out alfred.p12
 ```
 
 ```bash
-base64 -w0 alfred.p12
+openssl base64 -A -in alfred.p12; echo
 ```
 
 On GitHub, open the repository's Settings, Secrets and variables, Actions, and add two repository
 secrets: `ANDROID_KEY`, with the long line that was printed, and `ANDROID_KEY_PASSWORD`, with the
-password. Keep `alfred.p12` somewhere safe and delete the two `.pem` files. Without that file a new
-version can't update the app, and you'd have to remove it and install it again.
+password. Copy `alfred.p12` to where you keep your backups, and delete the two `.pem` files. Without
+that file a new version can't update the app, and you'd have to remove it and install it again.
+
+Then have GitHub build the app: open the repository's **Actions**, **Android app**, and press **Run
+workflow**. After about five minutes there's a first release. From then on, each merge that changes
+the app builds the next one.
 
 **On the phone:**
 
 1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
    the app**. Open the file and allow your browser to install it when Android asks. Later versions
-   install the same way, over the old one.
+   install the same way, over the old one. Alfred doesn't tell you of new ones; the app shows its
+   version at the bottom.
 2. Back on that page press **Connect this phone**, then **Finish in the app**, and **Connect**.
 3. In the app, allow the microphone.
-4. Press **Choose** and pick Alfred as the digital assistant app. If your phone won't let you, open
-   Alfred's page under Settings, Apps, and allow restricted settings from its menu first. On a
-   Samsung, also set the side button to open the digital assistant when it's held.
+4. Press **Choose** and pick Alfred assistant as the digital assistant app. On a Samsung, also set the
+   side button to open the digital assistant when it's held. That's all he needs; the top of the app
+   says when he's ready. The rest is what he may do.
 5. Under **Calls and texts**, allow both, and under **Do not disturb**, allow that, for as much of it
-   as you want him to do. If Android won't let you allow texts, allow restricted settings first, as in
-   step 4.
+   as you want him to do.
 6. Under **Your messages**, allow him to see your notifications if you want him to read messages out
    and answer them. Then choose whether he reads new ones out by himself: never, through your car,
-   headphones or a speaker, or always. He leaves out muted chats, and stays quiet during calls and do
-   not disturb. For Android 13 and later this also needs restricted settings allowed, as in step 4.
+   headphones or a speaker, or always. He leaves out muted chats, stays quiet during calls and do not
+   disturb, and on a locked phone only says who wrote.
 7. Turn on **Let him see your screen** to ask about what's showing. Android has switches of its own for
    this beside the choice of assistant, for the text and a screenshot, which are normally on.
 8. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
    connected to your car, or always. Listening keeps the phone awake, so more of it uses more
    battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
+
+**If your phone blocks something:**
+
+- **The install.** On a Samsung, turn off **Auto Blocker** under Settings, Security and privacy, and
+  turn it on again afterwards. If Google Play Protect refuses with no way on, install it over USB from
+  a computer with `adb install alfred.apk`.
+- **"Restricted setting"**, which Android 13 and later may say for messages, and Android 15 for texts.
+  Try once, so Android refuses. Then press **Alfred's page in Android** at the bottom of the app,
+  choose **Allow restricted settings** from its menu, and try again.
+
+**To undo it or change phones:** in the app, **Change** under your phone's assistant gives the power
+button back to Gemini, and **Disconnect** forgets Alfred's address and key. **Disconnect the phone** in
+his Settings ends that key wherever it is. A new phone is set up from step 1; connecting it
+disconnects the old one.
 
 What you can ask for on the phone:
 

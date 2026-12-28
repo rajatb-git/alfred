@@ -37,6 +37,7 @@ private const val LOOK = VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceIntera
 
 /** A message he reads out by himself, and whether it can be answered. */
 const val READ_OUT = "readOut"
+const val WHILE_LOCKED = "whileLocked"
 const val CAN_REPLY = "canReply"
 
 private val CARS = setOf(
@@ -164,10 +165,11 @@ class AssistantService : VoiceInteractionService() {
                 update()
             }
 
-        /** Reads a message out, and listens for an answer to it. */
-        fun readOut(words: String, canReply: Boolean) {
+        /** Reads a message out, and listens for an answer. On a locked phone he says `whileLocked`. */
+        fun readOut(words: String, whileLocked: String, canReply: Boolean) {
             val message = Bundle().apply {
                 putString(READ_OUT, words)
+                putString(WHILE_LOCKED, whileLocked)
                 putBoolean(CAN_REPLY, canReply)
             }
             running?.showSession(message, 0)

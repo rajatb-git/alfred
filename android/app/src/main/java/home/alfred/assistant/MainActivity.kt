@@ -16,10 +16,12 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.voice.VoiceInteractionService
 import android.view.View
+import android.widget.Button
 import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.concurrent.thread
 
 private val CHOICES = mapOf(
     R.id.listen_never to Listen.NEVER,
@@ -27,6 +29,9 @@ private val CHOICES = mapOf(
     R.id.listen_car to Listen.CHARGING_OR_CAR,
     R.id.listen_always to Listen.ALWAYS,
 )
+
+private const val ASKED = 1
+private const val ASKED_TO_LISTEN = 2
 
 private val READ_OUT_CHOICES = mapOf(
     R.id.read_out_never to ReadOut.NEVER,
@@ -45,14 +50,20 @@ class MainActivity : Activity() {
         setContentView(R.layout.main)
 
         findViewById<View>(R.id.paste).setOnClickListener {
+            if (prefs.address != null) {
+                return@setOnClickListener askFirst(getString(R.string.disconnect_question), R.string.disconnect) {
+                    prefs.disconnect()
+                    refresh()
+                }
+            }
             val clip = getSystemService(ClipboardManager::class.java).primaryClip
             offer(clip?.getItemAt(0)?.text?.toString()?.trim()?.let(Uri::parse))
         }
         findViewById<View>(R.id.allow).setOnClickListener {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0)
+            ask(Manifest.permission.RECORD_AUDIO)
         }
         findViewById<View>(R.id.allow_calls).setOnClickListener {
-            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS), 0)
+            ask(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
         }
         findViewById<View>(R.id.allow_disturb).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -93,7 +104,19 @@ class MainActivity : Activity() {
             check(CHOICES.entries.first { it.value == prefs.listen }.key)
             setOnCheckedChangeListener { _, id -> choose(CHOICES.getValue(id)) }
         }
+        findViewById<View>(R.id.android_page).setOnClickListener { openAndroidPage() }
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        findViewById<TextView>(R.id.version).text = getString(R.string.version, version)
         if (savedInstanceState == null && intent.data != null) offer(intent.data)
+    }
+
+    private fun openAndroidPage() =
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    /** Asks for these, or opens where they're changed once they're allowed. */
+    private fun ask(vararg permissions: String) {
+        if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) openAndroidPage()
+        else requestPermissions(permissions, ASKED)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -108,7 +131,7 @@ class MainActivity : Activity() {
             wanted += Manifest.permission.POST_NOTIFICATIONS
         }
         if (listen == Listen.CHARGING_OR_CAR) wanted += Manifest.permission.BLUETOOTH_CONNECT
-        if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), 0)
+        if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), ASKED_TO_LISTEN)
         AssistantService.update()
     }
 
@@ -116,25 +139,57 @@ class MainActivity : Activity() {
     private fun offer(link: Uri?) {
         val (address, key) = readLink(link)
             ?: return Toast.makeText(this, R.string.not_a_link, Toast.LENGTH_LONG).show()
-        AlertDialog.Builder(this)
-            .setMessage(getString(R.string.connect_question, address))
-            .setPositiveButton(R.string.connect) { _, _ ->
-                prefs.connect(address, key)
-                refresh()
-            }
+        askFirst(getString(R.string.connect_question, address), R.string.connect) {
+            prefs.connect(address, key)
+            refresh()
+            checkConnection()
+        }
+    }
+
+    private fun askFirst(question: String, yes: Int, onYes: () -> Unit) {
+        val dialog = AlertDialog.Builder(this)
+            .setMessage(question)
+            .setPositiveButton(yes) { _, _ -> onYes() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+        for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) {
+            dialog.getButton(button).isAllCaps = false
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+        checkConnection()
         AssistantService.update()
     }
 
     override fun onRequestPermissionsResult(code: Int, asked: Array<String>, results: IntArray) {
         refresh()
         AssistantService.update()
+        val refused = asked.filterIndexed { i, _ -> results.getOrNull(i) != PackageManager.PERMISSION_GRANTED }
+        if (code == ASKED_TO_LISTEN && Manifest.permission.BLUETOOTH_CONNECT in refused) {
+            Toast.makeText(this, R.string.no_car, Toast.LENGTH_LONG).show()
+        }
+        // After two refusals Android says nothing, and the button would seem dead.
+        if (code == ASKED && refused.any { !shouldShowRequestPermissionRationale(it) }) {
+            Toast.makeText(this, R.string.allow_there, Toast.LENGTH_LONG).show()
+            openAndroidPage()
+        }
+    }
+
+    /** Says whether Alfred really answers at that address, and still knows this phone. */
+    private fun checkConnection() {
+        val address = prefs.address ?: return
+        findViewById<TextView>(R.id.connection).text = getString(R.string.checking, address)
+        thread {
+            val problem = connectionProblem(this)
+            runOnUiThread {
+                if (prefs.address == address) {
+                    findViewById<TextView>(R.id.connection).text = problem ?: getString(R.string.connected, address)
+                }
+            }
+        }
     }
 
     private fun refresh() {
@@ -148,11 +203,20 @@ class MainActivity : Activity() {
         val isChosen = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
         // Older Androids can stop running an assistant that's still chosen, after a force stop.
         val isAssistant = VoiceInteractionService.isActiveService(this, ComponentName(this, AssistantService::class.java))
-        findViewById<TextView>(R.id.connection).text =
-            if (address == null) getString(R.string.not_connected) else getString(R.string.connected, address)
+        val missing = listOfNotNull(
+            R.string.to_connect.takeIf { address == null },
+            R.string.to_hear.takeIf { !canHear },
+            R.string.to_choose.takeIf { !isAssistant },
+        ).joinToString(", ", transform = ::getString)
+        findViewById<TextView>(R.id.todo).text =
+            if (missing.isEmpty()) getString(R.string.ready) else getString(R.string.still_to_do, missing)
+        if (address == null) findViewById<TextView>(R.id.connection).setText(R.string.not_connected)
+        findViewById<Button>(R.id.paste).setText(if (address == null) R.string.paste else R.string.disconnect)
         findViewById<TextView>(R.id.microphone)
             .setText(if (canHear) R.string.allowed else R.string.microphone_off)
-        findViewById<View>(R.id.allow).visibility = if (canHear) View.GONE else View.VISIBLE
+        fun offer(button: Int, isDone: Boolean, first: Int = R.string.allow) =
+            findViewById<Button>(button).setText(if (isDone) R.string.change else first)
+        offer(R.id.allow, canHear)
         findViewById<TextView>(R.id.assistant)
             .setText(
                 when {
@@ -161,13 +225,13 @@ class MainActivity : Activity() {
                     else -> R.string.assistant_off
                 },
             )
-        findViewById<View>(R.id.choose).visibility = if (isAssistant) View.GONE else View.VISIBLE
+        offer(R.id.choose, isAssistant, R.string.choose)
         findViewById<TextView>(R.id.calls).setText(if (canCall) R.string.calls_on else R.string.calls_off)
-        findViewById<View>(R.id.allow_calls).visibility = if (canCall) View.GONE else View.VISIBLE
+        offer(R.id.allow_calls, canCall)
         findViewById<TextView>(R.id.disturb).setText(if (canQuiet) R.string.allowed else R.string.disturb_off)
-        findViewById<View>(R.id.allow_disturb).visibility = if (canQuiet) View.GONE else View.VISIBLE
+        offer(R.id.allow_disturb, canQuiet)
         findViewById<TextView>(R.id.messages).setText(if (canRead) R.string.messages_on else R.string.messages_off)
-        findViewById<View>(R.id.allow_messages).visibility = if (canRead) View.GONE else View.VISIBLE
+        offer(R.id.allow_messages, canRead)
         findViewById<View>(R.id.read_out_choice).visibility = if (canRead) View.VISIBLE else View.GONE
         findViewById<View>(R.id.talk).isEnabled = address != null && canHear
     }
