@@ -489,6 +489,9 @@ version can't update the app, and you'd have to remove it and install it again.
    connected to your car, or always. Listening keeps the phone awake, so more of it uses more
    battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
 
+Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
+Android then takes another assistant, and you choose him again.
+
 What you say is turned into text by the phone's own speech recognition, on the phone where it can,
 and otherwise by Google's. "Hey Alfred" itself is always heard on the phone. The app only holds a
 key for talking to Alfred; **Disconnect the phone** in his Settings ends it if you lose the phone.
