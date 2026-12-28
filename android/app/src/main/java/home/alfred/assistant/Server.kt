@@ -34,9 +34,10 @@ fun readLink(link: Uri?): Pair<String, String>? {
 
 /**
  * Sends what was said to Alfred and waits for his answer, which can take a slow model minutes.
- * Everything with the same `conversation` is one chat.
+ * Everything with the same `conversation` is one chat. `readOut` is what this answers, when he
+ * read out a message by himself.
  */
-fun say(context: Context, text: String, conversation: String): Reply {
+fun say(context: Context, text: String, conversation: String, readOut: String? = null): Reply {
     val prefs = Prefs(context)
     val address = prefs.address ?: throw ServerProblem(context.getString(R.string.wrong_key))
     val host = Uri.parse(address).host
@@ -44,6 +45,8 @@ fun say(context: Context, text: String, conversation: String): Reply {
         .put("text", text)
         .put("conversationId", conversation)
         .put("timezone", TimeZone.getDefault().id)
+        .put("readOut", readOut)
+        .put("notifications", MessageService.running?.view())
     val answer = try {
         val connection = URL("$address/api/voice/turn").openConnection() as HttpURLConnection
         connection.requestMethod = "POST"

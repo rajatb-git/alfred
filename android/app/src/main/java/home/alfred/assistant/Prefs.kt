@@ -19,6 +19,10 @@ class Prefs(context: Context) {
         get() = Listen.valueOf(saved.getString("listen", null) ?: Listen.NEVER.name)
         set(value) = saved.edit().putString("listen", value.name).apply()
 
+    var readOut: ReadOut
+        get() = ReadOut.valueOf(saved.getString("readOut", null) ?: ReadOut.NEVER.name)
+        set(value) = saved.edit().putString("readOut", value.name).apply()
+
     var answersLocked: Boolean
         get() = saved.getBoolean("answersLocked", false)
         set(value) = saved.edit().putBoolean("answersLocked", value).apply()

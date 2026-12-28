@@ -12,6 +12,9 @@
     <string name="no_speech_service">This phone has no speech recognition. Install or turn on Speech Recognition and Synthesis from Google.</string>
     <string name="no_app_for_that">There\'s no app on this phone for that.</string>
     <string name="no_such_app">There\'s no app called %1$s on this phone.</string>
+    <string name="message_gone">That message is gone from your notifications, so your answer to %1$s didn\'t go.</string>
+    <string name="new_message">%1$s on %2$s: %3$s.</string>
+    <string name="answer_question">Would you like to answer?</string>
     <string name="phone_refused">The phone couldn\'t do that. It said: %1$s</string>
     <string name="no_flashlight">This phone has no flashlight.</string>
     <string name="disturb_not_allowed">Alfred isn\'t allowed to change do not disturb yet. Allow it in his app.</string>
@@ -43,6 +46,13 @@
     <string name="calls_on">Alfred calls and texts for you. He reads each text back and waits for your yes.</string>
     <string name="disturb">Do not disturb</string>
     <string name="disturb_off">Allow this, and Alfred can turn it on and off.</string>
+    <string name="messages">Your messages</string>
+    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him.</string>
+    <string name="messages_on">Alfred can read out your notifications and answer messages. He reads each answer back and waits for your yes.</string>
+    <string name="read_out">Read new messages out by himself</string>
+    <string name="read_out_never">Off</string>
+    <string name="read_out_own">Through your car, headphones or a speaker</string>
+    <string name="read_out_always">Always</string>
     <string name="hey_alfred">Listen for “Hey Alfred”</string>
     <string name="hey_alfred_note">It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
     <string name="listen_never">Off</string>

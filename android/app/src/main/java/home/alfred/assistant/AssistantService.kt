@@ -28,6 +28,11 @@ import android.util.Log
 
 private const val CHANNEL = "listening"
 private const val NOTIFICATION = 1
+
+/** A message he reads out by himself, and whether it can be answered. */
+const val READ_OUT = "readOut"
+const val CAN_REPLY = "canReply"
+
 private val CARS = setOf(
     BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO,
     BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE,
@@ -153,6 +158,15 @@ class AssistantService : VoiceInteractionService() {
                 update()
             }
 
+        /** Reads a message out, and listens for an answer to it. */
+        fun readOut(words: String, canReply: Boolean) {
+            val message = Bundle().apply {
+                putString(READ_OUT, words)
+                putBoolean(CAN_REPLY, canReply)
+            }
+            running?.showSession(message, 0)
+        }
+
         /** After the owner changed something in the app. */
         fun update() = running?.update() ?: Unit
     }
@@ -164,6 +178,7 @@ class SessionService : VoiceInteractionSessionService() {
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
             val talk = Intent(context, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (args?.containsKey(READ_OUT) == true) talk.putExtras(args)
             context.startActivity(talk)
             // Not at once: Android is still opening the session.
             mainExecutor.execute { finish() }

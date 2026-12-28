@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -26,9 +27,16 @@ private val CHOICES = mapOf(
     R.id.listen_always to Listen.ALWAYS,
 )
 
+private val READ_OUT_CHOICES = mapOf(
+    R.id.read_out_never to ReadOut.NEVER,
+    R.id.read_out_own to ReadOut.OWN_SOUND,
+    R.id.read_out_always to ReadOut.ALWAYS,
+)
+
 /** Setting up: connecting to Alfred, making him the assistant, and when he listens for his name. */
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
+    private val messageService by lazy { ComponentName(this, MessageService::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +55,18 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.allow_disturb).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+        findViewById<View>(R.id.allow_messages).setOnClickListener {
+            startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    messageService.flattenToString(),
+                ),
+            )
+        }
+        findViewById<RadioGroup>(R.id.read_out).apply {
+            check(READ_OUT_CHOICES.entries.first { it.value == prefs.readOut }.key)
+            setOnCheckedChangeListener { _, id -> prefs.readOut = READ_OUT_CHOICES.getValue(id) }
         }
         findViewById<View>(R.id.choose).setOnClickListener {
             try {
@@ -116,7 +136,9 @@ class MainActivity : Activity() {
         fun isAllowed(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         val canHear = isAllowed(Manifest.permission.RECORD_AUDIO)
         val canCall = isAllowed(Manifest.permission.CALL_PHONE) && isAllowed(Manifest.permission.SEND_SMS)
-        val canQuiet = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+        val notifications = getSystemService(NotificationManager::class.java)
+        val canQuiet = notifications.isNotificationPolicyAccessGranted
+        val canRead = notifications.isNotificationListenerAccessGranted(messageService)
         val isAssistant = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
         findViewById<TextView>(R.id.connection).text =
             if (address == null) getString(R.string.not_connected) else getString(R.string.connected, address)
@@ -130,6 +152,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.allow_calls).visibility = if (canCall) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.disturb).setText(if (canQuiet) R.string.allowed else R.string.disturb_off)
         findViewById<View>(R.id.allow_disturb).visibility = if (canQuiet) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.messages).setText(if (canRead) R.string.messages_on else R.string.messages_off)
+        findViewById<View>(R.id.allow_messages).visibility = if (canRead) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.read_out_choice).visibility = if (canRead) View.VISIBLE else View.GONE
         findViewById<View>(R.id.talk).isEnabled = address != null && canHear
     }
 }

@@ -119,6 +119,11 @@ fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
             }
         }
 
+        "reply" -> {
+            val isSent = MessageService.running?.reply(action.getString("key"), action.getString("text")) == true
+            if (!isSent) throw PhoneProblem(context.getString(R.string.message_gone, action.getString("name")))
+        }
+
         "music" -> {
             val key = when (action.getString("control")) {
                 "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE

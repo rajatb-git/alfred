@@ -39,6 +39,26 @@
         <TextView android:id="@+id/disturb" style="@style/Note" />
         <Button android:id="@+id/allow_disturb" style="@style/Press" android:text="@string/allow" />
 
+        <TextView style="@style/Heading" android:text="@string/messages" />
+        <TextView android:id="@+id/messages" style="@style/Note" />
+        <Button android:id="@+id/allow_messages" style="@style/Press" android:text="@string/allow" />
+        <LinearLayout
+            android:id="@+id/read_out_choice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+            <TextView style="@style/Note" android:text="@string/read_out" android:textColor="@color/shirt" />
+            <RadioGroup
+                android:id="@+id/read_out"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/read_out_never" style="@style/Choice" android:text="@string/read_out_never" />
+                <RadioButton android:id="@+id/read_out_own" style="@style/Choice" android:text="@string/read_out_own" />
+                <RadioButton android:id="@+id/read_out_always" style="@style/Choice" android:text="@string/read_out_always" />
+            </RadioGroup>
+        </LinearLayout>
+
         <TextView style="@style/Heading" android:text="@string/hey_alfred" />
         <TextView style="@style/Note" android:text="@string/hey_alfred_note" />
         <RadioGroup

@@ -27,6 +27,8 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
+private val NO = Regex("(no|nope|not now|later|no,? thanks?|no,? thank you)\\W*", RegexOption.IGNORE_CASE)
+
 /**
  * A conversation out loud, over whatever is on the screen: it listens, asks Alfred, says his
  * answer, and does on the phone what he asks for.
@@ -49,6 +51,8 @@ class TalkActivity : Activity(), RecognitionListener {
     /** Null until the phone's voice is ready, and false when it has none. */
     private var hasVoice: Boolean? = null
     private var afterSpeech: (() -> Unit)? = null
+    /** The message he just read out, for what's said next. */
+    private var readOut: String? = null
     /** What to do on the phone once he has said his last word. */
     private val todo = mutableListOf<JSONObject>()
 
@@ -95,6 +99,7 @@ class TalkActivity : Activity(), RecognitionListener {
     /** His name or the button again, with this still open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         open()
     }
 
@@ -104,6 +109,20 @@ class TalkActivity : Activity(), RecognitionListener {
             startActivity(Intent(this, MainActivity::class.java))
             return finish()
         }
+        val message = intent.getStringExtra(READ_OUT)
+        if (message == null) return listenIfAllowed()
+        // Only this once: opened again by his name, there's nothing to read out.
+        intent.removeExtra(READ_OUT)
+        val canReply = intent.getBooleanExtra(CAN_REPLY, false)
+        stopAll()
+        tell(message) {
+            if (!canReply) return@tell rest()
+            readOut = message
+            listenIfAllowed()
+        }
+    }
+
+    private fun listenIfAllowed() {
         if (Prefs(this).answersLocked) listen() else unlocked { listen() }
     }
 
@@ -154,7 +173,8 @@ class TalkActivity : Activity(), RecognitionListener {
             recognizer = speechRecognizer(this, false)
         }
         if (recognizer == null) return rest(getString(R.string.no_speech_service))
-        show(Phase.LISTENING, "")
+        // What he asked stays on the screen until they speak.
+        show(Phase.LISTENING)
         // They may not be looking, so they hear that he's listening.
         beep.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
         recognizer?.setRecognitionListener(this)
@@ -193,10 +213,14 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private fun ask(text: String) {
+        val answered = readOut
+        readOut = null
+        // "Would you like to answer?" is over with a no.
+        if (answered != null && NO.matches(text)) return rest()
         show(Phase.THINKING, text)
         network.execute {
             val reply = try {
-                say(this, text, conversation)
+                say(this, text, conversation, answered)
             } catch (problem: ServerProblem) {
                 Reply(problem.message.orEmpty(), asksBack = false, needsOk = false, actions = emptyList())
             }

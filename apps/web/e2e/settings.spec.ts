@@ -221,7 +221,7 @@ test("the check-up tries a model on pretend accounts, and lists what it got wron
   await page.getByRole("button", { name: "Run the check-up" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Checking" })).toBeVisible();
   // The fake model knows only some of the requests.
-  await expect(page.getByText(/got \d+ of 40 right/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/got \d+ of 50 right/)).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Should have: Says 441")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save the results" })).toBeVisible();
 });

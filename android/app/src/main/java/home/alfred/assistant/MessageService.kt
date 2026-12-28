@@ -1,0 +1,169 @@
+package home.alfred.assistant
+
+import android.app.Notification
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Where new messages are read out by themselves. `OWN_SOUND` is a car, headphones or a speaker. */
+enum class ReadOut { NEVER, OWN_SOUND, ALWAYS }
+
+private val OWN_SOUND = setOf(
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+)
+
+/** People often send a few in a row, which are read together. */
+private const val WAIT_MS = 2_500L
+private const val BUSY_MS = 5_000L
+private const val MOST = 20
+
+/** One line of a conversation. `sender` is null for what the owner wrote. */
+private class Line(val sender: String?, val text: String, val at: Long)
+
+private fun linesOf(notification: Notification): List<Line> {
+    @Suppress("DEPRECATION")
+    val saved = notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+    return Notification.MessagingStyle.Message.getMessagesFromBundleArray(saved)
+        .map { Line(it.senderPerson?.name?.toString(), it.text?.toString().orEmpty(), it.timestamp) }
+}
+
+private fun isMessage(notification: Notification) =
+    notification.category == Notification.CATEGORY_MESSAGE || linesOf(notification).isNotEmpty()
+
+/** The button of a message that takes a written answer. */
+private fun replyOf(notification: Notification) =
+    notification.actions?.find { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
+
+/**
+ * The phone's notifications, which the owner lets Alfred see so that he can read out messages and
+ * answer them. They're only looked at when something is said to him, or a message is read out.
+ */
+class MessageService : NotificationListenerService() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val startedAt = System.currentTimeMillis()
+
+    /** The newest message of each conversation that was read out. */
+    private val readUntil = mutableMapOf<String, Long>()
+
+    override fun onListenerConnected() {
+        running = this
+    }
+
+    override fun onListenerDisconnected() {
+        running = null
+    }
+
+    override fun onDestroy() {
+        running = null
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(posted: StatusBarNotification) {
+        if (Prefs(this).readOut == ReadOut.NEVER || !isMessage(posted.notification)) return
+        handler.removeCallbacksAndMessages(posted.key)
+        handler.postDelayed({ readOut(posted.key) }, posted.key, WAIT_MS)
+    }
+
+    private fun appOf(posted: StatusBarNotification) = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(posted.packageName, 0)).toString()
+    } catch (_: Exception) {
+        posted.packageName
+    }
+
+    /** Who it's from: "Sam", or "Sam in Family" for a group. */
+    private fun fromOf(posted: StatusBarNotification): String {
+        val extras = posted.notification.extras
+        val sender = linesOf(posted.notification).lastOrNull { it.sender != null }?.sender
+        val group = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        return if (sender == null) title else if (group.isNullOrBlank()) sender else "$sender in $group"
+    }
+
+    private fun shown(): List<StatusBarNotification> = activeNotifications.orEmpty().filter {
+        val isSummary = it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        !it.isOngoing && !isSummary && it.packageName != packageName
+    }
+
+    /** Everything that's there now, the newest first, as Alfred's server takes it. */
+    fun view(): JSONArray {
+        val all = shown().sortedByDescending { it.postTime }.map { posted ->
+            val extras = posted.notification.extras
+            val lines = linesOf(posted.notification).filter { it.sender != null }
+            val isGroup = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) != null
+            val texts = if (lines.isNotEmpty()) {
+                lines.takeLast(5).map { if (isGroup) "${it.sender}: ${it.text}" else it.text }
+            } else {
+                val long = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                listOfNotNull((long ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString())
+            }
+            JSONObject()
+                .put("key", posted.key)
+                .put("app", appOf(posted).take(100))
+                .put("from", fromOf(posted).take(200))
+                .put("texts", JSONArray(texts.map { it.take(1_000) }))
+                .put("isMessage", isMessage(posted.notification))
+                .put("canReply", replyOf(posted.notification) != null)
+        }
+        return JSONArray(all.filter { it.getJSONArray("texts").length() > 0 || it.getString("from").isNotEmpty() }.take(MOST))
+    }
+
+    /** Answers a message as its own reply box does. False when the message is gone. */
+    fun reply(key: String, text: String): Boolean {
+        val action = shown().find { it.key == key }?.let { replyOf(it.notification) } ?: return false
+        val answer = Bundle().apply {
+            action.remoteInputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) }
+        }
+        val filled = Intent().also { RemoteInput.addResultsToIntent(action.remoteInputs, it, answer) }
+        action.actionIntent.send(this, 0, filled)
+        return true
+    }
+
+    private fun readOut(key: String) {
+        val posted = shown().find { it.key == key } ?: return
+        val audio = getSystemService(AudioManager::class.java)
+        val hasOwnSound = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in OWN_SOUND }
+        val ranking = Ranking().also { currentRanking.getRanking(key, it) }
+        val isWanted = when (Prefs(this).readOut) {
+            ReadOut.NEVER -> false
+            ReadOut.OWN_SOUND -> hasOwnSound
+            ReadOut.ALWAYS -> true
+        }
+        // Not a chat that's muted, nor during do not disturb or a call.
+        val isQuiet = currentInterruptionFilter != INTERRUPTION_FILTER_ALL ||
+            audio.mode != AudioManager.MODE_NORMAL ||
+            ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
+        if (!isWanted || isQuiet) return
+        if (AssistantService.isTalking) {
+            handler.postDelayed({ readOut(key) }, key, BUSY_MS)
+            return
+        }
+        val since = readUntil[key] ?: startedAt
+        val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
+        if (fresh.isEmpty()) return
+        readUntil[key] = fresh.maxOf { it.at }
+        val words = getString(R.string.new_message, fromOf(posted), appOf(posted), fresh.joinToString(". ") { it.text })
+        val canReply = replyOf(posted.notification) != null
+        AssistantService.readOut(if (canReply) "$words ${getString(R.string.answer_question)}" else words, canReply)
+    }
+
+    companion object {
+        /** Set while the owner lets Alfred see the notifications. */
+        var running: MessageService? = null
+            private set
+    }
+}

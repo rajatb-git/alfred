@@ -1,6 +1,6 @@
 // Tries the owner's model on everyday requests, with pretend accounts and a data folder of its own.
 // It's a process of its own, started by routes.ts, so none of it can touch the real accounts.
-import { BUILTIN_TOOLSETS, type CheckupResult } from "@alfred/shared";
+import { BUILTIN_TOOLSETS, type CheckupResult, type PhoneNotification } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { createAgents } from "../agents";
 import { readEmail as readBill } from "../bills/check";
@@ -38,6 +38,26 @@ import { type ChatCase, chatCases, type EmailCase, emailCases, messageOf } from 
 const HOME = "alex@fernhill.example";
 const PATIENCE_MS = 3 * 60_000;
 const timezone = process.env.FAKE_TIMEZONE ?? "UTC";
+
+/** What's on the pretend phone. */
+const NOTIFICATIONS: PhoneNotification[] = [
+  {
+    key: "1",
+    app: "WhatsApp",
+    from: "Sam Carter",
+    texts: ["Are you on your way?", "The table is ready."],
+    isMessage: true,
+    canReply: true,
+  },
+  {
+    key: "2",
+    app: "Harbour Bank",
+    from: "Card used",
+    texts: ["$12.40 at Fernhill Market"],
+    isMessage: false,
+    canReply: false,
+  },
+];
 
 /** A life to ask about: accounts, a house, bills, a trip and so on. */
 async function pretend({ db, config }: Services): Promise<string> {
@@ -156,7 +176,7 @@ async function tryChat(
       think: false,
       timezone,
     },
-    { voice: onPhone, onPhone },
+    { voice: onPhone, onPhone, notifications: onPhone ? NOTIFICATIONS : undefined },
   );
   if ("error" in reply) throw new Error(reply.error);
   void reply.stream.cancel();

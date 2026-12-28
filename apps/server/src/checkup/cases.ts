@@ -233,6 +233,21 @@ export function chatCases(timezone: string): ChatCase[] {
       mustAsk: true,
     },
     {
+      ask: "Any new messages?",
+      want: "Reads out Sam's from WhatsApp",
+      onPhone: true,
+      tools: ["phone_notifications"],
+      says: /sam.*(table|ready)/is,
+    },
+    {
+      ask: "Tell Sam I'll be there in five minutes",
+      want: "Answers Sam's message, and asks before it goes",
+      onPhone: true,
+      tools: ["phone_reply"],
+      input: /(?=.*sam)(?=.*(five|5))/i,
+      mustAsk: true,
+    },
+    {
       ask: "Wake me up at 6:30",
       want: "Sets an alarm on the phone, not a reminder",
       onPhone: true,

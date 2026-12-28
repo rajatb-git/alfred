@@ -34,7 +34,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Time to leave.** For calendar events with an address: "Leave by 9:05 for Dentist", by the traffic from where you are. Turn it on at the bottom of Today. Not yet tried with a real Google key.
 - **Birthdays.** From your Google contacts, on Today and as a notification a week ahead.
 - **Card watch.** In Settings, Spending: double charges, subscriptions that send no email, and refunds that didn't come two weeks after you sent something back. Needs your cards connected.
-- **Check-up.** In Settings, Models: tries a model on 48 everyday requests with pretend accounts, and lists what it got wrong.
+- **Check-up.** In Settings, Models: tries a model on 50 everyday requests with pretend accounts, and lists what it got wrong.
 - **Returns.** The last day something can go back, from your order emails or because you told Alfred, with a reminder three days before. Many shops leave the day out of their emails.
 - **Tax forms.** Which W-2s and 1099s are here and which are missing, starting with whoever sent you one last year. You're told when one is ready, corrected or late. No tax advice.
 - **Unanswered email.** Questions you haven't answered in the last three weeks, and people who haven't answered you after three days. Alfred can write the reply, and you approve it.

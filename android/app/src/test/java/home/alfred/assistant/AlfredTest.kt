@@ -3,19 +3,28 @@ package home.alfred.assistant
 import android.Manifest
 import android.app.Application
 import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.app.RemoteInput
 import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.ResolveInfo
+import android.graphics.drawable.Icon
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.provider.AlarmClock
+import android.service.notification.StatusBarNotification
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.telephony.SmsManager
@@ -47,6 +56,8 @@ import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSmsManager
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.shadows.ShadowTextToSpeech
+
+private const val REPLIED = "home.example.REPLY"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -267,6 +278,104 @@ class AlfredTest {
         sent.sentIntents[0].send(app, SmsManager.RESULT_ERROR_NO_SERVICE, null)
         ShadowLooper.idleMainLooper()
         assertEquals(listOf("Your text to Sam didn't go. Check the signal and try again."), failures)
+    }
+
+    /** A message as WhatsApp posts it, with a box to answer in. */
+    private fun message(id: Int, from: String, vararg texts: String, group: String? = null, canReply: Boolean = true): StatusBarNotification {
+        val style = Notification.MessagingStyle(Person.Builder().setName("Me").build()).setConversationTitle(group)
+        val sender = Person.Builder().setName(from).build()
+        for (text in texts) style.addMessage(text, System.currentTimeMillis() + 1_000 + style.messages.size, sender)
+        val notification = Notification.Builder(app, "chats").setSmallIcon(1).setStyle(style)
+        if (canReply) {
+            val whenAnswered = PendingIntent.getBroadcast(app, id, Intent(REPLIED), PendingIntent.FLAG_MUTABLE)
+            val box = RemoteInput.Builder("answer").build()
+            notification.addAction(Notification.Action.Builder(null as Icon?, "Reply", whenAnswered).addRemoteInput(box).build())
+        }
+        return post(id, notification.build())
+    }
+
+    private fun post(id: Int, notification: Notification) = StatusBarNotification(
+        "com.whatsapp", "com.whatsapp", id, null, 10_100, 0, 0, notification, Process.myUserHandle(), System.currentTimeMillis() + id,
+    )
+
+    private fun listener(vararg posted: StatusBarNotification): MessageService {
+        val service = Robolectric.buildService(MessageService::class.java).create().get()
+        posted.forEach { shadowOf(service).addActiveNotification(it) }
+        service.onListenerConnected()
+        shadowOf(app.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName = "com.whatsapp"
+                applicationInfo = ApplicationInfo().apply { packageName = "com.whatsapp"; name = "WhatsApp"; nonLocalizedLabel = "WhatsApp" }
+            },
+        )
+        return service
+    }
+
+    @Test
+    fun sendsTheNotificationsAlongWithWhatWasSaid() {
+        val bank = Notification.Builder(app, "x").setSmallIcon(1).setContentTitle("Card used").setContentText("$5 at the market")
+        val music = Notification.Builder(app, "x").setSmallIcon(1).setContentTitle("Playing").setOngoing(true)
+        listener(
+            message(1, "Sam", "Are you close?", "Table is ready"),
+            message(2, "Priya", "Who brings snacks?", group = "Hike"),
+            post(3, bank.build()),
+            post(4, music.build()),
+        )
+        answer("You have two messages.")
+        open()
+        hear("any messages?")
+        waitFor(R.id.words, "You have two messages.")
+        val sent = asked.single().getJSONArray("notifications")
+        // The newest first, without what only says that something is going on.
+        assertEquals(listOf("Card used", "Priya in Hike", "Sam"), List(sent.length()) { sent.getJSONObject(it).getString("from") })
+        val sam = sent.getJSONObject(2)
+        assertEquals("WhatsApp", sam.getString("app"))
+        assertEquals("""["Are you close?","Table is ready"]""", sam.getJSONArray("texts").toString())
+        assertTrue(sam.getBoolean("isMessage") && sam.getBoolean("canReply"))
+        assertEquals("""["Priya: Who brings snacks?"]""", sent.getJSONObject(1).getJSONArray("texts").toString())
+        assertEquals(false, sent.getJSONObject(0).getBoolean("isMessage"))
+    }
+
+    @Test
+    fun sendsNoNotificationsWithoutAccess() {
+        MessageService.running?.onListenerDisconnected()
+        answer("Good evening.")
+        open()
+        hear("good evening")
+        waitFor(R.id.words, "Good evening.")
+        assertEquals(false, asked.single().has("notifications"))
+    }
+
+    @Test
+    fun answersAMessageInItsOwnBox() {
+        val sam = message(1, "Sam", "Table is ready")
+        listener(sam)
+        here("""{"do":"reply","key":"${sam.key}","name":"Sam","text":"Two minutes"}""")
+        ShadowLooper.idleMainLooper()
+        val sent = shadowOf(app).broadcastIntents.single { it.action == REPLIED }
+        assertEquals("Two minutes", RemoteInput.getResultsFromIntent(sent).getCharSequence("answer"))
+        val gone = assertThrows(PhoneProblem::class.java) { here("""{"do":"reply","key":"other","name":"Sam","text":"Hi"}""") }
+        assertTrue(gone.message!!.startsWith("That message is gone"))
+    }
+
+    @Test
+    fun readsAMessageOutAndTakesAnAnswerOrANo() {
+        val words = "Sam on WhatsApp: Table is ready. Would you like to answer?"
+        answer("Your answer to Sam on WhatsApp: Two minutes. Should I send it?", """"continueConversation":true,"needsOk":true""")
+        val intent = Intent(app, TalkActivity::class.java).putExtra(READ_OUT, words).putExtra(CAN_REPLY, true)
+        talk = Robolectric.buildActivity(TalkActivity::class.java, intent).setup()
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        waitFor(R.id.status, "Listening")
+        assertEquals(words, shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText.toString())
+        hear("tell him two minutes")
+        waitFor(R.id.words, "Your answer to Sam on WhatsApp: Two minutes. Should I send it?")
+        assertEquals(words, asked.single().getString("readOut"))
+
+        talk.newIntent(intent.putExtra(READ_OUT, words))
+        waitFor(R.id.status, "Listening")
+        hear("No thanks.")
+        waitFor(R.id.status, "Tap to talk")
+        assertEquals(1, asked.size)
     }
 
     @Test

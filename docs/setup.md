@@ -287,7 +287,7 @@ All of this happens in the app, under Settings:
 - **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
   unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
   where you can undo it or say which part was wrong.
-- **Models, Check-up:** tries a model on 48 everyday requests and sample emails, on pretend
+- **Models, Check-up:** tries a model on 50 everyday requests and sample emails, on pretend
   accounts in a process of its own. Run it before you switch models. **Save the results** makes a
   file to share when something should be put right.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the

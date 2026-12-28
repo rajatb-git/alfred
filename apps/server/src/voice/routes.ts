@@ -2,8 +2,10 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BUILTIN_TOOLSETS,
   type PhoneAction,
+  type PhoneNotification,
   type PhoneResult,
   type ProxmoxAction,
+  phoneNotificationSchema,
   saidYes,
   TOOL,
   type ToolsetId,
@@ -16,7 +18,7 @@ import { CLAIMS, startReply } from "../chat/route";
 import { recipientsOf } from "../google/gmail/tools";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
-import { numberOf } from "../phone/tools";
+import { messageFrom, numberOf } from "../phone/tools";
 import { getProxmox } from "../proxmox/connection";
 import { previewPower } from "../proxmox/tools";
 import { pushText } from "../schedules/run";
@@ -47,11 +49,18 @@ async function keyMatches(
   return timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"));
 }
 
+/** The most he says at once. On the phone he may be reading out messages. */
+const SPOKEN_LENGTH = 600;
+const PHONE_LENGTH = 2500;
+
 const turnBody = z.object({
   text: z.string().trim().min(1).max(4000),
   // Home Assistant's conversation id: one chat per conversation.
   conversationId: z.string().regex(/^[\w-]{1,80}$/),
   timezone: z.string().max(80).optional(),
+  // From the phone: its notifications, and what he read out by himself, which this answers.
+  notifications: z.array(phoneNotificationSchema).max(20).optional(),
+  readOut: z.string().max(4000).optional(),
 });
 
 type ToolPart = {
@@ -89,19 +98,23 @@ export function describeAction(part: ToolPart): string {
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
-  if ([`tool-${TOOL.gmailSend}`, `tool-${TOOL.phoneText}`].includes(part.type)) return "send it";
+  const sends = [TOOL.gmailSend, TOOL.phoneText, TOOL.phoneReply].map((tool) => `tool-${tool}`);
+  if (sends.includes(part.type)) return "send it";
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 
 /** The reply as Home Assistant should speak it, and whether to listen again for an answer. */
-function spokenReply(message: UIMessage | undefined): {
+function spokenReply(
+  message: UIMessage | undefined,
+  length: number,
+): {
   speech: string;
   continueConversation: boolean;
 } {
   const waiting = waitingParts(message);
   const text = pushText(
     message && { ...message, parts: message.parts.filter((part) => part.type === "text") },
-    600,
+    length,
   );
   if (waiting.length > 0) {
     const question = text.endsWith("?")
@@ -119,13 +132,22 @@ function spokenReply(message: UIMessage | undefined): {
 }
 
 /** Said before the question: who an email or a text goes to, or that Alfred would switch itself off. */
-async function beforeAsking(s: Services, message: UIMessage | undefined): Promise<string> {
+async function beforeAsking(
+  s: Services,
+  message: UIMessage | undefined,
+  notifications?: PhoneNotification[],
+): Promise<string> {
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.gmailSend}` || !input?.to) continue;
     const who = await recipientsOf({ to: input.to, cc: input.cc, bcc: input.bcc });
     if ("problem" in who) continue;
     const people = [...who.to, ...who.cc, ...who.bcc].join(" and ").replace(/["<>]/g, "");
     return `This email goes to ${people}. `;
+  }
+  for (const { type, input } of waitingParts(message)) {
+    if (type !== `tool-${TOOL.phoneReply}` || typeof input?.to !== "string") continue;
+    const to = messageFrom(notifications, input.to);
+    if (to) return `Your answer to ${to.from} on ${to.app}: ${input.text}. `;
   }
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
@@ -162,11 +184,20 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid voice request" }, 400);
-    const { text, conversationId, timezone } = parsed.data;
+    const { text, conversationId, timezone, notifications, readOut } = parsed.data;
     const chatId = `voice-${conversationId}`;
     if (!(await getThread(s.db, chatId))) {
       const title = text.length > 50 ? `${text.slice(0, 49).trimEnd()}…` : text;
       await createThread(s.db, { id: chatId, title: `Voice: ${title}` });
+    }
+    const lastBefore = (await listMessages(s.db, chatId)).at(-1);
+    if (readOut) {
+      await upsertMessage(s.db, chatId, {
+        id: newId("msg"),
+        parent_id: lastBefore?.id ?? null,
+        format: "ai-sdk/v6",
+        content: { role: "assistant", parts: [{ type: "text", text: readOut }] },
+      });
     }
     const messages: UIMessage[] = (await listMessages(s.db, chatId)).map((row) => ({
       id: row.id,
@@ -229,14 +260,18 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
         think: false,
         timezone: timezone ?? "UTC",
       },
-      { voice: true, onPhone: c.get("onPhone") },
+      { voice: true, onPhone: c.get("onPhone"), notifications },
     );
     if ("error" in reply) return c.json({ speech: reply.error, continueConversation: false });
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.
     void reply.stream.cancel();
     const message = await reply.saved;
-    const { speech, continueConversation } = spokenReply(message);
-    const answer = { speech: (await beforeAsking(s, message)) + speech, continueConversation };
+    const { speech, continueConversation } = spokenReply(
+      message,
+      c.get("onPhone") ? PHONE_LENGTH : SPOKEN_LENGTH,
+    );
+    const before = await beforeAsking(s, message, notifications);
+    const answer = { speech: before + speech, continueConversation };
     if (!c.get("onPhone")) return c.json(answer);
     // Small models say it's done with nothing done, even when they're told so.
     const didNothing = !message?.parts.some((part) => part.type.startsWith("tool-"));

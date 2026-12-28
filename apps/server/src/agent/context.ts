@@ -1,4 +1,4 @@
-import type { ModelInfo, ToolsetId } from "@alfred/shared";
+import type { ModelInfo, PhoneNotification, ToolsetId } from "@alfred/shared";
 import { RequestContext } from "@mastra/core/request-context";
 
 /** Everything Alfred needs to know about the current request. */
@@ -14,6 +14,8 @@ export type AlfredContext = {
   voice?: boolean;
   /** They're talking to the app on their phone, which can do things there. */
   onPhone?: boolean;
+  /** What's among the phone's notifications. Undefined when the app isn't allowed to see them. */
+  notifications?: PhoneNotification[];
 };
 
 const KEY = "alfred";

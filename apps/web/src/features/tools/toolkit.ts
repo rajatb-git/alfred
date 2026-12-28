@@ -5,6 +5,7 @@ import { BillsCard, BillUpdateCard } from "./bills/BillsCard";
 import {
   ContactsCard,
   DriveCard,
+  NotificationsCard,
   PhoneCard,
   PlacesCard,
   SportsCard,
@@ -161,6 +162,12 @@ const toolkit: Toolkit = {
   [TOOL.phoneNavigate]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneCall]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneText]: { type: "backend", display: "standalone", render: PhoneCard },
+  [TOOL.phoneReply]: { type: "backend", display: "standalone", render: PhoneCard },
+  [TOOL.phoneNotifications]: {
+    type: "backend",
+    display: "standalone",
+    render: NotificationsCard,
+  },
   [TOOL.phoneAlarm]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneTimer]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneMusic]: { type: "backend", display: "standalone", render: PhoneCard },

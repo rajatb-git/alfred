@@ -1,6 +1,7 @@
 import type {
   ContactsResult,
   DriveResult,
+  PhoneNotificationsResult,
   PhoneResult,
   PlacesResult,
   SportsResult,
@@ -106,6 +107,32 @@ export const PhoneCard: ToolCallMessagePartComponent<Record<string, unknown>, Ph
   }
   if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
   return <Line icon={icon}>{result.says}, on your phone</Line>;
+};
+
+/** phone_notifications: what was among the phone's notifications. */
+export const NotificationsCard: ToolCallMessagePartComponent<
+  Record<string, unknown>,
+  PhoneNotificationsResult
+> = ({ result, status }) => {
+  const icon = <SmartphoneIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking at your phone's notifications
+      </Waiting>
+    );
+  }
+  if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
+  if (!result.notifications?.length) return <Line icon={icon}>Nothing new on your phone</Line>;
+  return (
+    <>
+      {result.notifications.map(({ app, from, texts }) => (
+        <Line key={`${app} ${from}`} icon={icon}>
+          {from} on {app}: {texts.join(" ")}
+        </Line>
+      ))}
+    </>
+  );
 };
 
 /** places_drive: how long it takes, and ways to set off. */

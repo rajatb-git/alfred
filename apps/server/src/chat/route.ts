@@ -16,7 +16,12 @@ import {
   type UIMessageChunk,
 } from "ai";
 import { ALFRED_AGENT_ID } from "../agent/alfred";
-import { makeRequestContext, readContext, safeTimezone } from "../agent/context";
+import {
+  type AlfredContext,
+  makeRequestContext,
+  readContext,
+  safeTimezone,
+} from "../agent/context";
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import { type Db, run } from "../db/client";
@@ -130,7 +135,7 @@ const writingSince = new Map<string, number>();
 export async function startReply(
   s: Services,
   body: ParsedChatRequest,
-  options: { voice?: boolean; onPhone?: boolean } = {},
+  options: Pick<AlfredContext, "voice" | "onPhone" | "notifications"> = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -155,6 +160,7 @@ export async function startReply(
     now: new Date(),
     voice: options.voice,
     onPhone: options.onPhone,
+    notifications: options.notifications,
   });
 
   // Each step sees the small tools and the groups this chat has loaded, not every tool there is.

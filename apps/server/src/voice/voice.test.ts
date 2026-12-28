@@ -9,7 +9,7 @@ import { createFakeHomeAssistant, type FakeHomeAssistant } from "../testing/fake
 import { defaultFakeScript } from "../testing/fake-script";
 import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel, systemText } from "../testing/mock-model";
-import { getThread } from "../threads/store";
+import { getThread, listMessages } from "../threads/store";
 import "../tools";
 import { describeAction, voiceKeyRoutes } from "./routes";
 
@@ -41,9 +41,9 @@ async function setup(who: "voice" | "phone" = "voice") {
     key: string;
   };
   // Home Assistant and the phone have no session, only the key.
-  const say = async (text: string, conversationId = "01JVOICE") => {
+  const say = async (text: string, conversationId = "01JVOICE", more: object = {}) => {
     const res = await h.anonymous("/api/voice/turn", {
-      ...json({ text, conversationId, timezone: "America/Chicago" }),
+      ...json({ text, conversationId, timezone: "America/Chicago", ...more }),
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(200);
@@ -142,6 +142,51 @@ describe("talking to Alfred on the phone", () => {
 
     await say("text 5550100199 Never mind", "01JNO");
     expect((await say("no", "01JNO")).actions).toEqual([]);
+  });
+
+  it("reads and answers messages, with a yes, and never without one to answer", async () => {
+    const { h, say } = await setup("phone");
+    const one = { key: "0|com.whatsapp|1", app: "WhatsApp", from: "Sam Carter", isMessage: true };
+    const notifications = [
+      { ...one, texts: ["Are you close?", "Table is ready"], canReply: true },
+      { ...one, key: "x", app: "Bank", from: "Card used", texts: ["$5"], isMessage: false },
+    ].map((n) => ({ canReply: false, ...n }));
+
+    let seen = "";
+    setModelOverride(
+      scriptedModel((prompt, options) => {
+        seen = JSON.stringify(prompt);
+        return defaultFakeScript(prompt, options);
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await say("good evening", "01JMSG", { notifications });
+    // They only reach the model when they're asked about.
+    expect(seen).not.toContain("Table is ready");
+    await say("read my messages", "01JMSG", { notifications });
+    expect(seen).toContain("Table is ready");
+    expect(seen).not.toContain("Card used");
+
+    const readOut = "Sam Carter on WhatsApp: Table is ready. Would you like to answer?";
+    const asked = await say("tell Sam Two minutes away", "01JANS", { notifications, readOut });
+    expect(asked).toMatchObject({
+      speech: expect.stringMatching(
+        /^Your answer to Sam Carter on WhatsApp: Two minutes away\. .*send it\?$/,
+      ),
+      needsOk: true,
+    });
+    expect((await say("yes", "01JANS", { notifications })).actions).toEqual([
+      { do: "reply", key: one.key, name: "Sam Carter", text: "Two minutes away" },
+    ]);
+    // What he read out by himself is in the chat, before what it was answered with.
+    const chat = await listMessages(h.services.db, "voice-01JANS");
+    expect(JSON.stringify(chat[0]!.content)).toContain("Table is ready");
+
+    const nobody = await say("tell Zelda Hello", "01JNOB", { notifications });
+    expect(nobody).toMatchObject({ needsOk: false, actions: [] });
+    // Without access to the notifications, there are none to read.
+    await say("read my messages", "01JOFF");
+    expect(seen).toContain("can't see the phone's notifications");
   });
 
   it("never says it's calling when it isn't", async () => {
