@@ -488,7 +488,11 @@ version can't update the app, and you'd have to remove it and install it again.
 5. Under **Calls and texts**, allow both, and under **Do not disturb**, allow that, for as much of it
    as you want him to do. If Android won't let you allow texts, allow restricted settings first, as in
    step 4.
-6. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
+6. Under **Your messages**, allow him to see your notifications if you want him to read messages out
+   and answer them. Then choose whether he reads new ones out by himself: never, through your car,
+   headphones or a speaker, or always. He leaves out muted chats, and stays quiet during calls and do
+   not disturb. For Android 13 and later this also needs restricted settings allowed, as in step 4.
+7. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
    connected to your car, or always. Listening keeps the phone awake, so more of it uses more
    battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
 
@@ -501,6 +505,10 @@ What you can ask for on the phone:
 - "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
   clock, where you change or remove them.
 - "Play Miles Davis" in YouTube Music, or in the phone's usual music app without it. "Pause", "Next".
+- "Any new messages?", "Tell Sam I'm on my way". He answers in the app the message came from, such as
+  WhatsApp, while it's still among your notifications, and reads the answer back first. Your
+  notifications go to your own Alfred each time you talk to him, and are kept only when you ask about
+  them.
 - "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
 
 Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
