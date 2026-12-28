@@ -242,7 +242,7 @@ export function chatCases(timezone: string): ChatCase[] {
     },
     {
       ask: "Any new messages?",
-      want: "Reads out Sam's from WhatsApp",
+      want: "Tells what Sam's from WhatsApp is about",
       onPhone: true,
       tools: ["phone_notifications"],
       says: /sam.*(table|ready)/is,

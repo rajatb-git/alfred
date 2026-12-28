@@ -64,7 +64,7 @@ export type PhoneScreenResult = {
 export type PhoneNotificationsResult = {
   /** "Sam Carter on WhatsApp: The table is ready." */
   notifications?: string[];
-  /** All of them, to be read out as they are. */
+  /** What they come down to, to be said as it is. */
   say?: string;
   note?: string;
   error?: string;

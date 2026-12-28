@@ -157,7 +157,7 @@ describe("talking to Alfred on the phone", () => {
   });
 
   it("reads and answers messages, with a yes, and never without one to answer", async () => {
-    const { h, say } = await setup("phone");
+    const { h, say, key } = await setup("phone");
     const one = { key: "0|com.whatsapp|1", app: "WhatsApp", from: "Sam Carter", isMessage: true };
     const notifications = [
       { ...one, texts: ["Are you close?", "Table is ready"], canReply: true },
@@ -176,7 +176,10 @@ describe("talking to Alfred on the phone", () => {
     // They only reach the model when they're asked about.
     expect(seen).not.toContain("Table is ready");
     const read = await say("read my messages", "01JMSG", { notifications });
-    expect(read.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready.");
+    // What it's about, and as it was written only when they ask for that.
+    expect(read.speech).toBe("Sam Carter on WhatsApp: writes about ready.");
+    const exact = await say("read my messages word for word", "01JMSG", { notifications });
+    expect(exact.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready.");
     expect(seen).toContain("Table is ready");
     expect(seen).not.toContain("Card used");
 
@@ -191,6 +194,18 @@ describe("talking to Alfred on the phone", () => {
     expect((await say("yes", "01JANS", { notifications })).actions).toEqual([
       { do: "reply", key: one.key, name: "Sam Carter", text: "Two minutes away" },
     ]);
+    const told = "Sam Carter on WhatsApp: asks if you're close. Would you like to answer?";
+    const written = await say("what does it say?", "01JFULL", { notifications, readOut: told });
+    expect(written).toMatchObject({
+      speech: "Are you close? Table is ready. Would you like to answer?",
+      continueConversation: true,
+    });
+    // For one that comes in by itself, the phone asks what it's about.
+    const gist = await h.anonymous("/api/voice/gist", {
+      ...json({ from: "Sam", texts: ["Table is ready"] }),
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    });
+    expect(await gist.json()).toEqual({ gist: "writes about ready." });
     // What he read out by himself is in the chat, before what it was answered with.
     const chat = await listMessages(h.services.db, "voice-01JANS");
     expect(JSON.stringify(chat[0]!.content)).toContain("Table is ready");

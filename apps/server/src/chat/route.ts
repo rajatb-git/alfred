@@ -2,6 +2,7 @@ import {
   type AlfredMessageMetadata,
   chatRequestBodySchema,
   type ParsedChatRequest,
+  type PhoneNotificationsResult,
   type PhoneResult,
   RESEARCH_PROMPT,
   TOOL,
@@ -27,6 +28,7 @@ import { timeNote } from "../agent/instructions";
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import { type Db, run } from "../db/client";
+import { forTheEar } from "../lib/for-the-ear";
 import { readHistory } from "../mcp/brokerage-file";
 import {
   contextWindow,
@@ -195,6 +197,9 @@ const PLAIN_WORDS =
   "a an and the my me i m this some to for on in at of up with please can could would will you hey ok okay yes alfred now set start put turn switch make get give take go wake percent today tonight tomorrow morning afternoon evening";
 /** The ways to ask for a message to be sent. */
 const TEXT_WORDS = "tell send say saying let know that message answer reply ask write";
+/** And for messages to be read. */
+const READ_WORDS =
+  "read check any new unread message text whatsapp notification do have got is are there what did who wrote written say word exactly it that them";
 /** And for music. "Stop the timer" isn't answered by starting one. */
 const MUSIC_WORDS = "play skip stop";
 const NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
@@ -225,7 +230,8 @@ function phoneAnswer(messages: UIMessage[], steps: readonly { content: unknown }
   const parts = steps.flatMap((step) => step.content as StepPart[]);
   const calls = parts.filter((part) => part.type === "tool-call");
   const says = parts.flatMap((part) => {
-    const { value } = (part.output ?? {}) as { value?: PhoneResult };
+    const { value } = (part.output ?? {}) as { value?: PhoneResult & PhoneNotificationsResult };
+    if (value?.say) return [value.say];
     return part.toolName?.startsWith("phone_") && value?.action && value.says ? [value.says] : [];
   });
   const hasWritten = parts.some((part) => part.type === "text" && part.text?.trim());
@@ -247,12 +253,16 @@ function phoneAnswer(messages: UIMessage[], steps: readonly { content: unknown }
   if (asked.split(/\b(?:and|then|also|plus)\b/i).length > calls.length) return "";
   const uses = (tool: string, words: string) =>
     calls.some(({ toolName }) => toolName === tool) ? words : "";
-  const own = [uses(TOOL.phoneText, TEXT_WORDS), uses(TOOL.phoneMusic, MUSIC_WORDS)];
+  const own = [
+    uses(TOOL.phoneText, TEXT_WORDS),
+    uses(TOOL.phoneMusic, MUSIC_WORDS),
+    uses(TOOL.phoneNotifications, READ_WORDS),
+  ];
   const given = calls.map(({ toolName, input }) => `${toolName} ${JSON.stringify(input)}`);
   const known = wordsOf([PLAIN_WORDS, ...own, ...given, ...says].join(" "));
   const words = wordsOf(asked);
   if (!words.length || !words.every((word) => known.includes(word))) return "";
-  return `${[...new Set(says)].join(". ")}.`;
+  return [...new Set(says)].map(forTheEar).join(" ");
 }
 
 const NOT_CALLED =

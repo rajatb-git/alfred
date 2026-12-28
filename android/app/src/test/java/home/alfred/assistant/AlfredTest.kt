@@ -586,6 +586,17 @@ class AlfredTest {
     }
 
     @Test
+    fun asksWhatAMessageIsAbout() {
+        answers += """{"gist":"asks you to hurry, as the table is ready."}"""
+        assertEquals("asks you to hurry, as the table is ready.", gistOf(app, "Sam", listOf("Table is ready", "Hurry!!")))
+        assertEquals("""["Table is ready","Hurry!!"]""", asked.single().getJSONArray("texts").toString())
+        // Then he only says who wrote.
+        status = 503
+        answers += """{"error":"No model could tell"}"""
+        assertNull(gistOf(app, "Sam", listOf("Table is ready")))
+    }
+
+    @Test
     fun sendsNoNotificationsWithoutAccess() {
         MessageService.running?.onListenerDisconnected()
         answer("Good evening.")
