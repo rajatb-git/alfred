@@ -10,6 +10,8 @@ import android.app.PendingIntent
 import android.app.Person
 import android.app.RemoteInput
 import android.app.SearchManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -258,14 +260,20 @@ class AlfredTest {
             assertTrue(connection.text.startsWith("This phone isn't connected to Alfred any more."))
             val top = again.findViewById<TextView>(R.id.todo).text.toString()
             assertEquals("He isn't answering. What's wrong is under Connection.", top)
+            // A new link goes over the one that ended.
+            val link = "alfred://connect?address=http://127.0.0.1:${alfred.port}&key=alfred_new"
+            app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", link))
             again.findViewById<android.view.View>(R.id.paste).performClick()
             assertEquals("alfred_key", Prefs(app).key)
             (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             ShadowLooper.idleMainLooper()
-            assertNull(Prefs(app).key)
-            val todo = again.findViewById<TextView>(R.id.todo).text.toString()
-            assertEquals("Still to do: connect him, make him your assistant.", todo)
+            assertEquals("alfred_new", Prefs(app).key)
         }
+        setup.findViewById<android.view.View>(R.id.paste).performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        ShadowLooper.idleMainLooper()
+        assertNull(Prefs(app).key)
+        assertEquals("Still to do: connect him, make him your assistant.", setup.findViewById<TextView>(R.id.todo).text.toString())
     }
 
     @Test
@@ -735,7 +743,10 @@ class AlfredTest {
         answer("I'm opening WhatsApp.", """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
         open()
         hear("send Dave a WhatsApp saying happy birthday")
-        waitFor(R.id.words, "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead.")
+        val problem = "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead."
+        waitFor(R.id.words, problem)
+        // Not that he's opening it first.
+        assertEquals(listOf(problem), shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).spokenTextList.toList())
         assertNull(shadowOf(app).nextStartedActivity)
     }
 

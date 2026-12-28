@@ -102,6 +102,9 @@ class TalkActivity : Activity(), RecognitionListener {
         window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         findViewById<TextView>(R.id.words).apply {
             movementMethod = ScrollingMovementMethod()
+            // Which that makes it, and TalkBack would call it a button.
+            isClickable = false
+            isLongClickable = false
             // Until something is said.
             hint = resources.getStringArray(R.array.examples).random()
         }
@@ -367,6 +370,17 @@ class TalkActivity : Activity(), RecognitionListener {
         reply.id?.let { lastAnswer = it }
         todo += reply.actions
         needsOk = reply.needsOk
+        // What can't be opened, he doesn't first say he's opening.
+        val problem = try {
+            todo.singleOrNull()?.let { intentFor(this, it) }
+            null
+        } catch (problem: PhoneProblem) {
+            problem.message
+        }
+        if (problem != null && !reply.asksBack) {
+            todo.clear()
+            return tell(problem) { rest() }
+        }
         // What he can only open for them, he mustn't say he's doing.
         val left = if (reply.asksBack) null else todo.firstNotNullOfOrNull { leftToDo(this, it) }
         val saying = {

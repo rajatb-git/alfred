@@ -44,7 +44,7 @@
     <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
     <string name="too_slow">Alfred took too long to answer. Ask him again.</string>
     <string name="wrong_key">This phone isn\'t connected to Alfred any more. Connect it again from his Settings.</string>
-    <string name="odd_answer">Alfred answered in a way this app doesn\'t know. Get the newest version at the bottom of the Alfred assistant app.</string>
+    <string name="odd_answer">That answer wasn\'t from Alfred. If this Wi-Fi has a sign-in page, sign in there first. Otherwise get the newest version at the bottom of the Alfred assistant app.</string>
 
     <!-- Setting up -->
     <string name="title">Alfred</string>
@@ -92,7 +92,7 @@
     <string name="disturb">Do not disturb</string>
     <string name="disturb_off">Allow this, and Alfred can turn it on and off.</string>
     <string name="messages">Your messages</string>
-    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him.</string>
+    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him. If Android calls it a restricted setting, press “Alfred\'s page in Android” at the bottom first.</string>
     <string name="messages_on">Alfred can read out your notifications and answer messages. He reads each answer back and waits for your yes.</string>
     <string name="read_out">Read new messages out by himself</string>
     <string name="read_out_note">While the phone is locked he only says who wrote, unless he may answer there.</string>

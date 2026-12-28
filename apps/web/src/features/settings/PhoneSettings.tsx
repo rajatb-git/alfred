@@ -73,13 +73,14 @@ export function PhoneSettings() {
     >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         The Android app puts Alfred where Gemini is now: on the power button, and on “Hey Alfred”.
-        Install it, then open this page on that phone and connect it.
+        Install it, about 125 MB, then open this page on that phone and connect it.
       </p>
       <div className="mt-3 max-w-prose space-y-3">
         {newVersion && (
           <p className="text-foreground text-sm">
             Version {newVersion} is ready. On your phone, press Get the app and open the file. It
-            installs over the one you have and keeps everything.
+            keeps everything. If Android won't install it, you have a trial copy: remove that first,
+            then connect the phone again.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -87,7 +88,15 @@ export function PhoneSettings() {
             <a href={APK}>Get the app</a>
           </Button>
           {!query && (
-            <Button variant="outline" onClick={() => make.mutate()} disabled={make.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                const ends =
+                  "The phone that's connected now stops working until you connect it again.";
+                if (!usedAt || window.confirm(`${ends} Go on?`)) make.mutate();
+              }}
+              disabled={make.isPending}
+            >
               Connect a phone
             </Button>
           )}

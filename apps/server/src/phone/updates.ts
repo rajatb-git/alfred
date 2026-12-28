@@ -39,7 +39,7 @@ export async function lookForPhoneApp(db: Db): Promise<void> {
   if (newest > phone.build && told !== newest) {
     const { sent } = await sendPush(db, {
       title: `Version 1.${newest} of the phone app is ready`,
-      body: `You have 1.${phone.build}. Open “Alfred on your phone” in Connections and press Get the app.`,
+      body: "Open “Alfred on your phone” in Connections and press Get the app.",
       url: "/settings/connections",
       tag: "phone-app",
     });

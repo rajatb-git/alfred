@@ -52,6 +52,14 @@ private fun call(context: Context, path: String, body: JSONObject? = null): Stri
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            connection.connect()
+        } catch (_: SocketTimeoutException) {
+            // Nobody's there, which asking again doesn't help.
+            throw ServerProblem(context.getString(R.string.no_answer, host))
+        }
+        if (body != null) {
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
         }
         return when (connection.responseCode) {

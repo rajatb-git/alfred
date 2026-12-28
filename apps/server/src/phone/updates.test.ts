@@ -58,7 +58,7 @@ describe("a newer version of the phone app", () => {
     expect(sent).toEqual([
       {
         title: "Version 1.18 of the phone app is ready",
-        body: "You have 1.17. Open “Alfred on your phone” in Connections and press Get the app.",
+        body: "Open “Alfred on your phone” in Connections and press Get the app.",
         url: "/settings/connections",
         tag: "phone-app",
       },

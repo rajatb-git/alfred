@@ -53,7 +53,8 @@ class MainActivity : Activity() {
         setContentView(R.layout.main)
 
         findViewById<View>(R.id.paste).setOnClickListener {
-            if (prefs.address != null) {
+            // With one that doesn't answer any more, a new link can be pasted over it.
+            if (prefs.address != null && answers != false) {
                 return@setOnClickListener askFirst(getString(R.string.disconnect_question), R.string.disconnect) {
                     prefs.disconnect()
                     answers = null
@@ -65,7 +66,9 @@ class MainActivity : Activity() {
             offer(clip?.getItemAt(0)?.text?.toString()?.trim()?.let(Uri::parse))
         }
         findViewById<View>(R.id.allow).setOnClickListener {
-            ask(Manifest.permission.RECORD_AUDIO)
+            // Without notifications, Android also hides the short messages he leaves on the screen.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ask(Manifest.permission.RECORD_AUDIO)
+            else ask(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         }
         findViewById<View>(R.id.allow_calls).setOnClickListener {
             ask(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
@@ -193,7 +196,8 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, asked: Array<String>, results: IntArray) {
         refresh()
         AssistantService.update()
-        val refused = asked.filterIndexed { i, _ -> results.getOrNull(i) != PackageManager.PERMISSION_GRANTED }
+        val refused = asked.filterIndexed { i, _ -> results.getOrNull(i) != PackageManager.PERMISSION_GRANTED } -
+            Manifest.permission.POST_NOTIFICATIONS
         if (code == ASKED_TO_LISTEN && Manifest.permission.BLUETOOTH_CONNECT in refused) {
             Toast.makeText(this, R.string.no_car, Toast.LENGTH_LONG).show()
         }
@@ -255,7 +259,8 @@ class MainActivity : Activity() {
             else -> getString(R.string.ready)
         }
         if (address == null) findViewById<TextView>(R.id.connection).setText(R.string.not_connected)
-        findViewById<Button>(R.id.paste).setText(if (address == null) R.string.paste else R.string.disconnect)
+        findViewById<Button>(R.id.paste)
+            .setText(if (address == null || answers == false) R.string.paste else R.string.disconnect)
         findViewById<TextView>(R.id.microphone)
             .setText(if (canHear) R.string.allowed else R.string.microphone_off)
         fun offer(button: Int, isDone: Boolean, first: Int = R.string.allow) =

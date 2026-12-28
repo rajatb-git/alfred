@@ -483,9 +483,11 @@ the app builds the next one.
 **On the phone:**
 
 1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
-   the app**. Open the file and allow your browser to install it when Android asks.
+   the app**, which is about 125 MB. Open the file and allow your browser to install it when Android
+   asks. If you have a trial copy of the app, remove that first.
 2. Back on that page press **Connect a phone**, then **Finish in the app**, and **Connect**.
-3. In the app, allow the microphone.
+3. In the app, allow the microphone, and notifications, as he leaves a note there when something went
+   wrong.
 4. Press **Choose** and pick Alfred assistant as the digital assistant app. If holding the power button
    opens something else, set the button to the digital assistant too. On a Pixel that's under
    Settings, System, Gestures, **Press & hold power button**; on a Samsung under Settings, Advanced

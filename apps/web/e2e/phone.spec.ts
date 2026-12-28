@@ -40,6 +40,13 @@ test("connects the Android app with a link only it can open, and disconnects it"
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
   await expect(page.getByText("A phone is connected")).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
+  // A new link would cut that phone off, so it asks first.
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toMatch(/stops working/);
+    return dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Connect a phone" }).click();
+  expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
 
   // What's said on the phone has a fold of its own, out of the way of the chats.
   const said = await page.request.post("/api/voice/turn", {
