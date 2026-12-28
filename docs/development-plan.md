@@ -72,6 +72,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   recognition. His voice is `Voice.kt`: Kyutai's Pocket TTS in sherpa-onnx, loaded while he's open, a
   piece of a sentence at a time. It speaks like `assets/voice.wav`, the voice the owner picked
   (Kokoro's George). That sample needs half a second of quiet at both ends, or he swallows first words.
+  He takes little of its pace: from a sample a third faster he speaks 4% quicker, about 190 words a minute,
+  but more clearly. Percentages with a decimal are spelled out for him, as "1.3%" came out as one percent.
   Kokoro itself was too slow and skipped names it didn't know, and Supertonic 2, ten times faster, has
   no British voice. The phone's own voice speaks if his can't be loaded, as in the tests.
   It talks to `/api/voice/turn` with the phone's own key, and only then does the server offer
@@ -88,7 +90,11 @@ Each line is working, tested, and described for the owner in `docs/status-report
   was read back (`voice/in-words.ts` for the calendar and mail), and never from a locked phone.
   Anything else is a new request, with the old one marked as not done. Every answer has an `answerId`;
   the phone sends back the last one it got and didn't drop (`lastAnswer`), so one that was lost or cut
-  short is marked as not done too. "Hey Alfred" is
+  short is marked as not done too.
+  What he looked up is told, not read out (`voice/out-loud.ts`, for the speaker at home too): code rounds the
+  numbers, and with more than three of them or 60 words the model is asked once more to say it in two or
+  three sentences. The whole answer stays in the chat, for "give me the details". What he did or couldn't
+  do, what's read back before a yes, and messages are never put another way. "Hey Alfred" is
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
