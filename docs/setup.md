@@ -576,8 +576,10 @@ answered, not the picture.
   hears his name badly, so use the button.
 - **He stopped being the assistant.** After a force stop of Alfred or of the phone's speech app, some
   Android versions no longer run him. His app says so: choose another assistant, then him again.
-- **A new version:** Alfred doesn't tell you of one. The bottom of the app shows its version, with a
-  button that gets the newest. It installs over the old one and keeps everything.
+- **A new version:** Alfred asks GitHub every six hours while a phone is connected, and sends one
+  notification for each new version. **Alfred on your phone** in his Settings and the bottom of the app
+  say so too. Press **Get the app** there on your phone, or **Get the newest version** in the app, and
+  open the file. It installs over the old one and keeps everything; nothing installs by itself.
 
 **To undo it or change phones:** **Change** under your phone's assistant gives the power button back to
 Gemini, and **Disconnect** forgets Alfred's address and key. If you lose the phone, **Disconnect the

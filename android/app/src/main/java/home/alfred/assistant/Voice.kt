@@ -22,11 +22,12 @@ val SPEECH: AudioAttributes = AudioAttributes.Builder()
 private val DIGITS = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 /** Each piece is made while the one before it is heard, so he starts right away. */
-fun sentencesOf(words: String): List<String> = words
+fun piecesOf(words: String): List<String> = words
     // Said as one number, a phone number can't be followed.
     .replace(Regex("\\d{5,}")) { number -> number.value.map { DIGITS[it - '0'] }.joinToString(" ") }
-    .split(Regex("(?<=[.!?…:])\\s+|\\n+"))
-    .filter { sentence -> sentence.any(Char::isLetterOrDigit) }
+    // A long one is also parted at a comma, or he'd be silent until all of it is made.
+    .split(Regex("(?<=[.!?…:])\\s+|(?<=[^.!?…:]{50},)\\s+|\\n+"))
+    .filter { piece -> piece.any(Char::isLetterOrDigit) }
 
 /**
  * Alfred's own voice, made on the phone with sherpa-onnx and Kyutai's Pocket TTS, which speaks as the
@@ -90,16 +91,16 @@ class Voice(
                     AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                 )
-                // Two seconds, to be ahead with the next sentence.
+                // Two seconds, to be ahead with the next piece.
                 .setBufferSizeInBytes(rate * Float.SIZE_BYTES * 2)
                 .build()
             // Or a short sentence would wait for the two seconds to be full.
             track.setStartThresholdInFrames(rate / 10)
             track.play()
             var written = 0
-            for (sentence in sentencesOf(words)) {
+            for (piece in piecesOf(words)) {
                 if (mine != turn) break
-                val samples = engine.generateWithConfig(sentence, config).samples
+                val samples = engine.generateWithConfig(piece, config).samples
                 // A tenth of a second at a time, so he can be stopped.
                 for (start in samples.indices step rate / 10) {
                     if (mine != turn) break

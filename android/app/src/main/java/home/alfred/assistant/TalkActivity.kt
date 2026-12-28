@@ -123,6 +123,7 @@ class TalkActivity : Activity(), RecognitionListener {
                 onDone = { runOnUiThread { spoken() } },
                 onMissing = {
                     runOnUiThread {
+                        voice?.release()
                         voice = null
                         if (phase == Phase.SPEAKING) speak()
                     }

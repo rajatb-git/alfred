@@ -22,6 +22,7 @@ import { forTheEar } from "../lib/for-the-ear";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
 import { messageFrom, numberOf } from "../phone/tools";
+import { newPhoneApp } from "../phone/updates";
 import { getProxmox } from "../proxmox/connection";
 import { previewPower } from "../proxmox/tools";
 import { pushText } from "../schedules/run";
@@ -38,7 +39,8 @@ import { inWords, type SpokenInput } from "./in-words";
  * key of its own, and is also told what to do on the phone.
  */
 
-type VoiceKey = { hash: string; createdAt: string; usedAt?: string };
+/** `build` is the version of the phone app that used it last. */
+type VoiceKey = { hash: string; createdAt: string; usedAt?: string; build?: number };
 
 const hashOf = (key: string) => createHash("sha256").update(key).digest();
 
@@ -46,14 +48,17 @@ async function keyMatches(
   s: Services,
   header: string | undefined,
   setting: string,
+  build?: number,
 ): Promise<boolean> {
   const stored = await getSetting<VoiceKey>(s.db, setting);
   const given = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!stored || !given) return false;
   if (!timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"))) return false;
   // Settings says it's connected once the key has been used, not when it's made.
-  if (!stored.usedAt)
-    await setSetting(s.db, setting, { ...stored, usedAt: new Date().toISOString() });
+  if (!stored.usedAt || stored.build !== build) {
+    const usedAt = stored.usedAt ?? new Date().toISOString();
+    await setSetting(s.db, setting, { ...stored, usedAt, build });
+  }
   return true;
 }
 
@@ -257,7 +262,9 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
 
   app.use("*", async (c, next) => {
     const header = c.req.header("authorization");
-    c.set("onPhone", await keyMatches(s, header, SETTING.phoneKey));
+    // Version 1.17 of the phone app, the first, doesn't say which one it is.
+    const build = Number(c.req.header("x-app-build") ?? 17);
+    c.set("onPhone", await keyMatches(s, header, SETTING.phoneKey, build));
     if (c.get("onPhone") || (await keyMatches(s, header, SETTING.voiceKey))) return next();
     return c.json(
       { error: "That voice key isn't right. Make a new one in Alfred's Settings." },
@@ -265,8 +272,12 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     );
   });
 
-  // For Home Assistant to check the address and key when the integration is set up.
-  app.get("/check", (c) => c.body(null, 204));
+  // For Home Assistant to check the address and key when the integration is set up, and for the
+  // phone app each time it's opened, which hears of a newer version of itself.
+  app.get("/check", async (c) => {
+    const newVersion = c.get("onPhone") && (await newPhoneApp(s.db));
+    return newVersion ? c.json({ newVersion }) : c.body(null, 204);
+  });
 
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
@@ -513,7 +524,11 @@ export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
   ] as const) {
     app.get(path, async (c) => {
       const stored = await getSetting<VoiceKey>(s.db, setting);
-      return c.json({ createdAt: stored?.createdAt ?? null, usedAt: stored?.usedAt ?? null });
+      return c.json({
+        createdAt: stored?.createdAt ?? null,
+        usedAt: stored?.usedAt ?? null,
+        newVersion: setting === SETTING.phoneKey ? await newPhoneApp(s.db) : null,
+      });
     });
 
     app.post(path, async (c) => {

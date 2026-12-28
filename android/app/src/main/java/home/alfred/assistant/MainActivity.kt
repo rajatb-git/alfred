@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     /** Whether Alfred answers this phone. Null until that's known. */
     private var answers: Boolean? = null
     private val messageService by lazy { ComponentName(this, MessageService::class.java) }
+    private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,7 +113,6 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.newest).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.apk))))
         }
-        val version = packageManager.getPackageInfo(packageName, 0).versionName
         findViewById<TextView>(R.id.version).text = getString(R.string.version, version)
         if (savedInstanceState == null && intent.data != null) offer(intent.data)
     }
@@ -203,13 +203,19 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Says whether Alfred really answers at that address, and still knows this phone. */
+    /** Says whether Alfred really answers at that address and still knows this phone, and of a newer version. */
     private fun checkConnection() {
         val address = prefs.address ?: return
         findViewById<TextView>(R.id.connection).text = getString(R.string.checking, address)
         answers = null
         thread {
-            val problem = connectionProblem(this)
+            var newer: String? = null
+            val problem = try {
+                newer = newerVersion(this)
+                null
+            } catch (problem: ServerProblem) {
+                problem.message
+            }
             runOnUiThread {
                 if (prefs.address != address || isDestroyed) return@runOnUiThread
                 answers = problem == null
@@ -217,6 +223,9 @@ class MainActivity : Activity() {
                     null -> getString(R.string.connected, address)
                     getString(R.string.wrong_key) -> problem
                     else -> "$problem ${getString(R.string.moved)}"
+                }
+                if (newer != null) {
+                    findViewById<TextView>(R.id.version).text = getString(R.string.newer, version, newer)
                 }
                 refresh()
             }
