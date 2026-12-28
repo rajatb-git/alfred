@@ -30,7 +30,7 @@ export function ContextMeter() {
           type="button"
           aria-label={use.sentence}
           className={cn(
-            "focus-visible:ring-ring/50 flex size-7 items-center justify-center rounded-full outline-none focus-visible:ring-1",
+            "focus-visible:ring-ring/50 flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-1",
             tone,
           )}
         >
