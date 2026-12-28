@@ -25,7 +25,9 @@ object Screen {
     }
 
     /** As Alfred's server takes it. */
-    fun view(): JSONObject {
+    fun view(): JSONObject? {
+        // Opened from his own app, there was nothing under him.
+        if (app == null && text == null && picture == null) return null
         val small = picture?.let {
             val scale = LONGEST_SIDE.toFloat() / maxOf(it.width, it.height, LONGEST_SIDE)
             // A picture straight from the screen can't be read until it's copied.

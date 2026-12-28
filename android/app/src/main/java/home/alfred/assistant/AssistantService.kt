@@ -158,6 +158,7 @@ class AssistantService : VoiceInteractionService() {
     companion object {
         private var running: AssistantService? = null
 
+        val isRunning get() = running != null
         val isListening get() = running?.wakeWord?.isListening == true
 
         /** Two can't have the microphone at once, so he doesn't listen for his name meanwhile. */

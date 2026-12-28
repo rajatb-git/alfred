@@ -312,11 +312,11 @@ class AlfredTest {
         slowly = 3_000
         open()
         hear("turn on the lamp")
-        waitFor(R.id.status, "Thinking")
+        waitFor(R.id.status, "Thinking. Tap to interrupt")
         while (asked.isEmpty()) Thread.sleep(20)
         slowly = 0
         val start = System.currentTimeMillis()
-        talk.newIntent(Intent(app, TalkActivity::class.java))
+        talk.get().findViewById<android.view.View>(R.id.mark).performClick()
         hear("no, cancel")
         waitFor(R.id.words, "Okay, I've stopped.")
         assertTrue(System.currentTimeMillis() - start < 2_000)

@@ -30,6 +30,7 @@ import { useChatSearch } from "@/features/chats/search";
 import { modelFacts, modelLabel } from "@/features/models/format";
 import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { PAGES } from "@/features/settings/pages";
+import { shortDate } from "@/features/settings/parts";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
 import { closeTrips, openBrief, openMoney, openTrips } from "@/features/trips/route";
 import { switchTheme, useAppearance } from "@/stores/appearance";
@@ -68,8 +69,11 @@ export function CommandPalette() {
     // Archived ones, which voice chats are too, only once they're looked for.
     const ids = query.trim() ? [...threadIds, ...archivedIds] : threadIds;
     return ids.map((id) => {
-      const title = byId.get(id)?.title || "New chat";
-      return { id, title, snippet: snippets.get(byId.get(id)?.remoteId ?? "") };
+      const { title = "New chat", remoteId = "", lastMessageAt } = byId.get(id) ?? {};
+      // The same thing is said to him many times, so voice chats need their day.
+      const day =
+        id.startsWith("voice-") && lastMessageAt && shortDate(lastMessageAt.toISOString());
+      return { id, title, snippet: snippets.get(remoteId), day: day || undefined };
     });
   }, [threadIds, archivedIds, threadItems, snippets, query]);
   const run = (action: () => void) => {
@@ -156,12 +160,15 @@ export function CommandPalette() {
                     value={`chat ${chat.id}`}
                     keywords={[chat.title, chat.snippet ?? ""]}
                     onSelect={() =>
-                      run(() => aui.threads.switchToThread(chat.id, { unarchive: true }))
+                      run(() => aui.threads.switchToThread(chat.id, { unarchive: !chat.day }))
                     }
                   >
                     <MessageSquareIcon />
                     <span className="min-w-0">
                       <span className="block truncate">{chat.title}</span>
+                      {chat.day && (
+                        <span className="text-muted-foreground block text-xs">{chat.day}</span>
+                      )}
                       {chat.snippet && chat.snippet !== chat.title && (
                         <span className="text-muted-foreground block truncate text-xs">
                           {chat.snippet}

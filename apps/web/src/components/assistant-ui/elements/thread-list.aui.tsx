@@ -203,6 +203,15 @@ const FoldedChats: FC<{ title: string; isVoice?: boolean; searchQuery: string }>
       <summary className="text-muted-foreground hover:text-foreground cursor-pointer py-1.5 text-xs select-none">
         {title} ({ids.length})
       </summary>
+      {isVoice && !query && (
+        <Button
+          variant="ghost"
+          className="text-muted-foreground h-8 px-2 text-xs font-normal"
+          onClick={() => setIsClearing(true)}
+        >
+          Delete all voice chats
+        </Button>
+      )}
       <ul aria-label={title} className="mt-1 flex flex-col gap-0.5">
         {ids.map((id) => {
           const { title: name, lastMessageAt } = items.get(id) ?? {};
@@ -212,7 +221,8 @@ const FoldedChats: FC<{ title: string; isVoice?: boolean; searchQuery: string }>
               <Button
                 variant="ghost"
                 className="h-8 min-w-0 flex-1 justify-start gap-2 px-2 font-normal"
-                onClick={() => aui.threads().switchToThread(id, { unarchive: true })}
+                // Looking at a voice chat leaves it here; the button beside it moves it.
+                onClick={() => aui.threads().switchToThread(id, { unarchive: !isVoice })}
               >
                 <span className="truncate">{shown}</span>
                 {isVoice && lastMessageAt && (
@@ -234,22 +244,13 @@ const FoldedChats: FC<{ title: string; isVoice?: boolean; searchQuery: string }>
           );
         })}
       </ul>
-      {isVoice && !query && (
-        <Button
-          variant="ghost"
-          className="text-muted-foreground mt-1 h-8 px-2 text-xs font-normal"
-          onClick={() => setIsClearing(true)}
-        >
-          Delete all voice chats
-        </Button>
-      )}
       <AlertDialog open={isClearing} onOpenChange={setIsClearing}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {ids.length} voice chats?</AlertDialogTitle>
             <AlertDialogDescription>
               They can't be brought back. What Alfred did for you in them stays done, and voice
-              chats you've moved into your list are kept.
+              chats you've restored to your list are kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

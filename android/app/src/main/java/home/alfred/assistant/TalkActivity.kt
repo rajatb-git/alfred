@@ -102,12 +102,15 @@ class TalkActivity : Activity(), RecognitionListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.talk)
         window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        findViewById<TextView>(R.id.words).movementMethod = ScrollingMovementMethod()
+        findViewById<TextView>(R.id.words).apply {
+            movementMethod = ScrollingMovementMethod()
+            // Until something is said.
+            hint = resources.getStringArray(R.array.examples).random()
+        }
         findViewById<View>(R.id.outside).setOnClickListener { finish() }
         findViewById<View>(R.id.mark).setOnClickListener {
             when (phase) {
                 Phase.LISTENING -> act()
-                Phase.THINKING -> Unit
                 else -> listenInstead()
             }
         }
@@ -211,6 +214,7 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun show(next: Phase, words: String? = null) {
         phase = next
         findViewById<TextView>(R.id.status).setText(next.status)
+        findViewById<View>(R.id.mark).contentDescription = getString(next.status)
         if (words != null) findViewById<TextView>(R.id.words).apply { text = words; scrollTo(0, 0) }
         val isBusy = next != Phase.IDLE
         if (isBusy && next != Phase.SPEAKING) pulse.start() else pulse.cancel()
