@@ -57,10 +57,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
   `use-talk.ts` listens, sends to the open chat with `voice: true`, says each sentence once it's
   written, and listens again. Approvals share `saidYes` (shared `voice.ts`) and the spoken questions
   with the voice assistant (`/api/talk/question`).
-- **The Android app** (`android/`, stages 1 to 3 of 4): Alfred as the phone's assistant, "Hey Alfred",
+- **The Android app** (`android/`, all four stages): Alfred as the phone's assistant, "Hey Alfred",
   directions, calls, texts, alarms, timers, music, opening apps, volume, flashlight, do not disturb, and
   reading out and answering messages. `MessageService` sees the notifications; they go along with what's
-  said, and only reach the model through `phone_notifications`. New ones are read out without it. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
+  said, and only reach the model through `phone_notifications`. New ones are read out without it.
+  `Screen` holds what was showing when he was opened. It's sent only when `isAboutTheScreen`, its
+  words go in the instructions of that one turn, and `phone_screen` looks at the picture.
+  Pictures go to Ollama's provider as base64 text: a Buffer fails there. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
   listens when `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own,
   both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
   offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
@@ -180,7 +183,10 @@ Google Drive took its place. Don't suggest either again.
 
 Other work:
 
-4. **The Android app's last stage:** asking about what's on the screen. Controlling any app by reading and tapping the screen was left out on purpose.
+4. **The Android app** after the owner has used it: what they and the tester rounds find. Ideas that
+   came up: starting a WhatsApp message to someone who hasn't written, and Android's own low-power
+   listening if Google opens it to other assistants. Controlling any app by reading and tapping the
+   screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
 
 ## How to pick this up

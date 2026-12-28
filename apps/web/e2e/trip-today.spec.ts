@@ -108,7 +108,8 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   await page.clock.setSystemTime(new Date(Date.now() + 10 * 60_000));
   await page.goto("/");
   await expect(page).toHaveURL(/\/trips$/);
-  await page.getByRole("button", { name: /Tomorrow Newark/ }).click();
+  // Ten minutes before midnight, those ten minutes make it today.
+  await page.getByRole("button", { name: /(Tomorrow|Day 1 of 1) Newark/ }).click();
   await page.getByRole("button", { name: "On the day" }).click();
   await expect(page.getByText(/Alfred can't be reached. This is from/)).toBeVisible();
   await pass.click();
