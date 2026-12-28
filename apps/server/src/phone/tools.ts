@@ -150,7 +150,7 @@ const NO_ACCESS =
 const phoneNotificationsTool = createTool({
   id: TOOL.phoneNotifications,
   description:
-    "What's among the phone's notifications now: new messages from WhatsApp, texts and other apps, and what else is there. For read my messages, any new messages, what did Sam write.",
+    "What's among the phone's notifications now: new messages from WhatsApp, texts and other apps, and what else is there. For read my messages, any new messages, what did Sam write. Not for email: that's gmail_search.",
   inputSchema: z.object({
     from: z.string().max(100).optional().describe("Only for one person or app, as they said it"),
     all: z.boolean().optional().describe("true for every notification, not only messages"),
@@ -165,7 +165,9 @@ const phoneNotificationsTool = createTool({
         (!wanted || `${one.from} ${one.app}`.toLowerCase().includes(wanted)),
     );
     if (!found.length) {
-      return { note: `There's nothing new${from ? ` from ${from}` : ""} on the phone. Say so.` };
+      return {
+        note: `There's nothing new${from ? ` from ${from}` : ""} on the phone. Say so. If they asked about mail, load gmail and search that instead.`,
+      };
     }
     // In a group each text says who wrote it, so it starts with the group.
     const sentences = found.map(

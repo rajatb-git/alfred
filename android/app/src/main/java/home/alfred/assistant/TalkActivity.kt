@@ -131,7 +131,10 @@ class TalkActivity : Activity(), RecognitionListener {
             @Deprecated("Android still asks for it")
             override fun onError(id: String) = runOnUiThread { spoken() }
         })
-        open()
+        // On Android 17 the buttons change his own volume, and before that the music's.
+        volumeControlStream = sound.volumeControlStream
+        // Once he's on the screen, as Android 17 keeps an app that isn't silent.
+        window.decorView.post { open() }
     }
 
     /** His name or the button again, with this still open. */

@@ -7,7 +7,7 @@ import { type GmailMessage, header } from "../google/gmail/format";
 import { GMAIL, recipientsOf, replyContext } from "../google/gmail/tools";
 import { TASKS } from "../google/tasks/tools";
 import { forTheEar } from "../lib/for-the-ear";
-import { parseWhen } from "../lib/zoned-time";
+import { DAY_MS, parseWhen } from "../lib/zoned-time";
 import { pushText } from "../schedules/run";
 
 /** The parts of the inputs that are said. */
@@ -59,8 +59,11 @@ const names = (people: string[], given: string | string[] = []) =>
 
 function whenIn(text: string, timeZone: string, isSameDay = false): string {
   const { ms, date } = parseWhen(text, timeZone);
+  // The year is only said when it isn't the coming one, which may be a mistake.
+  const isOdd = ms < Date.now() - DAY_MS || ms > Date.now() + 300 * DAY_MS;
   return new Intl.DateTimeFormat("en-US", {
     ...(isSameDay ? {} : { weekday: "long", month: "long", day: "numeric" }),
+    ...(isOdd && !isSameDay ? { year: "numeric" } : {}),
     ...(date ? {} : { hour: "numeric", minute: "2-digit" }),
     timeZone,
   }).format(ms);

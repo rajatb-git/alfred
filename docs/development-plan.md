@@ -64,6 +64,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   `Screen` holds what was showing when he was opened. It's sent only when `isAboutTheScreen`, its
   words go in the instructions of that one turn, and `phone_screen` looks at the picture.
   Pictures go to Ollama's provider as base64 text: a Buffer fails there.
+  It targets Android 16 (SDK 36). At 37 it would need the local network permission to reach a server
+  at home. On Android 17 an app that isn't on the screen is silent, so nothing makes a sound before
+  `TalkActivity` shows.
   Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and listens when
   `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own, both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
   offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken

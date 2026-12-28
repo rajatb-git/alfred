@@ -322,7 +322,7 @@ describe("Calendar tools", () => {
     const ctx = {
       toolCallId: "c1",
       toolName: "calendar_create_event",
-      requestContext: { alfred: { timezone: "Europe/London", now: new Date() } },
+      requestContext: { alfred: { timezone: "Europe/London", now: "2026-06-28T10:00:00Z" } },
     };
     const refused = (error: string) => ({ proceed: false, output: { error } });
     expect(await hook({ summary: " ", start: "2026-07-01T14:00" }, ctx)).toEqual(
@@ -332,6 +332,24 @@ describe("Calendar tools", () => {
       await hook({ summary: "Call", start: "2026-07-01T14:00", end: "2026-07-01T14:00" }, ctx),
     ).toEqual(refused("The event has to end after it starts."));
     expect(await hook({ summary: "Call", start: "2026-07-01T14:00" }, ctx)).toBeUndefined();
+    // "January 8", in the year that's going by.
+    const past = { summary: "Dinner", start: "2026-01-08T19:00" };
+    expect(await hook(past, ctx)).toMatchObject({
+      output: { error: expect.stringContaining("is in the past, as today is 2026-06-28") },
+    });
+    expect(await hook({ ...past, inThePast: true }, ctx)).toBeUndefined();
+  });
+
+  it("sends back a made-up event before asking the owner about it", async () => {
+    google.on("GET", /\/calendars\/primary\/events\/w3$/, () => timed("w3", "Lunch", "", ""));
+    const ctx = { toolCallId: "c1", toolName: "x", requestContext: {} };
+    for (const tool of [calendarUpdateEventTool, calendarDeleteEventTool]) {
+      expect(await tool.beforeApproval!({ eventId: "Dinner with Dave" }, ctx)).toMatchObject({
+        proceed: false,
+        output: { error: expect.stringMatching(/^NOT DONE\. No event has the id/) },
+      });
+      expect(await tool.beforeApproval!({ eventId: "w3" }, ctx)).toBeUndefined();
+    }
   });
 
   it("moves an event and keeps its length", async () => {
