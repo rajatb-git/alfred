@@ -2,7 +2,7 @@ import { useAui } from "@assistant-ui/react";
 import { useEffect } from "react";
 import { stopReply } from "@/features/chats/running";
 import { openSettings } from "@/features/settings/route";
-import { closeTrips } from "@/features/trips/route";
+import { showChat } from "@/features/trips/route";
 import { queryClient, queryKeys } from "@/lib/query";
 import { focusComposer, useUi } from "@/stores/ui";
 import { matchShortcut } from "./shortcuts";
@@ -23,13 +23,14 @@ export function useShortcuts(): void {
           break;
         case "new-chat":
           ui.setPaletteOpen(false);
-          closeTrips();
+          showChat();
           void aui.threads.switchToNewThread();
           window.setTimeout(focusComposer, 50);
           break;
         case "focus":
           ui.setPaletteOpen(false);
-          focusComposer();
+          showChat();
+          window.setTimeout(focusComposer, 50);
           break;
         case "sidebar":
           ui.toggleSidebar();

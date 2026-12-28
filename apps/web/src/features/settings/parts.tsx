@@ -1,8 +1,9 @@
 import { ChevronDownIcon, ChevronRightIcon, LoaderIcon } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Reveal } from "@/features/tools/web/parts";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { cn } from "@/lib/utils";
 
 /** The title of a settings page, what it's for in a line, and the rest for whoever wants it. */
@@ -106,9 +107,26 @@ export function Fold({
 /** A form that stays closed until it's wanted. */
 export function OpensForm({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  if (open) return <div className="page-in">{children}</div>;
+  const button = useFocusOnClose<HTMLButtonElement>(open);
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) form.current?.querySelector("input")?.focus();
+  }, [open]);
+  if (open) {
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape from the form inside
+      <div
+        ref={form}
+        data-escape-cancels
+        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        className="page-in"
+      >
+        {children}
+      </div>
+    );
+  }
   return (
-    <Button variant="outline" className="mt-3" onClick={() => setOpen(true)}>
+    <Button ref={button} variant="outline" className="mt-3" onClick={() => setOpen(true)}>
       {label}
     </Button>
   );

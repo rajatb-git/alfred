@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { openSettings } from "@/features/settings/route";
-import { closeTrips, openBrief, openTrips } from "@/features/trips/route";
+import { openBrief, openTrips, showChat } from "@/features/trips/route";
 import { useUi } from "@/stores/ui";
 
 export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigate?: () => void }) {
@@ -48,7 +48,7 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
           const chat =
             '[data-slot="aui_thread-list-item-trigger"], [data-slot="aui_thread-list-new"]';
           if (!target.closest(chat)) return;
-          closeTrips();
+          showChat();
           onNavigate?.();
         }}
       >

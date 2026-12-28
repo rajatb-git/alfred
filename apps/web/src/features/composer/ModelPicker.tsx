@@ -86,7 +86,8 @@ export function ModelPicker() {
           size="sm"
           aria-label={`Model: ${label}. Choose a model`}
           className={cn(
-            "text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 max-w-[11rem] gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
+            // On a phone a long name gives way, so Send stays on the screen.
+            "text-muted-foreground hover:text-foreground h-7 pointer-coarse:h-9 min-w-0 max-w-[11rem] shrink gap-1.5 rounded-full px-2.5 text-[13px] font-normal",
             unreachable && "text-rose hover:text-rose",
           )}
         >

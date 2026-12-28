@@ -32,7 +32,7 @@ import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { PAGES } from "@/features/settings/pages";
 import { shortDate } from "@/features/settings/parts";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
-import { closeTrips, openBrief, openMoney, openTrips } from "@/features/trips/route";
+import { openBrief, openMoney, openTrips, showChat } from "@/features/trips/route";
 import { switchTheme, useAppearance } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
@@ -117,7 +117,7 @@ export function CommandPalette() {
                 value="new chat"
                 onSelect={() =>
                   run(() => {
-                    closeTrips();
+                    showChat();
                     void aui.threads.switchToNewThread();
                   })
                 }
@@ -126,7 +126,15 @@ export function CommandPalette() {
                 New chat
                 <Keys id="new-chat" />
               </CommandItem>
-              <CommandItem value="go to the message box write" onSelect={() => run(focusComposer)}>
+              <CommandItem
+                value="go to the message box write"
+                onSelect={() =>
+                  run(() => {
+                    showChat();
+                    window.setTimeout(focusComposer, 50);
+                  })
+                }
+              >
                 <TextCursorInputIcon />
                 Go to the message box
                 <Keys id="focus" />
@@ -160,7 +168,10 @@ export function CommandPalette() {
                     value={`chat ${chat.id}`}
                     keywords={[chat.title, chat.snippet ?? ""]}
                     onSelect={() =>
-                      run(() => aui.threads.switchToThread(chat.id, { unarchive: !chat.day }))
+                      run(() => {
+                        showChat();
+                        void aui.threads.switchToThread(chat.id, { unarchive: !chat.day });
+                      })
                     }
                   >
                     <MessageSquareIcon />

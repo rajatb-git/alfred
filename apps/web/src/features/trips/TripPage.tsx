@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { uploadUrl } from "@/runtime/attachment-adapter";
 import { asDate, countdown, dateRange, degrees, mapUrl, skyOf } from "./format";
 import { useTripChange } from "./queries";
-import { closeTrips, openTrips } from "./route";
+import { openTrips, showChat } from "./route";
 import { TripDays } from "./TripDays";
 import { TripQuestions } from "./TripQuestions";
 import { TripForm } from "./TripsView";
@@ -311,7 +311,7 @@ export function TripPage({ trip }: { trip: TripRecord }) {
   const { intro, weather, sections } = trip.page;
 
   const ask = async () => {
-    closeTrips();
+    showChat();
     await aui.threads().switchToNewThread();
     aui.composer().setText(`About my trip to ${trip.title}: `);
     focusComposerEnd();
