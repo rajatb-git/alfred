@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/outside"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/card"
+        android:clickable="true"
+        android:fitsSystemWindows="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="28dp"
+            android:paddingTop="28dp"
+            android:paddingBottom="28dp">
+
+            <ImageButton
+                android:id="@+id/mark"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:background="@drawable/alfred"
+                android:contentDescription="@string/try_it" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/quiet"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/words"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:maxHeight="320dp"
+                android:minHeight="64dp"
+                android:scrollbars="vertical"
+                android:textColor="@color/shirt"
+                android:textSize="21sp" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

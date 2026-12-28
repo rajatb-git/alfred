@@ -57,6 +57,14 @@ Each line is working, tested, and described for the owner in `docs/status-report
   `use-talk.ts` listens, sends to the open chat with `voice: true`, says each sentence once it's
   written, and listens again. Approvals share `saidYes` (shared `voice.ts`) and the spoken questions
   with the voice assistant (`/api/talk/question`).
+- **The Android app** (`android/`, stage 1 of 4): Alfred as the phone's assistant, "Hey Alfred", and
+  directions. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
+  listens when `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own,
+  both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
+  offer `phone/tools.ts`, whose result the phone acts on (`PhoneActions.kt`). "Hey Alfred" is
+  sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
+  quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
+  speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
 - **Home habits** (`home/habits.ts`): found in code in two weeks of Home Assistant's logbook, less
   what automations and scripts did. Only things that are safe to do unasked are offered, so never
   opening or unlocking. The button is the owner's OK.
@@ -123,7 +131,9 @@ Waiting on the owner, or needs their devices:
    expanded error text from the tool row.
 2. **Robinhood is on hold.** Robinhood's shared sign-in client rejects Alfred's redirect
    address, and only Robinhood can allow it. Don't work on it unless the owner raises it.
-3. **Phone check.** Shortcuts, sharing and hands-free talking are untested on a real Android phone:
+3. **The Android app** ran on an emulator with a stand-in for speech and Google Maps, never on a real
+   phone: battery use, "Hey Alfred" with a real voice, the car, and the power button are unknown.
+   **Phone check.** Shortcuts, sharing and hands-free talking are untested on a real Android phone:
    whether Talk to Alfred listens and speaks without a tap first, and how Chrome's recognition ends.
 4. **Voice check.** The integration is untested on a real Home Assistant Voice device:
    speech length, the yes-or-no turn, and how long a slow model can take before HA gives
@@ -165,8 +175,10 @@ Google Drive took its place. Don't suggest either again.
 
 Other work:
 
-4. **A small Android app** so Alfred can be the phone's default assistant (Android only
-   allows native apps there). Large; only if the shortcuts aren't enough.
+4. **The Android app's next stages**, once stage 1 works on the owner's phone: phone actions (calls,
+   texts, alarms, timers, music, opening apps, volume, flashlight, do not disturb); reading out
+   notifications and answering messages; asking about what's on the screen. Sending a message asks
+   first. Controlling any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
 
 ## How to pick this up

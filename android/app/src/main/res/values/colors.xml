@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="jacket">#132a30</color>
+    <color name="room">@color/jacket</color>
+    <color name="shirt">#f6ecd6</color>
+    <color name="quiet">#a8b5b2</color>
+    <color name="brass">#dcb566</color>
+</resources>

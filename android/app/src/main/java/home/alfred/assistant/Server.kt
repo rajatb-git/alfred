@@ -1,0 +1,80 @@
+package home.alfred.assistant
+
+import android.content.Context
+import android.net.Uri
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.util.TimeZone
+import org.json.JSONException
+import org.json.JSONObject
+
+/** What Alfred says, and what the phone should do after it. */
+class Reply(
+    val speech: String,
+    /** He asked something, so listen again. */
+    val asksBack: Boolean,
+    /** What he asked is whether to go ahead. */
+    val needsOk: Boolean,
+    val actions: List<JSONObject>,
+)
+
+/** What went wrong, in words for the owner. */
+class ServerProblem(message: String) : IOException(message)
+
+/** The address and key in the link from Alfred's settings. */
+fun readLink(link: Uri?): Pair<String, String>? {
+    if (link?.scheme != "alfred" || link.host != "connect") return null
+    val address = link.getQueryParameter("address")?.trimEnd('/')
+    val key = link.getQueryParameter("key")
+    val isWeb = Uri.parse(address ?: "").run { scheme in listOf("http", "https") && !host.isNullOrEmpty() }
+    return if (isWeb && !key.isNullOrBlank()) address!! to key else null
+}
+
+/**
+ * Sends what was said to Alfred and waits for his answer, which can take a slow model minutes.
+ * Everything with the same `conversation` is one chat.
+ */
+fun say(context: Context, text: String, conversation: String): Reply {
+    val prefs = Prefs(context)
+    val address = prefs.address ?: throw ServerProblem(context.getString(R.string.wrong_key))
+    val host = Uri.parse(address).host
+    val body = JSONObject()
+        .put("text", text)
+        .put("conversationId", conversation)
+        .put("timezone", TimeZone.getDefault().id)
+    val answer = try {
+        val connection = URL("$address/api/voice/turn").openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 180_000
+        connection.setRequestProperty("Authorization", "Bearer ${prefs.key}")
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        when (connection.responseCode) {
+            200 -> connection.inputStream.bufferedReader().use { it.readText() }
+            401 -> throw ServerProblem(context.getString(R.string.wrong_key))
+            else -> throw ServerProblem(context.getString(R.string.no_answer, host))
+        }
+    } catch (problem: ServerProblem) {
+        throw problem
+    } catch (_: SocketTimeoutException) {
+        throw ServerProblem(context.getString(R.string.too_slow))
+    } catch (_: IOException) {
+        throw ServerProblem(context.getString(R.string.no_answer, host))
+    }
+    return try {
+        val json = JSONObject(answer)
+        val actions = json.optJSONArray("actions")
+        Reply(
+            speech = json.getString("speech"),
+            asksBack = json.getBoolean("continueConversation"),
+            needsOk = json.optBoolean("needsOk"),
+            actions = List(actions?.length() ?: 0) { actions!!.getJSONObject(it) },
+        )
+    } catch (_: JSONException) {
+        throw ServerProblem(context.getString(R.string.odd_answer))
+    }
+}
