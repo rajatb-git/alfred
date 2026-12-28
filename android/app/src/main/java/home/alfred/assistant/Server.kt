@@ -75,7 +75,14 @@ fun connectionProblem(context: Context): String? = try {
  * Sends what was said to Alfred and waits for his answer. Everything with the same `conversation`
  * is one chat. `readOut` is what this answers, when he read out a message by himself.
  */
-fun say(context: Context, text: String, conversation: String, readOut: String? = null): Reply {
+fun say(
+    context: Context,
+    text: String,
+    conversation: String,
+    readOut: String? = null,
+    isLocked: Boolean = false,
+    wasCutShort: Boolean = false,
+): Reply {
     val prefs = Prefs(context)
     val answer = call(
         context,
@@ -85,6 +92,8 @@ fun say(context: Context, text: String, conversation: String, readOut: String? =
             .put("conversationId", conversation)
             .put("timezone", TimeZone.getDefault().id)
             .put("readOut", readOut)
+            .put("isLocked", isLocked)
+            .put("wasCutShort", wasCutShort)
             .put("notifications", MessageService.running?.view())
             .put("canSeeScreen", prefs.seesScreen)
             .put("screen", if (prefs.seesScreen && isAboutTheScreen(text)) Screen.view() else null),

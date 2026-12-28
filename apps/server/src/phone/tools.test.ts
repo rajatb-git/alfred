@@ -1,6 +1,7 @@
 import type { PhoneResult } from "@alfred/shared";
 import { TOOL } from "@alfred/shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { makeRequestContext } from "../agent/context";
 import { buildTools } from "../agent/toolsets";
 import { clearAccessTokens } from "../google/client";
 import { setConsentOverride } from "../google/consent-override";
@@ -38,6 +39,8 @@ const PEOPLE = [
     names: [{ displayName: "Dentist" }],
     phoneNumbers: [phone("+1 555 010 0155"), phone("+1 555 010 0166")],
   },
+  { names: [{ displayName: "Mom" }], phoneNumbers: [phone("+1 555 010 0177", "mobile")] },
+  { names: [{ displayName: "Mom's Book Club" }], phoneNumbers: [phone("+1 555 010 0188")] },
   { names: [{ displayName: "Quiet Quinn" }], emailAddresses: [{ value: "q@example.com" }] },
 ];
 
@@ -53,8 +56,10 @@ async function setup() {
       : google.fetcher(url, init),
   );
   const tools = await buildTools(ON_PHONE);
-  const use = (name: string, input: object) =>
-    tools[name].execute(input, {}) as Promise<PhoneResult>;
+  const use = (name: string, input: object, more: object = {}) =>
+    tools[name].execute(input, {
+      requestContext: makeRequestContext({ ...ON_PHONE, ...more }),
+    }) as Promise<PhoneResult>;
   return { use };
 }
 
@@ -63,6 +68,7 @@ describe("whose number it is", () => {
     await setup();
     expect(await numberOf("+1 (555) 010-0199")).toMatchObject({ number: "+15550100199" });
     expect(await numberOf("sam carter")).toMatchObject({ number: "5550100111" });
+    expect(await numberOf("mom")).toMatchObject({ name: "Mom" });
     // With several, a text or a call goes to the mobile.
     expect(await numberOf("Priya")).toMatchObject({ number: "+15550100144" });
     expect(await numberOf("Priya", "work")).toMatchObject({ number: "+15550100133" });
@@ -117,6 +123,36 @@ describe("what the phone is told to do", () => {
       { do: "disturb", isOn: true },
       "Do not disturb on",
     ]);
+  });
+
+  it("says that it can't change what's set, and opens the clock or Maps for it", async () => {
+    const { use } = await setup();
+    const alarm = await use(TOOL.phoneAlarm, { time: "06:00", change: true });
+    expect(alarm).toMatchObject({ action: { do: "clock", show: "alarms" } });
+    expect(alarm.note).toContain("NOTHING WAS CHANGED OR CANCELLED");
+    expect((await use(TOOL.phoneTimer, { minutes: 5, change: true })).action).toEqual({
+      do: "clock",
+      show: "timers",
+    });
+    expect((await use(TOOL.phoneNavigate, { stop: true })).note).toContain("STILL RUNNING");
+    expect((await use(TOOL.phoneNavigate, { to: "Priya's house" })).error).toMatch(/address/);
+  });
+
+  it("sets an alarm for one day only when the clock can, and asks otherwise", async () => {
+    const { use } = await setup();
+    // Friday evening in Chicago.
+    const now = new Date("2027-01-09T03:00:00Z");
+    const alarm = (said: string, day: string) =>
+      use(
+        TOOL.phoneAlarm,
+        { time: "08:00", days: [day] },
+        { said, now, timezone: "America/Chicago" },
+      );
+    const once = await alarm("wake me at 8 on Saturday", "saturday");
+    expect(once.action).toEqual({ do: "alarm", hour: 8, minute: 0 });
+    expect((await alarm("an alarm for 8 on Sunday", "sunday")).error).toMatch(/every sunday, or/);
+    const weekly = await alarm("an alarm for 8 every Sunday", "sunday");
+    expect(weekly.action).toMatchObject({ days: [0] });
   });
 
   it("does nothing when something's missing, and says so", async () => {

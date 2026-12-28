@@ -193,13 +193,14 @@ class SessionService : VoiceInteractionSessionService() {
 
         override fun onPrepareShow(args: Bundle?, showFlags: Int) {
             super.onPrepareShow(args, showFlags)
-            setDisabledShowContext(if (Prefs(context).seesScreen) 0 else LOOK)
+            setDisabledShowContext(if (Prefs(context).seesScreen && !TalkActivity.isShowing) 0 else LOOK)
         }
 
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
             handler.removeCallbacksAndMessages(null)
-            Screen.clear()
+            // Opened again over himself, they still mean what was there before.
+            if (!TalkActivity.isShowing) Screen.clear()
             val talk = Intent(context, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (args?.containsKey(READ_OUT) == true) talk.putExtras(args)
             context.startActivity(talk)

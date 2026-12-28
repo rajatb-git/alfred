@@ -19,6 +19,10 @@
     <string name="phone_refused">The phone couldn\'t do that. It said: %1$s</string>
     <string name="no_flashlight">This phone has no flashlight.</string>
     <string name="disturb_not_allowed">Alfred isn\'t allowed to change do not disturb yet. Allow it in his app.</string>
+    <string name="still_quiet">Do not disturb is still on. You turned it on yourself, so only you can turn it off.</string>
+    <string name="still_locked">The phone is still locked, so that isn\'t done.</string>
+    <string name="no_yes">I didn\'t hear a yes, so I haven\'t done that.</string>
+    <string name="left_early">You left before Alfred was done, so nothing was done on the phone.</string>
     <string name="text_not_sent">Your text to %1$s didn\'t go. Check the signal and try again.</string>
     <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
     <string name="too_slow">Alfred took too long to answer.</string>
@@ -82,7 +86,7 @@
     <string name="listen_car">While charging, or connected to your car</string>
     <string name="listen_always">Always</string>
     <string name="locked">Answer while the phone is locked</string>
-    <string name="locked_note">Off, he asks you to unlock it first. On, anyone holding your phone can ask him about your mail, calendar and home. Anything that needs your OK waits for you to unlock it either way.</string>
+    <string name="locked_note">Off, he asks you to unlock it first. On, anyone holding your phone can ask him about your mail, calendar and home. What needs your OK, or opens another app, such as a timer, waits for you to unlock it either way.</string>
     <string name="try_it">Talk to Alfred</string>
     <string name="listening_channel">Listening for “Hey Alfred”</string>
     <string name="listening_note">Tap to change when Alfred listens.</string>

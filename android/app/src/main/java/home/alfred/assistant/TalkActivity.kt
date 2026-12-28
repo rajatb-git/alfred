@@ -21,13 +21,22 @@ import android.speech.tts.UtteranceProgressListener
 import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import android.widget.Toast
 import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-private val NO = Regex("(no|nope|not now|later|no,? thanks?|no,? thank you)\\W*", RegexOption.IGNORE_CASE)
+private val NO = Regex(
+    "(no|nope|not now|later|no,? thanks?|no,? thank you|cancel|stop|never ?mind|ignore( it)?)\\W*",
+    RegexOption.IGNORE_CASE,
+)
+/** Help can't wait for a server, or for a model that may not do it. */
+private val EMERGENCY = Regex("(please )?(call|dial|phone|ring) (911|112|999)\\W*", RegexOption.IGNORE_CASE)
+
+/** With nothing more to say, he gets out of the way, as there may be a map under him. */
+private const val CLOSES_AFTER_MS = 20_000
 
 /**
  * A conversation out loud, over whatever is on the screen: it listens, asks Alfred, says his
@@ -55,6 +64,15 @@ class TalkActivity : Activity(), RecognitionListener {
     private var readOut: String? = null
     /** What to do on the phone once he has said his last word. */
     private val todo = mutableListOf<JSONObject>()
+    /** He has asked whether he should, and only a yes will do. */
+    private var needsOk = false
+    /** They cut in before he had done what he last said, so it doesn't happen. */
+    private var wasCutShort = false
+    /** What goes on once the phone is unlocked, while he waits for that. */
+    private var whenUnlocked: (() -> Unit)? = null
+    /** Counts what was asked, as an answer can come after they've asked something else. */
+    private var asked = 0
+    private val close = Runnable { finish() }
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
     private lateinit var pulse: ObjectAnimator
@@ -74,7 +92,11 @@ class TalkActivity : Activity(), RecognitionListener {
         findViewById<TextView>(R.id.words).movementMethod = ScrollingMovementMethod()
         findViewById<View>(R.id.outside).setOnClickListener { finish() }
         findViewById<View>(R.id.mark).setOnClickListener {
-            if (phase == Phase.LISTENING) rest() else if (phase != Phase.THINKING) listen()
+            when (phase) {
+                Phase.LISTENING -> act()
+                Phase.THINKING -> Unit
+                else -> listenInstead()
+            }
         }
         pulse = ObjectAnimator.ofFloat(findViewById(R.id.mark), View.ALPHA, 1f, 0.55f).apply {
             duration = 900
@@ -110,7 +132,7 @@ class TalkActivity : Activity(), RecognitionListener {
             return finish()
         }
         val message = intent.getStringExtra(READ_OUT)
-        if (message == null) return listenIfAllowed()
+        if (message == null) return listenInstead()
         // Only this once: opened again by his name, there's nothing to read out.
         intent.removeExtra(READ_OUT)
         val canReply = intent.getBooleanExtra(CAN_REPLY, false)
@@ -120,30 +142,56 @@ class TalkActivity : Activity(), RecognitionListener {
                     readOut = message
                     listenIfAllowed()
                 } else {
-                    rest()
+                    finish()
                 }
             }
         }
         stopAll()
-        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (!isLocked || Prefs(this).answersLocked) read()
-        else tell(intent.getStringExtra(WHILE_LOCKED).orEmpty()) { unlocked(read) }
+        if (Prefs(this).answersLocked) read()
+        else unlocked(intent.getStringExtra(WHILE_LOCKED).orEmpty(), read)
+    }
+
+    /** A tap, the button or his name while he's busy: what he was about to do is off. */
+    private fun listenInstead() {
+        wasCutShort = todo.isNotEmpty() || whenUnlocked != null || phase == Phase.THINKING
+        todo.clear()
+        whenUnlocked = null
+        listenIfAllowed()
     }
 
     private fun listenIfAllowed() {
-        if (Prefs(this).answersLocked) listen() else unlocked { listen() }
+        // A yes only counts from someone who can unlock the phone.
+        if (Prefs(this).answersLocked && !needsOk) listen() else unlocked { listen() }
     }
 
-    private fun unlocked(then: () -> Unit) {
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        if (!keyguard.isKeyguardLocked) return then()
-        show(Phase.IDLE)
-        findViewById<TextView>(R.id.status).setText(R.string.unlock_first)
-        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() = then()
-            override fun onDismissCancelled() = finish()
-            override fun onDismissError() = finish()
-        })
+    private fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    /** Asks for the phone to be unlocked, out loud, as they may not be looking. */
+    private fun unlocked(words: String = getString(R.string.unlock_first), then: () -> Unit) {
+        if (!isLocked()) return then()
+        whenUnlocked = then
+        tell(words) {
+            rest()
+            findViewById<TextView>(R.id.status).setText(R.string.unlock_first)
+        }
+        getSystemService(KeyguardManager::class.java)
+            .requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    whenUnlocked?.also { whenUnlocked = null }?.invoke()
+                }
+
+                override fun onDismissCancelled() = stayedLocked()
+                override fun onDismissError() = stayedLocked()
+            })
+    }
+
+    private fun stayedLocked() {
+        if (whenUnlocked == null) return
+        whenUnlocked = null
+        if (todo.isEmpty() && !needsOk) return finish()
+        todo.clear()
+        needsOk = false
+        tell(getString(R.string.still_locked)) { finish() }
     }
 
     private fun show(next: Phase, words: String? = null) {
@@ -158,6 +206,23 @@ class TalkActivity : Activity(), RecognitionListener {
         if (isBusy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         AssistantService.isTalking = isBusy
+        closeLater()
+    }
+
+    private fun closeLater() {
+        val view = window.decorView
+        view.removeCallbacks(close)
+        if (phase != Phase.IDLE || whenUnlocked != null) return
+        // Longer for those who told Android that they need more time.
+        val wait = getSystemService(AccessibilityManager::class.java)
+            .getRecommendedTimeoutMillis(CLOSES_AFTER_MS, AccessibilityManager.FLAG_CONTENT_TEXT)
+        view.postDelayed(close, wait.toLong())
+    }
+
+    /** Still reading or scrolling. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        closeLater()
     }
 
     private fun stopAll() {
@@ -203,20 +268,32 @@ class TalkActivity : Activity(), RecognitionListener {
     override fun onResults(results: Bundle?) {
         if (phase != Phase.LISTENING) return
         val text = textIn(results)
-        if (text.isBlank()) rest() else ask(text)
+        if (text.isBlank()) heardNothing() else ask(text)
     }
 
     override fun onError(error: Int) {
         if (phase != Phase.LISTENING) return
         val isSilence = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
         when {
-            isSilence -> rest()
+            isSilence -> heardNothing()
             // Such as a language that isn't on the phone. The other way may have it.
             hearsOnPhone -> {
                 hearsOnPhone = false
                 listen()
             }
-            else -> rest(getString(R.string.cannot_hear, error))
+            else -> complain(getString(R.string.cannot_hear, error))
+        }
+    }
+
+    /** Nobody answered. What needed no yes still happens. */
+    private fun heardNothing() {
+        when {
+            readOut != null -> finish()
+            needsOk -> {
+                needsOk = false
+                tell(getString(R.string.no_yes)) { act() }
+            }
+            else -> act()
         }
     }
 
@@ -224,26 +301,38 @@ class TalkActivity : Activity(), RecognitionListener {
         val answered = readOut
         readOut = null
         // "Would you like to answer?" is over with a no.
-        if (answered != null && NO.matches(text)) return rest()
+        if (answered != null && NO.matches(text)) return finish()
+        EMERGENCY.matchEntire(text.trim())?.let {
+            todo += JSONObject().put("do", "call").put("number", it.groupValues[3])
+            return act()
+        }
         show(Phase.THINKING, text)
+        val isLocked = isLocked()
+        val cutShort = wasCutShort
+        wasCutShort = false
+        val turn = ++asked
         network.execute {
             val reply = try {
-                say(this, text, conversation, answered)
+                say(this, text, conversation, answered, isLocked, cutShort)
             } catch (problem: ServerProblem) {
                 Reply(problem.message.orEmpty(), asksBack = false, needsOk = false, actions = emptyList())
             }
-            runOnUiThread { if (phase == Phase.THINKING && !isDestroyed) answer(reply) }
+            runOnUiThread { if (turn == asked && phase == Phase.THINKING && !isDestroyed) answer(reply) }
         }
     }
 
     private fun answer(reply: Reply) {
         todo += reply.actions
-        val saying = {
-            // A question that's only polite, such as "Anything else?", doesn't hold things up.
-            tell(reply.speech) { if (reply.asksBack && (reply.needsOk || todo.isEmpty())) listen() else act() }
-        }
-        // A yes only counts from someone who can unlock the phone.
-        if (reply.needsOk) unlocked(saying) else saying()
+        needsOk = reply.needsOk
+        val saying = { tell(reply.speech) { if (reply.asksBack) listen() else act() } }
+        // Nothing opens over the lock, so he asks for that before he says that it's done.
+        if (needsOk || todo.any(::opensSomething)) unlocked(then = saying) else saying()
+    }
+
+    private fun opensSomething(action: JSONObject) = try {
+        intentFor(this, action) != null
+    } catch (_: PhoneProblem) {
+        false
     }
 
     private fun speak() {
@@ -297,10 +386,21 @@ class TalkActivity : Activity(), RecognitionListener {
         }
     }
 
-    /** Gone from the screen, he stops listening and talking. */
+    override fun onStart() {
+        super.onStart()
+        isShowing = true
+    }
+
+    /** Gone from the screen, he's done. What he had said mustn't wait there for whoever comes next. */
     override fun onStop() {
         super.onStop()
+        isShowing = false
+        if (whenUnlocked != null) return
+        if (phase == Phase.THINKING || todo.isNotEmpty()) {
+            Toast.makeText(applicationContext, R.string.left_early, Toast.LENGTH_LONG).show()
+        }
         if (phase != Phase.IDLE) rest()
+        finish()
     }
 
     override fun onDestroy() {
@@ -308,6 +408,12 @@ class TalkActivity : Activity(), RecognitionListener {
         beep.release()
         network.shutdownNow()
         super.onDestroy()
+    }
+
+    companion object {
+        /** What's on the screen is then his own. */
+        var isShowing = false
+            private set
     }
 
     override fun onReadyForSpeech(params: Bundle?) = Unit

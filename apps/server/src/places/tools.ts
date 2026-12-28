@@ -49,10 +49,15 @@ export const placesFindTool = createTool({
 export async function destinationOf(to: string): Promise<Destination | { problem: string }> {
   const { db } = services();
   const name = to.trim().replace(/^(my|the) /i, "");
-  const zone = await zoneNamed(db, name).catch(() => undefined);
+  let whyNot = `There's no zone called ${name}.`;
+  const zone = await zoneNamed(db, name).catch(() => {
+    whyNot = `Home Assistant can't be reached, and it's what knows where ${name} is.`;
+    return undefined;
+  });
   if (zone) return { name: zone.name, point: zone };
-  if (/^(home|work|office|school|gym)$/i.test(name)) {
-    return { problem: `Home Assistant has no zone called ${name}. Ask them for the address.` };
+  // Google would find some place of that name, or take the words for an address.
+  if (/^(home|work|office|school|gym)$|['’]s (house|home|place|flat|apartment)$/i.test(name)) {
+    return { problem: `${whyNot} Ask them for the address.` };
   }
   const owner = await ownerPlace(db);
   const near = "problem" in owner ? undefined : owner;

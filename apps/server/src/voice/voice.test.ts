@@ -1,4 +1,4 @@
-import { type PhoneAction, saidYes } from "@alfred/shared";
+import { type PhoneAction, saidNo, saidYes } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { buildInstructions } from "../agent/instructions";
@@ -103,7 +103,15 @@ describe("talking to Alfred through Home Assistant", () => {
     await say("unlock the front door", "01JNO");
     const after = await say("no, leave it", "01JNO");
     expect(home.entity("lock.front_door")?.state).toBe("locked");
-    expect(after.continueConversation).toBe(false);
+    expect(after).toEqual({
+      speech: "Okay, I won't unlock the front door.",
+      continueConversation: false,
+    });
+    // Something else than a yes or a no is a new request, and a later yes is to nothing.
+    await say("unlock the front door", "01JELSE");
+    await say("okay, hold on, good evening", "01JELSE");
+    await say("yes", "01JELSE");
+    expect(home.entity("lock.front_door")?.state).toBe("locked");
   });
 
   it("refuses a conversation id that isn't one", async () => {
@@ -131,7 +139,9 @@ describe("talking to Alfred on the phone", () => {
     const { say } = await setup("phone");
     const asked = await say("text 5550100199 Running late, sorry");
     expect(asked).toMatchObject({
-      speech: expect.stringMatching(/^Your text to 5550100199: Running late, sorry\. .*send it\?$/),
+      speech: expect.stringMatching(
+        /^Your text message to 5550100199: Running late, sorry\. .*send it\?$/,
+      ),
       needsOk: true,
       actions: [],
     });
@@ -185,7 +195,7 @@ describe("talking to Alfred on the phone", () => {
 
     // To someone else, or when they insist, it's a text.
     const text = await say("tell 5550100199 Hello", "01JSMS", { notifications });
-    expect(text.speech).toMatch(/^Your text to 5550100199: Hello\./);
+    expect(text.speech).toMatch(/^Your text message to 5550100199: Hello\./);
     const nobody = await say("tell Zelda Hello", "01JNOB", { notifications });
     expect(nobody).toMatchObject({ needsOk: false, actions: [] });
     // Without access to the notifications, there are none to read.
@@ -220,6 +230,141 @@ describe("talking to Alfred on the phone", () => {
     expect(seen).toContain("Some apps, such as banks, hide it");
   });
 
+  it("sends only what was read back, to whom it was read back", async () => {
+    const { say } = await setup("phone");
+    const from = (name: string) => ({
+      key: name,
+      app: "WhatsApp",
+      from: name,
+      texts: ["Hi"],
+      isMessage: true,
+      canReply: true,
+    });
+    const sam = { notifications: [from("Sam Carter")] };
+    const asked = await say("tell Sam On my way", "01JWHO", sam);
+    expect(asked.speech).toMatch(/^Your answer to Sam Carter on WhatsApp: On my way\./);
+    // "Yeah, but" isn't a yes.
+    expect((await say("yeah, but make it 7", "01JWHO", sam)).actions).toEqual([]);
+
+    // Sam's message is gone before the yes, so it would go another way: he asks again.
+    await say("tell Sam On my way", "01JGONE", sam);
+    const other = { notifications: [from("Sam Reed"), from("Samantha Lee")] };
+    expect(await say("yes", "01JGONE", other)).toMatchObject({
+      speech: "Your answer to Sam Reed on WhatsApp: On my way. Should I send it?",
+      needsOk: true,
+      actions: [],
+    });
+    expect((await say("yes", "01JGONE", other)).actions).toMatchObject([{ name: "Sam Reed" }]);
+
+    // Two of them: he asks which, and listens for it.
+    const both = { notifications: [from("Sam Reed"), from("Sam Carter")] };
+    expect(await say("tell Sam On my way", "01JBOTH", both)).toMatchObject({
+      needsOk: false,
+      actions: [],
+      continueConversation: true,
+    });
+  });
+
+  it("asks about each of two texts, whatever they say to the first", async () => {
+    const { say } = await setup("phone");
+    const to = ["5550100111", "5550100122"];
+    setModelOverride(
+      scriptedModel((prompt) =>
+        prompt.at(-1)?.role === "tool"
+          ? { text: "All right." }
+          : {
+              toolCalls: to.map((number) => ({
+                toolName: "phone_text",
+                input: { to: number, text: "Running late" },
+              })),
+            },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const first = await say("text both that I'm late", "01JTWO");
+    expect(first.speech).toMatch(/^Your text message to 5550100111/);
+    const second = await say("no", "01JTWO");
+    expect(second).toMatchObject({ needsOk: true, actions: [] });
+    expect(second.speech).toMatch(/Your text message to 5550100122/);
+    expect((await say("yes", "01JTWO")).actions).toMatchObject([{ number: "5550100122" }]);
+  });
+
+  it("takes no yes from a locked phone", async () => {
+    const { say } = await setup("phone");
+    await say("unlock the front door", "01JLOCK");
+    expect(await say("yes", "01JLOCK", { isLocked: true })).toMatchObject({
+      speech: "Unlock your phone first. Should I unlock the front door?",
+      needsOk: true,
+    });
+    expect(home.entity("lock.front_door")?.state).toBe("locked");
+    await say("yes", "01JLOCK");
+    expect(home.entity("lock.front_door")?.state).toBe("unlocked");
+  });
+
+  it("knows that what was cut short wasn't done", async () => {
+    const { h, say } = await setup("phone");
+    expect((await say("navigate to home", "01JCUT")).actions).toHaveLength(1);
+    expect(await say("no, cancel", "01JCUT", { wasCutShort: true })).toMatchObject({
+      speech: "Okay, I won't.",
+      actions: [],
+    });
+    const chat = JSON.stringify(await listMessages(h.services.db, "voice-01JCUT"));
+    expect(chat).toContain("NOT DONE. They cut in");
+  });
+
+  it("takes only an answer to a message he read out by himself", async () => {
+    const { say } = await setup("phone");
+    let tools: string[] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        tools = (options.tools ?? []).map((tool) => tool.name);
+        return { text: "I'm on it." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const readOut = "Sam on WhatsApp: Where are you? Would you like to answer?";
+    expect(await say("yes", "01JYES", { readOut })).toMatchObject({
+      speech: "What should I say?",
+      continueConversation: true,
+    });
+    expect(tools).toEqual([]);
+    await say("take the next exit on the left", "01JCAR", { readOut });
+    expect(tools).toEqual(["phone_text"]);
+  });
+
+  it("says what the phone does when the model has no words for it", async () => {
+    const { say } = await setup("phone");
+    let words = "";
+    setModelOverride(
+      scriptedModel((prompt) =>
+        prompt.at(-1)?.role === "tool"
+          ? { text: words }
+          : { toolCalls: [{ toolName: "phone_timer", input: { minutes: 10 } }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    expect((await say("ten minute timer", "01JMUTE")).speech).toBe("A timer for 10 minutes.");
+    // What's only polite doesn't hold up the timer.
+    words = "Ten minutes, starting now. Is there anything else I can help you with?";
+    expect((await say("ten minute timer", "01JPOLITE")).continueConversation).toBe(false);
+  });
+
+  it("says itself what he can't do, when the model says that he did", async () => {
+    const { say } = await setup("phone");
+    setModelOverride(
+      scriptedModel((prompt) =>
+        prompt.at(-1)?.role === "tool"
+          ? { text: "I have stopped the navigation." }
+          : { toolCalls: [{ toolName: "phone_navigate", input: { stop: true } }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    expect(await say("stop navigation")).toMatchObject({
+      speech: "I can't stop the directions myself, so I'm opening Maps for you.",
+      actions: [{ do: "open", app: "Maps" }],
+    });
+  });
+
   it("never says it's calling when it isn't", async () => {
     const { say } = await setup("phone");
     let says = "Calling 5550100199 now.";
@@ -243,6 +388,14 @@ describe("talking to Alfred on the phone", () => {
     expect((await say("call 5550100199", "01JTOLD")).actions).toEqual([
       { do: "call", number: "5550100199" },
     ]);
+    doesAfterAll = false;
+    const lies = ["I have sent a text to Sam.", "I will inform Sam that you're late."];
+    for (says of [...lies, "Noted. phone_text{to:Sam,text:Late}"]) {
+      expect((await say("tell Sam I'm late", "01JSENT")).speech).toMatch(/nothing was done/);
+    }
+    for (says of ["The opening hours are nine to five.", "Mom is calling you at six."]) {
+      expect((await say("what about today", "01JTRUE")).speech).toBe(says);
+    }
     // What was done before may be told.
     says = "Yes, I've set it for 6:30.";
     expect((await say("did you set my alarm?", "01JASKS")).speech).toBe(says);
@@ -294,11 +447,20 @@ describe("talking hands-free in the app", () => {
 
 describe("spoken words", () => {
   it("hears a plain yes as yes, and everything else as no", () => {
-    for (const yes of ["yes", "Yeah", "ok go ahead", "Sure.", "do it"]) {
-      expect(saidYes(yes)).toBe(true);
+    const asked = "unlock the front door";
+    const YES = ["yes", "Yeah", "ok go ahead", "Sure.", "do it", "Send it", "um yes", "correct"];
+    for (const yes of [...YES, "sounds good", "yes please Alfred", "Yes, unlock the front door"]) {
+      expect(saidYes(yes, asked), yes).toBe(true);
     }
-    for (const no of ["no", "yes, but not now", "don't", "what was that", "wait"]) {
-      expect(saidYes(no)).toBe(false);
+    const NO = ["no", "don't", "wait", "Cancel", "never mind", "no, don't send it", "okay hold on"];
+    for (const no of [...NO, "okay forget it", "No thanks", "ok hang on", "Stop, please"]) {
+      expect(saidYes(no, asked), no).toBe(false);
+      expect(saidNo(no, asked), no).toBe(true);
+    }
+    const ELSE = ["yes, but not now", "Yeah, but make it 7", "sure, but say seven instead"];
+    for (const other of [...ELSE, "what was that", "no, make it 7", "Okay, navigate home"]) {
+      expect(saidYes(other, asked), other).toBe(false);
+      expect(saidNo(other, asked), other).toBe(false);
     }
   });
 

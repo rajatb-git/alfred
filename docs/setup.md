@@ -519,12 +519,14 @@ disconnects the old one.
 
 What you can ask for on the phone:
 
-- "Navigate to home", or to any place or address.
+- "Navigate to home", or to any place or address. Home and work are your zones in Home Assistant.
+  He can't stop directions once they run, so he opens Maps for that.
 - "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, asks when a
   name fits several, and reads a text back and waits for your yes. Emergency numbers open the dialer
   for you to press, as Android wants. Texts are SMS, not WhatsApp.
 - "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
-  clock, where you change or remove them.
+  clock. Android lets no other app change or cancel them, so he opens the clock for that. For once on
+  a later day he offers a reminder instead.
 - "Play Miles Davis" in YouTube Music, or in the phone's usual music app without it. "Pause", "Next".
 - "Any new messages?", "Tell Sam I'm on my way". He answers in the app the message came from, such as
   WhatsApp, while it's still among your notifications, and reads the answer back first. Your
@@ -535,6 +537,12 @@ What you can ask for on the phone:
   keeps what he answered, not the picture. Banks and other apps can hide their screens.
 - "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
 
+Only a plain yes sends or unlocks something. "Yes, but make it 7" gets you a new text to say yes to,
+and silence is a no. To stop him before he does something, tap him or press the button while he's
+still talking, and say "cancel"; he can't hear you while he speaks. After a message he read out by
+himself, he takes an answer to it and nothing else. He closes by himself 20 seconds after his last
+word, or as soon as nobody answers a message he read out.
+
 Installing a new version keeps all of this. Force-stopping Alfred or the phone's speech app in
 Android's settings may not: on some versions Android then stops running him. His app says so, and
 you choose another assistant and then him again.
@@ -543,7 +551,8 @@ What you say is turned into text by the phone's own speech recognition, on the p
 and otherwise by Google's. "Hey Alfred" itself is always heard on the phone. The app only holds a
 key for talking to Alfred; **Disconnect the phone** in his Settings ends it if you lose the phone.
 Until you turn on **Answer while the phone is locked**, he asks you to unlock it first. Anything
-that needs your OK, such as a lock or sending mail, waits for an unlocked phone either way.
+that needs your OK, such as a lock or sending mail, waits for an unlocked phone either way. So does
+anything that opens another app: directions, calls, alarms, timers and music.
 
 ### On your home screen
 

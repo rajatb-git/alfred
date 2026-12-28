@@ -63,13 +63,16 @@ Each line is working, tested, and described for the owner in `docs/status-report
   said, and only reach the model through `phone_notifications`. New ones are read out without it.
   `Screen` holds what was showing when he was opened. It's sent only when `isAboutTheScreen`, its
   words go in the instructions of that one turn, and `phone_screen` looks at the picture.
-  Pictures go to Ollama's provider as base64 text: a Buffer fails there. Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and
-  listens when `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own,
+  Pictures go to Ollama's provider as base64 text: a Buffer fails there.
+  Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and listens when `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own,
   both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
   offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
   (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file.
-  Small models say "Calling Priya now" and call nobody: `CLAIMS` in `chat/route.ts` sends them back
-  once, and the voice route owns up if that didn't help. "Hey Alfred" is
+  Small models say "Calling Priya now" and call nobody: `claimsToAct` in `chat/route.ts` sends them
+  back once, and the voice route owns up if that didn't help. A yes, a no and what was cut short are
+  settled in `voice/routes.ts` without the model: only a bare yes counts (`shared/voice.ts`), only for
+  what was read back, and never from a locked phone. Anything else is a new request, with the old one
+  marked as not done. "Hey Alfred" is
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
@@ -184,7 +187,8 @@ Google Drive took its place. Don't suggest either again.
 Other work:
 
 4. **The Android app** after the owner has used it: what they and the tester rounds find. Ideas that
-   came up: starting a WhatsApp message to someone who hasn't written, and Android's own low-power
+   came up: starting a WhatsApp message to someone who hasn't written, hearing "Hey Alfred" while he's
+   speaking (to stop him by voice; needs a real phone to try), and Android's own low-power
    listening if Google opens it to other assistants. Controlling any app by reading and tapping the
    screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.

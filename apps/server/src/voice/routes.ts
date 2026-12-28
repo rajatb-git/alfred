@@ -1,12 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BUILTIN_TOOLSETS,
-  type PhoneAction,
   type PhoneNotification,
   type PhoneResult,
   type ProxmoxAction,
   phoneNotificationSchema,
   phoneScreenSchema,
+  saidNo,
   saidYes,
   TOOL,
   type ToolsetId,
@@ -15,7 +15,7 @@ import type { UIMessage } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ProtectedRoutes } from "../app";
-import { CLAIMS, startReply } from "../chat/route";
+import { claimsToAct, OWNS_UP, PLEASANTRY, startReply } from "../chat/route";
 import { recipientsOf } from "../google/gmail/tools";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
@@ -68,12 +68,16 @@ const turnBody = z.object({
   readOut: z.string().max(4000).optional(),
   screen: phoneScreenSchema.optional(),
   canSeeScreen: z.boolean().optional(),
+  isLocked: z.boolean().optional(),
+  // They cut in before the phone had done what the last answer said.
+  wasCutShort: z.boolean().optional(),
 });
 
 type ToolPart = {
   type: string;
   toolCallId?: string;
   output?: PhoneResult;
+  errorText?: string;
   state?: string;
   input?: {
     domain?: string;
@@ -111,6 +115,8 @@ export function describeAction(part: ToolPart): string {
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 
+const NO_ANSWER = "Sorry, I didn't get an answer. Check that Ollama is running.";
+
 /** The reply as Home Assistant should speak it, and whether to listen again for an answer. */
 function spokenReply(
   message: UIMessage | undefined,
@@ -130,12 +136,7 @@ function spokenReply(
       : `${text ? `${text} ` : ""}Should I ${waiting.map(describeAction).join(", and ")}?`;
     return { speech: question, continueConversation: true };
   }
-  if (!text) {
-    return {
-      speech: "Sorry, I didn't get an answer. Check that Ollama is running.",
-      continueConversation: false,
-    };
-  }
+  if (!text) return { speech: NO_ANSWER, continueConversation: false };
   return { speech: text, continueConversation: text.endsWith("?") };
 }
 
@@ -154,10 +155,11 @@ async function beforeAsking(
   }
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
-    const answered = !input.isSms && messageFrom(notifications, input.to);
-    if (answered) return `Your answer to ${answered.from} on ${answered.app}: ${input.text}. `;
+    const { message: answered } = input.isSms ? {} : messageFrom(notifications, input.to);
+    const words = /[.!?…]$/.test(input.text ?? "") ? input.text : `${input.text}.`;
+    if (answered) return `Your answer to ${answered.from} on ${answered.app}: ${words} `;
     const who = await numberOf(input.to);
-    if (!("problem" in who)) return `Your text to ${who.name}: ${input.text}. `;
+    if (!("problem" in who)) return `Your text message to ${who.name}: ${words} `;
   }
   const proxmox = await getProxmox(s.db);
   if (!proxmox) return "";
@@ -168,6 +170,26 @@ async function beforeAsking(
   }
   return "";
 }
+
+const NOT_ANSWERED =
+  "They didn't say yes to this, so it wasn't done and nothing was sent. If they want it another way, call this again with the change.";
+const CUT_SHORT =
+  "NOT DONE. They cut in before the phone did this. Do it again only if they still want it.";
+
+/** The chat as it really went: what got no yes, or what the phone didn't get to, wasn't done. */
+const withoutUndone = (message: UIMessage, wasCutShort = false) => ({
+  ...message,
+  parts: (message.parts as ToolPart[]).map(({ approval, ...part }) => {
+    if (part.state === "approval-requested" || part.state === "input-available") {
+      return { ...part, state: "output-error", errorText: NOT_ANSWERED };
+    }
+    if (wasCutShort && part.output?.action) return { ...part, output: { error: CUT_SHORT } };
+    return approval ? { ...part, approval } : part;
+  }) as unknown as UIMessage["parts"],
+});
+
+/** What he read back before each question that's waiting for a yes, by chat. */
+const readBack = new Map<string, string>();
 
 /** What Home Assistant and the phone app call. They sign in with a key of their own, not a session. */
 export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean } }> {
@@ -189,68 +211,91 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid voice request" }, 400);
-    const { text, conversationId, timezone, notifications, readOut, screen, canSeeScreen } =
+    const { text, conversationId, timezone, readOut, isLocked, wasCutShort, ...phone } =
       parsed.data;
+    const onPhone = c.get("onPhone");
     const chatId = `voice-${conversationId}`;
     if (!(await getThread(s.db, chatId))) {
       const title = text.length > 50 ? `${text.slice(0, 49).trimEnd()}…` : text;
       // Short requests all day would bury the chats in the list, so these have a fold of their own.
       await createThread(s.db, { id: chatId, title: `Voice: ${title}`, status: "archived" });
     }
-    const lastBefore = (await listMessages(s.db, chatId)).at(-1);
-    if (readOut) {
-      await upsertMessage(s.db, chatId, {
-        id: newId("msg"),
-        parent_id: lastBefore?.id ?? null,
-        format: "ai-sdk/v6",
-        content: { role: "assistant", parts: [{ type: "text", text: readOut }] },
+    const rows = await listMessages(s.db, chatId);
+    let parentId = rows.at(-1)?.id ?? null;
+    const messages = rows.map(
+      (row) => ({ id: row.id, ...(row.content as Omit<UIMessage, "id">) }) as UIMessage,
+    );
+    const add = async (role: "user" | "assistant", words: string) => {
+      const message: UIMessage = { id: newId("msg"), role, parts: [{ type: "text", text: words }] };
+      const { id, ...content } = message;
+      await upsertMessage(s.db, chatId, { id, parent_id: parentId, format: "ai-sdk/v6", content });
+      parentId = id;
+      messages.push(message);
+    };
+    /** An answer that needs no model, so it's always true. */
+    const answerAtOnce = async (speech: string, continueConversation: boolean) => {
+      await add("user", text);
+      await add("assistant", speech);
+      return c.json({
+        speech,
+        continueConversation,
+        ...(onPhone && { needsOk: false, actions: [] }),
       });
-    }
-    const messages: UIMessage[] = (await listMessages(s.db, chatId)).map((row) => ({
-      id: row.id,
-      ...(row.content as Omit<UIMessage, "id">),
-    }));
+    };
 
-    let send: UIMessage[];
     const last = messages.at(-1);
+    const waiting = waitingParts(last);
+    const asked = waiting.map(describeAction).join(", and ");
     // What the phone was told to do already.
     const done = new Set(
       (last?.parts as ToolPart[] | undefined)
         ?.filter((part) => part.output)
         .map((part) => part.toolCallId),
     );
-    if (waitingParts(last).length > 0 && last) {
-      // The owner is answering Alfred's question: yes approves, anything else declines.
-      const approved = saidYes(text);
+    const isYes = saidYes(text, asked);
+    // Of two texts at once, the second is asked about after the first, whatever they said to it.
+    const hasMore = (last?.parts as ToolPart[] | undefined)?.some(
+      (part) => part.state === "input-available",
+    );
+    const isAnswer = isYes || (hasMore && saidNo(text, asked));
+    if (last && waiting.length && isAnswer && !wasCutShort) {
+      const again = { continueConversation: true, ...(onPhone && { needsOk: true, actions: [] }) };
+      if (isYes && isLocked) {
+        return c.json({ ...again, speech: `Unlock your phone first. Should I ${asked}?` });
+      }
+      // Someone else may have written meanwhile. A yes is only for what was read back.
+      const before = await beforeAsking(s, last, phone.notifications);
+      if (isYes && readBack.get(chatId) !== before) {
+        readBack.set(chatId, before);
+        return c.json({ ...again, speech: `${before}Should I ${asked}?` });
+      }
       const parts = (last.parts as ToolPart[]).map((part) =>
         part.state === "approval-requested" && part.approval
           ? {
               ...part,
               state: "approval-responded",
-              approval: {
-                ...part.approval,
-                approved,
-                reason: approved ? undefined : `They said "${text}".`,
-              },
+              approval: { ...part.approval, approved: isYes },
             }
           : part,
       );
-      send = [...messages.slice(0, -1), { ...last, parts: parts as UIMessage["parts"] }];
+      messages[messages.length - 1] = { ...last, parts: parts as UIMessage["parts"] };
     } else {
-      const question: UIMessage = {
-        id: newId("msg"),
-        role: "user",
-        parts: [{ type: "text", text }],
-      };
-      const { id, ...content } = question;
-      await upsertMessage(s.db, chatId, {
-        id,
-        parent_id: last?.id ?? null,
-        format: "ai-sdk/v6",
-        content,
-      });
-      send = [...messages, question];
+      if (last && (waiting.length || wasCutShort)) {
+        const { id, ...content } = withoutUndone(last, wasCutShort);
+        messages[messages.length - 1] = { id, ...content };
+        const parent_id = rows.at(-1)!.parent_id;
+        await upsertMessage(s.db, chatId, { id, parent_id, format: "ai-sdk/v6", content });
+        if (saidNo(text, asked))
+          return answerAtOnce(`Okay, I won't${asked && ` ${asked}`}.`, false);
+      }
+      if (readOut) {
+        await add("assistant", readOut);
+        // To "Would you like to answer?"
+        if (saidYes(text)) return answerAtOnce("What should I say?", true);
+      }
+      await add("user", text);
     }
+    readBack.delete(chatId);
 
     const servers = (await listServers(s.db)).filter((server) => server.enabled);
     const toolsets: ToolsetId[] = [
@@ -261,13 +306,21 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
       s,
       {
         id: chatId,
-        messages: send,
+        messages,
         trigger: "submit-message",
         toolsets,
         think: false,
         timezone: timezone ?? "UTC",
       },
-      { voice: true, onPhone: c.get("onPhone"), notifications, screen, canSeeScreen },
+      // After a message he read out by himself, he may be hearing the people in the car. He
+      // takes an answer to it, and nothing else.
+      {
+        voice: true,
+        onPhone,
+        said: text,
+        ...phone,
+        ...(readOut && { onlyTools: [TOOL.phoneText] }),
+      },
     );
     if ("error" in reply) return c.json({ speech: reply.error, continueConversation: false });
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.
@@ -275,29 +328,42 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     const message = await reply.saved;
     const { speech, continueConversation } = spokenReply(
       message,
-      c.get("onPhone") ? PHONE_LENGTH : SPOKEN_LENGTH,
+      onPhone ? PHONE_LENGTH : SPOKEN_LENGTH,
     );
-    const before = await beforeAsking(s, message, notifications);
+    const before = await beforeAsking(s, message, phone.notifications);
+    const needsOk = waitingParts(message).length > 0;
+    if (needsOk) readBack.set(chatId, before);
     const answer = { speech: before + speech, continueConversation };
-    if (!c.get("onPhone")) return c.json(answer);
-    // Small models say it's done with nothing done, even when they're told so.
-    const didNothing = !message?.parts.some((part) => part.type.startsWith("tool-"));
-    if (didNothing && CLAIMS.test(speech) && !speech.includes("?")) {
-      answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
-    }
+    if (!onPhone) return c.json(answer);
+
+    const results = ((message?.parts ?? []) as ToolPart[])
+      .filter((part) => part.type.startsWith("tool-phone_") && !done.has(part.toolCallId))
+      .flatMap((part) => part.output ?? []);
     // A small model can call the same tool twice, and nobody should be rung twice.
-    const actions = new Map<string, PhoneAction>();
-    for (const part of (message?.parts ?? []) as ToolPart[]) {
-      const { action } = part.output ?? {};
-      if (!part.type.startsWith("tool-phone_") || done.has(part.toolCallId) || !action) continue;
-      actions.set(JSON.stringify(action), action);
+    const actions = new Map(
+      results.flatMap(({ action }) => (action ? [[JSON.stringify(action), action] as const] : [])),
+    );
+    const didNothing = !message?.parts.some((part) => part.type.startsWith("tool-"));
+    // One that's written out, as phone_text{to:Sam}, wasn't called.
+    const isWrittenOut = /\w\{\w+:/.test(speech);
+    const isClaim = !speech.includes("?") && claimsToAct(speech, messages);
+    if (didNothing && (isWrittenOut || isClaim)) {
+      // Small models say it's done with nothing done, even when they're told so.
+      answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
+    } else if (speech === NO_ANSWER && actions.size) {
+      answer.speech = `${results.flatMap(({ says }) => says ?? []).join(". ")}.`;
     }
-    return c.json({
-      ...answer,
-      // The phone has to be unlocked before a yes counts.
-      needsOk: waitingParts(message).length > 0,
-      actions: [...actions.values()],
-    });
+    // Told that he can't, a small model still says "I have stopped the navigation".
+    const cannot = results.find(({ says }) => says?.startsWith("I can't"))?.says;
+    if (cannot && !OWNS_UP.test(speech)) answer.speech = `${cannot}.`;
+    if (actions.size && !needsOk) {
+      // "Anything else?" doesn't hold up what the phone is about to do.
+      answer.continueConversation = answer.speech.replace(PLEASANTRY, "").trimEnd().endsWith("?");
+    }
+    // "Please say which Sam" is a question too.
+    if (results.some(({ error }) => error?.includes("Ask "))) answer.continueConversation = true;
+    // The phone has to be unlocked before a yes counts.
+    return c.json({ ...answer, needsOk, actions: [...actions.values()] });
   });
 
   return app;

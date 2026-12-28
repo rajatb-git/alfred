@@ -83,6 +83,11 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
             .putExtra(AlarmClock.EXTRA_MESSAGE, action.optString("label"))
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
 
+        // Android lets no other app cancel or change what's set there.
+        "clock" -> Intent(
+            if (action.getString("show") == "alarms") AlarmClock.ACTION_SHOW_ALARMS else AlarmClock.ACTION_SHOW_TIMERS,
+        )
+
         "play" -> Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
             .putExtra(SearchManager.QUERY, action.getString("what"))
@@ -159,10 +164,18 @@ fun doHere(context: Context, action: JSONObject, failed: (String) -> Unit) {
             if (!notifications.isNotificationPolicyAccessGranted) {
                 throw PhoneProblem(context.getString(R.string.disturb_not_allowed))
             }
-            notifications.setInterruptionFilter(
-                if (action.getBoolean("isOn")) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-                else NotificationManager.INTERRUPTION_FILTER_ALL,
-            )
+            val wanted = if (action.getBoolean("isOn")) NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            else NotificationManager.INTERRUPTION_FILTER_ALL
+            notifications.setInterruptionFilter(wanted)
+            // Since Android 15 an app can't end what the owner turned on by hand.
+            if (wanted == NotificationManager.INTERRUPTION_FILTER_ALL) {
+                thread {
+                    Thread.sleep(1_000)
+                    if (notifications.currentInterruptionFilter != wanted) {
+                        failed(context.getString(R.string.still_quiet))
+                    }
+                }
+            }
         }
 
         else -> throw PhoneProblem(context.getString(R.string.odd_answer))

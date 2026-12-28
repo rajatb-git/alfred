@@ -102,19 +102,37 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
-/**
- * "Calling Priya now", or "I'll play it": what an answer says of something it's doing. Not "I've
- * set it", which is right when they ask whether it was.
- */
-export const CLAIMS =
-  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip)\b|^\W*(\w+[,.!]* ){0,2}(calling|playing|opening|setting|starting|sending|texting|turning|pausing|skipping|navigating)\b/i;
+/** "Calling Priya now", or "I'll play it": what an answer says of something it's doing. */
+const IS_DOING =
+  /\b(I['’]ll|I will) (now )?(call|play|open|set|start|send|text|turn|pause|skip|cancel|(message|inform|tell|let)(?! you))\b|^\W*((okay|ok|sure|certainly|alright|all right|right away|of course|yes|now|got it|great|I['’]m|I am)[,.!]* ){0,3}(calling|playing|opening(?! (hours|times))|setting|starting|sending|texting|turning|pausing|skipping|navigating)\b/i;
+/** "I have sent it". */
+const HAS_DONE =
+  /\b(I['’]ve|I have|has been|have been)( now| just| also)? (called|sent|set|started|stopped|cancell?ed|turned|opened|texted|paused|changed|informed|told)\b/i;
+const ASKS_WHETHER = /^\W*(did|have|has|is|are|was|were)\b/i;
+
+/** Whether an answer that used no tool claims to have done something. `before` is the chat so far. */
+export function claimsToAct(answer: string, before: UIMessage[]): boolean {
+  if (IS_DOING.test(answer)) return true;
+  // "I've set it" is right of something done before, or when they ask whether it was.
+  const hasActed = before.some(({ parts }) =>
+    parts.some((part) => {
+      const { output } = part as { output?: { error?: unknown } };
+      return output && !output.error;
+    }),
+  );
+  return !hasActed && HAS_DONE.test(answer) && !ASKS_WHETHER.test(textOf(before.at(-1)!));
+}
 const NOT_CALLED =
   "You called no tool, so nothing has happened on their phone, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
 
-/** What an answer says when it owns up to something not having worked. */
-const OWNS_UP = /\?|n['’]t\b|\bnot\b|\bunable\b|\bfailed\b|\berror\b|\bsorry\b/i;
+const NOT_SENT =
+  "You called no tool, so nothing was sent. If what they said is their answer to the message that was read out to them, call phone_text with it now. If they asked about the message, answer that.";
 
-const PLEASANTRY = /[^.!?\n]*\b(anything else|(help|assist) you)\b[^.!?\n]*\?/gi;
+/** What an answer says when it owns up to something not having worked. */
+export const OWNS_UP = /\?|n['’]t\b|\b(can)?not\b|\bunable\b|\bfailed\b|\berror\b|\bsorry\b/i;
+
+/** "Is there anything else?", which isn't a question about what was asked. */
+export const PLEASANTRY = /[^.!?\n]*\b(anything else|(help|assist) you)\b[^.!?\n]*\?/gi;
 
 /** How often a reply being written is saved, so a reload shows what there is so far. */
 const SAVE_EVERY_MS = 2000;
@@ -137,8 +155,8 @@ export async function startReply(
   body: ParsedChatRequest,
   options: Pick<
     AlfredContext,
-    "voice" | "onPhone" | "notifications" | "screen" | "canSeeScreen"
-  > = {},
+    "voice" | "onPhone" | "said" | "notifications" | "screen" | "canSeeScreen"
+  > & { onlyTools?: string[] } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -210,6 +228,7 @@ export async function startReply(
       maxSteps: MAX_STEPS,
       stopWhen: tooManyWrongCalls,
       prepareStep: ({ stepNumber, steps, tools }) => {
+        if (options.onlyTools) return { activeTools: options.onlyTools };
         // From the content, as steps from before an approval come back without their toolCalls.
         const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
         const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
@@ -222,7 +241,12 @@ export async function startReply(
         const said = text.replace(PLEASANTRY, "");
         const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
         if (!isFinal || wasTold) return undefined;
-        if (options.onPhone && !called.size && !said.includes("?") && CLAIMS.test(said)) {
+        if (options.onlyTools && !called.size) {
+          wasTold = true;
+          return { continue: true, feedback: NOT_SENT };
+        }
+        const isClaim = !called.size && !said.includes("?");
+        if (options.onPhone && isClaim && claimsToAct(said, body.messages as UIMessage[])) {
           wasTold = true;
           return { continue: true, feedback: NOT_CALLED };
         }

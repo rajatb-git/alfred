@@ -34,6 +34,7 @@ import android.telephony.SmsManager
 import android.util.Base64
 import android.widget.TextView
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -41,6 +42,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -172,7 +174,6 @@ class AlfredTest {
         open()
         hear("unlock the front door")
         waitFor(R.id.status, "Unlock your phone first")
-        assertEquals("unlock the front door", talk.get().findViewById<TextView>(R.id.words).text.toString())
         keyguard.setKeyguardLocked(false)
         waitFor(R.id.status, "Listening")
     }
@@ -267,17 +268,82 @@ class AlfredTest {
 
     private fun here(action: String) = doHere(app, JSONObject(action)) { failures += it }
 
+    private val timer = """{"do":"timer","seconds":600}"""
+
     @Test
-    fun aPoliteQuestionDoesntHoldUpWhatHeWasAskedToDo() {
-        answer(
-            "Starting directions. Anything else?",
-            """"continueConversation":true,"needsOk":false,"actions":[{"do":"navigate","to":"1,2","by":"foot"}]""",
-        )
+    fun cuttingInMeansItDoesntHappen() {
+        answer("Directions to Springfield.", """"continueConversation":false,"needsOk":false,"actions":[$timer]""")
+        answer("Okay, I won't.")
+        // His voice isn't ready yet, so he's still speaking when they tap.
+        talk = Robolectric.buildActivity(TalkActivity::class.java).setup()
+        hear("navigate to Spring Street")
+        waitFor(R.id.words, "Directions to Springfield.")
+        talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+        waitFor(R.id.status, "Listening")
+        hear("no, cancel")
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        waitFor(R.id.words, "Okay, I won't.")
+        waitFor(R.id.status, "Tap to talk")
+        assertEquals(listOf(false, true), asked.map { it.getBoolean("wasCutShort") })
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun silenceIsNoYesButTheRestStillHappens() {
+        answer("Should I send it?", """"continueConversation":true,"needsOk":true,"actions":[$timer]""")
         open()
-        hear("walk me there")
-        waitFor(R.id.words, "Starting directions. Anything else?")
+        hear("ten minute timer and text Sam")
+        waitFor(R.id.status, "Listening")
+        assertNull(shadowOf(app).nextStartedActivity)
+        shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+            .triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
         ShadowLooper.idleMainLooper()
-        assertEquals("google.navigation:q=1,2&mode=w", shadowOf(app).nextStartedActivity.dataString)
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("I didn't hear a yes, so I haven't done that.", said.toString())
+        assertEquals(AlarmClock.ACTION_SET_TIMER, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun aLockedPhoneIsUnlockedBeforeHeSaysItsDone() {
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        Prefs(app).answersLocked = true
+        answer("Your timer is set.", """"continueConversation":false,"needsOk":false,"actions":[$timer]""")
+        open()
+        hear("ten minute timer")
+        waitFor(R.id.status, "Unlock your phone first")
+        assertTrue(asked.single().getBoolean("isLocked"))
+        val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        assertEquals(listOf("Unlock your phone first"), voice.spokenTextList.toList())
+        keyguard.setKeyguardLocked(false)
+        ShadowLooper.idleMainLooper()
+        assertEquals("Your timer is set.", voice.lastSpokenText.toString())
+        assertEquals(AlarmClock.ACTION_SET_TIMER, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun getsOutOfTheWayByItselfAndWhenTheyLeave() {
+        answer("Good evening.")
+        open()
+        hear("good evening")
+        waitFor(R.id.status, "Tap to talk")
+        ShadowLooper.idleMainLooper(15, TimeUnit.SECONDS)
+        assertFalse(talk.get().isFinishing)
+        ShadowLooper.idleMainLooper(10, TimeUnit.SECONDS)
+        assertTrue(talk.get().isFinishing)
+
+        open()
+        talk.pause().stop()
+        assertTrue(talk.get().isFinishing)
+    }
+
+    @Test
+    fun emergencyNumbersDontWaitForTheServer() {
+        open()
+        hear("Call 911.")
+        ShadowLooper.idleMainLooper()
+        assertEquals("tel:911", shadowOf(app).nextStartedActivity.dataString)
+        assertTrue(asked.isEmpty())
     }
 
     @Test
@@ -457,7 +523,7 @@ class AlfredTest {
         talk.newIntent(intent.putExtra(READ_OUT, words))
         waitFor(R.id.status, "Listening")
         hear("No thanks.")
-        waitFor(R.id.status, "Tap to talk")
+        assertTrue(talk.get().isFinishing)
         assertEquals(1, asked.size)
     }
 

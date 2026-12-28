@@ -19,11 +19,19 @@ import { destinationOf } from "../places/tools";
  * What Alfred can do on the owner's phone. These only work out what's meant: the app reads
  * `action` from the answer, and does it once Alfred has spoken (android/, PhoneActions.kt).
  */
-const starts = (action: PhoneAction, says: string): PhoneResult => ({
-  action,
-  says,
-  note: "The phone does this as soon as you've answered. Say so in a few words, and ask nothing.",
-});
+const starts = (
+  action: PhoneAction,
+  says: string,
+  note = "The phone does this as soon as you've answered. Say so in a few words, and ask nothing.",
+): PhoneResult => ({ action, says, note });
+
+/** For what's set in the clock already, which Android lets no other app change. */
+const showsClock = (what: "alarms" | "timers"): PhoneResult =>
+  starts(
+    { do: "clock", show: what },
+    `I can't change or cancel your ${what} myself, so I'm opening them for you`,
+    `NOTHING WAS CHANGED OR CANCELLED. Alfred can't do that to ${what}. Say so, and that the clock opens so they can.`,
+  );
 
 /** A long page would crowd out the rest of the conversation. */
 const SCREEN_TEXT = 4000;
@@ -49,7 +57,10 @@ export async function numberOf(
       numbers.set(key, { name, number: dialled, kind: label.toLowerCase() });
     }
   }
-  const all = [...numbers.values()];
+  let all = [...numbers.values()];
+  // "Mom" is Mom, and not also Mom's Book Club.
+  const exact = all.filter(({ name }) => name.toLowerCase() === who.trim().toLowerCase());
+  if (exact.length) all = exact;
   const names = [...new Set(all.map(({ name }) => name))];
   if (names.length > 1) return { problem: `Ask which one they mean: ${names.join(", ")}.` };
   const wanted = kind ? all.filter((n) => n.kind === kind) : all;
@@ -71,12 +82,27 @@ export async function numberOf(
 
 const phoneNavigateTool = createTool({
   id: TOOL.phoneNavigate,
-  description: "Start directions in Google Maps. For navigate to, take me to, directions to.",
+  description:
+    "Start directions in Google Maps. For navigate to, take me to, directions to. Also when they want directions to stop.",
   inputSchema: z.object({
-    to: z.string().min(2).max(200).describe("Such as home, work, a place's name or an address"),
+    to: z
+      .string()
+      .min(2)
+      .max(200)
+      .optional()
+      .describe("Such as home, work, a place's name or an address"),
     by: z.enum(["car", "foot", "bike"]).default("car"),
+    stop: z.boolean().optional().describe("true to stop or cancel the directions"),
   }),
-  execute: async ({ to, by = "car" }): Promise<PhoneResult> => {
+  execute: async ({ to, by = "car", stop }): Promise<PhoneResult> => {
+    if (stop) {
+      return starts(
+        { do: "open", app: "Maps" },
+        "I can't stop the directions myself, so I'm opening Maps for you",
+        "THE DIRECTIONS ARE STILL RUNNING. Alfred can't stop them. Say so, and that Maps opens so they can.",
+      );
+    }
+    if (!to) return { error: "NOT STARTED. Ask where they want to go." };
     const target = await destinationOf(to);
     if ("problem" in target) return { error: target.problem };
     const { name, address, point } = target;
@@ -133,13 +159,27 @@ const phoneNotificationsTool = createTool({
   },
 });
 
-/** The message to answer: from whoever they named, the newest first. */
-export const messageFrom = (notifications: PhoneNotification[] | undefined, who: string) => {
-  const wanted = who.trim().toLowerCase();
-  return notifications?.find(
-    ({ canReply, from, app }) => canReply && `${from} ${app}`.toLowerCase().includes(wanted),
+/** The message to answer: the newest from whoever they named, or a question when several fit. */
+export function messageFrom(
+  notifications: PhoneNotification[] | undefined,
+  who: string,
+): { message?: PhoneNotification; problem?: string } {
+  // Whole words, so Sam isn't Samantha.
+  const plain = (name: string) =>
+    ` ${(name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
+  const wanted = plain(who);
+  const fits = (notifications ?? []).filter(
+    ({ canReply, from, app }) =>
+      canReply && (plain(from).includes(wanted) || plain(app) === wanted),
   );
-};
+  const exact = fits.filter(({ from }) => plain(from) === wanted);
+  const found = exact.length ? exact : fits;
+  if (new Set(found.map(({ from }) => from)).size > 1) {
+    const names = [...new Set(found.map(({ from, app }) => `${from} on ${app}`))];
+    return { problem: `Ask which one they mean: ${names.join(", ")}.` };
+  }
+  return { message: found[0] };
+}
 
 const phoneTextTool = createTool({
   id: TOOL.phoneText,
@@ -151,11 +191,18 @@ const phoneTextTool = createTool({
     isSms: z.boolean().optional().describe("true only when they insist on a text message"),
   }),
   // With nobody to send it to it never goes, so there's nothing to approve yet.
-  requireApproval: async ({ to, isSms }, { requestContext } = {}) =>
-    Boolean(!isSms && messageFrom(contextInView(requestContext)?.notifications, to)) ||
-    !("problem" in (await numberOf(to))),
+  requireApproval: async ({ to, isSms }, { requestContext } = {}) => {
+    const { message, problem } = isSms
+      ? {}
+      : messageFrom(contextInView(requestContext)?.notifications, to);
+    if (message || problem) return Boolean(message);
+    return !("problem" in (await numberOf(to)));
+  },
   execute: async ({ to, text, isSms }, { requestContext }): Promise<PhoneResult> => {
-    const message = !isSms && messageFrom(readContext(requestContext).notifications, to);
+    const { message, problem } = isSms
+      ? {}
+      : messageFrom(readContext(requestContext).notifications, to);
+    if (problem) return { error: `NOT SENT. ${problem}` };
     if (message) {
       const { key, from, app } = message;
       return starts({ do: "reply", key, name: from, text }, `Your answer to ${from} on ${app}`);
@@ -236,15 +283,38 @@ const phoneAlarmTool = createTool({
     time: z
       .string()
       .regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Use a time such as 07:30")
+      .optional()
       .describe("On a 24-hour clock, as 07:30"),
     days: z
       .array(z.enum(DAYS as [string, ...string[]]))
       .optional()
-      .describe("Only for one that repeats"),
+      .describe(
+        "Only when they say every. For once on a later day, use reminders_add, as the clock can't.",
+      ),
     label: z.string().max(60).optional(),
+    change: z
+      .boolean()
+      .optional()
+      .describe("true to cancel, turn off or change an alarm that's set already"),
   }),
-  execute: async ({ time, days, label }): Promise<PhoneResult> => {
+  execute: async ({ time, days, label, change }, { requestContext }): Promise<PhoneResult> => {
+    if (change) return showsClock("alarms");
+    if (!time) return { error: "NOT SET. Ask what time." };
     const [hour = 0, minute = 0] = time.split(":").map(Number);
+    const { said, now, timezone } = readContext(requestContext);
+    const [day] = days ?? [];
+    if (day && days?.length === 1 && said && !/\b(every|each|week\w*|\w+days)\b/i.test(said)) {
+      // "8 on Saturday" is once. The clock can do that only if it's the next 8 o'clock there is.
+      const next = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
+      const isLater = hour * 60 + minute > next.getHours() * 60 + next.getMinutes();
+      if (!isLater) next.setDate(next.getDate() + 1);
+      if (DAYS[next.getDay()] !== day) {
+        return {
+          error: `NOT SET. The clock can't do one ${day} that's days away. Ask whether they want it every ${day}, or a reminder for this one.`,
+        };
+      }
+      days = undefined;
+    }
     const spoken = `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
     const named = days?.map((day) => day[0]!.toUpperCase() + day.slice(1)).join(" and ");
     const repeats = days?.length ? days.map((day) => DAYS.indexOf(day)) : undefined;
@@ -257,14 +327,19 @@ const phoneAlarmTool = createTool({
 
 const phoneTimerTool = createTool({
   id: TOOL.phoneTimer,
-  description: "Start a timer on the phone.",
+  description: "Start a timer on the phone, or cancel or change one that's running.",
   inputSchema: z.object({
     hours: z.number().min(0).max(23).optional(),
     minutes: z.number().min(0).max(1440).optional(),
     seconds: z.number().min(0).max(86_400).optional(),
     label: z.string().max(60).optional().describe('What it\'s for, such as "Pasta"'),
+    change: z
+      .boolean()
+      .optional()
+      .describe("true to cancel, stop or add time to a timer that's running already"),
   }),
-  execute: async ({ hours = 0, minutes = 0, seconds = 0, label }): Promise<PhoneResult> => {
+  execute: async ({ hours = 0, minutes = 0, seconds = 0, label, change }): Promise<PhoneResult> => {
+    if (change) return showsClock("timers");
     const total = Math.round(hours * 3600 + minutes * 60 + seconds);
     if (!total || total > 86_400) return { error: "Ask how long the timer should be." };
     const parts = [

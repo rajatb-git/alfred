@@ -11,6 +11,8 @@ export type PhoneAction =
   /** `days` are for one that repeats, with 0 for Sunday. */
   | { do: "alarm"; hour: number; minute: number; days?: number[]; label?: string }
   | { do: "timer"; seconds: number; label?: string }
+  /** Opens the clock on what's set. */
+  | { do: "clock"; show: "alarms" | "timers" }
   | { do: "play"; what: string }
   | { do: "music"; control: "pause" | "resume" | "next" | "previous" }
   | { do: "open"; app: string }
