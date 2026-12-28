@@ -261,6 +261,15 @@ class AlfredTest {
     }
 
     @Test
+    fun speaksASentenceAtATimeAndSpellsOutLongNumbers() {
+        val words = "Your text message to 5550100: Hello. Should I send it?\nOk :)\n…"
+        val spoken = listOf("Your text message to five five five zero one zero zero:", "Hello.", "Should I send it?", "Ok :)")
+        assertEquals(spoken, sentencesOf(words))
+        // The voice itself needs the phone, and here the phone's own speaks.
+        assertFalse(Voice.works)
+    }
+
+    @Test
     fun takesOnlyALinkFromAlfred() {
         val link = "alfred://connect?address=https%3A%2F%2Falfred.example.com%2F&key=alfred_abc"
         assertEquals("https://alfred.example.com" to "alfred_abc", readLink(Uri.parse(link)))

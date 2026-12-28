@@ -6,14 +6,16 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// sherpa-onnx (Apache 2.0) hears "Hey Alfred". Its library and model are too big for git, so
-// they're downloaded, and only used when they're exactly the ones this was tested with.
+// sherpa-onnx (Apache 2.0) hears "Hey Alfred", and speaks with Kyutai's Pocket TTS (CC BY 4.0).
+// The library and models are too big for git, so they're downloaded, and only used when they're
+// exactly the ones this was tested with.
 val engine = layout.buildDirectory.dir("engine").get().asFile
 val library = File(engine, "sherpa-onnx.aar")
 val fetchEngine by tasks.registering {
     val releases = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
     val model = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
     val archive = File(engine, "model.tar.bz2")
+    val speech = File(engine, "voice.tar.bz2")
     val files = listOf(
         Triple(
             "$releases/v2.0.4/sherpa-onnx-2.0.4.aar",
@@ -24,6 +26,11 @@ val fetchEngine by tasks.registering {
             "$releases/kws-models/$model.tar.bz2",
             archive,
             "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
+        ),
+        Triple(
+            "$releases/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2",
+            speech,
+            "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293",
         ),
     )
     outputs.dir(engine)
@@ -39,6 +46,13 @@ val fetchEngine by tasks.registering {
             into(File(engine, "assets/wake-word"))
             include("*/tokens.txt", "*/encoder-*.int8.onnx", "*/decoder-*-64.onnx", "*/joiner-*.int8.onnx")
             eachFile { path = name.replace(Regex("-epoch.*"), ".onnx") }
+            includeEmptyDirs = false
+        }
+        copy {
+            from(tarTree(resources.bzip2(speech)))
+            into(File(engine, "assets/voice"))
+            include("*/*.onnx", "*/*.json")
+            eachFile { path = name }
             includeEmptyDirs = false
         }
     }

@@ -64,9 +64,11 @@ class TalkActivity : Activity(), RecognitionListener {
     private var recognizer: SpeechRecognizer? = null
     private var hearsOnPhone = true
 
-    private lateinit var voice: TextToSpeech
+    /** His own voice. Null on a phone that can't run it, which then speaks for him. */
+    private var voice: Voice? = null
+    private lateinit var phoneVoice: TextToSpeech
     /** Null until the phone's voice is ready, and false when it has none. */
-    private var hasVoice: Boolean? = null
+    private var hasPhoneVoice: Boolean? = null
     private var afterSpeech: (() -> Unit)? = null
     /** The message he just read out, for what's said next. */
     private var readOut: String? = null
@@ -89,13 +91,9 @@ class TalkActivity : Activity(), RecognitionListener {
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
     private lateinit var pulse: ObjectAnimator
-    private val sound = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANT)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
     /** Quiets the music while they talk. */
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        .setAudioAttributes(sound)
+        .setAudioAttributes(SPEECH)
         .build()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,12 +117,24 @@ class TalkActivity : Activity(), RecognitionListener {
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
         }
-        voice = TextToSpeech(this) { status ->
-            hasVoice = status == TextToSpeech.SUCCESS
-            if (phase == Phase.SPEAKING) speak()
+        if (Voice.works) {
+            voice = Voice(
+                this,
+                onDone = { runOnUiThread { spoken() } },
+                onMissing = {
+                    runOnUiThread {
+                        voice = null
+                        if (phase == Phase.SPEAKING) speak()
+                    }
+                },
+            )
         }
-        voice.setAudioAttributes(sound)
-        voice.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        phoneVoice = TextToSpeech(this) { status ->
+            hasPhoneVoice = status == TextToSpeech.SUCCESS
+            if (phase == Phase.SPEAKING && voice == null) speak()
+        }
+        phoneVoice.setAudioAttributes(SPEECH)
+        phoneVoice.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) = Unit
             override fun onDone(id: String) = runOnUiThread { spoken() }
 
@@ -132,7 +142,7 @@ class TalkActivity : Activity(), RecognitionListener {
             override fun onError(id: String) = runOnUiThread { spoken() }
         })
         // On Android 17 the buttons change his own volume, and before that the music's.
-        volumeControlStream = sound.volumeControlStream
+        volumeControlStream = SPEECH.volumeControlStream
         // Once he's on the screen, as Android 17 keeps an app that isn't silent.
         window.decorView.post { open() }
     }
@@ -254,7 +264,8 @@ class TalkActivity : Activity(), RecognitionListener {
         recognizer?.destroy()
         recognizer = null
         afterSpeech = null
-        voice.stop()
+        voice?.stop()
+        phoneVoice.stop()
     }
 
     /** Waits for a tap or his name. */
@@ -378,10 +389,11 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private fun speak() {
-        if (hasVoice == null) return
         val words = findViewById<TextView>(R.id.words).text
-        val isStarted = hasVoice == true &&
-            voice.speak(words, TextToSpeech.QUEUE_FLUSH, null, "answer") == TextToSpeech.SUCCESS
+        voice?.let { return it.say(words.toString()) }
+        if (hasPhoneVoice == null) return
+        val isStarted = hasPhoneVoice == true &&
+            phoneVoice.speak(words, TextToSpeech.QUEUE_FLUSH, null, "answer") == TextToSpeech.SUCCESS
         if (!isStarted) spoken()
     }
 
@@ -454,7 +466,8 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     override fun onDestroy() {
-        voice.shutdown()
+        voice?.release()
+        phoneVoice.shutdown()
         beep.release()
         network.shutdownNow()
         super.onDestroy()

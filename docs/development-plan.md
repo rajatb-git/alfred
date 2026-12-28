@@ -68,8 +68,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
   at home. On Android 17 an app that isn't on the screen is silent, so nothing makes a sound before
   `TalkActivity` shows.
   Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and listens when
-  `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own, both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
-  offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
+  `shouldListen` says so; `TalkActivity` is the conversation. Listening is the phone's own speech recognition. His voice is
+  `Voice.kt`: Kyutai's Pocket TTS in sherpa-onnx, loaded while he's open, a sentence at a time. It
+  speaks like `assets/voice.wav`, the voice the owner picked (Kokoro's George). That sample needs half
+  a second of quiet at both ends, or he swallows first words. Kokoro itself was too slow and skipped
+  names it didn't know, and Supertonic 2, ten times faster, has no British voice. The phone's own voice
+  speaks if his can't be loaded, as in the tests.
+  It talks to `/api/voice/turn` with the phone's own key, and only then does the server offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
   (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file.
   Small models say "Calling Priya now" and call nobody: `claimsToAct` in `chat/route.ts` sends them
   back once, and the voice route owns up if that didn't help. "I've sent it" is checked against the
