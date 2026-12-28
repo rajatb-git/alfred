@@ -515,7 +515,10 @@ top to bottom in the app:
   He can't stop directions once they run, so he opens Maps for that.
 - "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, and asks when a
   name fits several. "Call 911" opens the dialer at once, even without a connection to Alfred, and you
-  press the call button, as Android wants. Texts are SMS, not WhatsApp.
+  press the call button, as Android wants. Texts are SMS, unless you say WhatsApp.
+- "Send Dave a WhatsApp saying happy birthday". He opens WhatsApp on Dave's chat with the message
+  written, and you press send, as WhatsApp lets no other app do that. If the number has no country code
+  in your contacts, he takes your SIM's country. He can't call on WhatsApp.
 - "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
   clock. Android lets no other app change or cancel them, so he opens the clock for that. For once on
   a later day he offers a reminder instead.
