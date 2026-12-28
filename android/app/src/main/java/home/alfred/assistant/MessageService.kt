@@ -156,7 +156,9 @@ class MessageService : NotificationListenerService() {
         val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
         if (fresh.isEmpty()) return
         readUntil[key] = fresh.maxOf { it.at }
-        val words = getString(R.string.new_message, fromOf(posted), appOf(posted), fresh.joinToString(". ") { it.text })
+        // Each is a sentence of its own when it's said, however it was written.
+        val said = fresh.joinToString(" ") { if (it.text.lastOrNull()?.isLetterOrDigit() == true) "${it.text}." else it.text }
+        val words = getString(R.string.new_message, fromOf(posted), appOf(posted), said)
         val canReply = replyOf(posted.notification) != null
         AssistantService.readOut(if (canReply) "$words ${getString(R.string.answer_question)}" else words, canReply)
     }

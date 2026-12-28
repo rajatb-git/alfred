@@ -163,7 +163,6 @@ const toolkit: Toolkit = {
   [TOOL.phoneNavigate]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneCall]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneText]: { type: "backend", display: "standalone", render: PhoneCard },
-  [TOOL.phoneReply]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneNotifications]: {
     type: "backend",
     display: "standalone",

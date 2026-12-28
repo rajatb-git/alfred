@@ -56,7 +56,10 @@ export type PhoneScreenResult = {
 };
 
 export type PhoneNotificationsResult = {
-  notifications?: Omit<PhoneNotification, "key" | "isMessage">[];
+  /** "Sam Carter on WhatsApp: The table is ready." */
+  notifications?: string[];
+  /** All of them, to be read out as they are. */
+  say?: string;
   note?: string;
   error?: string;
 };

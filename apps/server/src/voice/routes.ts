@@ -82,6 +82,7 @@ type ToolPart = {
     cc?: string | string[];
     bcc?: string | string[];
     text?: string;
+    isSms?: boolean;
   };
   approval?: { id: string; approved?: boolean; reason?: string };
 };
@@ -101,7 +102,7 @@ export function describeAction(part: ToolPart): string {
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
-  const sends = [TOOL.gmailSend, TOOL.phoneText, TOOL.phoneReply].map((tool) => `tool-${tool}`);
+  const sends = [TOOL.gmailSend, TOOL.phoneText].map((tool) => `tool-${tool}`);
   if (sends.includes(part.type)) return "send it";
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
@@ -148,12 +149,9 @@ async function beforeAsking(
     return `This email goes to ${people}. `;
   }
   for (const { type, input } of waitingParts(message)) {
-    if (type !== `tool-${TOOL.phoneReply}` || typeof input?.to !== "string") continue;
-    const to = messageFrom(notifications, input.to);
-    if (to) return `Your answer to ${to.from} on ${to.app}: ${input.text}. `;
-  }
-  for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
+    const answered = !input.isSms && messageFrom(notifications, input.to);
+    if (answered) return `Your answer to ${answered.from} on ${answered.app}: ${input.text}. `;
     const who = await numberOf(input.to);
     if (!("problem" in who)) return `Your text to ${who.name}: ${input.text}. `;
   }

@@ -182,6 +182,9 @@ describe("talking to Alfred on the phone", () => {
     const chat = await listMessages(h.services.db, "voice-01JANS");
     expect(JSON.stringify(chat[0]!.content)).toContain("Table is ready");
 
+    // To someone else, or when they insist, it's a text.
+    const text = await say("tell 5550100199 Hello", "01JSMS", { notifications });
+    expect(text.speech).toMatch(/^Your text to 5550100199: Hello\./);
     const nobody = await say("tell Zelda Hello", "01JNOB", { notifications });
     expect(nobody).toMatchObject({ needsOk: false, actions: [] });
     // Without access to the notifications, there are none to read.

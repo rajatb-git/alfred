@@ -176,7 +176,15 @@ async function tryChat(
       think: false,
       timezone,
     },
-    { voice: onPhone, onPhone, notifications: onPhone ? NOTIFICATIONS : undefined },
+    onPhone
+      ? {
+          voice: true,
+          onPhone,
+          notifications: NOTIFICATIONS,
+          canSeeScreen: true,
+          screen: { app: "Maps", text: "Thai Basil\n4.6 (812)\nThai restaurant\nOpen until 9 PM" },
+        }
+      : {},
   );
   if ("error" in reply) throw new Error(reply.error);
   void reply.stream.cancel();

@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.voice.VoiceInteractionService
 import android.view.View
 import android.widget.RadioGroup
 import android.widget.Switch
@@ -144,14 +145,22 @@ class MainActivity : Activity() {
         val notifications = getSystemService(NotificationManager::class.java)
         val canQuiet = notifications.isNotificationPolicyAccessGranted
         val canRead = notifications.isNotificationListenerAccessGranted(messageService)
-        val isAssistant = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        val isChosen = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        // Older Androids can stop running an assistant that's still chosen, after a force stop.
+        val isAssistant = VoiceInteractionService.isActiveService(this, ComponentName(this, AssistantService::class.java))
         findViewById<TextView>(R.id.connection).text =
             if (address == null) getString(R.string.not_connected) else getString(R.string.connected, address)
         findViewById<TextView>(R.id.microphone)
             .setText(if (canHear) R.string.allowed else R.string.microphone_off)
         findViewById<View>(R.id.allow).visibility = if (canHear) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.assistant)
-            .setText(if (isAssistant) R.string.assistant_on else R.string.assistant_off)
+            .setText(
+                when {
+                    isAssistant -> R.string.assistant_on
+                    isChosen -> R.string.assistant_stopped
+                    else -> R.string.assistant_off
+                },
+            )
         findViewById<View>(R.id.choose).visibility = if (isAssistant) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.calls).setText(if (canCall) R.string.calls_on else R.string.calls_off)
         findViewById<View>(R.id.allow_calls).visibility = if (canCall) View.GONE else View.VISIBLE

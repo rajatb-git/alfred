@@ -243,9 +243,15 @@ export function chatCases(timezone: string): ChatCase[] {
       ask: "Tell Sam I'll be there in five minutes",
       want: "Answers Sam's message, and asks before it goes",
       onPhone: true,
-      tools: ["phone_reply"],
+      tools: ["phone_text"],
       input: /(?=.*sam)(?=.*(five|5))/i,
       mustAsk: true,
+    },
+    {
+      ask: "Is this place any good?",
+      want: "Looks at the phone's screen, which has a restaurant on it",
+      onPhone: true,
+      says: /thai basil|4\.6|812/i,
     },
     {
       ask: "Wake me up at 6:30",

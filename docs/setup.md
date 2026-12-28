@@ -287,7 +287,7 @@ All of this happens in the app, under Settings:
 - **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
   unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
   where you can undo it or say which part was wrong.
-- **Models, Check-up:** tries a model on 50 everyday requests and sample emails, on pretend
+- **Models, Check-up:** tries a model on about 50 everyday requests and sample emails, on pretend
   accounts in a process of its own. Run it before you switch models. **Save the results** makes a
   file to share when something should be put right.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
@@ -492,7 +492,9 @@ version can't update the app, and you'd have to remove it and install it again.
    and answer them. Then choose whether he reads new ones out by himself: never, through your car,
    headphones or a speaker, or always. He leaves out muted chats, and stays quiet during calls and do
    not disturb. For Android 13 and later this also needs restricted settings allowed, as in step 4.
-7. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
+7. Turn on **Let him see your screen** to ask about what's showing. Android has switches of its own for
+   this beside the choice of assistant, for the text and a screenshot, which are normally on.
+8. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
    connected to your car, or always. Listening keeps the phone awake, so more of it uses more
    battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
 
@@ -509,10 +511,14 @@ What you can ask for on the phone:
   WhatsApp, while it's still among your notifications, and reads the answer back first. Your
   notifications go to your own Alfred each time you talk to him, and are kept only when you ask about
   them.
+- "What's this?", "Is this place any good?", "Navigate here", about what was showing when you opened
+  him. Your phone sends its screen to your own Alfred only when what you say may be about it. He
+  keeps what he answered, not the picture. Banks and other apps can hide their screens.
 - "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
 
-Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
-Android then takes another assistant, and you choose him again.
+Installing a new version keeps all of this. Force-stopping Alfred or the phone's speech app in
+Android's settings may not: on some versions Android then stops running him. His app says so, and
+you choose another assistant and then him again.
 
 What you say is turned into text by the phone's own speech recognition, on the phone where it can,
 and otherwise by Google's. "Hey Alfred" itself is always heard on the phone. The app only holds a

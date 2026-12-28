@@ -13,7 +13,7 @@
     <string name="no_app_for_that">There\'s no app on this phone for that.</string>
     <string name="no_such_app">There\'s no app called %1$s on this phone.</string>
     <string name="message_gone">That message is gone from your notifications, so your answer to %1$s didn\'t go.</string>
-    <string name="new_message">%1$s on %2$s: %3$s.</string>
+    <string name="new_message">%1$s on %2$s: %3$s</string>
     <string name="answer_question">Would you like to answer?</string>
     <string name="phone_refused">The phone couldn\'t do that. It said: %1$s</string>
     <string name="no_flashlight">This phone has no flashlight.</string>
@@ -39,6 +39,7 @@
     <string name="allow">Allow</string>
     <string name="assistant">Your phone\'s assistant</string>
     <string name="assistant_off">Choose Alfred as the digital assistant app, and he answers the power button or the swipe from a corner in place of Gemini.</string>
+    <string name="assistant_stopped">Android has stopped running Alfred, though he\'s still chosen. Choose another assistant app, then Alfred again.</string>
     <string name="assistant_on">Alfred is your assistant.</string>
     <string name="choose">Choose</string>
     <string name="calls">Calls and texts</string>

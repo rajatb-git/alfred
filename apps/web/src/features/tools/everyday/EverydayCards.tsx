@@ -127,9 +127,9 @@ export const NotificationsCard: ToolCallMessagePartComponent<
   if (!result.notifications?.length) return <Line icon={icon}>Nothing new on your phone</Line>;
   return (
     <>
-      {result.notifications.map(({ app, from, texts }) => (
-        <Line key={`${app} ${from}`} icon={icon}>
-          {from} on {app}: {texts.join(" ")}
+      {result.notifications.map((text) => (
+        <Line key={text} icon={icon}>
+          {text}
         </Line>
       ))}
     </>
