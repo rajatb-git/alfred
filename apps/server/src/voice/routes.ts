@@ -20,6 +20,7 @@ import type { ProtectedRoutes } from "../app";
 import {
   claimsToAct,
   isActing,
+  isRequest,
   OWNS_UP,
   PLEASANTRY,
   startReply,
@@ -40,6 +41,7 @@ import type { Services } from "../services";
 import { deleteSetting, getSetting, SETTING, setSetting } from "../settings/store";
 import { createThread, getThread, listMessages, upsertMessage } from "../threads/store";
 import { inWords, type SpokenInput } from "./in-words";
+import { outLoud } from "./out-loud";
 
 /**
  * Alfred as Home Assistant's voice assistant. Home Assistant's Alfred integration sends what was
@@ -270,6 +272,10 @@ const TELLS = /\b(tell|say|text|answer|reply|write|send)\b/i;
 
 const ASKS_TO_READ = /\b(read|messages?|notifications?|whatsapps?|texts)\b/i;
 
+/** "I couldn't reach the bank" is said as it is. */
+const COULD_NOT =
+  /\bI (ca|could|did|have|was)n['’]t\b|\bI (can|could|did|have|was|am) ?not\b|\bI['’](m|ve) (not|sorry|unable)\b|\bunable to\b/i;
+
 const NOT_ANSWERED =
   "They didn't say yes to this, so it wasn't done and nothing was sent. If they want it another way, call this again with the change.";
 const CUT_SHORT =
@@ -490,26 +496,40 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.
     void reply.stream.cancel();
     const message = await reply.saved;
-    const { speech, continueConversation } = spokenReply(
-      message,
-      onPhone ? PHONE_LENGTH : SPOKEN_LENGTH,
-    );
+    const length = onPhone ? PHONE_LENGTH : SPOKEN_LENGTH;
+    const { speech, continueConversation } = spokenReply(message, length);
     const before = await beforeAsking(s, message, timezone, phone.notifications, heard);
     const needsOk = waitingParts(message).length > 0;
     if (needsOk) readBack.set(chatId, before);
     const answer = { speech: before + speech, continueConversation };
-    if (!onPhone) return c.json(answer);
+    const parts = (message?.parts ?? []) as ToolPart[];
+    // Only what he looked up or knows is put another way. What he did or couldn't do, and what
+    // someone wrote to them, stays as it is.
+    const isPlain =
+      speech !== NO_ANSWER &&
+      !needsOk &&
+      !readOut &&
+      !isRequest(text) &&
+      !COULD_NOT.test(speech) &&
+      !parts.some((part) => isActing(part) || part.output?.say);
+    const tellPlainly = async () => {
+      const written = saidIn(message!).map((part) => (part.type === "text" ? part.text : ""));
+      answer.speech = await outLoud(text, written.join("\n"), length);
+      answer.continueConversation = answer.speech.endsWith("?");
+    };
+    if (!onPhone) {
+      if (isPlain) await tellPlainly();
+      return c.json(answer);
+    }
 
-    const results = ((message?.parts ?? []) as ToolPart[])
+    const results = parts
       .filter((part) => part.type.startsWith("tool-phone_") && !done.has(part.toolCallId))
       .flatMap((part) => part.output ?? []);
     // A small model can call the same tool twice, and nobody should be rung twice.
     const actions = new Map(
       results.flatMap(({ action }) => (action ? [[JSON.stringify(action), action] as const] : [])),
     );
-    const used = ((message?.parts ?? []) as ToolPart[]).filter(
-      ({ output, toolCallId }) => output && !done.has(toolCallId),
-    );
+    const used = parts.filter(({ output, toolCallId }) => output && !done.has(toolCallId));
     const hasActed = used.some((part) => isActing(part) && !part.output?.error);
     // One that's written out, as phone_text{to:Sam}, wasn't called.
     const isWrittenOut = /\w\{\w+:/.test(speech);
@@ -556,6 +576,8 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     }
     // "Please say which Sam" is a question too.
     if (results.some(({ error }) => error?.includes("Ask "))) answer.continueConversation = true;
+    // Not when it turned out to claim something, and was put right.
+    if (isPlain && answer.speech === speech) await tellPlainly();
     // The phone has to be unlocked before a yes counts.
     return c.json({ ...answer, needsOk, actions: [...actions.values()], answerId });
   });

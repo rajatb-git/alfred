@@ -42,6 +42,11 @@ private fun spellOut(words: String) = words
     }
     .replace(Regex("\\b\\d{1,3}(,\\d{3})+\\b")) { inWords(it.value) }
     .replace(Regex("°\\s?[FC]?\\b"), " degrees")
+    // "1.3%" comes out as one percent.
+    .replace(Regex("\\b(\\d+)\\.(\\d+)\\s?(%|percent\\b)")) {
+        val (whole, rest) = it.destructured
+        "${inWords(whole)} point ${rest.map { digit -> DIGITS[digit.digitToInt()] }.joinToString(" ")} percent"
+    }
     // Said as one number, a phone number can't be followed. This way he still gets one wrong now and then.
     .replace(Regex("\\+?\\(?\\d[\\d() -]{5,}\\d|\\d{5,}")) { number ->
         number.value.filter(Char::isDigit)
