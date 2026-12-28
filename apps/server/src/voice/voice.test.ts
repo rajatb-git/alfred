@@ -891,7 +891,7 @@ describe("an answer that was written to be read", () => {
       const { speech, continueConversation } = await say("how did my portfolio change today");
       expect(speech).toMatch(/^Your portfolio is worth about \$312,000, down \$4,128 /);
       expect(speech).toMatch(
-        /today: RB Main, .*Exxon rose 0\.8%\. There's more, if you ask me for the details\.$/,
+        /today: RB Main, .*Exxon rose 0\.75%\. There's more, if you ask me for the details\.$/,
       );
       expect(continueConversation).toBe(false);
     }
@@ -937,10 +937,11 @@ describe("an answer that was written to be read", () => {
       ["$12,345.67", "about $12,300"],
       ["It's $1234567 now.", "It's about $1,230,000 now."],
       ["nearly $48,760, or over $20,000", "nearly $48,800, or over $20,000"],
-      ["-$450.20 (-1.25%)", "minus $450 (minus 1.3%)"],
+      ["-$450.20 (-1.25%)", "minus $450 (minus 1.25%)"],
       ["12,345 dollars and 5 cents", "about $12,300"],
       ["$1,240.50, then $99.95", "$1,241, then $99.95"],
-      ["up 1.50 percent, 7% or 0.03%", "up 1.5 percent, 7% or 0.03%"],
+      ["up 1.46 percent, 7% or 0.03%", "up 1.5 percent, 7% or 0.03%"],
+      ["The rate is 3.75%, and was 3.625%.", "The rate is 3.75%, and was 3.6%."],
     ];
     for (const [text, said] of cases) expect(rounded(text!), text).toBe(said);
     const same = [

@@ -1,7 +1,10 @@
 import fs from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { ModelInfo } from "@alfred/shared";
+import { generateText } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bootstrap } from "../bootstrap";
 import { loadConfig } from "../config";
@@ -10,7 +13,15 @@ import { createHarness } from "../testing/harness";
 import { FAKE_MODEL_INFO } from "../testing/mock-model";
 import { createThread, upsertMessage } from "../threads/store";
 import { prettyName, toModelInfo } from "./ollama";
-import { clearModelCache, contextWindow, listModels, pickDefaultModel } from "./registry";
+import {
+  clearModelCache,
+  contextWindow,
+  createChatModel,
+  findModel,
+  listModels,
+  ollamaProviderOptions,
+  pickDefaultModel,
+} from "./registry";
 import { modelRoutes, modelSpeeds } from "./routes";
 
 const model = (id: string, caps: Partial<ModelInfo["capabilities"]> = {}): ModelInfo => ({
@@ -242,4 +253,42 @@ describe("the context size", () => {
     expect(contextWindow({ ...FAKE_MODEL_INFO, contextLength: 8192 })).toBe(8192);
     expect(await getSetting(h.services.db, SETTING.ollamaNumCtx)).toBe(65_536);
   });
+});
+
+it("asks everything with the same context size, so Ollama needn't load the model again", async () => {
+  const sizes: (number | undefined)[] = [];
+  const ollama = createServer((request, response) => {
+    let said = "";
+    request.on("data", (chunk) => {
+      said += chunk;
+    });
+    request.on("end", () => {
+      const answers: Record<string, unknown> = {
+        "/api/tags": { models: [{ name: "small:1b" }] },
+        "/api/show": { capabilities: ["completion"], model_info: { "x.context_length": 4096 } },
+        "/api/chat": {
+          model: "small:1b",
+          created_at: "2026-12-28T00:00:00Z",
+          message: { role: "assistant", content: "Hi" },
+          done: true,
+        },
+      };
+      if (request.url === "/api/chat") sizes.push(JSON.parse(said).options?.num_ctx);
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify(answers[request.url!]));
+    });
+  });
+  await new Promise<void>((resolve) => ollama.listen(0, "127.0.0.1", resolve));
+  const { services } = await createHarness({});
+  services.config.ollamaUrl = `http://127.0.0.1:${(ollama.address() as AddressInfo).port}`;
+  const model = createChatModel("small:1b");
+  try {
+    // A short question between chats doesn't say, and a chat does.
+    await generateText({ model, prompt: "Hello", maxOutputTokens: 5 });
+    const options = ollamaProviderOptions(await findModel("small:1b"), false);
+    await generateText({ model, prompt: "Hello", providerOptions: options });
+    expect(sizes).toEqual([4096, 4096]);
+  } finally {
+    ollama.close();
+  }
 });

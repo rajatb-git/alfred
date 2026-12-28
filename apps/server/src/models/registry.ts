@@ -20,11 +20,21 @@ const slowModelDispatcher = new Agent({
   headersTimeout: WAIT_FOR_MODEL_MS,
   bodyTimeout: WAIT_FOR_MODEL_MS,
 });
-const ollamaFetch = ((input: string, init?: RequestInit) =>
-  undiciFetch(input, {
+const ollamaFetch = (async (input: string, init?: RequestInit) => {
+  let body = init?.body as string | undefined;
+  if (typeof body === "string") {
+    // Asked with another context size, Ollama loads the whole model again, and once more for the
+    // next chat. So every question has the same one, the short ones between chats too.
+    const asked = JSON.parse(body);
+    const num_ctx = asked.options?.num_ctx ?? contextWindow(await findModel(asked.model));
+    body = JSON.stringify({ ...asked, options: { ...asked.options, num_ctx } });
+  }
+  return undiciFetch(input, {
     ...(init as object),
+    body,
     dispatcher: slowModelDispatcher,
-  })) as unknown as typeof fetch;
+  });
+}) as unknown as typeof fetch;
 
 /** Lets tests and the end-to-end suite replace Ollama with a scripted model. */
 export function setModelOverride(

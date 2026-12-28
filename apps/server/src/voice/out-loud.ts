@@ -2,12 +2,7 @@ import { saidYes } from "@alfred/shared";
 import { generateText } from "ai";
 import { PLEASANTRY } from "../chat/route";
 import { EMOJI } from "../lib/for-the-ear";
-import {
-  createChatModel,
-  findModel,
-  ollamaProviderOptions,
-  resolveDefaultModelId,
-} from "../models/registry";
+import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import { pushText } from "../schedules/run";
 
 /** Then they get all of the answer, however long. */
@@ -55,8 +50,8 @@ export function rounded(text: string): string {
           return `${about}$${round.toLocaleString("en-US")}`;
         },
       )
-      // An expense ratio of 0.03% isn't nothing.
-      .replace(/\d+\.\d{2,}(?=\s?(%|percent\b))/gi, (percent) =>
+      // An expense ratio of 0.03% isn't nothing, and a rate of 3.75% is said like that.
+      .replace(/\d+\.(?!(?:25|50|75)(?!\d))\d{2,}(?=\s?(%|percent\b))/gi, (percent) =>
         Number(percent) < 0.1 ? percent : `${Number(Number(percent).toFixed(1))}`,
       )
   );
@@ -90,8 +85,7 @@ async function inShort(asked: string, written: string): Promise<string | null> {
       system: SYSTEM,
       prompt: `The written answer:\n${written.slice(0, 8000)}\n\nThey asked: ${asked}\nSay it to them, and answer that first:`,
       maxOutputTokens: 200,
-      // With another context size Ollama would load the model again, and once more for the next reply.
-      providerOptions: ollamaProviderOptions(await findModel(model), false),
+      providerOptions: { ollama: { think: false } },
       abortSignal: AbortSignal.timeout(30_000),
     });
     return text.trim() || null;
