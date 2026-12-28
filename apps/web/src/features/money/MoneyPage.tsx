@@ -8,7 +8,7 @@ import { CountUp } from "@/components/alfred/CountUp";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CategoryList, dollars } from "@/features/tools/spending/SpendingCards";
-import { closeTrips } from "@/features/trips/route";
+import { showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -67,7 +67,7 @@ export function MoneyPage() {
           variant="ghost"
           size="sm"
           className="text-muted-foreground mb-4 -ms-2"
-          onClick={closeTrips}
+          onClick={showChat}
         >
           <ArrowLeftIcon />
           Back to the chat

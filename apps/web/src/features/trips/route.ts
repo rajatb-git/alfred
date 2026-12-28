@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { openChatPath } from "@/features/chats/address";
 
-const CHANGED = "alfred:trips-route";
-
 /** The pages with the owner's day and week of money cover the chat as the trips do, and share their route. */
 export type TripsRoute = { id?: string; today?: boolean; brief?: boolean; money?: boolean };
 
@@ -20,18 +18,15 @@ export function useTripsRoute(): TripsRoute | null {
   useEffect(() => {
     const update = () => setPath(window.location.pathname);
     window.addEventListener("popstate", update);
-    window.addEventListener(CHANGED, update);
-    return () => {
-      window.removeEventListener("popstate", update);
-      window.removeEventListener(CHANGED, update);
-    };
+    return () => window.removeEventListener("popstate", update);
   }, []);
   return tripsRouteOf(path);
 }
 
 function go(path: string) {
   if (window.location.pathname !== path) window.history.pushState(null, "", path);
-  window.dispatchEvent(new Event(CHANGED));
+  // Settings and the pages both listen for this, so whichever is no longer open goes away.
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 export const openTrips = (id?: string) => go(id ? `/trips/${id}` : "/trips");
@@ -39,7 +34,5 @@ export const openBrief = () => go("/today");
 export const openMoney = () => go("/money");
 export const openTripDay = (id: string) => go(`/trips/${id}/today`);
 
-/** Goes back to the chat that's open behind the trips. */
-export function closeTrips() {
-  if (tripsRouteOf(window.location.pathname)) go(openChatPath());
-}
+/** Goes back to the chat that's open behind Settings, the trips or another page. */
+export const showChat = () => go(openChatPath());

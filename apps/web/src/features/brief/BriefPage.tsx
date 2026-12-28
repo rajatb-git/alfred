@@ -7,7 +7,7 @@ import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { closeTrips, openMoney } from "@/features/trips/route";
+import { openMoney, showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { cn } from "@/lib/utils";
@@ -114,7 +114,7 @@ export function BriefPage() {
           variant="ghost"
           size="sm"
           className="text-muted-foreground mb-4 -ms-2"
-          onClick={closeTrips}
+          onClick={showChat}
         >
           <ArrowLeftIcon />
           Back to the chat

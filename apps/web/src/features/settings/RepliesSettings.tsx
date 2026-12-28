@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { useReplies } from "@/features/connections/queries";
 import { personName } from "@/features/tools/google/format";
 import { WaitingList } from "@/features/tools/replies/RepliesCards";
+import { showChat } from "@/features/trips/route";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { MailSwitch } from "./MailSwitch";
 import { Misreads, WrongButton } from "./Misreads";
 import { PageHeading, Section } from "./parts";
-import { closeSettings } from "./route";
 
 export function RepliesSettings() {
   const aui = useAui();
@@ -25,7 +25,7 @@ export function RepliesSettings() {
     onError: (problem) => toast.error(problem.message),
   });
   const draft = async ({ on, person, subject }: WaitingReply) => {
-    closeSettings();
+    showChat();
     await aui.threads().switchToNewThread();
     const what = on === "me" ? "an answer to" : "a friendly nudge to";
     aui.composer().setText(`Write ${what} ${personName(person)} about "${subject}". Say that `);
