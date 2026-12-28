@@ -24,8 +24,8 @@
     <string name="no_such_app">There\'s no app called %1$s on this phone.</string>
     <string name="message_gone">That message is gone from your notifications, so your answer to %1$s didn\'t go.</string>
     <string name="new_message">%1$s on %2$s: %3$s</string>
-    <string name="message_waiting">%1$s wrote on %2$s. Unlock your phone to hear it.</string>
-    <string name="messages_waiting">There are new messages in %1$s on %2$s. Unlock your phone to hear them.</string>
+    <string name="message_waiting">%1$s wrote on %2$s.</string>
+    <string name="messages_waiting">There are new messages in %1$s on %2$s.</string>
     <string name="a_link">a link</string>
     <string name="one_wrote">%1$s wrote: %2$s</string>
     <string name="answer_question">Would you like to answer?</string>
@@ -99,7 +99,7 @@
     <string name="screen">Let him see your screen</string>
     <string name="screen_note">Hold the power button over another app and ask “what\'s this?” or “navigate here”, and he looks at what was showing. It\'s sent to your own Alfred only when what you say may be about it, and he doesn\'t keep the picture.</string>
     <string name="hey_alfred">Listen for “Hey Alfred”</string>
-    <string name="hey_alfred_note">It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
+    <string name="hey_alfred_note">Say it and wait for the beep. It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
     <string name="hears_now">He\'s listening now.</string>
     <string name="hears_later">He isn\'t listening now, as the phone isn\'t charging or in the car.</string>
     <string name="hears_not_yet">He isn\'t listening yet, as he isn\'t your assistant.</string>

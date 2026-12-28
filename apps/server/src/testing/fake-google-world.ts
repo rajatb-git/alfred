@@ -747,6 +747,10 @@ export function createFakeGoogleWorld(options: { timeZone?: string; now?: () => 
     list.tasks.push(task);
     return task;
   });
+  google.on("GET", /\/tasks\/v1\/lists\/[^/]+\/tasks\/[^/]+$/, ({ url, email }) => {
+    const task = taskList(url, email)?.tasks.find((t) => t.id === segment(url, 6));
+    return task ?? google.json(404, { error: { message: "Not found" } });
+  });
   google.on("PATCH", /\/tasks\/v1\/lists\/[^/]+\/tasks\/[^/]+$/, ({ url, json, email }) => {
     const task = taskList(url, email)?.tasks.find((t) => t.id === segment(url, 6));
     if (!task) return google.json(404, { error: { message: "Not found" } });

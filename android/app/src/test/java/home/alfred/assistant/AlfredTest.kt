@@ -213,18 +213,17 @@ class AlfredTest {
 
     @Test
     fun aLockedPhoneOnlySaysWhoWrote() {
-        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
-        keyguard.setKeyguardLocked(true)
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         val message = Intent(app, TalkActivity::class.java)
             .putExtra(READ_OUT, "Sam on WhatsApp: The test results are back.")
-            .putExtra(WHILE_LOCKED, "Sam wrote on WhatsApp. Unlock your phone to hear it.")
+            .putExtra(WHILE_LOCKED, "Sam wrote on WhatsApp.")
         talk = Robolectric.buildActivity(TalkActivity::class.java, message).setup()
         shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
-        waitFor(R.id.status, "Unlock your phone first")
+        ShadowLooper.idleMainLooper()
+        // And he doesn't ask for the PIN, as this may be in a pocket.
         val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
-        assertEquals(listOf("Sam wrote on WhatsApp. Unlock your phone to hear it."), said.spokenTextList.toList())
-        keyguard.setKeyguardLocked(false)
-        waitFor(R.id.words, "Sam on WhatsApp: The test results are back.")
+        assertEquals(listOf("Sam wrote on WhatsApp."), said.spokenTextList.toList())
+        assertTrue(talk.get().isFinishing)
     }
 
     @Test
@@ -503,7 +502,7 @@ class AlfredTest {
         val music = Notification.Builder(app, "x").setSmallIcon(1).setContentTitle("Playing").setOngoing(true)
         listener(
             message(1, "Sam", "Are you close?", "Table is ready"),
-            message(2, "Priya", "Who brings snacks?", group = "Hike"),
+            message(2, "Priya", "Who brings snacks?", group = "Hike (2 messages)"),
             post(3, bank.build()),
             post(4, music.build()),
         )
@@ -514,6 +513,7 @@ class AlfredTest {
         val sent = asked.single().getJSONArray("notifications")
         // The newest first, without what only says that something is going on.
         assertEquals(listOf("Card used", "Priya in Hike", "Sam"), List(sent.length()) { sent.getJSONObject(it).getString("from") })
+        assertEquals("Hike", sent.getJSONObject(1).getString("group"))
         val sam = sent.getJSONObject(2)
         assertEquals("WhatsApp", sam.getString("app"))
         assertEquals("""["Are you close?","Table is ready"]""", sam.getJSONArray("texts").toString())

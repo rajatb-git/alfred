@@ -37,7 +37,7 @@ object Screen {
                 .compress(Bitmap.CompressFormat.JPEG, 80, jpeg)
             Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
         }
-        return JSONObject().put("app", app).put("url", url).put("text", text?.take(MOST_TEXT)).put("picture", small)
+        return JSONObject().put("app", app).put("url", url?.take(2_000)).put("text", text?.take(MOST_TEXT)).put("picture", small)
     }
 }
 

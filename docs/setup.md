@@ -494,7 +494,7 @@ That's all he needs, and the top of the app says when he's ready. The rest is wh
 top to bottom in the app:
 
 - **Listen for "Hey Alfred":** never, while the screen is on, while charging or connected to your car,
-  or always. Listening keeps the phone awake, so more of it uses more battery. For the car, Android
+  or always. Say it and wait for the beep, as he misses what you say before it. Listening keeps the phone awake, so more of it uses more battery. For the car, Android
   asks to let Alfred find nearby devices, to know which is a car. The app says whether he's listening.
 - **Answer while the phone is locked:** off, he asks you to unlock it first, and only says who wrote
   when a message comes in. On, anyone holding your phone can ask him about your mail, calendar and

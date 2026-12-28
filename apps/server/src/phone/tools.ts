@@ -12,6 +12,7 @@ import { z } from "zod";
 import { contextInView, readContext } from "../agent/context";
 import { registerToolset } from "../agent/toolsets";
 import { findContacts } from "../google/contacts/tools";
+import { forTheEar } from "../lib/for-the-ear";
 import { createChatModel } from "../models/registry";
 import { destinationOf } from "../places/tools";
 
@@ -166,7 +167,11 @@ const phoneNotificationsTool = createTool({
     if (!found.length) {
       return { note: `There's nothing new${from ? ` from ${from}` : ""} on the phone. Say so.` };
     }
-    const sentences = found.map(({ from, app, texts }) => `${from} on ${app}: ${texts.join(" ")}`);
+    // In a group each text says who wrote it, so it starts with the group.
+    const sentences = found.map(
+      ({ from, group, app, texts }) =>
+        `${group ?? from} on ${app}: ${texts.map(forTheEar).join(" ")}`,
+    );
     return {
       notifications: sentences,
       // Small models sum up a list, and leave half of a message out.
@@ -262,7 +267,10 @@ const phoneScreenTool = createTool({
       };
     }
     if (!screen) {
-      return { error: "The screen didn't come along. Ask them to say it again with “my screen”." };
+      return {
+        error:
+          "Nothing came along from the screen. It's what was showing when they opened him with the power button or by his name, over another app, and said something like “my screen”. Say so.",
+      };
     }
     const { picture, text, app, url } = screen;
     let seen: string | undefined;

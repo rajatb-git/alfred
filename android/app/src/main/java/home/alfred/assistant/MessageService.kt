@@ -98,8 +98,10 @@ class MessageService : NotificationListenerService() {
         return if (sender == null) title else if (group == null) sender else "$sender in $group"
     }
 
+    /** WhatsApp adds how many are new: "Family (2 messages)". */
     private fun groupOf(posted: StatusBarNotification) =
-        posted.notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.ifBlank { null }
+        posted.notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+            ?.replace(Regex(" \\(\\d+ [^)]*\\)$"), "")?.ifBlank { null }
 
     private fun shown(): List<StatusBarNotification> = activeNotifications.orEmpty().filter {
         val isSummary = it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
