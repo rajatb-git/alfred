@@ -108,6 +108,7 @@ export function SettingsSheet() {
           // Today and the week in money may be behind them, showing what was just changed here.
           void client.invalidateQueries({ queryKey: queryKeys.brief });
           void client.invalidateQueries({ queryKey: queryKeys.money });
+          void client.invalidateQueries({ queryKey: queryKeys.watching });
         }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

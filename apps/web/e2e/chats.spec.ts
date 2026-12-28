@@ -15,6 +15,34 @@ test("each chat has its own address, which opens it again", async ({ page }) => 
   await expect(page.getByText("You said: Find this chat again by its address.")).toBeVisible();
 });
 
+test("opens on a new chat after a while away, and where it was before that", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Left open when the phone went away");
+  await expect(page.getByText("You said: Left open when the phone went away.")).toBeVisible();
+  const address = page.url();
+  const goAway = (minutes: number) =>
+    page.evaluate((ms) => {
+      localStorage.setItem("alfred:left-at", `${Date.now() - ms}`);
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, minutes * 60_000);
+
+  await goAway(5);
+  await expect(page).toHaveURL(address);
+  await goAway(45);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("region", { name: "What matters today" })).toBeVisible();
+
+  // The phone had closed it, and brings it back with its last address. A link still opens its chat.
+  await page.goto(address);
+  await expect(page.getByText("You said: Left open when the phone went away.")).toBeVisible();
+  await page.addInitScript(() =>
+    localStorage.setItem("alfred:left-at", `${Date.now() - 2_700_000}`),
+  );
+  await page.reload();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(composer(page)).toBeVisible();
+});
+
 test("a reply keeps being written through a reload, and shows when it's done", async ({ page }) => {
   await signIn(page);
   await send(page, "A slow answer to come back to");

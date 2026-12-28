@@ -6,6 +6,7 @@ import { getSetting, SETTING, setSetting } from "../settings/store";
 import { birthdaysState, switchBirthdays } from "./birthdays";
 import { NO_BRIEF, readBrief, type SavedBrief } from "./brief";
 import { leaveState, switchLeave } from "./leave";
+import { watching } from "./watch";
 
 const saveSchema = z.object({
   enabled: z.boolean(),
@@ -18,6 +19,11 @@ const noticeSchema = z.object({ enabled: z.boolean(), timezone: z.string().max(8
 export const briefRoutes: ProtectedRoutes = (app, s) => {
   app.get("/api/brief", async (c) =>
     c.json(await readBrief(s.db, safeTimezone(c.req.query("timezone")))),
+  );
+
+  // For the card on the new chat page, which asks again every minute while it's looked at.
+  app.get("/api/watching", async (c) =>
+    c.json(await watching(s.db, safeTimezone(c.req.query("timezone")))),
   );
 
   app.put("/api/brief", async (c) => {

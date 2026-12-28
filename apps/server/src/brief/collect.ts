@@ -79,6 +79,7 @@ export async function collect(
         .map((event) => ({
           text: `${event.allDay ? "All day" : timeOf(event.startIso)}: ${event.title}${event.location ? `, at ${event.location}` : ""}`,
           url: event.htmlLink,
+          ...(event.allDay ? {} : { at: event.startIso }),
         }));
     },
 
@@ -90,7 +91,8 @@ export async function collect(
           if (on !== day && !isTomorrow) return [];
           const at = booking.start.includes("T") ? ` at ${clock(booking.start)}` : "";
           const text = `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${at}`;
-          return [{ text, url: isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today` }];
+          const url = isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today`;
+          return [{ text, url, booking: booking.id }];
         }),
       ),
 
@@ -100,7 +102,7 @@ export async function collect(
     "To do": async () => {
       const reminders = (await listReminders(db))
         .filter(({ nextAt }) => isoDate(localParts(Date.parse(nextAt), timezone)) === day)
-        .map(({ text, nextAt }) => ({ text: `${timeOf(nextAt)}: ${text}` }));
+        .map(({ text, nextAt }) => ({ text: `${timeOf(nextAt)}: ${text}`, at: nextAt }));
       const upkeep = (await listManuals(db)).flatMap(({ product, upkeep: tasks }) =>
         tasks
           .filter(({ due }) => due <= day)

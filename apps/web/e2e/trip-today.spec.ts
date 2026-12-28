@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { send, signIn } from "./helpers";
+import { composer, send, signIn } from "./helpers";
 
 // A phone in Chicago. The fake FlightAware has the flight 40 minutes late, and by the
 // fake Google Maps it's 48 minutes to O'Hare from where the fake Home Assistant has the owner.
@@ -48,6 +48,22 @@ test("gets the owner to their flight, and shows the boarding pass without signal
     );
     return { id, day, homeWasOff };
   });
+
+  // A new chat has the flight and the storm floating over it, with what could go wrong.
+  await page.goto("/");
+  const now = page.getByRole("region", { name: "What matters today" });
+  await expect(now.getByText("AA 41 to Newark")).toBeVisible();
+  await expect(now.getByText("Tomorrow at 5:40 PM")).toBeVisible();
+  await expect(now.getByText("40 minutes late so far")).toBeVisible();
+  await expect(now.getByText(/Winter Storm Warning until /)).toBeVisible();
+  await expect(now.getByText("Checked just now")).toBeVisible();
+  await now.getByRole("button", { name: "Ask Alfred whether to change it" }).click();
+  await expect(composer(page)).toHaveValue(
+    /^Look at my flight AA 41 to Newark, tomorrow at 5:40 pm/,
+  );
+  await composer(page).fill("");
+  await now.getByRole("link", { name: "AA 41 to Newark" }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${id}/today`));
 
   await page.goto(`/trips/${id}/today`);
   const next = page.getByRole("region", { name: "Next" });

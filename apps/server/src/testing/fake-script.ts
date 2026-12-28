@@ -102,6 +102,7 @@ export const defaultFakeScript: Script = (prompt, options) => {
       /From: (.*)\nMessage: (.*)/.exec(lastUserText(prompt)) ?? [];
     return { text: `${from} writes about ${message.split(" ").slice(-1)}` };
   }
+  if (systemText(prompt).includes("what's going on in their life today")) return { text: "1" };
   if (systemText(prompt).includes("You sort notifications")) {
     const note = lastUserText(prompt).split("Notification:")[1] ?? "";
     if (/\bcar\b/i.test(note)) {

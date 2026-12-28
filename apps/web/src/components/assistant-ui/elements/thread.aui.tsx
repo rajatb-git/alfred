@@ -306,10 +306,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
         className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth"
       >
         <div
-          className={cn(
-            "mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4",
-            isEmpty && "justify-center",
-          )}
+          className={cn("mx-auto flex w-full max-w-(--thread-max-width) flex-1 flex-col px-4 pt-4")}
         >
           <AuiIf condition={isNewChatView}>
             <Welcome />
@@ -329,9 +326,11 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
           <ThreadPrimitive.ViewportFooter
             className={cn(
               "aui-thread-viewport-footer flex flex-col gap-4 overflow-visible pb-4 md:pb-6",
-              // Messages go out of sight under it, without a box around it in the light.
-              !isEmpty &&
-                "from-background from-85% sticky bottom-0 mt-auto bg-linear-to-t to-transparent pt-4",
+              // Messages go out of sight under it, without a box around it in the light. In a new
+              // chat it's in the middle with the greeting, below what floats at the top.
+              isEmpty
+                ? "mb-auto"
+                : "from-background from-85% sticky bottom-0 mt-auto bg-linear-to-t to-transparent pt-4",
             )}
           >
             <ThreadScrollToBottom />
