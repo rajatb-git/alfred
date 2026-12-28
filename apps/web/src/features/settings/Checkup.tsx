@@ -81,9 +81,9 @@ export function Checkup({
   return (
     <Section title="Check-up">
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
-        Tries a model on 40 everyday requests and sample emails, and shows what it gets wrong. It
-        uses pretend accounts, so nothing of yours is read or changed. It takes a few minutes, and
-        replies are slower meanwhile.
+        Tries a model on about 50 everyday requests and sample emails, and shows what it gets wrong.
+        It uses pretend accounts, so nothing of yours is read or changed. It takes a few minutes,
+        and replies are slower meanwhile.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <Field label="Model to check">

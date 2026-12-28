@@ -287,7 +287,7 @@ All of this happens in the app, under Settings:
 - **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
   unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
   where you can undo it or say which part was wrong.
-- **Models, Check-up:** tries a model on 40 everyday requests and sample emails, on pretend
+- **Models, Check-up:** tries a model on about 50 everyday requests and sample emails, on pretend
   accounts in a process of its own. Run it before you switch models. **Save the results** makes a
   file to share when something should be put right.
 - **Manuals and upkeep:** add something you own with its make and model, and Alfred finds the
@@ -434,10 +434,11 @@ mail, calendar, tasks, the portfolio, the web and your home.
    **Alfred**. Leave **Prefer handling commands locally** on: Home Assistant then switches
    lights and the like itself, at once, and passes everything else to Alfred.
 
-Each conversation shows up in Alfred as a chat starting with "Voice:". Answers are kept short
-and plain, as they're spoken. When something needs your OK (locks, the alarm, garage doors,
-sending mail), Alfred asks out loud and the voice assistant listens for your answer: a plain
-"yes" does it, anything else doesn't. Anyone who can talk to the voice assistant can say yes.
+Each conversation is kept in Alfred, folded away under **Voice chats** below your chats. Opening
+one moves it into the list. Answers are kept short and plain, as they're spoken. When something
+needs your OK (locks, the alarm, garage doors, sending mail), Alfred asks out loud and the voice
+assistant listens for your answer: a plain "yes" does it, anything else doesn't. Anyone who can
+talk to the voice assistant can say yes.
 
 To stop it, press **Remove the key** in Alfred, or remove the integration in Home Assistant.
 
@@ -467,36 +468,105 @@ openssl pkcs12 -export -name alfred -inkey key.pem -in cert.pem -out alfred.p12
 ```
 
 ```bash
-base64 -w0 alfred.p12
+openssl base64 -A -in alfred.p12; echo
 ```
 
 On GitHub, open the repository's Settings, Secrets and variables, Actions, and add two repository
 secrets: `ANDROID_KEY`, with the long line that was printed, and `ANDROID_KEY_PASSWORD`, with the
-password. Keep `alfred.p12` somewhere safe and delete the two `.pem` files. Without that file a new
-version can't update the app, and you'd have to remove it and install it again.
+password. Copy `alfred.p12` to where you keep your backups, and delete the two `.pem` files. Without
+that file a new version can't update the app, and you'd have to remove it and install it again.
+
+Then have GitHub build the app: open the repository's **Actions**, **Android app**, and press **Run
+workflow**. After about five minutes there's a first release. From then on, each merge that changes
+the app builds the next one.
 
 **On the phone:**
 
 1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
-   the app**. Open the file and allow your browser to install it when Android asks. Later versions
-   install the same way, over the old one.
-2. Back on that page press **Connect this phone**, then **Finish in the app**, and **Connect**.
+   the app**. Open the file and allow your browser to install it when Android asks.
+2. Back on that page press **Connect a phone**, then **Finish in the app**, and **Connect**.
 3. In the app, allow the microphone.
-4. Press **Choose** and pick Alfred as the digital assistant app. If your phone won't let you, open
-   Alfred's page under Settings, Apps, and allow restricted settings from its menu first. On a
-   Samsung, also set the side button to open the digital assistant when it's held.
-5. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
-   connected to your car, or always. Listening keeps the phone awake, so more of it uses more
-   battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
+4. Press **Choose** and pick Alfred assistant as the digital assistant app. If holding the power button
+   opens something else, set the button to the digital assistant too. On a Samsung that's under
+   Settings, Advanced features, Side button.
 
-Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
-Android then takes another assistant, and you choose him again.
+That's all he needs, and the top of the app says when he's ready. The rest is what he may do, from
+top to bottom in the app:
 
-What you say is turned into text by the phone's own speech recognition, on the phone where it can,
-and otherwise by Google's. "Hey Alfred" itself is always heard on the phone. The app only holds a
-key for talking to Alfred; **Disconnect the phone** in his Settings ends it if you lose the phone.
-Until you turn on **Answer while the phone is locked**, he asks you to unlock it first. Anything
-that needs your OK, such as a lock or sending mail, waits for an unlocked phone either way.
+- **Listen for "Hey Alfred":** never, while the screen is on, while charging or connected to your car,
+  or always. Listening keeps the phone awake, so more of it uses more battery. For the car, Android
+  asks to let Alfred find nearby devices, to know which is a car. The app says whether he's listening.
+- **Answer while the phone is locked:** off, he asks you to unlock it first, and only says who wrote
+  when a message comes in. On, anyone holding your phone can ask him about your mail, calendar and
+  home. Either way, what needs your OK or opens another app waits for you to unlock the phone:
+  directions, calls, texts, alarms, timers and music.
+- **Calls and texts:** without these he opens the call or the text, and you press the button.
+- **Your messages:** he reads messages out and answers them. He can also read new ones out by himself:
+  never, through your car, headphones or a speaker, or always. He leaves out muted chats, and stays
+  quiet during calls and do not disturb.
+- **Let him see your screen:** to ask about what's showing. Android has switches of its own for this
+  beside the choice of assistant, for the text and a screenshot, which are normally on.
+- **Do not disturb:** he turns it on and off.
+
+#### What you can ask for
+
+- "Navigate to home", or to any place or address. Home and work are your zones in Home Assistant.
+  He can't stop directions once they run, so he opens Maps for that.
+- "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, and asks when a
+  name fits several. "Call 911" opens the dialer at once, even without a connection to Alfred, and you
+  press the call button, as Android wants. Texts are SMS, not WhatsApp.
+- "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
+  clock. Android lets no other app change or cancel them, so he opens the clock for that. For once on
+  a later day he offers a reminder instead.
+- "Play Miles Davis" in YouTube Music, or in the phone's usual music app without it. "Pause", "Next".
+- "Any new messages?", "Tell Sam I'm on my way". He answers in the app the message came from, such as
+  WhatsApp, while it's still among your notifications. In a group he answers when you name the group,
+  or after he read its message out, and says that everyone there will see it.
+- "What's this?", "Is this place any good?", "Navigate here", about what was showing when you opened
+  him. Banks and other apps can hide their screens.
+- "Open WhatsApp", "Volume to 40", "Turn on the flashlight", "Do not disturb on".
+- Everything you can ask him in the chat: your calendar, mail, home, trips and reminders.
+
+**Saying yes and no.** He reads back what he's about to send, book or change, and waits. A yes in your
+own words does it, such as "yes, send it to Sam". "Yes, but make it 7" gets you a new one to say yes
+to, and silence is a no. To stop him, tap him or press the button while he's thinking or talking, and
+say "cancel"; he can't hear you while he speaks. Lights and the like go on at once, so for those he
+tells you if it was too late. A low tone every few seconds means he's still thinking.
+
+After a message he read out by himself, he takes an answer to it and nothing else. He closes by
+himself 20 seconds after his last word, or as soon as nobody answers a message he read out.
+
+**What leaves the phone.** What you say is turned into text by the phone's own speech recognition, on
+the phone where it can, and otherwise by Google's. "Hey Alfred" itself is always heard on the phone.
+Your notifications go to your own Alfred each time you talk to him, and are kept only when you ask
+about them. Your screen goes there only when what you say may be about it, and he keeps what he
+answered, not the picture.
+
+#### If something's in the way
+
+- **The phone won't install it.** On a Samsung, turn off **Auto Blocker** under Settings, Security and
+  privacy, and turn it on again afterwards. If Google Play Protect refuses with no way on, install it
+  from a computer: turn on **USB debugging** on the phone (it's in Developer options, which appear once
+  you've tapped **Build number** seven times under About phone), get Google's
+  [platform tools](https://developer.android.com/tools/releases/platform-tools) on the computer,
+  connect the two with a cable, and run `adb install alfred.apk` beside the downloaded file.
+- **"Restricted setting"**, which Android 13 and later may say for messages, and Android 15 for texts.
+  Try once, so Android refuses. Then press **Alfred's page in Android** at the bottom of the app,
+  choose **Allow restricted settings** from its menu, and try again.
+- **"He isn't answering"** at the top of the app: what's wrong is under Connection. If Alfred's address
+  changed or the key was ended, press **Connect a phone** in his Settings again, on the phone.
+- **"Hey Alfred" isn't heard:** the app says whether he's listening. Some phones stop apps to save
+  battery; set Alfred assistant's battery use to unrestricted in Android's settings. In a loud car he
+  hears his name badly, so use the button.
+- **He stopped being the assistant.** After a force stop of Alfred or of the phone's speech app, some
+  Android versions no longer run him. His app says so: choose another assistant, then him again.
+- **A new version:** Alfred doesn't tell you of one. The bottom of the app shows its version, with a
+  button that gets the newest. It installs over the old one and keeps everything.
+
+**To undo it or change phones:** **Change** under your phone's assistant gives the power button back to
+Gemini, and **Disconnect** forgets Alfred's address and key. If you lose the phone, **Disconnect the
+phone** in his Settings ends its key at once. A new phone is set up from step 1; connecting it
+disconnects the old one.
 
 ### On your home screen
 
@@ -607,3 +677,4 @@ Turn on **Debug mode** there for a small panel with the live figures on every pa
   `curl <that address>/api/tags` should list the models.
 - **Searches only find Wikipedia:** set one of the search settings above.
 - **Forgot the password:** `alfred set-password`.
+- **The phone app:** see “If something's in the way” under Alfred on your phone.

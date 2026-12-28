@@ -1,7 +1,9 @@
 import type {
   ContactsResult,
   DriveResult,
-  NavigateResult,
+  PhoneNotificationsResult,
+  PhoneResult,
+  PhoneScreenResult,
   PlacesResult,
   SportsResult,
   SumResult,
@@ -13,6 +15,7 @@ import {
   ContactIcon,
   MapPinIcon,
   NavigationIcon,
+  SmartphoneIcon,
   TrophyIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -86,21 +89,68 @@ export const PlacesCard: ToolCallMessagePartComponent<{ query?: string }, Places
   );
 };
 
-/** phone_navigate: the directions the phone app starts. */
-export const NavigateCard: ToolCallMessagePartComponent<{ to?: string }, NavigateResult> = ({
+/** phone_*: what the phone app was told to do. */
+export const PhoneCard: ToolCallMessagePartComponent<Record<string, unknown>, PhoneResult> = ({
   result,
   status,
 }) => {
-  const icon = <NavigationIcon />;
+  const icon = <SmartphoneIcon />;
+  // A yes from here wouldn't reach the phone, which is what does it.
+  if (status.type === "requires-action") {
+    return <Line icon={icon}>Waiting for your yes on the phone</Line>;
+  }
   if (!result) {
     return (
       <Waiting icon={icon} status={status}>
-        Finding the way
+        For your phone
       </Waiting>
     );
   }
   if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
-  return <Line icon={icon}>Directions to {result.name} on your phone</Line>;
+  return <Line icon={icon}>{result.says}, on your phone</Line>;
+};
+
+/** phone_notifications: what was among the phone's notifications. */
+export const NotificationsCard: ToolCallMessagePartComponent<
+  Record<string, unknown>,
+  PhoneNotificationsResult
+> = ({ result, status }) => {
+  const icon = <SmartphoneIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking at your phone's notifications
+      </Waiting>
+    );
+  }
+  if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
+  if (!result.notifications?.length) return <Line icon={icon}>Nothing new on your phone</Line>;
+  return (
+    <>
+      {result.notifications.map((text) => (
+        <Line key={text} icon={icon}>
+          {text}
+        </Line>
+      ))}
+    </>
+  );
+};
+
+/** phone_screen: what was on the phone. The picture isn't kept. */
+export const ScreenCard: ToolCallMessagePartComponent<
+  Record<string, unknown>,
+  PhoneScreenResult
+> = ({ result, status }) => {
+  const icon = <SmartphoneIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking at your phone's screen
+      </Waiting>
+    );
+  }
+  if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
+  return <Line icon={icon}>Looked at {result.app ?? "your phone's screen"}</Line>;
 };
 
 /** places_drive: how long it takes, and ways to set off. */

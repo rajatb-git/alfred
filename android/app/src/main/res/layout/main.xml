@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What he needs first, then what he may do. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,11 +14,26 @@
         android:paddingTop="24dp"
         android:paddingBottom="40dp">
 
-        <ImageView
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/alfred" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/alfred" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/title"
+                android:textColor="@color/shirt"
+                android:textSize="28sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/todo" style="@style/Note" android:layout_marginTop="12dp" />
+        <Button android:id="@+id/talk" style="@style/Press" android:text="@string/try_it" />
 
         <TextView style="@style/Heading" android:text="@string/connection" />
         <TextView android:id="@+id/connection" style="@style/Note" />
@@ -36,13 +52,13 @@
         <RadioGroup
             android:id="@+id/listen"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp">
+            android:layout_height="wrap_content">
             <RadioButton android:id="@+id/listen_never" style="@style/Choice" android:text="@string/listen_never" />
             <RadioButton android:id="@+id/listen_screen" style="@style/Choice" android:text="@string/listen_screen" />
             <RadioButton android:id="@+id/listen_car" style="@style/Choice" android:text="@string/listen_car" />
             <RadioButton android:id="@+id/listen_always" style="@style/Choice" android:text="@string/listen_always" />
         </RadioGroup>
+        <TextView android:id="@+id/hears" style="@style/Note" />
 
         <Switch
             android:id="@+id/locked"
@@ -51,10 +67,45 @@
             android:text="@string/locked" />
         <TextView style="@style/Note" android:text="@string/locked_note" />
 
-        <Button
-            android:id="@+id/talk"
-            style="@style/Press"
-            android:layout_marginTop="28dp"
-            android:text="@string/try_it" />
+        <TextView style="@style/Heading" android:text="@string/calls" />
+        <TextView android:id="@+id/calls" style="@style/Note" />
+        <Button android:id="@+id/allow_calls" style="@style/Press" android:text="@string/allow" />
+
+        <TextView style="@style/Heading" android:text="@string/messages" />
+        <TextView android:id="@+id/messages" style="@style/Note" />
+        <Button android:id="@+id/allow_messages" style="@style/Press" android:text="@string/allow" />
+        <LinearLayout
+            android:id="@+id/read_out_choice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+            <TextView style="@style/Note" android:text="@string/read_out" android:textColor="@color/shirt" />
+            <TextView style="@style/Note" android:text="@string/read_out_note" />
+            <RadioGroup
+                android:id="@+id/read_out"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/read_out_never" style="@style/Choice" android:text="@string/read_out_never" />
+                <RadioButton android:id="@+id/read_out_own" style="@style/Choice" android:text="@string/read_out_own" />
+                <RadioButton android:id="@+id/read_out_always" style="@style/Choice" android:text="@string/read_out_always" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/screen"
+            style="@style/Heading"
+            android:minHeight="48dp"
+            android:text="@string/screen" />
+        <TextView style="@style/Note" android:text="@string/screen_note" />
+
+        <TextView style="@style/Heading" android:text="@string/disturb" />
+        <TextView android:id="@+id/disturb" style="@style/Note" />
+        <Button android:id="@+id/allow_disturb" style="@style/Press" android:text="@string/allow" />
+
+        <TextView style="@style/Note" android:layout_marginTop="32dp" android:text="@string/android_page_note" />
+        <Button android:id="@+id/android_page" style="@style/Press" android:text="@string/android_page" />
+        <TextView android:id="@+id/version" style="@style/Note" android:layout_marginTop="16dp" />
+        <Button android:id="@+id/newest" style="@style/Press" android:text="@string/newest" />
     </LinearLayout>
 </ScrollView>

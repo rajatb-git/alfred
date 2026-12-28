@@ -546,7 +546,8 @@ export const homeCameraSnapshotTool = createTool({
                 role: "user",
                 content: [
                   { type: "text", text: ask },
-                  { type: "image", image: picture.data, mediaType: picture.mime },
+                  // Only as text: Ollama's provider fails on a Buffer.
+                  { type: "file", data: picture.data.toString("base64"), mediaType: picture.mime },
                 ],
               },
             ],
@@ -555,8 +556,9 @@ export const homeCameraSnapshotTool = createTool({
             providerOptions: { ollama: { think: false } },
           });
           seen = text.trim() || undefined;
-        } catch {
+        } catch (error) {
           // The owner still sees the snapshot in the chat.
+          console.error("[alfred] couldn't look at the camera's snapshot:", error);
         }
       }
       return { entityId, name, uploadId: upload.id, ...(seen ? { seen } : {}) };

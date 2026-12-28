@@ -15,9 +15,19 @@ class Prefs(context: Context) {
     fun connect(address: String, key: String) =
         saved.edit().putString("address", address).putString("key", key).apply()
 
+    fun disconnect() = saved.edit().remove("address").remove("key").apply()
+
     var listen: Listen
         get() = Listen.valueOf(saved.getString("listen", null) ?: Listen.NEVER.name)
         set(value) = saved.edit().putString("listen", value.name).apply()
+
+    var readOut: ReadOut
+        get() = ReadOut.valueOf(saved.getString("readOut", null) ?: ReadOut.NEVER.name)
+        set(value) = saved.edit().putString("readOut", value.name).apply()
+
+    var seesScreen: Boolean
+        get() = saved.getBoolean("seesScreen", false)
+        set(value) = saved.edit().putBoolean("seesScreen", value).apply()
 
     var answersLocked: Boolean
         get() = saved.getBoolean("answersLocked", false)

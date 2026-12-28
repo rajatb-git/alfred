@@ -10,19 +10,28 @@ import { Fold, shortDate } from "./parts";
 const phoneKey = ["phone-key"] as const;
 const APK = "https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk";
 
+const isAndroid = /Android/i.test(navigator.userAgent);
+/** An address on the home network, which the phone can't reach from elsewhere. */
+const isOnlyAtHome =
+  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(local|lan|home)$|^[^.]+$/.test(
+    window.location.hostname,
+  );
+
 /** Connects the Android app, which makes Alfred the phone's assistant. */
 export function PhoneSettings() {
   const client = useQueryClient();
   const stored = useQuery({
     queryKey: phoneKey,
-    queryFn: () => api<{ createdAt: string | null }>("/api/phone-key"),
+    queryFn: () => api<{ createdAt: string | null; usedAt: string | null }>("/api/phone-key"),
+    // So the page says so when the phone gets through.
+    refetchInterval: ({ state }) => (state.data?.createdAt && !state.data.usedAt ? 3000 : false),
   });
   const [fresh, setFresh] = useState<string | null>(null);
   const make = useMutation({
     mutationFn: () => api<{ key: string; createdAt: string }>("/api/phone-key", { method: "POST" }),
     onSuccess: ({ key, createdAt }) => {
       setFresh(key);
-      client.setQueryData(phoneKey, { createdAt });
+      client.setQueryData(phoneKey, { createdAt, usedAt: null });
     },
     onError: (error) => toast.error(error.message),
   });
@@ -30,19 +39,28 @@ export function PhoneSettings() {
     mutationFn: () => api("/api/phone-key", { method: "DELETE" }),
     onSuccess: () => {
       setFresh(null);
-      client.setQueryData(phoneKey, { createdAt: null });
+      client.setQueryData(phoneKey, { createdAt: null, usedAt: null });
       toast.success("The phone can't reach Alfred until you connect it again.");
     },
     onError: (error) => toast.error(error.message),
   });
   const createdAt = stored.data?.createdAt;
-  const query = fresh && new URLSearchParams({ address: window.location.origin, key: fresh });
+  const usedAt = stored.data?.usedAt;
+  // Once the phone has got through, the link has done its work.
+  const query =
+    fresh && !usedAt && new URLSearchParams({ address: window.location.origin, key: fresh });
 
   return (
     <Fold
       title="Alfred on your phone"
-      status={createdAt ? "A phone is connected" : "Make him your Android phone's assistant"}
-      isOn={Boolean(createdAt)}
+      status={
+        usedAt
+          ? "A phone is connected"
+          : createdAt
+            ? "Waiting for the phone to connect"
+            : "Make him your Android phone's assistant"
+      }
+      isOn={Boolean(usedAt)}
     >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         The Android app puts Alfred where Gemini is now: on the power button, and on “Hey Alfred”.
@@ -53,9 +71,9 @@ export function PhoneSettings() {
           <Button variant="outline" asChild>
             <a href={APK}>Get the app</a>
           </Button>
-          {!fresh && (
+          {!query && (
             <Button variant="outline" onClick={() => make.mutate()} disabled={make.isPending}>
-              {createdAt ? "Connect another phone" : "Connect this phone"}
+              Connect a phone
             </Button>
           )}
           {createdAt && (
@@ -66,24 +84,41 @@ export function PhoneSettings() {
         </div>
         {query && (
           <div className="space-y-3">
-            <Button asChild>
-              {/* Only Alfred's own app can open this, so no other app sees the key. */}
-              <a
-                href={`intent://connect?${query}#Intent;scheme=alfred;package=home.alfred.assistant;end`}
-              >
-                <SmartphoneIcon />
-                Finish in the app
-              </a>
-            </Button>
-            <CopyField label="Or paste this in the app" value={`alfred://connect?${query}`} />
+            {isAndroid && (
+              <Button asChild>
+                {/* Only Alfred's own app can open this, so no other app sees the key. */}
+                <a
+                  href={`intent://connect?${query}#Intent;scheme=alfred;package=home.alfred.assistant;end`}
+                >
+                  <SmartphoneIcon />
+                  Finish in the app
+                </a>
+              </Button>
+            )}
+            <div>
+              <p className="text-foreground text-sm">
+                {isAndroid
+                  ? "If that opens nothing, install the app first, or copy this and paste it there:"
+                  : "Copy this to your phone, and paste it in the app:"}
+              </p>
+              <CopyField label="Link for the app" value={`alfred://connect?${query}`} />
+            </div>
+            {isOnlyAtHome && (
+              <p className="text-rose text-sm">
+                {window.location.hostname} may only work at home. To use Alfred when you're out,
+                open him at the address you use there, and connect the phone from that.
+              </p>
+            )}
             <p className="text-muted-foreground text-sm">
               Alfred won't show this again. Whoever has it can talk to him as you.
             </p>
           </div>
         )}
-        {createdAt && !fresh && (
+        {createdAt && !query && (
           <p className="text-muted-foreground text-sm">
-            Connected on {shortDate(createdAt)}. Connecting another one disconnects this one.
+            {usedAt
+              ? `Connected on ${shortDate(usedAt)}. Connect a phone again if Alfred's address changes. A new link ends the one before.`
+              : "The last link hasn't been used yet. If it's lost, connect a phone again for a new one."}
           </p>
         )}
       </div>

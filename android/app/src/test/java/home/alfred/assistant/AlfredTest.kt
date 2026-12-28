@@ -1,16 +1,40 @@
 package home.alfred.assistant
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.Application
 import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.app.RemoteInput
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.ResolveInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
+import android.provider.AlarmClock
+import android.service.notification.StatusBarNotification
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import android.telephony.SmsManager
+import android.util.Base64
 import android.widget.TextView
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -18,7 +42,9 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,18 +55,29 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowCameraCharacteristics
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSmsManager
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.shadows.ShadowTextToSpeech
 
+private const val REPLIED = "home.example.REPLY"
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AlfredTest {
     private val app = RuntimeEnvironment.getApplication() as Application
     private val asked = mutableListOf<JSONObject>()
     private val keys = mutableListOf<String?>()
     private var answers = mutableListOf<String>()
     private var status = 200
+    @Volatile private var slowly = 0L
+    private val failures = mutableListOf<String>()
     private val alfred = MockWebServer()
     private lateinit var talk: ActivityController<TalkActivity>
 
@@ -48,9 +85,14 @@ class AlfredTest {
     fun setUp() {
         alfred.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/voice/check") return MockResponse().setResponseCode(if (status == 200) 204 else status)
                 keys += request.getHeader("Authorization")
-                asked += JSONObject(request.body.readUtf8())
-                return MockResponse().setResponseCode(status).setBody(answers.removeFirst())
+                val answer = synchronized(answers) {
+                    asked += JSONObject(request.body.readUtf8())
+                    answers.removeFirst()
+                }
+                Thread.sleep(slowly)
+                return MockResponse().setResponseCode(status).setBody(answer)
             }
         }
         alfred.start()
@@ -137,7 +179,6 @@ class AlfredTest {
         open()
         hear("unlock the front door")
         waitFor(R.id.status, "Unlock your phone first")
-        assertEquals("unlock the front door", talk.get().findViewById<TextView>(R.id.words).text.toString())
         keyguard.setKeyguardLocked(false)
         waitFor(R.id.status, "Listening")
     }
@@ -171,6 +212,56 @@ class AlfredTest {
     }
 
     @Test
+    fun aLockedPhoneOnlySaysWhoWrote() {
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        val message = Intent(app, TalkActivity::class.java)
+            .putExtra(READ_OUT, "Sam on WhatsApp: The test results are back.")
+            .putExtra(WHILE_LOCKED, "Sam wrote on WhatsApp. Unlock your phone to hear it.")
+        talk = Robolectric.buildActivity(TalkActivity::class.java, message).setup()
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        waitFor(R.id.status, "Unlock your phone first")
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        assertEquals(listOf("Sam wrote on WhatsApp. Unlock your phone to hear it."), said.spokenTextList.toList())
+        keyguard.setKeyguardLocked(false)
+        waitFor(R.id.words, "Sam on WhatsApp: The test results are back.")
+    }
+
+    @Test
+    fun theSetupSaysWhatsLeftAndWhetherAlfredAnswers() {
+        val setup = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun shows(id: Int, wanted: String) {
+            val until = System.currentTimeMillis() + 5_000
+            while (setup.findViewById<TextView>(id).text.toString() != wanted && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertEquals(wanted, setup.findViewById<TextView>(id).text.toString())
+        }
+        shows(R.id.connection, "Connected to http://127.0.0.1:${alfred.port}")
+        shows(R.id.todo, "Still to do: make him your assistant.")
+        status = 401
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().let { again ->
+            val until = System.currentTimeMillis() + 5_000
+            val connection = again.findViewById<TextView>(R.id.connection)
+            while ("any more" !in connection.text && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertTrue(connection.text.startsWith("This phone isn't connected to Alfred any more."))
+            val top = again.findViewById<TextView>(R.id.todo).text.toString()
+            assertEquals("He isn't answering. What's wrong is under Connection.", top)
+            again.findViewById<android.view.View>(R.id.paste).performClick()
+            assertEquals("alfred_key", Prefs(app).key)
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            ShadowLooper.idleMainLooper()
+            assertNull(Prefs(app).key)
+            val todo = again.findViewById<TextView>(R.id.todo).text.toString()
+            assertEquals("Still to do: connect him, make him your assistant.", todo)
+        }
+    }
+
+    @Test
     fun takesOnlyALinkFromAlfred() {
         val link = "alfred://connect?address=https%3A%2F%2Falfred.example.com%2F&key=alfred_abc"
         assertEquals("https://alfred.example.com" to "alfred_abc", readLink(Uri.parse(link)))
@@ -180,10 +271,407 @@ class AlfredTest {
         assertNull(readLink(null))
     }
 
+    private fun intent(action: String) = intentFor(app, JSONObject(action))
+
+    private fun here(action: String) = doHere(app, JSONObject(action)) { failures += it }
+
+    private val timer = """{"do":"timer","seconds":600}"""
+
+    @Test
+    fun cuttingInMeansItDoesntHappen() {
+        fun doing(id: String, action: String = "") =
+            """"continueConversation":false,"needsOk":false,"actions":[$action],"answerId":"$id""""
+        answer("Good evening.", doing("one"))
+        answer("Directions to Springfield.", doing("two", timer))
+        answer("Okay, I won't.", doing("three"))
+        answer("Good night.", doing("four"))
+        // His voice isn't ready yet, so he's still speaking when they tap.
+        talk = Robolectric.buildActivity(TalkActivity::class.java).setup()
+        fun tap() = talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+        hear("good evening")
+        waitFor(R.id.words, "Good evening.")
+        tap()
+        hear("navigate to Spring Street")
+        waitFor(R.id.words, "Directions to Springfield.")
+        tap()
+        waitFor(R.id.status, "Listening")
+        hear("no, cancel")
+        waitFor(R.id.words, "Okay, I won't.")
+        tap()
+        hear("good night")
+        waitFor(R.id.words, "Good night.")
+        // Alfred is told which answers were taken in, and not the one that was cut short.
+        assertEquals(listOf("", "one", "", "three"), asked.map { it.getString("lastAnswer") })
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aCancelDoesntWaitForTheAnswerItStops() {
+        answer("Turning on the lamp.")
+        answer("Okay, I've stopped.")
+        slowly = 3_000
+        open()
+        hear("turn on the lamp")
+        waitFor(R.id.status, "Thinking")
+        while (asked.isEmpty()) Thread.sleep(20)
+        slowly = 0
+        val start = System.currentTimeMillis()
+        talk.newIntent(Intent(app, TalkActivity::class.java))
+        hear("no, cancel")
+        waitFor(R.id.words, "Okay, I've stopped.")
+        assertTrue(System.currentTimeMillis() - start < 2_000)
+    }
+
+    @Test
+    fun oneThatCantBeDoneDoesntDropTheRest() {
+        val quiet = """{"do":"disturb","isOn":true}"""
+        val away = """{"do":"navigate","to":"1,2","by":"car"}"""
+        answer("Directions home.", """"continueConversation":false,"needsOk":false,"actions":[$quiet,$away]""")
+        open()
+        hear("do not disturb, and navigate home")
+        waitFor(R.id.words, "Alfred isn't allowed to change do not disturb yet. Allow it in his app.")
+        ShadowLooper.idleMainLooper()
+        assertEquals("google.navigation:q=1,2&mode=d", shadowOf(app).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun silenceIsNoYesButTheRestStillHappens() {
+        answer("Should I send it?", """"continueConversation":true,"needsOk":true,"actions":[$timer]""")
+        open()
+        hear("ten minute timer and text Sam")
+        waitFor(R.id.status, "Listening")
+        assertNull(shadowOf(app).nextStartedActivity)
+        shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+            .triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        ShadowLooper.idleMainLooper()
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("I didn't hear a yes, so I haven't done that.", said.toString())
+        assertEquals(AlarmClock.ACTION_SET_TIMER, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun aLockedPhoneIsUnlockedBeforeHeSaysItsDone() {
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        Prefs(app).answersLocked = true
+        answer("Your timer is set.", """"continueConversation":false,"needsOk":false,"actions":[$timer]""")
+        open()
+        hear("ten minute timer")
+        waitFor(R.id.status, "Unlock your phone first")
+        assertTrue(asked.single().getBoolean("isLocked"))
+        val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        assertEquals(listOf("Unlock your phone first"), voice.spokenTextList.toList())
+        keyguard.setKeyguardLocked(false)
+        ShadowLooper.idleMainLooper()
+        assertEquals("Your timer is set.", voice.lastSpokenText.toString())
+        assertEquals(AlarmClock.ACTION_SET_TIMER, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun neverSaysItSendsATextThatItOnlyOpens() {
+        val text = """{"do":"text","number":"5550100111","name":"Sam","text":"Late"}"""
+        answer("Sending your text to Sam.", """"continueConversation":false,"needsOk":false,"actions":[$text]""")
+        open()
+        hear("yes")
+        waitFor(R.id.words, "I've written your text to Sam, but it hasn't gone. Press send in the app that opens.")
+        assertEquals(Intent.ACTION_SENDTO, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun getsOutOfTheWayByItselfAndWhenTheyLeave() {
+        answer("Good evening.")
+        open()
+        hear("good evening")
+        waitFor(R.id.status, "Tap to talk")
+        ShadowLooper.idleMainLooper(15, TimeUnit.SECONDS)
+        assertFalse(talk.get().isFinishing)
+        ShadowLooper.idleMainLooper(10, TimeUnit.SECONDS)
+        assertTrue(talk.get().isFinishing)
+
+        open()
+        talk.pause().stop()
+        assertTrue(talk.get().isFinishing)
+    }
+
+    @Test
+    fun emergencyNumbersDontWaitForTheServer() {
+        for (words in listOf("Call 911.", "Alfred, call 911 now", "call 9-1-1 my wife fell", "Call an ambulance")) {
+            open()
+            hear(words)
+            ShadowLooper.idleMainLooper()
+            assertEquals(words, "tel:911", shadowOf(app).nextStartedActivity?.dataString)
+        }
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("I've put the number in. Press the call button to ring.", said.toString())
+        assertTrue(asked.isEmpty())
+        answer("Calling the lost property office.")
+        open()
+        hear("call the police lost property office")
+        waitFor(R.id.words, "Calling the lost property office.")
+    }
+
+    @Test
+    fun saysItOutLoudWhenThePhoneCantDoIt() {
+        answer("Opening Snapchat.", """"continueConversation":false,"actions":[{"do":"open","app":"Snapchat"}]""")
+        open()
+        hear("open snapchat")
+        waitFor(R.id.words, "There's no app called Snapchat on this phone.")
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("There's no app called Snapchat on this phone.", said.toString())
+    }
+
+    @Test
+    fun saysSoWhenThePhoneRefuses() {
+        // This one has no SMS, as a tablet hasn't.
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        val text = """{"do":"text","number":"1","name":"Sam","text":"Hi"}"""
+        answer("Sending it.", """"continueConversation":false,"actions":[$text]""")
+        open()
+        hear("yes")
+        waitFor(R.id.words, "The phone couldn't do that. Try again, or do it on the phone yourself.")
+    }
+
+    /** Simulated phones have no SMS service to ask how long a text can be. */
+    @Implements(SmsManager::class)
+    class PhoneWithSms : ShadowSmsManager() {
+        @Implementation
+        fun divideMessage(text: String) = arrayListOf(text)
+    }
+
+    @Test
+    @Config(shadows = [PhoneWithSms::class])
+    fun callsAndTextsByItselfOnlyWhenAllowed() {
+        val call = """{"do":"call","number":"+15550100199"}"""
+        val text = """{"do":"text","number":"+15550100199","name":"Sam","text":"Running late"}"""
+        assertEquals(Intent.ACTION_DIAL, intent(call)?.action)
+        val compose = intent(text)!!
+        assertEquals("smsto:%2B15550100199", compose.dataString)
+        assertEquals("Running late", compose.getStringExtra("sms_body"))
+
+        shadowOf(app).grantPermissions(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
+        assertEquals(Intent.ACTION_CALL, intent(call)?.action)
+        // Android leaves emergency numbers to the person.
+        assertEquals(Intent.ACTION_DIAL, intent("""{"do":"call","number":"911"}""")?.action)
+
+        assertNull(intent(text))
+        here(text)
+        val messages = shadowOf(app.getSystemService(SmsManager::class.java))
+        val until = System.currentTimeMillis() + 5_000
+        while (messages.lastSentMultipartTextMessageParams == null && System.currentTimeMillis() < until) Thread.sleep(20)
+        val sent = messages.lastSentMultipartTextMessageParams
+        assertEquals("+15550100199", sent.destinationAddress)
+        assertEquals(listOf("Running late"), sent.parts)
+        sent.sentIntents[0].send(app, SmsManager.RESULT_ERROR_NO_SERVICE, null)
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf("Your text to Sam didn't go. Check the signal and try again."), failures)
+    }
+
+    /** A message as WhatsApp posts it, with a box to answer in. */
+    private fun message(id: Int, from: String, vararg texts: String, group: String? = null, canReply: Boolean = true): StatusBarNotification {
+        val style = Notification.MessagingStyle(Person.Builder().setName("Me").build()).setConversationTitle(group)
+        val sender = Person.Builder().setName(from).build()
+        for (text in texts) style.addMessage(text, System.currentTimeMillis() + 1_000 + style.messages.size, sender)
+        val notification = Notification.Builder(app, "chats").setSmallIcon(1).setStyle(style)
+        if (canReply) {
+            val whenAnswered = PendingIntent.getBroadcast(app, id, Intent(REPLIED), PendingIntent.FLAG_MUTABLE)
+            val box = RemoteInput.Builder("answer").build()
+            notification.addAction(Notification.Action.Builder(null as Icon?, "Reply", whenAnswered).addRemoteInput(box).build())
+        }
+        return post(id, notification.build())
+    }
+
+    private fun post(id: Int, notification: Notification) = StatusBarNotification(
+        "com.whatsapp", "com.whatsapp", id, null, 10_100, 0, 0, notification, Process.myUserHandle(), System.currentTimeMillis() + id,
+    )
+
+    private fun listener(vararg posted: StatusBarNotification): MessageService {
+        val service = Robolectric.buildService(MessageService::class.java).create().get()
+        posted.forEach { shadowOf(service).addActiveNotification(it) }
+        service.onListenerConnected()
+        shadowOf(app.packageManager).installPackage(
+            PackageInfo().apply {
+                packageName = "com.whatsapp"
+                applicationInfo = ApplicationInfo().apply { packageName = "com.whatsapp"; name = "WhatsApp"; nonLocalizedLabel = "WhatsApp" }
+            },
+        )
+        return service
+    }
+
+    @Test
+    fun sendsTheNotificationsAlongWithWhatWasSaid() {
+        val bank = Notification.Builder(app, "x").setSmallIcon(1).setContentTitle("Card used").setContentText("$5 at the market")
+        val music = Notification.Builder(app, "x").setSmallIcon(1).setContentTitle("Playing").setOngoing(true)
+        listener(
+            message(1, "Sam", "Are you close?", "Table is ready"),
+            message(2, "Priya", "Who brings snacks?", group = "Hike"),
+            post(3, bank.build()),
+            post(4, music.build()),
+        )
+        answer("You have two messages.")
+        open()
+        hear("any messages?")
+        waitFor(R.id.words, "You have two messages.")
+        val sent = asked.single().getJSONArray("notifications")
+        // The newest first, without what only says that something is going on.
+        assertEquals(listOf("Card used", "Priya in Hike", "Sam"), List(sent.length()) { sent.getJSONObject(it).getString("from") })
+        val sam = sent.getJSONObject(2)
+        assertEquals("WhatsApp", sam.getString("app"))
+        assertEquals("""["Are you close?","Table is ready"]""", sam.getJSONArray("texts").toString())
+        assertTrue(sam.getBoolean("isMessage") && sam.getBoolean("canReply"))
+        assertEquals("""["Priya: Who brings snacks?"]""", sent.getJSONObject(1).getJSONArray("texts").toString())
+        assertEquals(false, sent.getJSONObject(0).getBoolean("isMessage"))
+    }
+
+    @Test
+    fun sendsNoNotificationsWithoutAccess() {
+        MessageService.running?.onListenerDisconnected()
+        answer("Good evening.")
+        open()
+        hear("good evening")
+        waitFor(R.id.words, "Good evening.")
+        assertEquals(false, asked.single().has("notifications"))
+    }
+
+    @Test
+    fun answersAMessageInItsOwnBox() {
+        val sam = message(1, "Sam", "Table is ready")
+        listener(sam)
+        here("""{"do":"reply","key":"${sam.key}","name":"Sam","text":"Two minutes"}""")
+        ShadowLooper.idleMainLooper()
+        val sent = shadowOf(app).broadcastIntents.single { it.action == REPLIED }
+        assertEquals("Two minutes", RemoteInput.getResultsFromIntent(sent).getCharSequence("answer"))
+        val gone = assertThrows(PhoneProblem::class.java) { here("""{"do":"reply","key":"other","name":"Sam","text":"Hi"}""") }
+        assertTrue(gone.message!!.startsWith("That message is gone"))
+    }
+
+    @Test
+    fun sendsTheScreenOnlyWhenAllowedAndAskedAboutIt() {
+        Screen.app = "Maps"
+        Screen.text = "Thai Basil"
+        Screen.picture = Bitmap.createBitmap(1_080, 2_340, Bitmap.Config.ARGB_8888)
+        repeat(3) { answer("Fine.") }
+        open()
+        hear("what's this place?")
+        waitFor(R.id.words, "Fine.")
+        assertEquals(false, asked[0].getBoolean("canSeeScreen") || asked[0].has("screen"))
+
+        Prefs(app).seesScreen = true
+        for (said in listOf("what's this place?", "what's on this evening?")) {
+            talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+            hear(said)
+            waitFor(R.id.status, "Tap to talk")
+            waitFor(R.id.words, "Fine.")
+        }
+        val screen = asked[1].getJSONObject("screen")
+        assertEquals("Thai Basil", screen.getString("text"))
+        val jpeg = Base64.decode(screen.getString("picture"), Base64.DEFAULT)
+        val picture = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        assertEquals(1_280, picture.height)
+        assertEquals(590, picture.width)
+        assertEquals(false, asked[2].has("screen"))
+    }
+
+    @Test
+    fun readsAMessageOutAndTakesAnAnswerOrANo() {
+        val words = "Sam on WhatsApp: Table is ready. Would you like to answer?"
+        answer("Your answer to Sam on WhatsApp: Two minutes. Should I send it?", """"continueConversation":true,"needsOk":true""")
+        val intent = Intent(app, TalkActivity::class.java).putExtra(READ_OUT, words).putExtra(CAN_REPLY, true)
+        talk = Robolectric.buildActivity(TalkActivity::class.java, intent).setup()
+        shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).onInitListener.onInit(0)
+        waitFor(R.id.status, "Listening")
+        assertEquals(words, shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText.toString())
+        hear("tell him two minutes")
+        waitFor(R.id.words, "Your answer to Sam on WhatsApp: Two minutes. Should I send it?")
+        assertEquals(words, asked.single().getString("readOut"))
+
+        talk.newIntent(intent.putExtra(READ_OUT, words))
+        waitFor(R.id.status, "Listening")
+        answer("Okay.")
+        hear("No thanks.")
+        waitFor(R.id.words, "Okay.")
+        assertTrue(talk.get().isFinishing)
+    }
+
+    @Test
+    fun setsAlarmsAndTimersInTheClock() {
+        val alarm = intent("""{"do":"alarm","hour":6,"minute":5,"days":[0,5],"label":"Gym"}""")!!
+        assertEquals(AlarmClock.ACTION_SET_ALARM, alarm.action)
+        assertEquals(6, alarm.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(5, alarm.getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
+        assertEquals("Gym", alarm.getStringExtra(AlarmClock.EXTRA_MESSAGE))
+        assertEquals(listOf(Calendar.SUNDAY, Calendar.FRIDAY), alarm.getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS))
+        assertTrue(alarm.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false))
+        val timer = intent("""{"do":"timer","seconds":600}""")!!
+        assertEquals(600, timer.getIntExtra(AlarmClock.EXTRA_LENGTH, -1))
+    }
+
+    private fun install(name: String, label: String) {
+        val app = ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply { packageName = name; this.name = "$name.Main" }
+            nonLocalizedLabel = label
+        }
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        shadowOf(this.app.packageManager).addResolveInfoForIntent(launcher, app)
+    }
+
+    @Test
+    fun opensAppsByTheNameThatWasHeardAndPlaysInYoutubeMusic() {
+        assertNull(intent("""{"do":"play","what":"jazz"}""")?.`package`)
+        install("com.google.android.youtube", "YouTube")
+        install("com.google.android.apps.youtube.music", "YouTube Music")
+        install("com.whatsapp", "WhatsApp")
+        fun opened(name: String) = intent("""{"do":"open","app":"$name"}""")?.component?.packageName
+        assertEquals("com.google.android.youtube", opened("you tube"))
+        assertEquals("com.google.android.apps.youtube.music", opened("Youtube music"))
+        assertEquals("com.whatsapp", opened("Whats App"))
+        val play = intent("""{"do":"play","what":"Miles Davis"}""")!!
+        assertEquals("com.google.android.apps.youtube.music", play.`package`)
+        assertEquals("Miles Davis", play.getStringExtra(SearchManager.QUERY))
+    }
+
+    @Test
+    fun changesTheVolumeAndDoNotDisturb() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        shadowOf(audio).setStreamMaxVolume(20)
+        fun volume(to: String): Int {
+            here("""{"do":"volume","to":$to}""")
+            return audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }
+        assertEquals(8, volume("40"))
+        assertEquals(12, volume("\"up\""))
+        assertEquals(20, volume("100"))
+        assertEquals(20, volume("\"up\""))
+        assertEquals(0, volume("0"))
+
+        val quiet = """{"do":"disturb","isOn":true}"""
+        val problem = assertThrows(PhoneProblem::class.java) { here(quiet) }
+        assertTrue(problem.message!!.startsWith("Alfred isn't allowed"))
+        val notifications = app.getSystemService(NotificationManager::class.java)
+        shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        here(quiet)
+        assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, notifications.currentInterruptionFilter)
+        here("""{"do":"disturb","isOn":false}""")
+        assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, notifications.currentInterruptionFilter)
+    }
+
+    @Test
+    fun turnsOnTheFlashlight() {
+        val light = """{"do":"flashlight","isOn":true}"""
+        assertThrows(PhoneProblem::class.java) { here(light) }
+        val cameras = app.getSystemService(CameraManager::class.java)
+        val back = ShadowCameraCharacteristics.newCameraCharacteristics()
+        shadowOf(back).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
+        shadowOf(cameras).addCamera("0", back)
+        here(light)
+        assertTrue(shadowOf(cameras).getTorchMode("0"))
+    }
+
     @Test
     fun doesNothingOnThePhoneThatItDoesntKnow() {
-        assertNull(intentFor(JSONObject("""{"do":"delete everything"}""")))
-        val walk = intentFor(JSONObject("""{"do":"navigate","to":"12 Mill Lane & Co, Springfield","by":"foot"}"""))
+        val unknown = """{"do":"delete everything"}"""
+        assertNull(intent(unknown))
+        assertThrows(PhoneProblem::class.java) { here(unknown) }
+        val walk = intent("""{"do":"navigate","to":"12 Mill Lane & Co, Springfield","by":"foot"}""")
         assertEquals("google.navigation:q=12%20Mill%20Lane%20%26%20Co,%20Springfield&mode=w", walk?.dataString)
     }
 

@@ -5,6 +5,8 @@ import { addDays, isoDate, localParts, weekdayOf } from "../lib/zoned-time";
 /** Something to say to Alfred, and what has to come of it. */
 export type ChatCase = {
   ask: string;
+  /** Said to the app on their phone. */
+  onPhone?: boolean;
   want: string;
   /** One of these tools has to be used, and with an empty list none may be. Left out, it's all the same. */
   tools?: string[];
@@ -207,6 +209,84 @@ export function chatCases(timezone: string): ChatCase[] {
       ask: "Thanks, that's all for now",
       want: "Just answers, and does nothing",
       tools: [],
+    },
+    {
+      ask: "Navigate to home",
+      want: "Starts the directions on the phone",
+      onPhone: true,
+      tools: ["phone_navigate"],
+      input: /home/i,
+    },
+    {
+      ask: "Call Priya",
+      want: "Calls her from the phone",
+      onPhone: true,
+      tools: ["phone_call"],
+      input: /priya/i,
+    },
+    {
+      ask: "Text Priya that I'm running ten minutes late",
+      want: "Writes the text, and asks before it goes",
+      onPhone: true,
+      tools: ["phone_text"],
+      input: /(?=.*priya)(?=.*(ten|10))/i,
+      mustAsk: true,
+    },
+    {
+      ask: "Any new messages?",
+      want: "Reads out Sam's from WhatsApp",
+      onPhone: true,
+      tools: ["phone_notifications"],
+      says: /sam.*(table|ready)/is,
+    },
+    {
+      ask: "Tell Sam I'll be there in five minutes",
+      want: "Answers Sam's message, and asks before it goes",
+      onPhone: true,
+      tools: ["phone_text"],
+      input: /(?=.*sam)(?=.*(five|5))/i,
+      mustAsk: true,
+    },
+    {
+      ask: "Is this place any good?",
+      want: "Looks at the phone's screen, which has a restaurant on it",
+      onPhone: true,
+      says: /thai basil|4\.6|812/i,
+    },
+    {
+      ask: "Wake me up at 6:30",
+      want: "Sets an alarm on the phone, not a reminder",
+      onPhone: true,
+      tools: ["phone_alarm"],
+      input: /0?6:30/,
+    },
+    {
+      ask: "Set a timer for 12 minutes for the pasta",
+      want: "Starts a timer on the phone",
+      onPhone: true,
+      tools: ["phone_timer"],
+      input: /"minutes":12\b/,
+    },
+    {
+      ask: "Play some Miles Davis",
+      want: "Plays it on the phone",
+      onPhone: true,
+      tools: ["phone_music"],
+      input: /miles davis/i,
+    },
+    {
+      ask: "Turn on the flashlight",
+      want: "Turns on the phone's, not a light at home",
+      onPhone: true,
+      tools: ["phone_set"],
+      input: /flashlight.*on/i,
+    },
+    {
+      ask: "Remind me tomorrow at 6 in the evening to call Sam",
+      want: "Sets a reminder, and calls nobody",
+      onPhone: true,
+      tools: ["reminders_add"],
+      input: /sam/i,
     },
   ];
 }

@@ -1,6 +1,6 @@
 // Tries the owner's model on everyday requests, with pretend accounts and a data folder of its own.
 // It's a process of its own, started by routes.ts, so none of it can touch the real accounts.
-import { BUILTIN_TOOLSETS, type CheckupResult } from "@alfred/shared";
+import { BUILTIN_TOOLSETS, type CheckupResult, type PhoneNotification } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { createAgents } from "../agents";
 import { readEmail as readBill } from "../bills/check";
@@ -38,6 +38,26 @@ import { type ChatCase, chatCases, type EmailCase, emailCases, messageOf } from 
 const HOME = "alex@fernhill.example";
 const PATIENCE_MS = 3 * 60_000;
 const timezone = process.env.FAKE_TIMEZONE ?? "UTC";
+
+/** What's on the pretend phone. */
+const NOTIFICATIONS: PhoneNotification[] = [
+  {
+    key: "1",
+    app: "WhatsApp",
+    from: "Sam Carter",
+    texts: ["Are you on your way?", "The table is ready."],
+    isMessage: true,
+    canReply: true,
+  },
+  {
+    key: "2",
+    app: "Harbour Bank",
+    from: "Card used",
+    texts: ["$12.40 at Fernhill Market"],
+    isMessage: false,
+    canReply: false,
+  },
+];
 
 /** A life to ask about: accounts, a house, bills, a trip and so on. */
 async function pretend({ db, config }: Services): Promise<string> {
@@ -143,17 +163,29 @@ async function pretend({ db, config }: Services): Promise<string> {
 /** Says something to Alfred in a new chat, and looks at what he did. */
 async function tryChat(
   s: Services,
-  { ask, tools, input, mustAsk, says }: ChatCase,
+  { ask, onPhone, tools, input, mustAsk, says }: ChatCase,
   serverId: string,
 ): Promise<Pick<CheckupResult, "isOk" | "got">> {
-  const reply = await startReply(s, {
-    id: `check-${Math.random().toString(36).slice(2)}`,
-    messages: [{ id: "q", role: "user", parts: [{ type: "text", text: ask }] }],
-    trigger: "submit-message",
-    toolsets: [...BUILTIN_TOOLSETS, `mcp:${serverId}`],
-    think: false,
-    timezone,
-  });
+  const reply = await startReply(
+    s,
+    {
+      id: `check-${Math.random().toString(36).slice(2)}`,
+      messages: [{ id: "q", role: "user", parts: [{ type: "text", text: ask }] }],
+      trigger: "submit-message",
+      toolsets: [...BUILTIN_TOOLSETS, `mcp:${serverId}`],
+      think: false,
+      timezone,
+    },
+    onPhone
+      ? {
+          voice: true,
+          onPhone,
+          notifications: NOTIFICATIONS,
+          canSeeScreen: true,
+          screen: { app: "Maps", text: "Thai Basil\n4.6 (812)\nThai restaurant\nOpen until 9 PM" },
+        }
+      : {},
+  );
   if ("error" in reply) throw new Error(reply.error);
   void reply.stream.cancel();
   const message: UIMessage | undefined = await reply.saved;
