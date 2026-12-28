@@ -76,7 +76,12 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
             }
         }
+        findViewById<Switch>(R.id.screen).apply {
+            isChecked = prefs.seesScreen
+            setOnCheckedChangeListener { _, isOn -> prefs.seesScreen = isOn }
+        }
         findViewById<View>(R.id.talk).setOnClickListener {
+            Screen.clear()
             startActivity(Intent(this, TalkActivity::class.java))
         }
         findViewById<Switch>(R.id.locked).apply {

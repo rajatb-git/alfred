@@ -1,4 +1,4 @@
-import type { ModelInfo, PhoneNotification, ToolsetId } from "@alfred/shared";
+import type { ModelInfo, PhoneNotification, PhoneScreen, ToolsetId } from "@alfred/shared";
 import { RequestContext } from "@mastra/core/request-context";
 
 /** Everything Alfred needs to know about the current request. */
@@ -16,6 +16,10 @@ export type AlfredContext = {
   onPhone?: boolean;
   /** What's among the phone's notifications. Undefined when the app isn't allowed to see them. */
   notifications?: PhoneNotification[];
+  /** What was on the phone's screen. Never kept: only what's said about it is. */
+  screen?: PhoneScreen;
+  /** The owner lets the app look at the screen. */
+  canSeeScreen?: boolean;
 };
 
 const KEY = "alfred";

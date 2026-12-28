@@ -33,6 +33,28 @@ export const phoneNotificationSchema = z.object({
 });
 export type PhoneNotification = z.infer<typeof phoneNotificationSchema>;
 
+/** What was on the phone when Alfred was opened, sent along when what's said may be about it. */
+export const phoneScreenSchema = z.object({
+  /** A JPEG in base64. Missing where Android keeps it back, as banks have it do. */
+  picture: z.string().max(3_000_000).optional(),
+  /** The words on it, which are surer than what a model reads in the picture. */
+  text: z.string().max(12_000).optional(),
+  app: z.string().max(100).optional(),
+  /** The page that's open, in a browser. */
+  url: z.string().max(2000).optional(),
+});
+export type PhoneScreen = z.infer<typeof phoneScreenSchema>;
+
+export type PhoneScreenResult = {
+  app?: string;
+  url?: string;
+  /** What the picture shows, by the model. */
+  seen?: string;
+  text?: string;
+  note?: string;
+  error?: string;
+};
+
 export type PhoneNotificationsResult = {
   notifications?: Omit<PhoneNotification, "key" | "isMessage">[];
   note?: string;

@@ -88,6 +88,7 @@ export const TOOL = {
   phoneSet: "phone_set",
   phoneNotifications: "phone_notifications",
   phoneReply: "phone_reply",
+  phoneScreen: "phone_screen",
   contactsFind: "contacts_find",
   calculate: "sums_calculate",
   convertMoney: "sums_money",

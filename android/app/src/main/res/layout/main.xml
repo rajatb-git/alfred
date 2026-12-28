@@ -59,6 +59,13 @@
             </RadioGroup>
         </LinearLayout>
 
+        <Switch
+            android:id="@+id/screen"
+            style="@style/Heading"
+            android:minHeight="48dp"
+            android:text="@string/screen" />
+        <TextView style="@style/Note" android:text="@string/screen_note" />
+
         <TextView style="@style/Heading" android:text="@string/hey_alfred" />
         <TextView style="@style/Note" android:text="@string/hey_alfred_note" />
         <RadioGroup

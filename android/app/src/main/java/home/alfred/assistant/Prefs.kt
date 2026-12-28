@@ -23,6 +23,10 @@ class Prefs(context: Context) {
         get() = ReadOut.valueOf(saved.getString("readOut", null) ?: ReadOut.NEVER.name)
         set(value) = saved.edit().putString("readOut", value.name).apply()
 
+    var seesScreen: Boolean
+        get() = saved.getBoolean("seesScreen", false)
+        set(value) = saved.edit().putBoolean("seesScreen", value).apply()
+
     var answersLocked: Boolean
         get() = saved.getBoolean("answersLocked", false)
         set(value) = saved.edit().putBoolean("answersLocked", value).apply()

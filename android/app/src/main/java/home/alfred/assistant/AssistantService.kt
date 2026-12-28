@@ -15,11 +15,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -28,6 +31,9 @@ import android.util.Log
 
 private const val CHANNEL = "listening"
 private const val NOTIFICATION = 1
+
+/** With the words on the screen, and a picture of it. */
+private const val LOOK = VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT
 
 /** A message he reads out by himself, and whether it can be answered. */
 const val READ_OUT = "readOut"
@@ -120,7 +126,7 @@ class AssistantService : VoiceInteractionService() {
             // Android keeps the assistant going without it, only then there's no notification.
             Log.w("Alfred", "Listening without a notification", problem)
         }
-        wakeWord = WakeWord(this) { mainExecutor.execute { showSession(Bundle(), 0) } }
+        wakeWord = WakeWord(this) { mainExecutor.execute { showSession(Bundle(), LOOK) } }
     }
 
     // Without the permission, nothing counts as a car.
@@ -175,13 +181,46 @@ class AssistantService : VoiceInteractionService() {
 /** Opens Alfred over whatever is on the screen, from the power button, a swipe or his name. */
 class SessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?) = object : VoiceInteractionSession(this) {
+        private val handler = Handler(Looper.getMainLooper())
+
+        override fun onCreate() {
+            super.onCreate()
+            // TalkActivity is what's seen.
+            setUiEnabled(false)
+        }
+
+        override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+            super.onPrepareShow(args, showFlags)
+            setDisabledShowContext(if (Prefs(context).seesScreen) 0 else LOOK)
+        }
+
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
+            handler.removeCallbacksAndMessages(null)
+            Screen.clear()
             val talk = Intent(context, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (args?.containsKey(READ_OUT) == true) talk.putExtras(args)
             context.startActivity(talk)
-            // Not at once: Android is still opening the session.
-            mainExecutor.execute { finish() }
+            // What was on the screen comes in a moment, if he may see it. Never at once, as Android
+            // is still opening the session.
+            handler.postDelayed({ finish() }, if (Prefs(context).seesScreen) 3_000 else 0)
+        }
+
+        override fun onHandleAssist(state: AssistState) {
+            val screen = state.assistStructure ?: return
+            if (state.index > 0) return
+            Screen.text = wordsOf(screen)
+            Screen.url = state.assistContent?.webUri?.toString()
+            Screen.app = try {
+                val shown = packageManager.getApplicationInfo(screen.activityComponent.packageName, 0)
+                packageManager.getApplicationLabel(shown).toString()
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+
+        override fun onHandleScreenshot(screenshot: Bitmap?) {
+            Screen.picture = screenshot
         }
     }
 }

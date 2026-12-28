@@ -3,6 +3,7 @@ import type {
   DriveResult,
   PhoneNotificationsResult,
   PhoneResult,
+  PhoneScreenResult,
   PlacesResult,
   SportsResult,
   SumResult,
@@ -133,6 +134,23 @@ export const NotificationsCard: ToolCallMessagePartComponent<
       ))}
     </>
   );
+};
+
+/** phone_screen: what was on the phone. The picture isn't kept. */
+export const ScreenCard: ToolCallMessagePartComponent<
+  Record<string, unknown>,
+  PhoneScreenResult
+> = ({ result, status }) => {
+  const icon = <SmartphoneIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Looking at your phone's screen
+      </Waiting>
+    );
+  }
+  if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
+  return <Line icon={icon}>Looked at {result.app ?? "your phone's screen"}</Line>;
 };
 
 /** places_drive: how long it takes, and ways to set off. */

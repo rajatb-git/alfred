@@ -53,6 +53,8 @@
     <string name="read_out_never">Off</string>
     <string name="read_out_own">Through your car, headphones or a speaker</string>
     <string name="read_out_always">Always</string>
+    <string name="screen">Let him see your screen</string>
+    <string name="screen_note">Ask “what\'s this?” or “navigate here”, and he looks at what was showing when you opened him. It\'s sent to your own Alfred only when what you say may be about it, and he doesn\'t keep the picture.</string>
     <string name="hey_alfred">Listen for “Hey Alfred”</string>
     <string name="hey_alfred_note">It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
     <string name="listen_never">Off</string>

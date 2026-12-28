@@ -47,6 +47,8 @@ fun say(context: Context, text: String, conversation: String, readOut: String? =
         .put("timezone", TimeZone.getDefault().id)
         .put("readOut", readOut)
         .put("notifications", MessageService.running?.view())
+        .put("canSeeScreen", prefs.seesScreen)
+        .put("screen", if (prefs.seesScreen && isAboutTheScreen(text)) Screen.view() else null)
     val answer = try {
         val connection = URL("$address/api/voice/turn").openConnection() as HttpURLConnection
         connection.requestMethod = "POST"

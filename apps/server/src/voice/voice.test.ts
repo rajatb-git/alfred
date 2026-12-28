@@ -189,6 +189,33 @@ describe("talking to Alfred on the phone", () => {
     expect(seen).toContain("can't see the phone's notifications");
   });
 
+  it("looks at the screen when asked about it, and keeps nothing of the picture", async () => {
+    const { h, say } = await setup("phone");
+    const picture = Buffer.from("a picture").toString("base64");
+    const screen = { picture, text: "Thai Basil\n12 Mill Lane\n4.6 (812)", app: "Maps" };
+    let seen = "";
+    setModelOverride(
+      scriptedModel((prompt, options) => {
+        seen = JSON.stringify(prompt);
+        return seen.includes("This is the screen of a phone")
+          ? { text: "A Thai restaurant with a green front." }
+          : defaultFakeScript(prompt, options);
+      }),
+      [{ ...FAKE_MODEL_INFO, capabilities: { ...FAKE_MODEL_INFO.capabilities, vision: true } }],
+    );
+    await say("what's on my screen", "01JSEE", { screen, canSeeScreen: true });
+    expect(seen).toContain("12 Mill Lane");
+    expect(seen).toContain("A Thai restaurant with a green front.");
+    const chat = JSON.stringify(await listMessages(h.services.db, "voice-01JSEE"));
+    expect(chat).toContain("12 Mill Lane");
+    expect(chat).not.toContain(picture);
+
+    await say("what's on my screen", "01JNOT", { canSeeScreen: false });
+    expect(seen).toContain("isn't allowed to see the phone's screen");
+    await say("what's on my screen", "01JHID", { screen: { app: "Bank" }, canSeeScreen: true });
+    expect(seen).toContain("Some apps, such as banks, hide it");
+  });
+
   it("never says it's calling when it isn't", async () => {
     const { say } = await setup("phone");
     let says = "Calling 5550100199 now.";

@@ -8,6 +8,7 @@ import {
   NotificationsCard,
   PhoneCard,
   PlacesCard,
+  ScreenCard,
   SportsCard,
   SumCard,
 } from "./everyday/EverydayCards";
@@ -168,6 +169,7 @@ const toolkit: Toolkit = {
     display: "standalone",
     render: NotificationsCard,
   },
+  [TOOL.phoneScreen]: { type: "backend", display: "standalone", render: ScreenCard },
   [TOOL.phoneAlarm]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneTimer]: { type: "backend", display: "standalone", render: PhoneCard },
   [TOOL.phoneMusic]: { type: "backend", display: "standalone", render: PhoneCard },

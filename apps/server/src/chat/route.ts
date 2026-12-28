@@ -135,7 +135,10 @@ const writingSince = new Map<string, number>();
 export async function startReply(
   s: Services,
   body: ParsedChatRequest,
-  options: Pick<AlfredContext, "voice" | "onPhone" | "notifications"> = {},
+  options: Pick<
+    AlfredContext,
+    "voice" | "onPhone" | "notifications" | "screen" | "canSeeScreen"
+  > = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -158,9 +161,7 @@ export async function startReply(
     toolsets: body.toolsets,
     timezone,
     now: new Date(),
-    voice: options.voice,
-    onPhone: options.onPhone,
-    notifications: options.notifications,
+    ...options,
   });
 
   // Each step sees the small tools and the groups this chat has loaded, not every tool there is.

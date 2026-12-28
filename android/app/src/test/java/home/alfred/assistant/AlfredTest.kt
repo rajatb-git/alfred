@@ -16,6 +16,8 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ResolveInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -28,6 +30,7 @@ import android.service.notification.StatusBarNotification
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.telephony.SmsManager
+import android.util.Base64
 import android.widget.TextView
 import java.util.Calendar
 import okhttp3.mockwebserver.Dispatcher
@@ -49,6 +52,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowCameraCharacteristics
@@ -61,6 +65,7 @@ private const val REPLIED = "home.example.REPLY"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AlfredTest {
     private val app = RuntimeEnvironment.getApplication() as Application
     private val asked = mutableListOf<JSONObject>()
@@ -356,6 +361,33 @@ class AlfredTest {
         assertEquals("Two minutes", RemoteInput.getResultsFromIntent(sent).getCharSequence("answer"))
         val gone = assertThrows(PhoneProblem::class.java) { here("""{"do":"reply","key":"other","name":"Sam","text":"Hi"}""") }
         assertTrue(gone.message!!.startsWith("That message is gone"))
+    }
+
+    @Test
+    fun sendsTheScreenOnlyWhenAllowedAndAskedAboutIt() {
+        Screen.app = "Maps"
+        Screen.text = "Thai Basil"
+        Screen.picture = Bitmap.createBitmap(1_080, 2_340, Bitmap.Config.ARGB_8888)
+        repeat(3) { answer("Fine.") }
+        open()
+        hear("what's this place?")
+        waitFor(R.id.words, "Fine.")
+        assertEquals(false, asked[0].getBoolean("canSeeScreen") || asked[0].has("screen"))
+
+        Prefs(app).seesScreen = true
+        for (said in listOf("what's this place?", "what's on this evening?")) {
+            talk.get().findViewById<android.view.View>(R.id.mark).performClick()
+            hear(said)
+            waitFor(R.id.status, "Tap to talk")
+            waitFor(R.id.words, "Fine.")
+        }
+        val screen = asked[1].getJSONObject("screen")
+        assertEquals("Thai Basil", screen.getString("text"))
+        val jpeg = Base64.decode(screen.getString("picture"), Base64.DEFAULT)
+        val picture = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        assertEquals(1_280, picture.height)
+        assertEquals(590, picture.width)
+        assertEquals(false, asked[2].has("screen"))
     }
 
     @Test

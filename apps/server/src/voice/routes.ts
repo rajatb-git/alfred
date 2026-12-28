@@ -6,6 +6,7 @@ import {
   type PhoneResult,
   type ProxmoxAction,
   phoneNotificationSchema,
+  phoneScreenSchema,
   saidYes,
   TOOL,
   type ToolsetId,
@@ -61,6 +62,8 @@ const turnBody = z.object({
   // From the phone: its notifications, and what he read out by himself, which this answers.
   notifications: z.array(phoneNotificationSchema).max(20).optional(),
   readOut: z.string().max(4000).optional(),
+  screen: phoneScreenSchema.optional(),
+  canSeeScreen: z.boolean().optional(),
 });
 
 type ToolPart = {
@@ -184,7 +187,8 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid voice request" }, 400);
-    const { text, conversationId, timezone, notifications, readOut } = parsed.data;
+    const { text, conversationId, timezone, notifications, readOut, screen, canSeeScreen } =
+      parsed.data;
     const chatId = `voice-${conversationId}`;
     if (!(await getThread(s.db, chatId))) {
       const title = text.length > 50 ? `${text.slice(0, 49).trimEnd()}…` : text;
@@ -260,7 +264,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
         think: false,
         timezone: timezone ?? "UTC",
       },
-      { voice: true, onPhone: c.get("onPhone"), notifications },
+      { voice: true, onPhone: c.get("onPhone"), notifications, screen, canSeeScreen },
     );
     if ("error" in reply) return c.json({ speech: reply.error, continueConversation: false });
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.

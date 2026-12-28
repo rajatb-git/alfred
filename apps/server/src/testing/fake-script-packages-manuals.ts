@@ -62,6 +62,7 @@ export function thingsStep(text: string): ScriptStep | undefined {
   const place = /\bnavigate to (.+?)\W*$/.exec(lower);
   if (place) return call(TOOL.phoneNavigate, { to: place[1] });
   if (/^read my messages/.test(lower)) return call(TOOL.phoneNotifications, {});
+  if (/\bon my screen\b/.test(lower)) return call(TOOL.phoneScreen, { question: text });
   const answer = /^(?:tell|answer) (\S+) (.+)$/i.exec(text);
   if (answer) return call(TOOL.phoneReply, { to: answer[1], text: answer[2] });
   const sms = /^text (\S+) (.+)$/i.exec(text);
