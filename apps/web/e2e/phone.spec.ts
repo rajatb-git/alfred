@@ -22,9 +22,24 @@ test("connects the Android app with a link only it can open, and disconnects it"
   // The key in it lets the phone talk to Alfred, until it's disconnected.
   const key = new URLSearchParams(link!.split("?")[1]!.split("#")[0]).get("key");
   const headers = { authorization: `Bearer ${key}` };
+  await expect(page.getByText("Waiting for the phone to connect")).toBeVisible();
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
+  await expect(page.getByText("A phone is connected")).toBeVisible();
+
+  // What's said on the phone has a fold of its own, out of the way of the chats.
+  const said = await page.request.post("/api/voice/turn", {
+    headers,
+    data: { text: "good evening", conversationId: "01JPHONE", timezone: "America/Chicago" },
+  });
+  expect(said.status()).toBe(200);
   await page.getByRole("button", { name: "Disconnect the phone" }).click();
   await expect(page.getByRole("button", { name: "Connect this phone" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(401);
+
+  await page.goto("/");
+  await page.getByText(/^Voice chats \(/).click();
+  const voice = page.getByRole("list", { name: "Voice chats" });
+  await voice.getByRole("button", { name: "Voice: good evening", exact: true }).click();
+  await expect(page.getByText("good evening", { exact: true })).toBeVisible();
 });

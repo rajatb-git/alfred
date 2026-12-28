@@ -23,7 +23,7 @@
     <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
     <string name="too_slow">Alfred took too long to answer.</string>
     <string name="wrong_key">This phone isn\'t connected to Alfred any more. Connect it again from his Settings.</string>
-    <string name="odd_answer">Alfred answered in a way this app doesn\'t know. Get the app again from his Settings, Connections.</string>
+    <string name="odd_answer">Alfred answered in a way this app doesn\'t know. Get the newest version at the bottom of the Alfred assistant app.</string>
 
     <!-- Setting up -->
     <string name="title">Alfred</string>
@@ -41,6 +41,8 @@
     <string name="android_page">Alfred\'s page in Android</string>
     <string name="android_page_note">If Android calls something a restricted setting, open this, choose “Allow restricted settings” from its menu, and try again. It\'s only in that menu once Android has refused.</string>
     <string name="version">Version %1$s</string>
+    <string name="newest">Get the newest version</string>
+    <string name="apk" translatable="false">https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk</string>
     <string name="connection">Connection</string>
     <string name="not_connected">On this phone, open Alfred in the browser. In Settings, Connections, Alfred on your phone, press Connect this phone, then Finish in the app.</string>
     <string name="connected">Connected to %1$s</string>

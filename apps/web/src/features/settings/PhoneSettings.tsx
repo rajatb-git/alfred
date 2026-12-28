@@ -22,14 +22,16 @@ export function PhoneSettings() {
   const client = useQueryClient();
   const stored = useQuery({
     queryKey: phoneKey,
-    queryFn: () => api<{ createdAt: string | null }>("/api/phone-key"),
+    queryFn: () => api<{ createdAt: string | null; usedAt: string | null }>("/api/phone-key"),
+    // So the page says so when the phone gets through.
+    refetchInterval: ({ state }) => (state.data?.createdAt && !state.data.usedAt ? 3000 : false),
   });
   const [fresh, setFresh] = useState<string | null>(null);
   const make = useMutation({
     mutationFn: () => api<{ key: string; createdAt: string }>("/api/phone-key", { method: "POST" }),
     onSuccess: ({ key, createdAt }) => {
       setFresh(key);
-      client.setQueryData(phoneKey, { createdAt });
+      client.setQueryData(phoneKey, { createdAt, usedAt: null });
     },
     onError: (error) => toast.error(error.message),
   });
@@ -37,19 +39,26 @@ export function PhoneSettings() {
     mutationFn: () => api("/api/phone-key", { method: "DELETE" }),
     onSuccess: () => {
       setFresh(null);
-      client.setQueryData(phoneKey, { createdAt: null });
+      client.setQueryData(phoneKey, { createdAt: null, usedAt: null });
       toast.success("The phone can't reach Alfred until you connect it again.");
     },
     onError: (error) => toast.error(error.message),
   });
   const createdAt = stored.data?.createdAt;
+  const usedAt = stored.data?.usedAt;
   const query = fresh && new URLSearchParams({ address: window.location.origin, key: fresh });
 
   return (
     <Fold
       title="Alfred on your phone"
-      status={createdAt ? "A phone is connected" : "Make him your Android phone's assistant"}
-      isOn={Boolean(createdAt)}
+      status={
+        usedAt
+          ? "A phone is connected"
+          : createdAt
+            ? "Waiting for the phone to connect"
+            : "Make him your Android phone's assistant"
+      }
+      isOn={Boolean(usedAt)}
     >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         The Android app puts Alfred where Gemini is now: on the power button, and on “Hey Alfred”.
@@ -62,7 +71,11 @@ export function PhoneSettings() {
           </Button>
           {!fresh && (
             <Button variant="outline" onClick={() => make.mutate()} disabled={make.isPending}>
-              {createdAt ? "Connect another phone" : "Connect this phone"}
+              {usedAt
+                ? "Connect a different phone"
+                : createdAt
+                  ? "Make a new link"
+                  : "Connect this phone"}
             </Button>
           )}
           {createdAt && (

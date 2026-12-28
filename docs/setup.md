@@ -434,10 +434,11 @@ mail, calendar, tasks, the portfolio, the web and your home.
    **Alfred**. Leave **Prefer handling commands locally** on: Home Assistant then switches
    lights and the like itself, at once, and passes everything else to Alfred.
 
-Each conversation shows up in Alfred as a chat starting with "Voice:". Answers are kept short
-and plain, as they're spoken. When something needs your OK (locks, the alarm, garage doors,
-sending mail), Alfred asks out loud and the voice assistant listens for your answer: a plain
-"yes" does it, anything else doesn't. Anyone who can talk to the voice assistant can say yes.
+Each conversation is kept in Alfred, folded away under **Voice chats** below your chats. Opening
+one moves it into the list. Answers are kept short and plain, as they're spoken. When something
+needs your OK (locks, the alarm, garage doors, sending mail), Alfred asks out loud and the voice
+assistant listens for your answer: a plain "yes" does it, anything else doesn't. Anyone who can
+talk to the voice assistant can say yes.
 
 To stop it, press **Remove the key** in Alfred, or remove the integration in Home Assistant.
 
@@ -484,7 +485,7 @@ the app builds the next one.
 1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
    the app**. Open the file and allow your browser to install it when Android asks. Later versions
    install the same way, over the old one. Alfred doesn't tell you of new ones; the app shows its
-   version at the bottom.
+   version at the bottom, with a button that gets the newest.
 2. Back on that page press **Connect this phone**, then **Finish in the app**, and **Connect**.
 3. In the app, allow the microphone.
 4. Press **Choose** and pick Alfred assistant as the digital assistant app. On a Samsung, also set the

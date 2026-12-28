@@ -30,13 +30,13 @@ export async function getThread(db: Db, id: string): Promise<ThreadRecord | unde
 
 export async function createThread(
   db: Db,
-  input: { id?: string; title?: string } = {},
+  input: { id?: string; title?: string; status?: ThreadRow["status"] } = {},
 ): Promise<ThreadRecord> {
   const now = nowIso();
   const row: ThreadRow = {
     id: input.id ?? newId("thr"),
     title: input.title ?? null,
-    status: "regular",
+    status: input.status ?? "regular",
     created_at: now,
     updated_at: now,
   };

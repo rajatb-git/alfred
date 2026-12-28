@@ -81,9 +81,10 @@ describe("talking to Alfred through Home Assistant", () => {
     expect(reply.speech.length).toBeGreaterThan(0);
     expect(reply.speech).not.toMatch(/[*#`]/);
     expect(home.entity("light.lounge_lamp")?.state).toBe("on");
-    expect((await getThread(h.services.db, "voice-01JVOICE"))?.title).toBe(
-      "Voice: turn on the lounge lamp",
-    );
+    expect(await getThread(h.services.db, "voice-01JVOICE")).toMatchObject({
+      title: "Voice: turn on the lounge lamp",
+      status: "archived",
+    });
   });
 
   it("asks out loud before unlocking, and a yes unlocks", async () => {

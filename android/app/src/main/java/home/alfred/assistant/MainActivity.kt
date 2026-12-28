@@ -105,6 +105,9 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, id -> choose(CHOICES.getValue(id)) }
         }
         findViewById<View>(R.id.android_page).setOnClickListener { openAndroidPage() }
+        findViewById<View>(R.id.newest).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.apk))))
+        }
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         findViewById<TextView>(R.id.version).text = getString(R.string.version, version)
         if (savedInstanceState == null && intent.data != null) offer(intent.data)

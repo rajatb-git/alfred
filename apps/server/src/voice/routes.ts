@@ -35,7 +35,7 @@ import { createThread, getThread, listMessages, upsertMessage } from "../threads
  * key of its own, and is also told what to do on the phone.
  */
 
-type VoiceKey = { hash: string; createdAt: string };
+type VoiceKey = { hash: string; createdAt: string; usedAt?: string };
 
 const hashOf = (key: string) => createHash("sha256").update(key).digest();
 
@@ -47,7 +47,11 @@ async function keyMatches(
   const stored = await getSetting<VoiceKey>(s.db, setting);
   const given = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!stored || !given) return false;
-  return timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"));
+  if (!timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"))) return false;
+  // Settings says it's connected once the key has been used, not when it's made.
+  if (!stored.usedAt)
+    await setSetting(s.db, setting, { ...stored, usedAt: new Date().toISOString() });
+  return true;
 }
 
 /** The most he says at once. On the phone he may be reading out messages. */
@@ -190,7 +194,8 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     const chatId = `voice-${conversationId}`;
     if (!(await getThread(s.db, chatId))) {
       const title = text.length > 50 ? `${text.slice(0, 49).trimEnd()}…` : text;
-      await createThread(s.db, { id: chatId, title: `Voice: ${title}` });
+      // Short requests all day would bury the chats in the list, so these have a fold of their own.
+      await createThread(s.db, { id: chatId, title: `Voice: ${title}`, status: "archived" });
     }
     const lastBefore = (await listMessages(s.db, chatId)).at(-1);
     if (readOut) {
@@ -328,7 +333,7 @@ export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
   ] as const) {
     app.get(path, async (c) => {
       const stored = await getSetting<VoiceKey>(s.db, setting);
-      return c.json({ createdAt: stored?.createdAt ?? null });
+      return c.json({ createdAt: stored?.createdAt ?? null, usedAt: stored?.usedAt ?? null });
     });
 
     app.post(path, async (c) => {

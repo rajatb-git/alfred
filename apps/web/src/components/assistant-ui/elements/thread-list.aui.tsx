@@ -133,25 +133,30 @@ export const ThreadListItems: FC<ComponentPropsWithoutRef<"div"> & { searchQuery
       </AuiIf>
       <AuiIf condition={(s) => !s.threads.isLoading}>
         <ThreadListItemGroups searchQuery={searchQuery} />
-        <ArchivedChats />
+        <FoldedChats title="Voice chats" isVoice />
+        <FoldedChats title="Archived chats" />
       </AuiIf>
     </div>
   );
 };
 
-/** Archived chats, folded away under the list, each with a way back. */
-const ArchivedChats: FC = () => {
+/**
+ * Archived chats, folded away under the list, each with a way back. What was said by voice
+ * starts out archived and has its own fold.
+ */
+const FoldedChats: FC<{ title: string; isVoice?: boolean }> = ({ title, isVoice = false }) => {
   const aui = useAui();
-  const archivedIds = useAuiState((s) => s.threads.archivedThreadIds);
+  const allArchived = useAuiState((s) => s.threads.archivedThreadIds);
   const threadItems = useAuiState((s) => s.threads.threadItems);
+  const archivedIds = allArchived.filter((id) => id.startsWith("voice-") === isVoice);
   if (!archivedIds.length) return null;
   const titles = new Map(threadItems.map((item) => [item.id, item.title]));
   return (
     <details className="group/archived mt-3 px-2.5 text-sm">
       <summary className="text-muted-foreground hover:text-foreground cursor-pointer py-1.5 text-xs select-none">
-        Archived chats ({archivedIds.length})
+        {title} ({archivedIds.length})
       </summary>
-      <ul aria-label="Archived chats" className="mt-1 flex flex-col gap-0.5">
+      <ul aria-label={title} className="mt-1 flex flex-col gap-0.5">
         {archivedIds.map((id) => (
           <li key={id} className="flex items-center gap-1">
             <Button
