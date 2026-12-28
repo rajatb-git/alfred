@@ -48,8 +48,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::Add the signing key first: see 'As your phone's assistant' in docs/setup.md."
-            exit 1
+            # Fine after a merge, when there's only nothing to publish with yet. Not when asked for by hand.
+            [ "$GITHUB_EVENT_NAME" = push ] && level=notice || level=error
+            echo "::$level::Not published. Add the signing key first: see 'As your phone's assistant' in docs/setup.md."
+            [ "$level" = notice ] && exit 0 || exit 1
           fi
           if ! echo "$KEY" | base64 -di > "$ALFRED_KEYSTORE" ||
             ! keytool -list -keystore "$ALFRED_KEYSTORE" -storepass "$ALFRED_KEYSTORE_PASSWORD" -alias alfred > /dev/null; then
