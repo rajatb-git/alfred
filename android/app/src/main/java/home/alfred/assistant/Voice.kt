@@ -1,6 +1,7 @@
 package home.alfred.assistant
 
 import android.content.Context
+import android.icu.text.MessageFormat
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -11,6 +12,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import com.k2fsa.sherpa.onnx.WaveReader
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /** What Android is told about his voice, for its volume and what else is playing. */
@@ -21,13 +23,40 @@ val SPEECH: AudioAttributes = AudioAttributes.Builder()
 
 private val DIGITS = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
-/** Each piece is made while the one before it is heard, so he starts right away. */
-fun piecesOf(words: String): List<String> = words
+/** Shorter ones, such as "Dr.", make the voice ramble. */
+private const val SHORTEST = 12
+
+private fun inWords(number: String) =
+    MessageFormat("{0,spellout}", Locale.US).format(arrayOf(number.replace(",", "").toLong()))
+
+/** The voice stumbles over "6:30 AM", "$12.40" and "1,240", but not over the same in words. */
+private fun spellOut(words: String) = words
+    .replace(Regex("\\$([\\d,]*\\d)(?:\\.(\\d\\d))?(?![\\d.]*\\d| (?:thousand|million|billion))")) {
+        val (dollars, cents) = it.destructured
+        val rest = if (cents.isEmpty() || cents == "00") "" else " and ${inWords(cents)} cents"
+        inWords(dollars) + (if (dollars == "1") " dollar" else " dollars") + rest
+    }
+    .replace(Regex("\\b(\\d{1,2}):(\\d\\d)\\b")) {
+        val (hour, minute) = it.destructured
+        inWords(hour) + if (minute == "00") "" else if (minute < "10") " oh ${inWords(minute)}" else " ${inWords(minute)}"
+    }
+    .replace(Regex("\\b\\d{1,3}(,\\d{3})+\\b")) { inWords(it.value) }
+    .replace(Regex("°\\s?[FC]?\\b"), " degrees")
     // Said as one number, a phone number can't be followed.
-    .replace(Regex("\\d{5,}")) { number -> number.value.map { DIGITS[it - '0'] }.joinToString(" ") }
+    .replace(Regex("\\+?\\(?\\d[\\d() -]{5,}\\d|\\d{5,}")) { number ->
+        number.value.filter(Char::isDigit).map { DIGITS[it - '0'] }.joinToString(" ")
+    }
+
+/** Each piece is made while the one before it is heard, so he starts right away. */
+fun piecesOf(words: String): List<String> = spellOut(words)
     // A long one is also parted at a comma, or he'd be silent until all of it is made.
     .split(Regex("(?<=[.!?…:])\\s+|(?<=[^.!?…:]{50},)\\s+|\\n+"))
     .filter { piece -> piece.any(Char::isLetterOrDigit) }
+    .fold(emptyList()) { pieces, piece ->
+        val last = pieces.lastOrNull()
+        if (last == null || (last.length >= SHORTEST && piece.length >= SHORTEST)) pieces + piece
+        else pieces.dropLast(1) + "$last $piece"
+    }
 
 /**
  * Alfred's own voice, made on the phone with sherpa-onnx and Kyutai's Pocket TTS, which speaks as the
@@ -81,12 +110,6 @@ class Voice(
         worker.execute {
             val engine = engine ?: return@execute onMissing()
             val sample = WaveReader.readWave(assets, "voice.wav")
-            // One step is the quickest, and here it was no less clear than more.
-            val config = GenerationConfig(
-                referenceAudio = sample.samples,
-                referenceSampleRate = sample.sampleRate,
-                numSteps = 1,
-            )
             val rate = engine.sampleRate()
             val track = AudioTrack.Builder()
                 .setAudioAttributes(SPEECH)
@@ -106,6 +129,14 @@ class Voice(
             var written = 0
             for (piece in piecesOf(words)) {
                 if (mine != turn) break
+                // One step is the quickest, and here it was no less clear than more.
+                val config = GenerationConfig(
+                    referenceAudio = sample.samples,
+                    referenceSampleRate = sample.sampleRate,
+                    numSteps = 1,
+                    // A frame is 80 milliseconds, about a letter. It doesn't always stop by itself.
+                    extra = mapOf("max_frames" to "${25 + 2 * piece.length}"),
+                )
                 val samples = engine.generateWithConfig(piece, config).samples
                 // A tenth of a second at a time, so he can be stopped.
                 for (start in samples.indices step rate / 10) {

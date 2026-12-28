@@ -38,6 +38,9 @@ const showsClock = (what: "alarms" | "timers"): PhoneResult =>
 /** A long page would crowd out the rest of the conversation. */
 const SCREEN_TEXT = 4000;
 
+/** "Skip the 7 AM alarm" is about one that's set, whatever the model makes of it. */
+const IS_ABOUT_ONE_SET = /^\W*(please\W+)?(skip|stop|cancel|delete|remove|disable|turn off)\b/i;
+
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 /** A name as its words, to compare whole words with. */
@@ -258,6 +261,12 @@ const phoneTextTool = createTool({
     const { notifications, heard } = readContext(requestContext);
     const { message, problem } = messageFrom(notifications, to, heard, via);
     if (problem) return { error: `NOT SENT. ${problem}` };
+    if (!message && via === "whatsapp" && /\bgroup\b/i.test(to)) {
+      return {
+        error:
+          "NOT SENT. Alfred can only answer a WhatsApp group that has just written, not start a message to one. Say so.",
+      };
+    }
     if (message) {
       const { key, from, group, app } = message;
       return starts(
@@ -366,15 +375,27 @@ const phoneAlarmTool = createTool({
       .describe("true to cancel, turn off or change an alarm that's set already"),
   }),
   execute: async ({ time, days, label, change }, { requestContext }): Promise<PhoneResult> => {
-    if (change) return showsClock("alarms");
+    const { said = "", now, timezone } = readContext(requestContext);
+    if (change || IS_ABOUT_ONE_SET.test(said)) return showsClock("alarms");
     if (!time) return { error: "NOT SET. Ask what time." };
     const [hour = 0, minute = 0] = time.split(":").map(Number);
-    const { said, now, timezone } = readContext(requestContext);
+    const next = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
+    const isLater = hour * 60 + minute > next.getHours() * 60 + next.getMinutes();
     const [day] = days ?? [];
+    // After midnight, "tomorrow" is often the morning that's coming.
+    if (
+      !day &&
+      isLater &&
+      next.getHours() > 3 &&
+      /\btomorrow\b(?!.*\bto(day|night)\b)/i.test(said)
+    ) {
+      return {
+        error:
+          "NOT SET. The clock can only do the next time it's that time, which is today. Say so, and ask whether they want a reminder for tomorrow instead.",
+      };
+    }
     if (day && days?.length === 1 && said && !/\b(every|each|week\w*|\w+days)\b/i.test(said)) {
       // "8 on Saturday" is once. The clock can do that only if it's the next 8 o'clock there is.
-      const next = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
-      const isLater = hour * 60 + minute > next.getHours() * 60 + next.getMinutes();
       if (!isLater) next.setDate(next.getDate() + 1);
       if (DAYS[next.getDay()] !== day) {
         return {
@@ -406,8 +427,13 @@ const phoneTimerTool = createTool({
       .optional()
       .describe("true to cancel, stop or add time to a timer that's running already"),
   }),
-  execute: async ({ hours = 0, minutes = 0, seconds = 0, label, change }): Promise<PhoneResult> => {
-    if (change) return showsClock("timers");
+  execute: async (
+    { hours = 0, minutes = 0, seconds = 0, label, change },
+    { requestContext },
+  ): Promise<PhoneResult> => {
+    if (change || IS_ABOUT_ONE_SET.test(readContext(requestContext).said ?? "")) {
+      return showsClock("timers");
+    }
     const total = Math.round(hours * 3600 + minutes * 60 + seconds);
     if (!total || total > 86_400) return { error: "Ask how long the timer should be." };
     const parts = [

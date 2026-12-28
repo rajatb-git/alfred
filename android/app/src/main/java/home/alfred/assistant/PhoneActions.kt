@@ -131,16 +131,12 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
     return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-/** What they have to do themselves, when he can only open the call or the message, or null. */
+/**
+ * What they have to do themselves, when he can only open the call or the text, or null. That it's so
+ * for every WhatsApp, the server knows and says.
+ */
 fun leftToDo(context: Context, action: JSONObject): String? = when (action.optString("do")) {
     "text" -> intentFor(context, action)?.let { context.getString(R.string.press_send, action.getString("name")) }
-    "whatsapp" -> try {
-        intentFor(context, action)
-        context.getString(R.string.press_send_whatsapp, action.getString("name"))
-    } catch (_: PhoneProblem) {
-        // It's told when it's tried.
-        null
-    }
     "call" -> if (intentFor(context, action)?.action == Intent.ACTION_DIAL) context.getString(R.string.press_call) else null
     else -> null
 }

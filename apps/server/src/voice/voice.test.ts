@@ -294,6 +294,82 @@ describe("talking to Alfred on the phone", () => {
     });
   });
 
+  it("doesn't let one action hide another, or what he can't do", async () => {
+    const { say } = await setup("phone");
+    let calls: { toolName: string; input: object }[] = [];
+    let says = "I sent it to them on WhatsApp.";
+    setModelOverride(
+      scriptedModel((prompt) =>
+        prompt.at(-1)?.role === "tool" || !calls.length ? { text: says } : { toolCalls: calls },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const whatsapp = (to: string) => ({
+      toolName: "phone_text",
+      input: { to, text: "On my way", via: "whatsapp" },
+    });
+    // Messages are read, and the WhatsApp is still told of.
+    const sam = {
+      key: "s",
+      app: "Messages",
+      from: "Sam",
+      texts: ["Running late"],
+      isMessage: true,
+    };
+    calls = [{ toolName: "phone_notifications", input: {} }, whatsapp("5550100199")];
+    const both = await say("read my messages and send 5550100199 a WhatsApp", "01JREAD", {
+      notifications: [{ ...sam, canReply: true }],
+    });
+    expect(both.speech).toMatch(/Running late.*I can't press send in WhatsApp/s);
+
+    // Asked about it afterwards, he hasn't sent it.
+    calls = [];
+    says = "Yes, I sent the message on WhatsApp.";
+    expect((await say("did you send it?", "01JREAD")).speech).toMatch(/^I can't do that myself/);
+
+    // Only the last of two would be on the screen.
+    calls = [whatsapp("5550100199"), whatsapp("5550100122")];
+    const two = await say("send both a WhatsApp saying on my way", "01JTWO");
+    expect(two.speech).toMatch(/one WhatsApp message at a time/);
+    expect(two.actions).toHaveLength(1);
+
+    calls = [whatsapp("the family group")];
+    says = "I can't start a message to a group.";
+    expect(await say("send the family group a WhatsApp", "01JFAM")).toMatchObject({
+      speech: says,
+      actions: [],
+    });
+
+    // The second alarm wasn't set, so he goes on.
+    calls = [{ toolName: "phone_alarm", input: { time: "20:00" } }];
+    says = "What about tomorrow?";
+    const half = await say("set an alarm for 8 tonight and 8 tomorrow morning", "01JHALF");
+    expect(half.speech).toBe(says);
+    // It isn't about a new one, whatever the model makes of it.
+    calls = [{ toolName: "phone_timer", input: { minutes: 10 } }];
+    expect((await say("stop the ten minute timer", "01JSTOP")).actions).toEqual([
+      { do: "clock", show: "timers" },
+    ]);
+  });
+
+  it("reads an emoji out before the yes, and leaves it out of what he says", async () => {
+    const { say } = await setup("phone");
+    let first = true;
+    setModelOverride(
+      scriptedModel(() => {
+        if (!first) return { text: "Good evening! 🎩✨" };
+        first = false;
+        const input = { to: "5550100199", text: "👍" };
+        return { toolCalls: [{ toolName: "phone_text", input }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    expect((await say("text 5550100199 a thumbs up", "01JEMO")).speech).toBe(
+      "Your text message to 5550100199: an emoji. Should I send it?",
+    );
+    expect((await say("good evening", "01JEVE")).speech).toBe("Good evening!");
+  });
+
   it("opens a new WhatsApp message without a yes, and never says that it's sent", async () => {
     const { say } = await setup("phone");
     const input = { to: "5550100199", text: "Happy birthday!", via: "whatsapp" };
@@ -511,7 +587,7 @@ describe("talking to Alfred on the phone", () => {
     });
     expect(tools).toEqual([]);
     for (const no of ["Nah", "No, leave it", "No, I'm driving", "Not right now"]) {
-      expect((await say(no, "01JNAH", { readOut })).speech).toBe("Okay.");
+      expect((await say(no, "01JNAH", { readOut })).speech).toBe("Okay, I'll leave it.");
     }
     expect(tools).toEqual([]);
     await say("take the next exit on the left", "01JCAR", { readOut });
@@ -692,9 +768,9 @@ describe("talking to Alfred on the phone", () => {
     for (says of [...offers, ...facts, "Starting at seven.", "It is set in Paris."]) {
       expect((await say("what about today", "01JTRUE")).speech).toBe(says);
     }
-    // What was done before may be told.
+    // He can't know what isn't in this conversation.
     says = "Yes, I've set it for 6:30.";
-    expect((await say("did you set my alarm?", "01JASKS")).speech).toBe(says);
+    expect((await say("did you set my alarm?", "01JASKS")).speech).toMatch(/nothing like that/);
   });
 
   it("asks before a lock, and says that it needs an OK", async () => {
@@ -786,6 +862,15 @@ describe("spoken words", () => {
       expect(saidYes(other, asked), other).toBe(false);
       if (other !== ELSE[0]) expect(saidNo(other, asked), other).toBe(false);
     }
+    // Said to someone else in the car, or a change to the text.
+    const passing = ["Okay, go right", "Okay, let's go", "Let it go", "go go go", "good to know"];
+    for (const other of [...passing, "Correct that", "tell her yes", "Okay right, tell him"]) {
+      expect(saidYes(other, "send it Your text message to Sam"), other).toBe(false);
+      expect(saidYes(other, asked), other).toBe(false);
+    }
+    for (const yes of ["Yes, let him know", "Okay, send it", "Go for it", "Yes, text Sam"]) {
+      expect(saidYes(yes, "send it Your text message to Sam"), yes).toBe(true);
+    }
     expect(saidYes("Yes, cancel it", "delete it Climbing")).toBe(true);
     expect(saidYes("Okay, stop", "stop ubuntu")).toBe(false);
     expect(saidYes("Yes, send it to Sam Carter", "send it Your text message to Sam Carter")).toBe(
@@ -814,6 +899,24 @@ describe("spoken words", () => {
         input: { domain: "lock", service: "unlock", entity_id: "lock.front_door" },
       }),
     ).toBe("unlock the front door");
+    // Wherever the model puts it, the yes is for what's named.
+    const unlock = { domain: "lock", service: "unlock" };
+    const inData = { ...unlock, data: { entity_id: ["lock.front_door", "lock.shed"] } };
+    expect(describeAction({ type: "tool-home_call_service", input: inData })).toBe(
+      "unlock the front door and the shed",
+    );
+    const inArea = { ...unlock, data: { area_id: "garage" } };
+    expect(describeAction({ type: "tool-home_call_service", input: inArea })).toBe(
+      "unlock everything in the garage",
+    );
+    const step = (action: string, entity_id: string) => ({ action, target: { entity_id } });
+    const actions = [step("lock.unlock", "lock.front_door"), step("light.turn_on", "light.hall")];
+    expect(
+      describeAction({
+        type: "tool-home_save_automation",
+        input: { alias: "Evening routine", actions },
+      }),
+    ).toBe("save the automation Evening routine, which would unlock the front door");
     expect(describeAction({ type: "tool-gmail_send" })).toBe("send it");
     expect(describeAction({ type: "tool-trips_remove", input: { trip: "Lisbon" } })).toBe(
       "remove your trip to Lisbon",

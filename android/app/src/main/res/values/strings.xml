@@ -31,7 +31,6 @@
     <string name="answer_question">Would you like to answer?</string>
     <string name="phone_refused">The phone couldn\'t do that. Try again, or do it on the phone yourself.</string>
     <string name="press_send">I\'ve written your text to %1$s, but it hasn\'t gone. Press send in the app that opens.</string>
-    <string name="press_send_whatsapp">I\'ve written your message to %1$s, but it hasn\'t gone. Press send in WhatsApp.</string>
     <string name="no_whatsapp">WhatsApp isn\'t on this phone, so your message to %1$s hasn\'t gone. Ask for a text message instead.</string>
     <string name="no_full_number">I can\'t open WhatsApp for %1$s, as %2$s isn\'t a full phone number. Save it in your contacts with its country code, such as +1, and ask again.</string>
     <string name="press_call">I\'ve put the number in. Press the call button to ring.</string>

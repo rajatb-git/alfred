@@ -119,7 +119,7 @@ const SAYS_IT_STARTS =
 const SAYS_IT_IS_DONE = new RegExp(
   "\\b(it|that|(your|the)( \\w+)? (text|message|email|reply|timer|alarm|reminder|event|appointment|call))(['’]s| is| was| has been| have been)( already| now| just)* (sent|delivered|cancell?ed|deleted|unlocked)\\b|" +
     "\\b(timer|alarm|reminder) (is|has been|was)( already| now)? (set|on|running)\\b|" +
-    "^\\W*(message|text|email|reply) sent\\b|^\\W*(all )?done[.!]",
+    "^\\W*(yes\\W+)?((message|text|email|reply) sent\\b|(sent|it went( out| through)?)\\s*[.!,])|^\\W*(all )?done[.!]",
   "i",
 );
 /** To something he was asked to do, "Sure!" and "The door is now locked" say that it's done too. */
@@ -145,7 +145,11 @@ const isRequest = (text: string) =>
 /** The tools that only look something up, by their names. */
 const LOOKS_UP =
   /(^|_)(use_tools|search|read|list|lists|get|find|states|history|logbook|status|report|check|today|notifications|screen|scores|calculate|money|time|habits|snapshot|drive|research|page|attachment)(_|$)/;
-type AnyPart = { type: string; output?: { error?: unknown }; errorText?: string };
+type AnyPart = {
+  type: string;
+  output?: { error?: unknown; says?: string };
+  errorText?: string;
+};
 
 /** Whether a part of a reply is a tool that changes something. */
 export const isActing = ({ type }: { type: string }) =>
@@ -171,15 +175,28 @@ export function claimsToAct(answer: string, before: UIMessage[], hasLooked = fal
   // "I've sent it" is right when that's the last thing that was done. When it was declined, or
   // never reached the phone, it's wrong whatever they asked.
   const latest = before.flatMap(({ parts }) => parts as AnyPart[]).findLast(isActing);
-  if (latest) return !latest.output || Boolean(latest.output.error);
-  return !ASKS_WHETHER.test(asked);
+  if (latest) {
+    const { error, says } = latest.output ?? { error: true };
+    return Boolean(error) || Boolean(says?.startsWith("I can't"));
+  }
+  // Never having done anything, "yes, I sent it" is only right when he has just looked it up.
+  return (has(SAYS_I_DID) && !hasLooked) || !ASKS_WHETHER.test(asked);
 }
+
+/** What's left of an answer without the sentences that say something was done. */
+export const withoutClaims = (answer: string) =>
+  answer
+    .split(/(?<=[.!?])\s+/)
+    .filter((said) => ![SAYS_I_DID, SAYS_IT_STARTS, SAYS_IT_IS_DONE].some((one) => one.test(said)))
+    .join(" ");
 
 /** Words that ask for nothing by themselves. */
 const PLAIN_WORDS =
-  "a an and the my me i m this some to for on in at of up with please can could would will you hey ok okay yes alfred now set start put turn switch make get give take go wake play skip stop percent today tonight tomorrow morning afternoon evening";
+  "a an and the my me i m this some to for on in at of up with please can could would will you hey ok okay yes alfred now set start put turn switch make get give take go wake percent today tonight tomorrow morning afternoon evening";
 /** The ways to ask for a message to be sent. */
 const TEXT_WORDS = "tell send say saying let know that message answer reply ask write";
+/** And for music. "Stop the timer" isn't answered by starting one. */
+const MUSIC_WORDS = "play skip stop";
 const NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
 
 /** The words of a text to compare: "ten minute" and "10 minutes" are the same. */
@@ -226,9 +243,13 @@ function phoneAnswer(messages: UIMessage[], steps: readonly { content: unknown }
       if (said && !said.endsWith("?") && !hasFailed && !wasStopped) break;
     }
   }
-  const isText = calls.some(({ toolName }) => toolName === TOOL.phoneText);
+  // "An alarm for 8 tonight and 8 tomorrow" is two things, though the second has no new words.
+  if (asked.split(/\b(?:and|then|also|plus)\b/i).length > calls.length) return "";
+  const uses = (tool: string, words: string) =>
+    calls.some(({ toolName }) => toolName === tool) ? words : "";
+  const own = [uses(TOOL.phoneText, TEXT_WORDS), uses(TOOL.phoneMusic, MUSIC_WORDS)];
   const given = calls.map(({ toolName, input }) => `${toolName} ${JSON.stringify(input)}`);
-  const known = wordsOf([PLAIN_WORDS, isText ? TEXT_WORDS : "", ...given, ...says].join(" "));
+  const known = wordsOf([PLAIN_WORDS, ...own, ...given, ...says].join(" "));
   const words = wordsOf(asked);
   if (!words.length || !words.every((word) => known.includes(word))) return "";
   return `${[...new Set(says)].join(". ")}.`;

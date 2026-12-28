@@ -200,10 +200,10 @@ describe("what the phone is told to do", () => {
     const { use } = await setup();
     // Friday evening in Chicago.
     const now = new Date("2027-01-09T03:00:00Z");
-    const alarm = (said: string, day: string) =>
+    const alarm = (said: string, day?: string, time = "08:00") =>
       use(
         TOOL.phoneAlarm,
-        { time: "08:00", days: [day] },
+        { time, ...(day && { days: [day] }) },
         { said, now, timezone: "America/Chicago" },
       );
     const once = await alarm("wake me at 8 on Saturday", "saturday");
@@ -211,6 +211,12 @@ describe("what the phone is told to do", () => {
     expect((await alarm("an alarm for 8 on Sunday", "sunday")).error).toMatch(/every sunday, or/);
     const weekly = await alarm("an alarm for 8 every Sunday", "sunday");
     expect(weekly.action).toMatchObject({ days: [0] });
+    // At 9 in the evening, the next 11:59 PM is today's.
+    const late = await alarm("an alarm for 11:59 PM tomorrow", undefined, "23:59");
+    expect(late.error).toMatch(/which is today/);
+    expect((await alarm("an alarm for 8 tomorrow")).action).toMatchObject({ hour: 8 });
+    const skipped = await alarm("skip the 8 AM alarm tomorrow");
+    expect(skipped.action).toEqual({ do: "clock", show: "alarms" });
   });
 
   it("does nothing when something's missing, and says so", async () => {

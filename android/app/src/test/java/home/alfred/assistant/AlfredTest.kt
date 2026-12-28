@@ -270,9 +270,21 @@ class AlfredTest {
 
     @Test
     fun speaksAPieceAtATimeAndSpellsOutLongNumbers() {
-        val words = "Your text message to 5550100: Hello. Should I send it?\nOk :)\n…"
-        val spoken = listOf("Your text message to five five five zero one zero zero:", "Hello.", "Should I send it?", "Ok :)")
+        val words = "Your text message to (555) 010-0122: I'm running late. Should I send it to him?\nOk :)\n…"
+        val spoken = listOf(
+            "Your text message to five five five zero one zero zero one two two:",
+            "I'm running late.",
+            // On its own, a word or two makes the voice ramble.
+            "Should I send it to him? Ok :)",
+        )
         assertEquals(spoken, piecesOf(words))
+        assertEquals(listOf("Dr. Lee moved your visit to seven AM."), piecesOf("Dr. Lee moved your visit to 7:00 AM."))
+        val numbers = "$1,240 on food, $12.40 on coffee, 62°F at 6:05, and 1423 Clark St."
+        assertEquals(
+            "one thousand two hundred forty dollars on food, twelve dollars and forty cents on coffee, " +
+                "62 degrees at six oh five, and 1423 Clark St.",
+            piecesOf(numbers).joinToString(" "),
+        )
         val long = "Tomorrow you have the dentist at nine in the morning at the usual place, then lunch with Sam."
         assertEquals(listOf(long.substringBefore(" then"), "then lunch with Sam."), piecesOf(long))
         // The voice itself needs the phone, and here the phone's own speaks.
@@ -700,12 +712,13 @@ class AlfredTest {
     }
 
     @Test
-    fun saysThatAWhatsappMessageStillHasToBeSent() {
+    fun opensAWhatsappMessageOnceThePhoneIsUnlocked() {
         install("com.whatsapp", "WhatsApp")
         val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
         keyguard.setKeyguardLocked(true)
         Prefs(app).answersLocked = true
-        answer("I've sent it.", """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
+        val words = "You have no messages. I can't press send in WhatsApp, so I'm opening your message to Dave there for you to send."
+        answer(words, """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
         open()
         hear("send Dave a WhatsApp saying happy birthday")
         waitFor(R.id.status, "Unlock your phone first")
@@ -713,10 +726,7 @@ class AlfredTest {
         keyguard.setKeyguardLocked(false)
         ShadowLooper.idleMainLooper()
         val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).spokenTextList.toList()
-        assertEquals(
-            listOf("Unlock your phone first", "I've written your message to Dave, but it hasn't gone. Press send in WhatsApp."),
-            said,
-        )
+        assertEquals(listOf("Unlock your phone first", words), said)
         assertEquals("com.whatsapp", shadowOf(app).nextStartedActivity.`package`)
     }
 
