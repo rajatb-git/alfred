@@ -22,6 +22,7 @@ import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.Toast
 import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -48,6 +49,8 @@ class TalkActivity : Activity(), RecognitionListener {
     /** Null until the phone's voice is ready, and false when it has none. */
     private var hasVoice: Boolean? = null
     private var afterSpeech: (() -> Unit)? = null
+    /** What to do on the phone once he has said his last word. */
+    private val todo = mutableListOf<JSONObject>()
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
     private lateinit var pulse: ObjectAnimator
@@ -202,16 +205,10 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private fun answer(reply: Reply) {
+        todo += reply.actions
         val saying = {
-            show(Phase.SPEAKING, reply.speech)
-            afterSpeech = {
-                when {
-                    reply.asksBack -> listen()
-                    reply.actions.isNotEmpty() -> unlocked { reply.actions.forEach(::act) }
-                    else -> rest()
-                }
-            }
-            speak()
+            // A question that's only polite, such as "Anything else?", doesn't hold things up.
+            tell(reply.speech) { if (reply.asksBack && (reply.needsOk || todo.isEmpty())) listen() else act() }
         }
         // A yes only counts from someone who can unlock the phone.
         if (reply.needsOk) unlocked(saying) else saying()
@@ -229,12 +226,42 @@ class TalkActivity : Activity(), RecognitionListener {
         if (phase == Phase.SPEAKING) afterSpeech?.also { afterSpeech = null }?.invoke()
     }
 
-    private fun act(action: JSONObject) {
+    private fun tell(words: String, then: () -> Unit) {
+        show(Phase.SPEAKING, words)
+        afterSpeech = then
+        speak()
+    }
+
+    /** Says what went wrong, as they may not be looking. */
+    private fun complain(problem: String) {
+        if (!isDestroyed) tell(problem) { rest() }
+        else Toast.makeText(applicationContext, problem, Toast.LENGTH_LONG).show()
+    }
+
+    /** Does on the phone what he was asked to, once the music has the sound back. */
+    private fun act() {
+        rest()
+        val opens = mutableListOf<Intent>()
         try {
-            startActivity(intentFor(action) ?: return rest(getString(R.string.odd_answer)))
-            finish()
-        } catch (_: ActivityNotFoundException) {
-            rest(getString(R.string.no_maps))
+            for (action in todo) {
+                val intent = intentFor(this, action)
+                if (intent == null) doHere(this, action, ::complain) else opens += intent
+            }
+        } catch (problem: PhoneProblem) {
+            complain(problem.message.orEmpty())
+        } catch (problem: Exception) {
+            // Such as the flashlight while the camera is open.
+            complain(getString(R.string.phone_refused, problem.message))
+        }
+        todo.clear()
+        if (opens.isEmpty()) return
+        unlocked {
+            try {
+                opens.forEach(::startActivity)
+                finish()
+            } catch (_: ActivityNotFoundException) {
+                complain(getString(R.string.no_app_for_that))
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 import type {
   ContactsResult,
   DriveResult,
-  NavigateResult,
+  PhoneResult,
   PlacesResult,
   SportsResult,
   SumResult,
@@ -13,6 +13,7 @@ import {
   ContactIcon,
   MapPinIcon,
   NavigationIcon,
+  SmartphoneIcon,
   TrophyIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -86,21 +87,25 @@ export const PlacesCard: ToolCallMessagePartComponent<{ query?: string }, Places
   );
 };
 
-/** phone_navigate: the directions the phone app starts. */
-export const NavigateCard: ToolCallMessagePartComponent<{ to?: string }, NavigateResult> = ({
+/** phone_*: what the phone app was told to do. */
+export const PhoneCard: ToolCallMessagePartComponent<Record<string, unknown>, PhoneResult> = ({
   result,
   status,
 }) => {
-  const icon = <NavigationIcon />;
+  const icon = <SmartphoneIcon />;
+  // A yes from here wouldn't reach the phone, which is what does it.
+  if (status.type === "requires-action") {
+    return <Line icon={icon}>Waiting for your yes on the phone</Line>;
+  }
   if (!result) {
     return (
       <Waiting icon={icon} status={status}>
-        Finding the way
+        For your phone
       </Waiting>
     );
   }
   if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
-  return <Line icon={icon}>Directions to {result.name} on your phone</Line>;
+  return <Line icon={icon}>{result.says}, on your phone</Line>;
 };
 
 /** places_drive: how long it takes, and ways to set off. */

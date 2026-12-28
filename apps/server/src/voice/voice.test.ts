@@ -126,6 +126,24 @@ describe("talking to Alfred on the phone", () => {
     expect(there.actions).toEqual([{ do: "navigate", to: "12 mill lane, springfield", by: "car" }]);
   });
 
+  it("reads a text back before it goes, and sends it once after a yes", async () => {
+    const { say } = await setup("phone");
+    const asked = await say("text 5550100199 Running late, sorry");
+    expect(asked).toMatchObject({
+      speech: expect.stringMatching(/^Your text to 5550100199: Running late, sorry\. .*send it\?$/),
+      needsOk: true,
+      actions: [],
+    });
+    const number = "5550100199";
+    expect((await say("yes")).actions).toEqual([
+      { do: "text", number, name: number, text: "Running late, sorry" },
+    ]);
+    expect((await say("good evening")).actions).toEqual([]);
+
+    await say("text 5550100199 Never mind", "01JNO");
+    expect((await say("no", "01JNO")).actions).toEqual([]);
+  });
+
   it("asks before a lock, and says that it needs an OK", async () => {
     const { say } = await setup("phone");
     expect(await say("unlock the front door")).toMatchObject({ needsOk: true, actions: [] });

@@ -3,6 +3,7 @@ package home.alfred.assistant
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
@@ -40,6 +41,12 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.allow).setOnClickListener {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0)
+        }
+        findViewById<View>(R.id.allow_calls).setOnClickListener {
+            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS), 0)
+        }
+        findViewById<View>(R.id.allow_disturb).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }
         findViewById<View>(R.id.choose).setOnClickListener {
             try {
@@ -106,16 +113,23 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val address = prefs.address
-        val canHear = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        fun isAllowed(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val canHear = isAllowed(Manifest.permission.RECORD_AUDIO)
+        val canCall = isAllowed(Manifest.permission.CALL_PHONE) && isAllowed(Manifest.permission.SEND_SMS)
+        val canQuiet = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
         val isAssistant = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
         findViewById<TextView>(R.id.connection).text =
             if (address == null) getString(R.string.not_connected) else getString(R.string.connected, address)
         findViewById<TextView>(R.id.microphone)
-            .setText(if (canHear) R.string.microphone_on else R.string.microphone_off)
+            .setText(if (canHear) R.string.allowed else R.string.microphone_off)
         findViewById<View>(R.id.allow).visibility = if (canHear) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.assistant)
             .setText(if (isAssistant) R.string.assistant_on else R.string.assistant_off)
         findViewById<View>(R.id.choose).visibility = if (isAssistant) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.calls).setText(if (canCall) R.string.calls_on else R.string.calls_off)
+        findViewById<View>(R.id.allow_calls).visibility = if (canCall) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.disturb).setText(if (canQuiet) R.string.allowed else R.string.disturb_off)
+        findViewById<View>(R.id.allow_disturb).visibility = if (canQuiet) View.GONE else View.VISIBLE
         findViewById<View>(R.id.talk).isEnabled = address != null && canHear
     }
 }

@@ -31,6 +31,14 @@
         <TextView android:id="@+id/assistant" style="@style/Note" />
         <Button android:id="@+id/choose" style="@style/Press" android:text="@string/choose" />
 
+        <TextView style="@style/Heading" android:text="@string/calls" />
+        <TextView android:id="@+id/calls" style="@style/Note" />
+        <Button android:id="@+id/allow_calls" style="@style/Press" android:text="@string/allow" />
+
+        <TextView style="@style/Heading" android:text="@string/disturb" />
+        <TextView android:id="@+id/disturb" style="@style/Note" />
+        <Button android:id="@+id/allow_disturb" style="@style/Press" android:text="@string/allow" />
+
         <TextView style="@style/Heading" android:text="@string/hey_alfred" />
         <TextView style="@style/Note" android:text="@string/hey_alfred_note" />
         <RadioGroup

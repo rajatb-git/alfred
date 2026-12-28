@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BUILTIN_TOOLSETS,
-  type NavigateResult,
+  type PhoneResult,
   type ProxmoxAction,
   saidYes,
   TOOL,
@@ -15,6 +15,7 @@ import { startReply } from "../chat/route";
 import { recipientsOf } from "../google/gmail/tools";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
+import { numberOf } from "../phone/tools";
 import { getProxmox } from "../proxmox/connection";
 import { previewPower } from "../proxmox/tools";
 import { pushText } from "../schedules/run";
@@ -55,7 +56,7 @@ const turnBody = z.object({
 type ToolPart = {
   type: string;
   toolCallId?: string;
-  output?: NavigateResult;
+  output?: PhoneResult;
   state?: string;
   input?: {
     domain?: string;
@@ -67,6 +68,7 @@ type ToolPart = {
     to?: string | string[];
     cc?: string | string[];
     bcc?: string | string[];
+    text?: string;
   };
   approval?: { id: string; approved?: boolean; reason?: string };
 };
@@ -86,7 +88,7 @@ export function describeAction(part: ToolPart): string {
   }
   if (guest && action) return `${action === "shutdown" ? "shut down" : action} ${guest}`;
   if (part.type === `tool-${TOOL.tripsRemove}`) return `remove your trip to ${trip}`;
-  if (part.type === `tool-${TOOL.gmailSend}`) return "send it";
+  if ([`tool-${TOOL.gmailSend}`, `tool-${TOOL.phoneText}`].includes(part.type)) return "send it";
   return `go ahead with ${part.type.replace(/^tool-/, "").replace(/_/g, " ")}`;
 }
 
@@ -115,7 +117,7 @@ function spokenReply(message: UIMessage | undefined): {
   return { speech: text, continueConversation: text.endsWith("?") };
 }
 
-/** Said before the question: who an email goes to, or that Alfred would switch itself off. */
+/** Said before the question: who an email or a text goes to, or that Alfred would switch itself off. */
 async function beforeAsking(s: Services, message: UIMessage | undefined): Promise<string> {
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.gmailSend}` || !input?.to) continue;
@@ -123,6 +125,11 @@ async function beforeAsking(s: Services, message: UIMessage | undefined): Promis
     if ("problem" in who) continue;
     const people = [...who.to, ...who.cc, ...who.bcc].join(" and ").replace(/["<>]/g, "");
     return `This email goes to ${people}. `;
+  }
+  for (const { type, input } of waitingParts(message)) {
+    if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
+    const who = await numberOf(input.to);
+    if (!("problem" in who)) return `Your text to ${who.name}: ${input.text}. `;
   }
   const proxmox = await getProxmox(s.db);
   if (!proxmox) return "";
@@ -167,8 +174,12 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
 
     let send: UIMessage[];
     const last = messages.at(-1);
-    // An answer to a question goes on in the same message, with what was done before it.
-    const before = new Set((last?.parts as ToolPart[] | undefined)?.map((part) => part.toolCallId));
+    // What the phone was told to do already.
+    const done = new Set(
+      (last?.parts as ToolPart[] | undefined)
+        ?.filter((part) => part.output)
+        .map((part) => part.toolCallId),
+    );
     if (waitingParts(last).length > 0 && last) {
       // The owner is answering Alfred's question: yes approves, anything else declines.
       const approved = saidYes(text);
@@ -231,7 +242,8 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
       // The phone has to be unlocked before a yes counts.
       needsOk: waitingParts(message).length > 0,
       actions: ((message?.parts ?? []) as ToolPart[]).flatMap((part) =>
-        part.type === `tool-${TOOL.phoneNavigate}` && !before.has(part.toolCallId)
+        // An answer with an OK in it has the parts from before the question too.
+        part.type.startsWith("tool-phone_") && !done.has(part.toolCallId)
           ? (part.output?.action ?? [])
           : [],
       ),

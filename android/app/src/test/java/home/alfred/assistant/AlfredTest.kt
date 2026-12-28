@@ -3,14 +3,24 @@ package home.alfred.assistant
 import android.Manifest
 import android.app.Application
 import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import android.telephony.SmsManager
 import android.widget.TextView
+import java.util.Calendar
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -19,6 +29,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,7 +40,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowCameraCharacteristics
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSmsManager
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.shadows.ShadowTextToSpeech
 
@@ -41,6 +56,7 @@ class AlfredTest {
     private val keys = mutableListOf<String?>()
     private var answers = mutableListOf<String>()
     private var status = 200
+    private val failures = mutableListOf<String>()
     private val alfred = MockWebServer()
     private lateinit var talk: ActivityController<TalkActivity>
 
@@ -180,10 +196,156 @@ class AlfredTest {
         assertNull(readLink(null))
     }
 
+    private fun intent(action: String) = intentFor(app, JSONObject(action))
+
+    private fun here(action: String) = doHere(app, JSONObject(action)) { failures += it }
+
+    @Test
+    fun aPoliteQuestionDoesntHoldUpWhatHeWasAskedToDo() {
+        answer(
+            "Starting directions. Anything else?",
+            """"continueConversation":true,"needsOk":false,"actions":[{"do":"navigate","to":"1,2","by":"foot"}]""",
+        )
+        open()
+        hear("walk me there")
+        waitFor(R.id.words, "Starting directions. Anything else?")
+        ShadowLooper.idleMainLooper()
+        assertEquals("google.navigation:q=1,2&mode=w", shadowOf(app).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun saysItOutLoudWhenThePhoneCantDoIt() {
+        answer("Opening Snapchat.", """"continueConversation":false,"actions":[{"do":"open","app":"Snapchat"}]""")
+        open()
+        hear("open snapchat")
+        waitFor(R.id.words, "There's no app called Snapchat on this phone.")
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).lastSpokenText
+        assertEquals("There's no app called Snapchat on this phone.", said.toString())
+    }
+
+    @Test
+    fun saysSoWhenThePhoneRefuses() {
+        // This one has no SMS, as a tablet hasn't.
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS)
+        val text = """{"do":"text","number":"1","name":"Sam","text":"Hi"}"""
+        answer("Sending it.", """"continueConversation":false,"actions":[$text]""")
+        open()
+        hear("yes")
+        waitFor(R.id.words, "The phone couldn't do that. It said: Sms is not supported")
+    }
+
+    /** Simulated phones have no SMS service to ask how long a text can be. */
+    @Implements(SmsManager::class)
+    class PhoneWithSms : ShadowSmsManager() {
+        @Implementation
+        fun divideMessage(text: String) = arrayListOf(text)
+    }
+
+    @Test
+    @Config(shadows = [PhoneWithSms::class])
+    fun callsAndTextsByItselfOnlyWhenAllowed() {
+        val call = """{"do":"call","number":"+15550100199"}"""
+        val text = """{"do":"text","number":"+15550100199","name":"Sam","text":"Running late"}"""
+        assertEquals(Intent.ACTION_DIAL, intent(call)?.action)
+        val compose = intent(text)!!
+        assertEquals("smsto:%2B15550100199", compose.dataString)
+        assertEquals("Running late", compose.getStringExtra("sms_body"))
+
+        shadowOf(app).grantPermissions(Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)
+        assertEquals(Intent.ACTION_CALL, intent(call)?.action)
+        // Android leaves emergency numbers to the person.
+        assertEquals(Intent.ACTION_DIAL, intent("""{"do":"call","number":"911"}""")?.action)
+
+        assertNull(intent(text))
+        here(text)
+        val sent = shadowOf(app.getSystemService(SmsManager::class.java)).lastSentMultipartTextMessageParams
+        assertEquals("+15550100199", sent.destinationAddress)
+        assertEquals(listOf("Running late"), sent.parts)
+        sent.sentIntents[0].send(app, SmsManager.RESULT_ERROR_NO_SERVICE, null)
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf("Your text to Sam didn't go. Check the signal and try again."), failures)
+    }
+
+    @Test
+    fun setsAlarmsAndTimersInTheClock() {
+        val alarm = intent("""{"do":"alarm","hour":6,"minute":5,"days":[0,5],"label":"Gym"}""")!!
+        assertEquals(AlarmClock.ACTION_SET_ALARM, alarm.action)
+        assertEquals(6, alarm.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(5, alarm.getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
+        assertEquals("Gym", alarm.getStringExtra(AlarmClock.EXTRA_MESSAGE))
+        assertEquals(listOf(Calendar.SUNDAY, Calendar.FRIDAY), alarm.getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS))
+        assertTrue(alarm.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false))
+        val timer = intent("""{"do":"timer","seconds":600}""")!!
+        assertEquals(600, timer.getIntExtra(AlarmClock.EXTRA_LENGTH, -1))
+    }
+
+    private fun install(name: String, label: String) {
+        val app = ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply { packageName = name; this.name = "$name.Main" }
+            nonLocalizedLabel = label
+        }
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        shadowOf(this.app.packageManager).addResolveInfoForIntent(launcher, app)
+    }
+
+    @Test
+    fun opensAppsByTheNameThatWasHeardAndPlaysInYoutubeMusic() {
+        assertNull(intent("""{"do":"play","what":"jazz"}""")?.`package`)
+        install("com.google.android.youtube", "YouTube")
+        install("com.google.android.apps.youtube.music", "YouTube Music")
+        install("com.whatsapp", "WhatsApp")
+        fun opened(name: String) = intent("""{"do":"open","app":"$name"}""")?.component?.packageName
+        assertEquals("com.google.android.youtube", opened("you tube"))
+        assertEquals("com.google.android.apps.youtube.music", opened("Youtube music"))
+        assertEquals("com.whatsapp", opened("Whats App"))
+        val play = intent("""{"do":"play","what":"Miles Davis"}""")!!
+        assertEquals("com.google.android.apps.youtube.music", play.`package`)
+        assertEquals("Miles Davis", play.getStringExtra(SearchManager.QUERY))
+    }
+
+    @Test
+    fun changesTheVolumeAndDoNotDisturb() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        shadowOf(audio).setStreamMaxVolume(20)
+        fun volume(to: String): Int {
+            here("""{"do":"volume","to":$to}""")
+            return audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }
+        assertEquals(8, volume("40"))
+        assertEquals(12, volume("\"up\""))
+        assertEquals(20, volume("100"))
+        assertEquals(20, volume("\"up\""))
+        assertEquals(0, volume("0"))
+
+        val quiet = """{"do":"disturb","isOn":true}"""
+        val problem = assertThrows(PhoneProblem::class.java) { here(quiet) }
+        assertTrue(problem.message!!.startsWith("Alfred isn't allowed"))
+        val notifications = app.getSystemService(NotificationManager::class.java)
+        shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        here(quiet)
+        assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, notifications.currentInterruptionFilter)
+        here("""{"do":"disturb","isOn":false}""")
+        assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, notifications.currentInterruptionFilter)
+    }
+
+    @Test
+    fun turnsOnTheFlashlight() {
+        val light = """{"do":"flashlight","isOn":true}"""
+        assertThrows(PhoneProblem::class.java) { here(light) }
+        val cameras = app.getSystemService(CameraManager::class.java)
+        val back = ShadowCameraCharacteristics.newCameraCharacteristics()
+        shadowOf(back).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
+        shadowOf(cameras).addCamera("0", back)
+        here(light)
+        assertTrue(shadowOf(cameras).getTorchMode("0"))
+    }
+
     @Test
     fun doesNothingOnThePhoneThatItDoesntKnow() {
-        assertNull(intentFor(JSONObject("""{"do":"delete everything"}""")))
-        val walk = intentFor(JSONObject("""{"do":"navigate","to":"12 Mill Lane & Co, Springfield","by":"foot"}"""))
+        val unknown = """{"do":"delete everything"}"""
+        assertNull(intent(unknown))
+        assertThrows(PhoneProblem::class.java) { here(unknown) }
+        val walk = intent("""{"do":"navigate","to":"12 Mill Lane & Co, Springfield","by":"foot"}""")
         assertEquals("google.navigation:q=12%20Mill%20Lane%20%26%20Co,%20Springfield&mode=w", walk?.dataString)
     }
 

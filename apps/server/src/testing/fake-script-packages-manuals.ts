@@ -61,6 +61,8 @@ export function thingsStep(text: string): ScriptStep | undefined {
   }
   const place = /\bnavigate to (.+?)\W*$/.exec(lower);
   if (place) return call(TOOL.phoneNavigate, { to: place[1] });
+  const sms = /^text (\S+) (.+)$/i.exec(text);
+  if (sms) return call(TOOL.phoneText, { to: sms[1], text: sms[2] });
   if (/\bdrive to work\b/.test(lower)) return call(TOOL.placesDrive, { to: "work" });
   if (/\bpriya's number\b/.test(lower)) return call(TOOL.contactsFind, { name: "Priya" });
   if (/\bsplit the bill\b/.test(lower)) {
