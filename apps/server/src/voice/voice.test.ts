@@ -8,9 +8,10 @@ import { setModelOverride } from "../models/registry";
 import { createFakeHomeAssistant, type FakeHomeAssistant } from "../testing/fake-home-assistant";
 import { defaultFakeScript } from "../testing/fake-script";
 import { createHarness, json } from "../testing/harness";
-import { FAKE_MODEL_INFO, scriptedModel, systemText } from "../testing/mock-model";
+import { FAKE_MODEL_INFO, lastUserText, scriptedModel, systemText } from "../testing/mock-model";
 import { getThread, listMessages } from "../threads/store";
 import "../tools";
+import { rounded } from "./out-loud";
 import { describeAction, voiceKeyRoutes } from "./routes";
 
 const TOKEN = "ha-long-lived-token";
@@ -814,6 +815,146 @@ describe("talking to Alfred on the phone", () => {
   });
 });
 
+describe("an answer that was written to be read", () => {
+  const PORTFOLIO = [
+    "Your portfolio is worth **$312,458.27**, down $4,127.93 (-1.30%) today:",
+    "",
+    "| Account | Value | Today |",
+    "|---|---|---|",
+    "| RB Main | $142,310.55 | -1.99% |",
+    "| Roth IRA | $68,204.18 | -1.32% |",
+    "- Nvidia fell 4.12%.",
+    "- Exxon rose 0.75%.",
+    "",
+    "Chip makers fell after new export rules, and they're a third of what you hold. The rest of it hardly moved, and your dividends came in as they should.",
+    "The market opens again tomorrow at the usual time, and nothing you own reports before Friday.",
+    "",
+    "Would you like it by sector?",
+  ].join("\n");
+  const SHORT = "You're down a little over one percent today, mostly because of Nvidia.";
+  let written = PORTFOLIO;
+  let short: () => string = () => SHORT;
+  let asked = "";
+
+  beforeEach(() => {
+    written = PORTFOLIO;
+    short = () => SHORT;
+    asked = "";
+    setModelOverride(
+      scriptedModel((prompt, options) => {
+        if (!systemText(prompt).includes("you say it to them out loud")) return { text: written };
+        asked = lastUserText(prompt);
+        expect(options.tools ?? []).toEqual([]);
+        return { text: short() };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+  });
+
+  it("is told in a few sentences, on the phone and at home, and stays whole in the chat", async () => {
+    for (const who of ["phone", "voice"] as const) {
+      const { h, say } = await setup(who);
+      expect(await say("how did my portfolio change today")).toMatchObject({
+        speech: `${SHORT} Would you like it by sector?`,
+        continueConversation: true,
+      });
+      expect(asked).toContain("They asked: how did my portfolio change today");
+      expect(asked).toContain("about $312,000");
+      const chat = JSON.stringify(await listMessages(h.services.db, "voice-01JVOICE"));
+      expect(chat).toContain("$142,310.55");
+      expect(chat).not.toContain(SHORT);
+    }
+  });
+
+  it("is told whole when they ask for that, or say yes to hearing more", async () => {
+    const { say } = await setup("phone");
+    for (const text of ["give me the details", "tell me everything", "yes please"]) {
+      const { speech } = await say(text);
+      expect(speech, text).toContain("RB Main, about $142,000, minus 2%. Roth IRA, about $68,200");
+      expect(speech, text).toMatch(/by sector\?$/);
+    }
+    const exact = await say("what is it exactly");
+    expect(exact.speech).toContain("RB Main, $142,310.55");
+    expect(asked).toBe("");
+  });
+
+  it("is cut where a sentence ends when the model can't, or makes it longer", async () => {
+    const { say } = await setup("phone");
+    for (const answer of [
+      () => {
+        throw new Error("The model is gone");
+      },
+      () => "Well, and so on. ".repeat(80),
+      () => "",
+    ]) {
+      short = answer;
+      const { speech, continueConversation } = await say("how did my portfolio change today");
+      expect(speech).toMatch(/^Your portfolio is worth about \$312,000, down \$4,128 /);
+      expect(speech).toMatch(
+        /today: RB Main, .*Exxon rose 0\.8%\. There's more, if you ask me for the details\.$/,
+      );
+      expect(continueConversation).toBe(false);
+    }
+  });
+
+  it("is never shortened when it's a question, a failure or something to do", async () => {
+    const long =
+      "It was busy there all day and nobody picked up, so I tried the other one. ".repeat(6);
+    const { say } = await setup();
+    const cases = [
+      ["find me a table", `${long}Which one should I book?`],
+      ["what did the bank say", `${long}I couldn't reach the bank.`],
+      ["turn on the porch light", `${long}The light isn't one of yours, so it can't be done.`],
+    ] as const;
+    for (const [text, answer] of cases) {
+      written = answer;
+      expect((await say(text)).speech, text).toBe(answer);
+    }
+    expect(asked).toBe("");
+  });
+
+  it("isn't what's read back before a yes, nor someone's message", async () => {
+    const { say } = await setup("phone");
+    const text = `The rent is $12,345.67, the deposit $2,500.50 and the fee 1.255%. ${"Call me. ".repeat(40)}`;
+    const calls = { toolCalls: [{ toolName: "phone_text", input: { to: "5550100199", text } }] };
+    setModelOverride(
+      scriptedModel(() => calls),
+      [FAKE_MODEL_INFO],
+    );
+    const { speech, needsOk } = await say("text 5550100199 about the rent");
+    expect(needsOk).toBe(true);
+    expect(speech).toBe(`Your text message to 5550100199: ${text.trim()} Should I send it?`);
+
+    setModelOverride(scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+    const sam = { key: "s", app: "WhatsApp", from: "Sam", texts: [text], isMessage: true };
+    const notifications = [{ ...sam, canReply: true }];
+    const read = await say("read my messages word for word", "01JLONG", { notifications });
+    expect(read.speech).toBe(`Sam on WhatsApp: ${text.trim()}`);
+  });
+
+  it("has its numbers rounded, and nothing else", () => {
+    const cases = [
+      ["$12,345.67", "about $12,300"],
+      ["It's $1234567 now.", "It's about $1,230,000 now."],
+      ["nearly $48,760, or over $20,000", "nearly $48,800, or over $20,000"],
+      ["-$450.20 (-1.25%)", "minus $450 (minus 1.3%)"],
+      ["12,345 dollars and 5 cents", "about $12,300"],
+      ["$1,240.50, then $99.95", "$1,241, then $99.95"],
+      ["up 1.50 percent, 7% or 0.03%", "up 1.5 percent, 7% or 0.03%"],
+    ];
+    for (const [text, said] of cases) expect(rounded(text!), text).toBe(said);
+    const same = [
+      "$46.75 billion",
+      "$1.2M",
+      "Flight 1234 at 6:45",
+      "312-555-0100",
+      "5-10%",
+      "$100",
+    ];
+    for (const text of same) expect(rounded(text), text).toBe(text);
+  });
+});
+
 describe("talking hands-free in the app", () => {
   it("asks who an email goes to and what would happen, in the words of the voice assistant", async () => {
     const { h } = await setup();
@@ -973,5 +1114,6 @@ describe("spoken words", () => {
     );
     expect(text).toMatch(/read aloud/);
     expect(text).toMatch(/They answer yes or no out loud/);
+    expect(text).toMatch(/At most two numbers/);
   });
 });

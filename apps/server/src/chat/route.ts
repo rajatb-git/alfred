@@ -140,7 +140,7 @@ const ASKS_WHETHER = /^\W*(did|have|has|is|are|was|were)\b/i;
 /** "Ten minute timer", "lights off". */
 const SHORT_REQUEST =
   /\b(timer|alarm)( (for|at)\b|\W*$)|\blights? (on|off)\W*$|^\W*remember (that|this)\b/i;
-const isRequest = (text: string) =>
+export const isRequest = (text: string) =>
   text.split(/[.?!,;]|\b(?:and|then)\b/i).some((clause) => REQUEST.test(clause)) ||
   (SHORT_REQUEST.test(text) && !ASKS_ABOUT.test(text) && !ASKS_WHETHER.test(text));
 
