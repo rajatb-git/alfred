@@ -46,7 +46,7 @@ export const placesFindTool = createTool({
 });
 
 /** Where they want to go: one of Home Assistant's zones, such as Work, or what Google finds. */
-async function destinationOf(to: string): Promise<Destination | { problem: string }> {
+export async function destinationOf(to: string): Promise<Destination | { problem: string }> {
   const { db } = services();
   const name = to.trim().replace(/^(my|the) /i, "");
   const zone = await zoneNamed(db, name).catch(() => undefined);

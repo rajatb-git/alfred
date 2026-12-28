@@ -59,6 +59,8 @@ export function thingsStep(text: string): ScriptStep | undefined {
   if (/\bthai food near me\b/.test(lower)) {
     return call(TOOL.placesFind, { query: "Thai food", openNow: true });
   }
+  const place = /\bnavigate to (.+?)\W*$/.exec(lower);
+  if (place) return call(TOOL.phoneNavigate, { to: place[1] });
   if (/\bdrive to work\b/.test(lower)) return call(TOOL.placesDrive, { to: "work" });
   if (/\bpriya's number\b/.test(lower)) return call(TOOL.contactsFind, { name: "Priya" });
   if (/\bsplit the bill\b/.test(lower)) {

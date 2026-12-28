@@ -78,6 +78,7 @@ export const TOOL = {
   repliesDismiss: "replies_dismiss",
   placesFind: "places_find",
   placesDrive: "places_drive",
+  phoneNavigate: "phone_navigate",
   contactsFind: "contacts_find",
   calculate: "sums_calculate",
   convertMoney: "sums_money",

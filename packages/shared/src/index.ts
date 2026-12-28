@@ -10,6 +10,7 @@ export * from "./misread";
 export * from "./money";
 export * from "./notifications";
 export * from "./packages";
+export * from "./phone";
 export * from "./proxmox";
 export * from "./reminders";
 export * from "./schedules";

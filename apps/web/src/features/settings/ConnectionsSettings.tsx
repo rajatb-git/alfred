@@ -46,6 +46,7 @@ import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
 import { FlightStatusSettings, TravelTimeSettings } from "./KeySettings";
+import { PhoneSettings } from "./PhoneSettings";
 import { ProxmoxSettings } from "./ProxmoxSettings";
 import { Field, FormButtons, More, PageHeading, Section } from "./parts";
 import { VoiceSettings } from "./VoiceSettings";
@@ -595,6 +596,7 @@ export function ConnectionsSettings() {
       <div className="mt-4">
         <HomeAssistantSettings />
         <VoiceSettings />
+        <PhoneSettings />
         <ProxmoxSettings />
         <TravelTimeSettings />
         <FlightStatusSettings />

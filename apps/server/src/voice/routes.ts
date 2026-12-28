@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BUILTIN_TOOLSETS,
+  type NavigateResult,
   type ProxmoxAction,
   saidYes,
   TOOL,
@@ -25,15 +26,20 @@ import { createThread, getThread, listMessages, upsertMessage } from "../threads
  * Alfred as Home Assistant's voice assistant. Home Assistant's Alfred integration sends what was
  * said to /api/voice/turn with the voice key, and speaks the answer. Each Home Assistant
  * conversation is one Alfred chat. An action that needs the owner's OK is asked out loud, and
- * the next thing they say answers it.
+ * the next thing they say answers it. The Android app (android/) talks to the same route with a
+ * key of its own, and is also told what to do on the phone.
  */
 
 type VoiceKey = { hash: string; createdAt: string };
 
 const hashOf = (key: string) => createHash("sha256").update(key).digest();
 
-async function keyMatches(s: Services, header: string | undefined): Promise<boolean> {
-  const stored = await getSetting<VoiceKey>(s.db, SETTING.voiceKey);
+async function keyMatches(
+  s: Services,
+  header: string | undefined,
+  setting: string,
+): Promise<boolean> {
+  const stored = await getSetting<VoiceKey>(s.db, setting);
   const given = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!stored || !given) return false;
   return timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"));
@@ -48,6 +54,8 @@ const turnBody = z.object({
 
 type ToolPart = {
   type: string;
+  toolCallId?: string;
+  output?: NavigateResult;
   state?: string;
   input?: {
     domain?: string;
@@ -126,12 +134,14 @@ async function beforeAsking(s: Services, message: UIMessage | undefined): Promis
   return "";
 }
 
-/** The route Home Assistant calls. It signs in with the voice key, not a session. */
-export function voiceRoutes(s: Services): Hono {
-  const app = new Hono();
+/** What Home Assistant and the phone app call. They sign in with a key of their own, not a session. */
+export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean } }> {
+  const app = new Hono<{ Variables: { onPhone: boolean } }>();
 
   app.use("*", async (c, next) => {
-    if (await keyMatches(s, c.req.header("authorization"))) return next();
+    const header = c.req.header("authorization");
+    c.set("onPhone", await keyMatches(s, header, SETTING.phoneKey));
+    if (c.get("onPhone") || (await keyMatches(s, header, SETTING.voiceKey))) return next();
     return c.json(
       { error: "That voice key isn't right. Make a new one in Alfred's Settings." },
       401,
@@ -157,6 +167,8 @@ export function voiceRoutes(s: Services): Hono {
 
     let send: UIMessage[];
     const last = messages.at(-1);
+    // An answer to a question goes on in the same message, with what was done before it.
+    const before = new Set((last?.parts as ToolPart[] | undefined)?.map((part) => part.toolCallId));
     if (waitingParts(last).length > 0 && last) {
       // The owner is answering Alfred's question: yes approves, anything else declines.
       const approved = saidYes(text);
@@ -205,14 +217,25 @@ export function voiceRoutes(s: Services): Hono {
         think: false,
         timezone: timezone ?? "UTC",
       },
-      { voice: true },
+      { voice: true, onPhone: c.get("onPhone") },
     );
     if ("error" in reply) return c.json({ speech: reply.error, continueConversation: false });
     // Home Assistant waits for the whole answer; it's saved from the other half of the stream.
     void reply.stream.cancel();
     const message = await reply.saved;
     const { speech, continueConversation } = spokenReply(message);
-    return c.json({ speech: (await beforeAsking(s, message)) + speech, continueConversation });
+    const answer = { speech: (await beforeAsking(s, message)) + speech, continueConversation };
+    if (!c.get("onPhone")) return c.json(answer);
+    return c.json({
+      ...answer,
+      // The phone has to be unlocked before a yes counts.
+      needsOk: waitingParts(message).length > 0,
+      actions: ((message?.parts ?? []) as ToolPart[]).flatMap((part) =>
+        part.type === `tool-${TOOL.phoneNavigate}` && !before.has(part.toolCallId)
+          ? (part.output?.action ?? [])
+          : [],
+      ),
+    });
   });
 
   return app;
@@ -225,7 +248,7 @@ const askingBody = z.object({
     .max(20),
 });
 
-/** Making and removing the voice key, from Settings. The key is shown once and kept hashed. */
+/** Making and removing the keys, from Settings. A key is shown once and kept hashed. */
 export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
   // Talking hands-free in the app: what to ask out loud before an action that needs an OK.
   app.post("/api/talk/question", async (c) => {
@@ -241,20 +264,26 @@ export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
     return c.json({ speech: (await beforeAsking(s, message)) + question });
   });
 
-  app.get("/api/voice-key", async (c) => {
-    const stored = await getSetting<VoiceKey>(s.db, SETTING.voiceKey);
-    return c.json({ createdAt: stored?.createdAt ?? null });
-  });
+  // One key for Home Assistant and one for the phone, so either can be taken away.
+  for (const [path, setting] of [
+    ["/api/voice-key", SETTING.voiceKey],
+    ["/api/phone-key", SETTING.phoneKey],
+  ] as const) {
+    app.get(path, async (c) => {
+      const stored = await getSetting<VoiceKey>(s.db, setting);
+      return c.json({ createdAt: stored?.createdAt ?? null });
+    });
 
-  app.post("/api/voice-key", async (c) => {
-    const key = `alfred_${randomBytes(32).toString("base64url")}`;
-    const createdAt = new Date().toISOString();
-    await setSetting(s.db, SETTING.voiceKey, { hash: hashOf(key).toString("hex"), createdAt });
-    return c.json({ key, createdAt });
-  });
+    app.post(path, async (c) => {
+      const key = `alfred_${randomBytes(32).toString("base64url")}`;
+      const createdAt = new Date().toISOString();
+      await setSetting(s.db, setting, { hash: hashOf(key).toString("hex"), createdAt });
+      return c.json({ key, createdAt });
+    });
 
-  app.delete("/api/voice-key", async (c) => {
-    await deleteSetting(s.db, SETTING.voiceKey);
-    return c.body(null, 204);
-  });
+    app.delete(path, async (c) => {
+      await deleteSetting(s.db, setting);
+      return c.body(null, 204);
+    });
+  }
 };
