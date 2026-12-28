@@ -82,6 +82,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
+  Each request says which build of the app it's from (`X-App-Build`), kept with the phone's key.
+  `phone/updates.ts` compares it with the newest release on GitHub and tells of each version once.
+  1.17, the first one published, sends no build, so a phone that sends none counts as that.
 - **Home habits** (`home/habits.ts`): found in code in two weeks of Home Assistant's logbook, less
   what automations and scripts did. Only things that are safe to do unasked are offered, so never
   opening or unlocking. The button is the owner's OK.
