@@ -1,5 +1,5 @@
 import { type PhoneAction, saidNo, saidYes } from "@alfred/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { buildInstructions } from "../agent/instructions";
 import { setHomeFetch } from "../home/connection";
@@ -230,6 +230,33 @@ describe("talking to Alfred on the phone", () => {
     expect(seen).toContain("isn't allowed to see the phone's screen");
     await say("what's on my screen", "01JHID", { screen: { app: "Bank" }, canSeeScreen: true });
     expect(seen).toContain("Some apps, such as banks, hide it");
+  });
+
+  it("starts the prompt the same whatever the time or the screen, so Ollama needn't read it again", async () => {
+    const { say } = await setup("phone");
+    let start = "";
+    let rest = "";
+    setModelOverride(
+      scriptedModel((prompt, options) => {
+        start = JSON.stringify([prompt[0], options.tools]);
+        rest = JSON.stringify(prompt.slice(1));
+        return { text: "Good evening." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-09T03:00:00Z") });
+    try {
+      await say("good evening", "01JNINE");
+      const before = start;
+      expect(rest).toContain("[It is now Friday, January 8, 2027 at 9:00 PM CST");
+      vi.setSystemTime(new Date("2027-01-09T03:07:00Z"));
+      await say("good evening", "01JSEVEN", { screen: { app: "Maps", text: "Thai Basil" } });
+      expect(start).toBe(before);
+      expect(rest).toContain("9:07 PM");
+      expect(rest).toContain("Thai Basil");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends only what was read back, to whom it was read back", async () => {

@@ -23,6 +23,7 @@ import {
   readContext,
   safeTimezone,
 } from "../agent/context";
+import { timeNote } from "../agent/instructions";
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import { type Db, run } from "../db/client";
@@ -291,6 +292,7 @@ export async function startReply(
   const model = await findModel(modelId);
   const messages = await prepareMessages(body.messages as UIMessage[], model);
   const timezone = safeTimezone(body.timezone);
+  const now = new Date();
   const requestContext = makeRequestContext({
     threadId: body.id,
     modelId,
@@ -298,7 +300,7 @@ export async function startReply(
     think: Boolean(body.think),
     toolsets: body.toolsets,
     timezone,
-    now: new Date(),
+    now,
     ...options,
   });
 
@@ -317,6 +319,16 @@ export async function startReply(
       part.text = `${part.text.slice(0, 1000)}\n[The import reads the rest of the file.]\n</document>`;
     }
   }
+  // At the end of the prompt, so what's before it stays the same (see buildInstructions).
+  const latest = messages.findLastIndex((message) => message.role === "user");
+  const withTime = messages.map((message, i) =>
+    i === latest
+      ? {
+          ...message,
+          parts: [{ type: "text" as const, text: timeNote(now, timezone) }, ...message.parts],
+        }
+      : message,
+  );
   const earlierCalls = (body.messages as UIMessage[])
     .flatMap((message) => message.parts)
     .filter(isToolUIPart)
@@ -343,7 +355,7 @@ export async function startReply(
     sendReasoning: true,
     sendSources: true,
     params: {
-      messages,
+      messages: withTime,
       trigger: body.trigger,
       requestContext,
       maxSteps: MAX_STEPS,

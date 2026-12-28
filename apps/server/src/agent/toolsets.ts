@@ -53,13 +53,16 @@ export async function buildTools(ctx: AlfredContext): Promise<ToolMap> {
   // Models that can't call tools get none; Ollama rejects tool definitions for them.
   if (ctx.model && !ctx.model.capabilities.tools) return {};
   const merged: ToolMap = {};
+  const loadable: ToolMap = {};
   for (const provider of providers) {
     if (!enabled(provider, ctx)) continue;
-    Object.assign(merged, await provider.tools(ctx));
+    const isLoadable = provider.groups || onDemand(provider, ctx);
+    Object.assign(isLoadable ? loadable : merged, await provider.tools(ctx));
   }
   const groups = await toolGroups(ctx);
   if (groups.length > 0) merged[TOOL.useTools] = useToolsTool(groups);
-  return merged;
+  // These come last, so Ollama needn't read the others again once he has loaded some.
+  return { ...merged, ...loadable };
 }
 
 /** Notes on the tools that are always there. A group's own notes come with use_tools. */

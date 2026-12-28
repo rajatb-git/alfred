@@ -102,6 +102,9 @@ describe("tools on demand", () => {
     expect(steps[1]!.tools).toContain(TOOL.gmailSearch);
     expect(some(steps[1]!.tools, "calendar_")).toBe(false);
     expect(steps[1]!.last).toContain("Search before reading");
+    // They come after the ones that were there, so Ollama needn't read those again.
+    const before = steps[0]!.tools.slice(0, steps[0]!.tools.indexOf(TOOL.useTools) + 1);
+    expect(steps[1]!.tools.slice(0, before.length)).toEqual(before);
 
     await send(h, [question, answer, userMessage("and the one from Mum?")]);
     expect(steps[2]!.tools).toContain(TOOL.gmailSearch);
