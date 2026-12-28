@@ -176,8 +176,8 @@ async function watchWeather(db: Db): Promise<Watched[]> {
     }));
 }
 
-/** The day is read again after this long. Flights and warnings are looked at each time. */
-const DAY_KEPT_MS = 5 * 60_000;
+/** Several looks in a row, while the model chooses, share one read of the day. */
+const DAY_KEPT_MS = 45_000;
 /** Nobody waits longer than this for a slow service. The rest comes with the next look. */
 const PATIENCE_MS = 4_000;
 const MOST = 2;
@@ -260,18 +260,20 @@ export async function watching(db: Db, timezone: string): Promise<Watching> {
       if (isShown || (minutes !== undefined && minutes < -15)) return [];
       const isNear = minutes !== undefined && minutes < 180;
       const topicRank = TOPICS.indexOf(topic);
+      // "4:00 PM: Dentist" and "Lakeshore Power: $98.10 due tomorrow" are a title and more.
+      const [, time, timed] = /^(All day|\d+:\d\d [AP]M): (.+)$/.exec(text) ?? [];
+      const [title = text, ...more] = timed ? [timed] : text.split(": ");
+      const left = minutes === undefined || minutes > 90 ? undefined : Math.max(0, minutes);
+      const soon = left && `in ${left} minute${left === 1 ? "" : "s"}`;
       return [
         {
-          id: `${topic} ${text}`,
+          // An account's worth moves all day, and the model isn't asked again for that.
+          id: `${topic} ${topic === "Portfolio" ? title : text}`,
           topic,
           level: isUrgent ? "bad" : minutes !== undefined && minutes <= 60 ? "watch" : "good",
-          title: text,
-          when:
-            minutes === undefined || minutes > 90
-              ? undefined
-              : minutes > 0
-                ? `in ${minutes} minute${minutes === 1 ? "" : "s"}`
-                : "now",
+          title,
+          when: [time?.replace("All", "all"), left === 0 ? "now" : soon].filter(Boolean).join(", "),
+          says: more.join(": ") || undefined,
           reasons: [],
           url,
           rank: isUrgent ? -2 : isNear ? -1 : topicRank < 0 ? TOPICS.length : topicRank,

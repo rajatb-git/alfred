@@ -90,9 +90,9 @@ export type Watched = {
   /** "Flight", "Weather warning", or the part of the day it's from, such as "Bills". */
   topic: string;
   level: "good" | "watch" | "bad";
-  /** "AA 41 to Newark", or "4:00 PM: Dentist". */
+  /** "AA 41 to Newark", or "Dentist". */
   title: string;
-  /** "Tomorrow at 5:00 PM", or "in 45 minutes". */
+  /** "Tomorrow at 5:00 PM", or "4:00 PM, in 45 minutes". */
   when?: string;
   /** What it comes to, in a sentence. */
   says?: string;

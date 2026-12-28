@@ -51,6 +51,10 @@ Each line is working, tested, and described for the owner in `docs/status-report
   look and its errors.
 - **Today** (`brief/`): `collect.ts` gathers the day without the model, which only writes the
   opening line, kept if every name and number in it is real.
+- **What matters today** (`brief/watch.ts`, `features/brief/DayCard.tsx`): the card over a new chat. A
+  flight today and weather warnings come first by rule; the model orders the rest of `collect.ts`'s
+  lines, in the background, by hour and by what's on the list. Without a model it's urgent, then soon,
+  then a fixed order. `useFreshStart` opens a new chat after half an hour away.
 - **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
   Today. A location has to look like an address, as Google Maps finds something for any words.
 - **Hands-free talking** (web `features/talk/`): the browser's own speech recognition and voices.

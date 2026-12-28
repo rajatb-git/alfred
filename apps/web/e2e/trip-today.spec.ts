@@ -55,7 +55,7 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   await expect(now.getByText("AA 41 to Newark")).toBeVisible();
   await expect(now.getByText("Tomorrow at 5:40 PM")).toBeVisible();
   await expect(now.getByText("40 minutes late so far")).toBeVisible();
-  await expect(now.getByText(/^Winter Storm Warning until /)).toBeVisible();
+  await expect(now.getByText(/Winter Storm Warning until /)).toBeVisible();
   await expect(now.getByText("Checked just now")).toBeVisible();
   await now.getByRole("button", { name: "Ask Alfred whether to change it" }).click();
   await expect(composer(page)).toHaveValue(

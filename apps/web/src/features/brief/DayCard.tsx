@@ -71,7 +71,16 @@ function WatchedItem({ item }: { item: Watched }) {
           {item.when && <span className="text-muted-foreground font-normal"> {item.when}</span>}
         </p>
         {item.says && (
-          <p className={cn("text-sm leading-relaxed", TONE[item.level])}>{item.says}</p>
+          <p
+            className={cn(
+              "text-sm leading-relaxed",
+              item.level === "good" && item.topic !== "Flight"
+                ? "text-foreground/80"
+                : TONE[item.level],
+            )}
+          >
+            {item.says}
+          </p>
         )}
         {item.reasons.length > 0 && (
           <ul className="text-foreground/80 mt-1 space-y-0.5 text-sm">

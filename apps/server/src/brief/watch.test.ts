@@ -132,18 +132,22 @@ it("shows the one or two things of the day that matter most, as the model sees t
   // Until the model has chosen, it's in the order of the day.
   const before = await look();
   expect(before).toMatchObject({ isChoosing: true, more: 1 });
-  expect(before.watched[0]).toMatchObject({ topic: "To do", title: "4:00 PM: Water the plants" });
+  expect(before.watched[0]).toMatchObject({
+    topic: "To do",
+    title: "Water the plants",
+    when: "4:00 PM",
+  });
   await vi.waitFor(async () => expect((await look()).isChoosing).toBe(false));
   expect(asked).toContain("daughter is called Mia");
-  expect(await titles()).toEqual(["4:20 PM: Mia's school play", "4:00 PM: Water the plants"]);
+  expect(await titles()).toEqual(["Mia's school play", "Water the plants"]);
 
   // As the time comes it says how long there is, and what's over goes away.
   says = "None of these";
   vi.setSystemTime(new Date("2026-12-22T21:35:00Z"));
   expect((await look()).watched.map(({ when }) => when)).toEqual([
-    "in 45 minutes",
-    "in 25 minutes",
+    "4:20 PM, in 45 minutes",
+    "4:00 PM, in 25 minutes",
   ]);
   vi.setSystemTime(new Date("2026-12-22T23:00:00Z"));
-  expect(await titles()).toEqual(["8:00 PM: Take the bins out"]);
+  expect(await titles()).toEqual(["Take the bins out"]);
 });
