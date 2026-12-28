@@ -1,5 +1,6 @@
 package home.alfred.assistant
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Context
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,7 +33,6 @@ private val OWN_SOUND = setOf(
 private const val WAIT_MS = 2_500L
 private const val BUSY_MS = 5_000L
 private const val OPENING_MS = 5_000L
-private val LINK = Regex("(https?://|www\\.)\\S+")
 private const val MOST = 20
 
 /** One line of a conversation. `sender` is null for what the owner wrote. */
@@ -53,7 +54,7 @@ private fun replyOf(notification: Notification) =
 
 /**
  * The phone's notifications, which the owner lets Alfred see so that he can read out messages and
- * answer them. They're only looked at when something is said to him, or a message is read out.
+ * answer them. They're only looked at when something is said to him, or a new message is told of.
  */
 class MessageService : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -158,33 +159,34 @@ class MessageService : NotificationListenerService() {
             audio.mode != AudioManager.MODE_NORMAL ||
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
         if (!isWanted || isQuiet) return
-        // He takes a moment to open, and a second message mustn't take the first one's place.
-        if (AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil) {
-            handler.postDelayed({ readOut(key) }, key, BUSY_MS)
-            return
-        }
         val since = readUntil[key] ?: startedAt
         val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
         if (fresh.isEmpty()) return
         readUntil[key] = fresh.maxOf { it.at }
         val several = fresh.map { it.sender }.distinct().size > 1
-        // Each is a sentence of its own when it's said, however it was written.
-        val said = fresh.joinToString(" ") {
-            // Read out, an address on the web takes a minute.
-            val plain = it.text.replace(LINK, getString(R.string.a_link))
-            val text = if (plain.lastOrNull()?.isLetterOrDigit() == true) "$plain." else plain
-            if (several) getString(R.string.one_wrote, it.sender, text) else text
-        }
         val from = groupOf(posted)?.takeIf { several } ?: fromOf(posted)
-        val words = getString(R.string.new_message, from, appOf(posted), said)
+        val app = appOf(posted)
+        val whoWrote = getString(if (several) R.string.messages_waiting else R.string.message_waiting, from, app)
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (isLocked && !Prefs(this).answersLocked) return announce(whoWrote, whoWrote, false)
         val canReply = replyOf(posted.notification) != null
+        thread {
+            val gist = gistOf(this, from, fresh.map { if (several) "${it.sender}: ${it.text}" else it.text })
+            // Without it he says who wrote, and what they wrote can still be asked for.
+            val words = if (gist == null) whoWrote else getString(R.string.new_message, from, app, gist)
+            val all = if (canReply) "$words ${getString(R.string.answer_question)}" else words
+            handler.post { announce(all, whoWrote, canReply) }
+        }
+    }
+
+    /** He takes a moment to open, and a second message mustn't take the first one's place. */
+    private fun announce(words: String, whileLocked: String, canReply: Boolean) {
+        if (AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil) {
+            handler.postDelayed({ announce(words, whileLocked, canReply) }, BUSY_MS)
+            return
+        }
         opensUntil = SystemClock.uptimeMillis() + OPENING_MS
-        AssistantService.readOut(
-            if (canReply) "$words ${getString(R.string.answer_question)}" else words,
-            if (several) getString(R.string.messages_waiting, from, appOf(posted))
-            else getString(R.string.message_waiting, from, appOf(posted)),
-            canReply,
-        )
+        AssistantService.readOut(words, whileLocked, canReply)
     }
 
     companion object {

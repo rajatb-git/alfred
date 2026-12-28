@@ -59,8 +59,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   with the voice assistant (`/api/talk/question`).
 - **The Android app** (`android/`, all four stages): Alfred as the phone's assistant, "Hey Alfred",
   directions, calls, texts, alarms, timers, music, opening apps, volume, flashlight, do not disturb, and
-  reading out and answering messages. `MessageService` sees the notifications; they go along with what's
-  said, and only reach the model through `phone_notifications`. New ones are read out without it.
+  telling what messages are about and answering them (the owner wants the gist, not the words: `phone/gist.ts`). `MessageService` sees the notifications; they go along with what's
+  said, and only reach the model through `phone_notifications`. For a new one the phone asks `/api/voice/gist`.
   `Screen` holds what was showing when he was opened. It's sent only when `isAboutTheScreen`, its
   words go in instructions of their own for that one turn, and `phone_screen` looks at the picture.
   Pictures go to Ollama's provider as base64 text: a Buffer fails there.

@@ -504,9 +504,10 @@ top to bottom in the app:
   home. Either way, what needs your OK or opens another app waits for you to unlock the phone:
   directions, calls, texts, alarms, timers and music.
 - **Calls and texts:** without these he opens the call or the text, and you press the button.
-- **Your messages:** he reads messages out and answers them. He can also read new ones out by himself:
-  never, through your car, headphones or a speaker, or always. He leaves out muted chats, and stays
-  quiet during calls and do not disturb.
+- **Your messages:** he tells you who wrote and what it's about in a sentence, and answers for you. Ask
+  "What does it say?" to hear it as it was written. He can also tell of new ones by himself: never,
+  through your car, headphones or a speaker, or always. He leaves out muted chats, and stays quiet
+  during calls and do not disturb.
 - **Let him see your screen:** to ask about what's showing. Android has switches of its own for this
   beside the choice of assistant, for the text and a screenshot, which are normally on.
 - **Do not disturb:** he turns it on and off.

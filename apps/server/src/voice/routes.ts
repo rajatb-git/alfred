@@ -30,6 +30,7 @@ import { idsIn } from "../home/approval";
 import { EMOJI, forTheEar } from "../lib/for-the-ear";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
+import { gistOf, WORD_FOR_WORD } from "../phone/gist";
 import { messageFrom, numberOf } from "../phone/tools";
 import { newPhoneApp } from "../phone/updates";
 import { getProxmox } from "../proxmox/connection";
@@ -88,6 +89,11 @@ const turnBody = z.object({
   isLocked: z.boolean().optional(),
   // The last answer the phone got and didn't drop, as one can get lost, or be cut short.
   lastAnswer: z.string().max(80).optional(),
+});
+
+const gistBody = z.object({
+  from: z.string().min(1).max(200),
+  texts: z.array(z.string().max(1000)).min(1).max(20),
 });
 
 type ToolPart = {
@@ -309,6 +315,14 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     return newVersion ? c.json({ newVersion }) : c.body(null, 204);
   });
 
+  // What a message on the phone is about, for when he tells of a new one by himself.
+  app.post("/gist", async (c) => {
+    const parsed = gistBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success || !c.get("onPhone")) return c.json({ error: "Invalid request" }, 400);
+    const gist = await gistOf(parsed.data.from, parsed.data.texts);
+    return gist ? c.json({ gist }) : c.json({ error: "No model could tell" }, 503);
+  });
+
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid voice request" }, 400);
@@ -422,6 +436,14 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
       }
       if (readOut) {
         await add("assistant", readOut);
+        // He only told what it's about, so "what does it say?" gets it as it was written.
+        const written = phone.notifications?.find(({ from, group, app }) =>
+          [`${from} `, `${group} `].some((who) => readOut.startsWith(who) && readOut.includes(app)),
+        );
+        if (written && WORD_FOR_WORD.test(text)) {
+          const words = written.texts.map(forTheEar).join(" ");
+          return answerAtOnce(`${words} Would you like to answer?`, true);
+        }
         // To "Would you like to answer?"
         if (saidYes(text)) return answerAtOnce("What should I say?", true);
         if (saidNo(text) || (/^\W*(no|nah|nope|not|later)\b/i.test(text) && !TELLS.test(text))) {
@@ -504,8 +526,9 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     } else if (speech === NO_ANSWER && actions.size) {
       answer.speech = `${[...new Set(results.flatMap(({ says }) => says ?? []))].join(". ")}.`;
     }
-    // Told to read messages word for word, a small model still sums them up, and gets them wrong.
-    const messagesRead = ASKS_TO_READ.test(text) && results.find(({ say }) => say)?.say;
+    // Told what to say of messages, a small model still makes something else of it.
+    const asksForMessages = ASKS_TO_READ.test(text) || WORD_FOR_WORD.test(text);
+    const messagesRead = asksForMessages && results.find(({ say }) => say)?.say;
     if (messagesRead) {
       const question = waitingParts(message).map(describeAction).join(", and ");
       const others = results.flatMap(({ says }) => (says ? [`${says}.`] : []));

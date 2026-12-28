@@ -26,8 +26,6 @@
     <string name="new_message">%1$s on %2$s: %3$s</string>
     <string name="message_waiting">%1$s wrote on %2$s.</string>
     <string name="messages_waiting">There are new messages in %1$s on %2$s.</string>
-    <string name="a_link">a link</string>
-    <string name="one_wrote">%1$s wrote: %2$s</string>
     <string name="answer_question">Would you like to answer?</string>
     <string name="phone_refused">The phone couldn\'t do that. Try again, or do it on the phone yourself.</string>
     <string name="press_send">I\'ve written your text to %1$s, but it hasn\'t gone. Press send in the app that opens.</string>
@@ -92,10 +90,10 @@
     <string name="disturb">Do not disturb</string>
     <string name="disturb_off">Allow this, and Alfred can turn it on and off.</string>
     <string name="messages">Your messages</string>
-    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him. If Android calls it a restricted setting, press “Alfred\'s page in Android” at the bottom first.</string>
-    <string name="messages_on">Alfred can read out your notifications and answer messages. He reads each answer back and waits for your yes.</string>
-    <string name="read_out">Read new messages out by himself</string>
-    <string name="read_out_note">While the phone is locked he only says who wrote, unless he may answer there.</string>
+    <string name="messages_off">Allow this, and Alfred can tell you what your messages are about and answer them, such as in WhatsApp. Your notifications are sent to your own Alfred each time you talk to him, and when he tells you of a new message. If Android calls it a restricted setting, press “Alfred\'s page in Android” at the bottom first.</string>
+    <string name="messages_on">Alfred can tell you what your messages are about and answer them. He reads each answer back and waits for your yes.</string>
+    <string name="read_out">Tell of new messages by himself</string>
+    <string name="read_out_note">He says who wrote and what it\'s about. Ask “What does it say?” to hear all of it. While the phone is locked he only says who wrote, unless he may answer there.</string>
     <string name="read_out_never">Off</string>
     <string name="read_out_own">Through your car, headphones or a speaker</string>
     <string name="read_out_always">Always</string>

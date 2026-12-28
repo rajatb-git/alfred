@@ -97,6 +97,11 @@ export const defaultFakeScript: Script = (prompt, options) => {
       .filter(Boolean);
     return { text: words.length ? `About ${words.slice(0, 3).join(" ")}` : "A quiet evening chat" };
   }
+  if (systemText(prompt).includes("what a message they got is about")) {
+    const [, from = "", message = ""] =
+      /From: (.*)\nMessage: (.*)/.exec(lastUserText(prompt)) ?? [];
+    return { text: `${from} writes about ${message.split(" ").slice(-1)}` };
+  }
   if (systemText(prompt).includes("You sort notifications")) {
     const note = lastUserText(prompt).split("Notification:")[1] ?? "";
     if (/\bcar\b/i.test(note)) {

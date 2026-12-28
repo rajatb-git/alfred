@@ -2,11 +2,13 @@ package home.alfred.assistant
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.TimeZone
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -87,6 +89,15 @@ fun newerVersion(context: Context): String? {
     } catch (_: JSONException) {
         throw ServerProblem(context.getString(R.string.odd_answer))
     }
+}
+
+/** What a new message is about, to be said out loud, or null when he can't tell now. */
+fun gistOf(context: Context, from: String, texts: List<String>): String? = try {
+    val body = JSONObject().put("from", from.take(200)).put("texts", JSONArray(texts.takeLast(20).map { it.take(1_000) }))
+    JSONObject(call(context, "/api/voice/gist", body)).getString("gist")
+} catch (problem: Exception) {
+    Log.w("Alfred", "Couldn't tell what a message is about", problem)
+    null
 }
 
 /**
