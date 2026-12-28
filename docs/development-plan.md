@@ -213,6 +213,10 @@ Other work:
    try), and Android's own low-power listening if Google opens it to other assistants. Controlling
    any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
+6. **Smaller things seen in the web app** on December 28, not fixed yet: the phone's back button leaves
+   the page when the chat list is open; mail and calendar cards show "14:00" where Today says "2:00 PM";
+   a link to a deleted chat opens an empty one without a word; "Mark as paid" has no undo; the cross
+   and the thumbs-down beside bills, returns and emails look alike on a phone.
 
 ## How to pick this up
 

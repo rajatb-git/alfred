@@ -61,6 +61,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 
 - **Small models.** Alfred only loads the tools a message needs, and models under about 2B often don't ask for them. A small Gemma 4 picked the right ones for 24 questions out of 27; it took car insurance and a boiler guarantee for questions about the house. Adding "in my Drive" helps.
 - **Memory.** If Ollama gets killed, lower **Context size** in Settings, Models.
+- **A slow first answer.** Ollama unloads a model after five idle minutes, and the next question waits while it loads. `OLLAMA_KEEP_ALIVE=-1` on the Ollama machine keeps it loaded, and keeps the graphics card's memory in use.
 - **Scans.** A manual or Drive file with no text in it can't be read.
 - **Sites that block programs.** Some makers' sites, such as Ninja's, don't let Alfred download a manual. It gives you the link to open in your browser, and you add the PDF yourself.
 - **Notifications need HTTPS**, so they work at your domain but not at a plain `http://` address.

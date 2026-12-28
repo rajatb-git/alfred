@@ -107,7 +107,7 @@ test("adds a trip by hand, says what's wrong, and leaves it for a chat", async (
   await page.getByRole("button", { name: "Add trip" }).click();
   await expect(page.getByRole("heading", { name: "Bath" })).toBeVisible();
   await expect(page.getByText("Nothing planned")).toHaveCount(3);
-  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(composer(page)).toBeVisible();
   await page.evaluate(async () => {
