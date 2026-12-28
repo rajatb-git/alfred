@@ -15,7 +15,7 @@ import { uploadUrl } from "@/runtime/attachment-adapter";
 import { browserTimezone } from "@/stores/chat-settings";
 import { countdown, dateRange } from "./format";
 import { useTrips } from "./queries";
-import { closeTrips, openTripDay, openTrips } from "./route";
+import { openTripDay, openTrips, showChat } from "./route";
 import { TodayPage } from "./TodayPage";
 import { TripPage } from "./TripPage";
 import { TripQuestions } from "./TripQuestions";
@@ -323,7 +323,7 @@ export function TripsView({ id, today }: { id?: string; today?: boolean }) {
           variant="ghost"
           size="sm"
           className="text-muted-foreground mb-4 -ms-2"
-          onClick={() => (id ? openTrips() : closeTrips())}
+          onClick={() => (id ? openTrips() : showChat())}
         >
           <ArrowLeftIcon />
           {id ? "All trips" : "Back to the chat"}

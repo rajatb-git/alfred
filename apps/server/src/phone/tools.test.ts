@@ -107,6 +107,20 @@ describe("which message is answered", () => {
     expect(messageFrom([club, one("Dana")], "Dana").message?.key).toBe("Dana");
     expect(messageFrom([one("Samantha Lee")], "Sam")).toEqual({ message: undefined });
   });
+
+  it("is only one in WhatsApp when they say WhatsApp, and none when they want a text", () => {
+    const sam = { key: "s", from: "Sam", texts: ["Hi"], isMessage: true, canReply: true };
+    const onSignal = { ...sam, app: "Signal" };
+    const onWhatsapp = { ...sam, key: "w", app: "WhatsApp" };
+    expect(messageFrom([onSignal], "Sam", "", "whatsapp").message).toBeUndefined();
+    expect(messageFrom([onSignal, onWhatsapp], "Sam", "", "whatsapp").message).toBe(onWhatsapp);
+    expect(messageFrom([onWhatsapp], "Sam", "", "sms")).toEqual({});
+    // Someone who wrote in a group gets it in their own chat, unless that message was read out.
+    const club = { ...onWhatsapp, from: "Sam in Book Club", group: "Book Club" };
+    expect(messageFrom([club], "Sam", "", "whatsapp")).toEqual({});
+    const heard = "Sam in Book Club on WhatsApp: Hi";
+    expect(messageFrom([club], "Sam", heard, "whatsapp").message).toBe(club);
+  });
 });
 
 describe("what the phone is told to do", () => {
@@ -122,11 +136,11 @@ describe("what the phone is told to do", () => {
     ]);
     expect(await told(TOOL.phoneAlarm, { time: "6:05", days: ["monday", "friday"] })).toEqual([
       { do: "alarm", hour: 6, minute: 5, days: [1, 5] },
-      "An alarm for 6:05 AM every Monday and Friday",
+      "Setting an alarm for 6:05 AM every Monday and Friday",
     ]);
     expect(await told(TOOL.phoneTimer, { minutes: 90, label: "Bread" })).toEqual([
       { do: "timer", seconds: 5400, label: "Bread" },
-      "A timer for 1 hour and 30 minutes",
+      "Starting a timer for 1 hour and 30 minutes",
     ]);
     expect(await told(TOOL.phoneMusic, { play: "Miles Davis" })).toEqual([
       { do: "play", what: "Miles Davis" },
@@ -144,8 +158,29 @@ describe("what the phone is told to do", () => {
     expect((await volume("Up")).to).toBe("up");
     expect(await told(TOOL.phoneSet, { setting: "do_not_disturb", to: "on" })).toEqual([
       { do: "disturb", isOn: true },
-      "Do not disturb on",
+      "Turning on do not disturb",
     ]);
+  });
+
+  it("opens a new WhatsApp message for them to send, and calls nobody there", async () => {
+    const { use } = await setup();
+    const birthday = { text: "Happy birthday!", via: "whatsapp" };
+    const opened = await use(TOOL.phoneText, { to: "Priya", ...birthday });
+    expect(opened).toMatchObject({
+      action: {
+        do: "whatsapp",
+        number: "+15550100144",
+        name: "Priya Shah",
+        text: "Happy birthday!",
+      },
+      says: expect.stringMatching(/^I can't press send in WhatsApp, .* message to Priya Shah/),
+      note: expect.stringMatching(/^NOT SENT\./),
+    });
+    expect(await use(TOOL.phoneText, { to: "Sam", ...birthday })).toEqual({
+      error: "NOT SENT. Ask which one they mean: Sam Carter, Sam Lee.",
+    });
+    const call = await use(TOOL.phoneCall, { who: "Priya", onWhatsapp: true });
+    expect(call).toEqual({ error: expect.stringMatching(/^NOT CALLED\. Alfred can't call on/) });
   });
 
   it("says that it can't change what's set, and opens the clock or Maps for it", async () => {
@@ -165,10 +200,10 @@ describe("what the phone is told to do", () => {
     const { use } = await setup();
     // Friday evening in Chicago.
     const now = new Date("2027-01-09T03:00:00Z");
-    const alarm = (said: string, day: string) =>
+    const alarm = (said: string, day?: string, time = "08:00") =>
       use(
         TOOL.phoneAlarm,
-        { time: "08:00", days: [day] },
+        { time, ...(day && { days: [day] }) },
         { said, now, timezone: "America/Chicago" },
       );
     const once = await alarm("wake me at 8 on Saturday", "saturday");
@@ -176,6 +211,12 @@ describe("what the phone is told to do", () => {
     expect((await alarm("an alarm for 8 on Sunday", "sunday")).error).toMatch(/every sunday, or/);
     const weekly = await alarm("an alarm for 8 every Sunday", "sunday");
     expect(weekly.action).toMatchObject({ days: [0] });
+    // At 9 in the evening, the next 11:59 PM is today's.
+    const late = await alarm("an alarm for 11:59 PM tomorrow", undefined, "23:59");
+    expect(late.error).toMatch(/which is today/);
+    expect((await alarm("an alarm for 8 tomorrow")).action).toMatchObject({ hour: 8 });
+    const skipped = await alarm("skip the 8 AM alarm tomorrow");
+    expect(skipped.action).toEqual({ do: "clock", show: "alarms" });
   });
 
   it("does nothing when something's missing, and says so", async () => {

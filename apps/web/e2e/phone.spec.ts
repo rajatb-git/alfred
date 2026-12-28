@@ -5,6 +5,20 @@ test.use({
   userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 7) Chrome/140.0 Mobile Safari/537.36",
 });
 
+test("says when a newer version of the app is ready", async ({ page }) => {
+  await signIn(page);
+  // Only GitHub knows of one, and the tests don't ask it.
+  await page.route("**/api/phone-key", (route) => {
+    const usedAt = "2026-12-28T18:00:00Z";
+    return route.fulfill({ json: { createdAt: usedAt, usedAt, newVersion: "1.18" } });
+  });
+  await page.goto("/settings/connections");
+  await expect(page.getByText("Version 1.18 of the app is ready")).toBeVisible();
+  await page.getByRole("button", { name: /^Alfred on your phone/ }).click();
+  await expect(page.getByText(/^Version 1\.18 is ready\. On your phone, press Get/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get the app" })).toBeVisible();
+});
+
 test("connects the Android app with a link only it can open, and disconnects it", async ({
   page,
 }) => {
@@ -26,6 +40,13 @@ test("connects the Android app with a link only it can open, and disconnects it"
   expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
   await expect(page.getByText("A phone is connected")).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
+  // A new link would cut that phone off, so it asks first.
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toMatch(/stops working/);
+    return dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Connect a phone" }).click();
+  expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
 
   // What's said on the phone has a fold of its own, out of the way of the chats.
   const said = await page.request.post("/api/voice/turn", {

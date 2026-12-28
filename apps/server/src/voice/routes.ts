@@ -17,11 +17,21 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
-import { claimsToAct, isActing, OWNS_UP, PLEASANTRY, startReply, stopReply } from "../chat/route";
-import { forTheEar } from "../lib/for-the-ear";
+import {
+  claimsToAct,
+  isActing,
+  OWNS_UP,
+  PLEASANTRY,
+  startReply,
+  stopReply,
+  withoutClaims,
+} from "../chat/route";
+import { idsIn } from "../home/approval";
+import { EMOJI, forTheEar } from "../lib/for-the-ear";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
 import { messageFrom, numberOf } from "../phone/tools";
+import { newPhoneApp } from "../phone/updates";
 import { getProxmox } from "../proxmox/connection";
 import { previewPower } from "../proxmox/tools";
 import { pushText } from "../schedules/run";
@@ -38,7 +48,8 @@ import { inWords, type SpokenInput } from "./in-words";
  * key of its own, and is also told what to do on the phone.
  */
 
-type VoiceKey = { hash: string; createdAt: string; usedAt?: string };
+/** `build` is the version of the phone app that used it last. */
+type VoiceKey = { hash: string; createdAt: string; usedAt?: string; build?: number };
 
 const hashOf = (key: string) => createHash("sha256").update(key).digest();
 
@@ -46,14 +57,17 @@ async function keyMatches(
   s: Services,
   header: string | undefined,
   setting: string,
+  build?: number,
 ): Promise<boolean> {
   const stored = await getSetting<VoiceKey>(s.db, setting);
   const given = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!stored || !given) return false;
   if (!timingSafeEqual(hashOf(given), Buffer.from(stored.hash, "hex"))) return false;
   // Settings says it's connected once the key has been used, not when it's made.
-  if (!stored.usedAt)
-    await setSetting(s.db, setting, { ...stored, usedAt: new Date().toISOString() });
+  if (!stored.usedAt || stored.build !== build) {
+    const usedAt = stored.usedAt ?? new Date().toISOString();
+    await setSetting(s.db, setting, { ...stored, usedAt, build });
+  }
   return true;
 }
 
@@ -90,12 +104,14 @@ type ToolPart = {
     action?: ProxmoxAction;
     trip?: string;
     text?: string;
-    isSms?: boolean;
+    via?: "whatsapp" | "sms";
     alias?: string;
     response?: "accepted" | "declined" | "tentative";
     archive?: boolean;
     markRead?: boolean;
     trash?: boolean;
+    data?: Record<string, unknown>;
+    actions?: unknown;
   } & SpokenInput;
   approval?: { id: string; approved?: boolean; reason?: string };
 };
@@ -118,10 +134,16 @@ const ACTIONS: Record<string, string> = {
 
 /** What an action waiting for an OK would do, in a few spoken words. */
 export function describeAction(part: ToolPart): string {
-  const { domain, service, entity_id, guest, action, trip } = part.input ?? {};
+  const { domain, service, entity_id, data, guest, action, trip } = part.input ?? {};
   if (domain && service) {
-    const things = [entity_id ?? []].flat().map((id) => id.split(".").at(-1) ?? id);
-    const what = things.length ? ` the ${things.join(" and the ")}` : "";
+    // Named in either place, it's what a yes is for.
+    const things = [...idsIn(entity_id), ...idsIn(data?.entity_id)].map((id) =>
+      id.split(".").at(-1),
+    );
+    const where = data?.area_id
+      ? ` everything in the ${idsIn(data.area_id).join(" and the ")}`
+      : "";
+    const what = things.length ? ` the ${things.join(" and the ")}` : where;
     const [, mode] = /^alarm_arm_(\w+)$/.exec(service) ?? [];
     if (mode) return `set${what || " the alarm"} to ${mode}`.replace(/_/g, " ");
     // Home Assistant's open_cover is "open" to anyone else, and alarm_disarm "disarm".
@@ -146,7 +168,18 @@ export function describeAction(part: ToolPart): string {
       ? `change the labels on ${them}`
       : `mark ${them} as ${markRead ? "read" : "unread"}`;
   }
-  if (tool === TOOL.homeSaveAutomation) return `save the automation ${part.input?.alias ?? ""}`;
+  if (tool === TOOL.homeSaveAutomation) {
+    // Not only its name: a yes is for what it does with a lock, the alarm or a garage door.
+    const actions = JSON.stringify(part.input?.actions ?? []);
+    const named = (pattern: RegExp) =>
+      [...new Set([...actions.matchAll(pattern)].map(([, name = ""]) => name))].join(" and the ");
+    const does = named(/"(?:action|service)":"(?:lock|alarm_control_panel|cover)\.(\w+)"/g);
+    const things = named(
+      /(?<!"(?:action|service)":)"(?:lock|alarm_control_panel|cover|switch|button)\.(\w+)"/g,
+    );
+    const what = `${does.replace(/_cover\b|\balarm_/g, "") || "use"}${things && ` the ${things}`}`;
+    return `save the automation ${part.input?.alias ?? ""}, which would ${what}`.replace(/_/g, " ");
+  }
   return `go ahead with ${tool.replace(/^mcp_/, "").replace(/_/g, " ")}`;
 }
 
@@ -175,7 +208,9 @@ function spokenReply(
   continueConversation: boolean;
 } {
   const waiting = waitingParts(message);
-  const text = pushText(message && { ...message, parts: saidIn(message) }, length);
+  const text = pushText(message && { ...message, parts: saidIn(message) }, length)
+    .replace(EMOJI, "")
+    .trim();
   if (waiting.length > 0) {
     const question = text.endsWith("?")
       ? text
@@ -203,14 +238,16 @@ async function beforeAsking(
   }
   for (const { type, input } of waitingParts(message)) {
     if (type !== `tool-${TOOL.phoneText}` || typeof input?.to !== "string") continue;
-    const { message: answered } = input.isSms ? {} : messageFrom(notifications, input.to, heard);
+    const { message: answered } = messageFrom(notifications, input.to, heard, input.via);
     const words = forTheEar(input.text ?? "");
     if (answered?.group) {
       return `Your answer in the group ${answered.group} on ${answered.app}, for everyone there: ${words} `;
     }
     if (answered) return `Your answer to ${answered.from} on ${answered.app}: ${words} `;
     const who = await numberOf(input.to);
-    if (!("problem" in who)) return `Your text message to ${who.name}: ${words} `;
+    // The message they'd answer in WhatsApp can be gone by the time they say yes.
+    const kind = input.via === "whatsapp" ? "WhatsApp" : "text";
+    if (!("problem" in who)) return `Your ${kind} message to ${who.name}: ${words} `;
   }
   const proxmox = await getProxmox(s.db);
   if (!proxmox) return "";
@@ -255,7 +292,9 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
 
   app.use("*", async (c, next) => {
     const header = c.req.header("authorization");
-    c.set("onPhone", await keyMatches(s, header, SETTING.phoneKey));
+    // Version 1.17 of the phone app, the first, doesn't say which one it is.
+    const build = Number(c.req.header("x-app-build") ?? 17);
+    c.set("onPhone", await keyMatches(s, header, SETTING.phoneKey, build));
     if (c.get("onPhone") || (await keyMatches(s, header, SETTING.voiceKey))) return next();
     return c.json(
       { error: "That voice key isn't right. Make a new one in Alfred's Settings." },
@@ -263,8 +302,12 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     );
   });
 
-  // For Home Assistant to check the address and key when the integration is set up.
-  app.get("/check", (c) => c.body(null, 204));
+  // For Home Assistant to check the address and key when the integration is set up, and for the
+  // phone app each time it's opened, which hears of a newer version of itself.
+  app.get("/check", async (c) => {
+    const newVersion = c.get("onPhone") && (await newPhoneApp(s.db));
+    return newVersion ? c.json({ newVersion }) : c.body(null, 204);
+  });
 
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
@@ -382,7 +425,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
         // To "Would you like to answer?"
         if (saidYes(text)) return answerAtOnce("What should I say?", true);
         if (saidNo(text) || (/^\W*(no|nah|nope|not|later)\b/i.test(text) && !TELLS.test(text))) {
-          return answerAtOnce("Okay.", false);
+          return answerAtOnce("Okay, I'll leave it.", false);
         }
       }
       await add("user", text);
@@ -450,22 +493,40 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     const isWrittenOut = /\w\{\w+:/.test(speech);
     if (!hasActed && !needsOk && (isWrittenOut || claimsToAct(speech, messages, used.length > 0))) {
       // Small models say it's done with nothing done, even when they're told so.
+      const latest = messages.flatMap(({ parts }) => parts as ToolPart[]).findLast(isActing);
       answer.speech = "I'm sorry, that didn't work, and nothing was done. Ask me again.";
+      if (latest?.output?.says?.startsWith("I can't")) {
+        answer.speech =
+          "I can't do that myself. I only opened it for you, so please look on your phone.";
+      } else if (!latest && /^\W*(did|have|has|is|are|was|were)\b/i.test(text)) {
+        answer.speech = "I've done nothing like that in this conversation, so I can't say.";
+      }
     } else if (speech === NO_ANSWER && actions.size) {
-      answer.speech = `${results.flatMap(({ says }) => says ?? []).join(". ")}.`;
+      answer.speech = `${[...new Set(results.flatMap(({ says }) => says ?? []))].join(". ")}.`;
     }
     // Told to read messages word for word, a small model still sums them up, and gets them wrong.
-    const messagesRead = results.length === 1 && results[0]?.say;
-    if (messagesRead && ASKS_TO_READ.test(text)) {
+    const messagesRead = ASKS_TO_READ.test(text) && results.find(({ say }) => say)?.say;
+    if (messagesRead) {
       const question = waitingParts(message).map(describeAction).join(", and ");
-      answer.speech = messagesRead.slice(0, PHONE_LENGTH);
+      const others = results.flatMap(({ says }) => (says ? [`${says}.`] : []));
+      answer.speech = [messagesRead.slice(0, PHONE_LENGTH), ...others].join(" ");
       // "Read my messages and tell Sam I'm on my way."
       if (needsOk) answer.speech += ` ${before}Should I ${question}?`;
       else answer.continueConversation = false;
     }
     // Told that he can't, a small model still says "I have stopped the navigation".
     const cannot = results.find(({ says }) => says?.startsWith("I can't"))?.says;
-    if (cannot && !OWNS_UP.test(speech)) answer.speech = `${cannot}.`;
+    if (cannot && !messagesRead && !OWNS_UP.test(speech)) {
+      // What else he looked up or did for them is still told.
+      const rest = used.length > 1 ? withoutClaims(speech) : "";
+      answer.speech = `${rest} ${cannot}.`.trim();
+    }
+    const chats = [...actions.values()].filter((action) => action.do === "whatsapp");
+    if (chats.length > 1) {
+      // Only the last one opened would be seen.
+      for (const action of chats.slice(1)) actions.delete(JSON.stringify(action));
+      answer.speech = `I can only open one WhatsApp message at a time, for you to send. This one is for ${chats[0]!.name}. Ask me for the next one after that.`;
+    }
     if (actions.size && !needsOk) {
       // "Anything else?" doesn't hold up what the phone is about to do.
       answer.continueConversation = answer.speech.replace(PLEASANTRY, "").trimEnd().endsWith("?");
@@ -511,7 +572,11 @@ export const voiceKeyRoutes: ProtectedRoutes = (app, s) => {
   ] as const) {
     app.get(path, async (c) => {
       const stored = await getSetting<VoiceKey>(s.db, setting);
-      return c.json({ createdAt: stored?.createdAt ?? null, usedAt: stored?.usedAt ?? null });
+      return c.json({
+        createdAt: stored?.createdAt ?? null,
+        usedAt: stored?.usedAt ?? null,
+        newVersion: setting === SETTING.phoneKey ? await newPhoneApp(s.db) : null,
+      });
     });
 
     app.post(path, async (c) => {

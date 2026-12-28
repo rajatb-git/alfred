@@ -13,6 +13,7 @@ test("a text file is uploaded, sent and read by Alfred", async ({ page }) => {
     buffer: Buffer.from("Buy oat milk and call the plumber."),
   });
   await expect(page.getByLabel(/Document attachment notes\.txt$/)).toBeVisible();
+  await expect(page.getByText("notes.txt", { exact: true })).toBeVisible();
   await send(page, "What's in it?");
   await expect(
     page.getByText('I read "notes.txt". It starts: Buy oat milk and call the plumber.'),
@@ -47,4 +48,23 @@ test("an attached image reaches a model that can see", async ({ page }) => {
   await expect(page.getByText(/can't see images/)).toHaveCount(0);
   await send(page, "Look at this");
   await expect(page.getByText("I can see the image you sent.")).toBeVisible();
+});
+
+test("a file that can't be uploaded says why, without a pointer over it", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/uploads", (route) =>
+    route.fulfill({ status: 413, json: { error: "That file is too big." } }),
+  );
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("button", { name: "Add Attachment" }).click(),
+  ]);
+  await chooser.setFiles({
+    name: "holiday.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("not really a video"),
+  });
+  await expect(page.getByText("That file is too big.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove holiday.mp4" }).click();
+  await expect(page.getByText("That file is too big.")).toHaveCount(0);
 });

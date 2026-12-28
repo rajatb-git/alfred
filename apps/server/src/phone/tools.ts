@@ -19,6 +19,7 @@ import { destinationOf } from "../places/tools";
 /**
  * What Alfred can do on the owner's phone. These only work out what's meant: the app reads
  * `action` from the answer, and does it once Alfred has spoken (android/, PhoneActions.kt).
+ * `says` is the whole answer when that was all they asked for (`phoneAnswer` in chat/route.ts).
  */
 const starts = (
   action: PhoneAction,
@@ -36,6 +37,9 @@ const showsClock = (what: "alarms" | "timers"): PhoneResult =>
 
 /** A long page would crowd out the rest of the conversation. */
 const SCREEN_TEXT = 4000;
+
+/** "Skip the 7 AM alarm" is about one that's set, whatever the model makes of it. */
+const IS_ABOUT_ONE_SET = /^\W*(please\W+)?(skip|stop|cancel|delete|remove|disable|turn off)\b/i;
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -125,7 +129,7 @@ const phoneNavigateTool = createTool({
     if ("problem" in target) return { error: target.problem };
     const { name, address, point } = target;
     const where = point ? `${point.latitude},${point.longitude}` : (address ?? name);
-    return starts({ do: "navigate", to: where, by }, `Directions to ${name}`);
+    return starts({ do: "navigate", to: where, by }, `Starting directions to ${name}`);
   },
 });
 
@@ -136,8 +140,15 @@ const phoneCallTool = createTool({
   inputSchema: z.object({
     who: z.string().min(2).max(100).describe("A name as they said it, or a phone number"),
     kind: z.enum(["mobile", "home", "work"]).optional().describe("Only when they say which"),
+    onWhatsapp: z.boolean().optional().describe("true when they want the call on WhatsApp"),
   }),
-  execute: async ({ who, kind }): Promise<PhoneResult> => {
+  execute: async ({ who, kind, onWhatsapp }): Promise<PhoneResult> => {
+    if (onWhatsapp) {
+      return {
+        error:
+          "NOT CALLED. Alfred can't call on WhatsApp. Say so. Ask whether an ordinary call will do.",
+      };
+    }
     const found = await numberOf(who, kind);
     if ("problem" in found) return { error: `NOT CALLED. ${found.problem}` };
     return starts({ do: "call", number: found.number }, `Calling ${found.name}`);
@@ -189,9 +200,12 @@ export function messageFrom(
   who: string,
   /** What he has said in this conversation. */
   heard = "",
+  via?: "whatsapp" | "sms",
 ): { message?: PhoneNotification; problem?: string } {
+  if (via === "sms") return {};
   const wanted = plain(who).replace(/^ (the|group|chat) | (group|chat) $/g, " ");
   const fits = (notifications ?? []).filter(({ canReply, from, group, app }) => {
+    if (via === "whatsapp" && !/^whatsapp/i.test(app)) return false;
     // A group is named in full, so Mom isn't "Mom's Book Club".
     if (group && [plain(group), plain(from)].includes(wanted)) return canReply;
     // Whole words, so Sam isn't Samantha.
@@ -210,45 +224,65 @@ export function messageFrom(
   const isNamed = !group || [plain(group), plain(from)].includes(wanted);
   const wasReadOut = [from, group].some((name) => heard.includes(`${name} on ${app}: `));
   if (isNamed || wasReadOut) return { message };
+  // "Send Dana a WhatsApp" is for her own chat, not for a group she wrote in.
+  if (via === "whatsapp") return {};
   return {
-    problem: `Ask whether it's for the group ${group}, where everyone reads it, or only for ${who}. For the group, use ${group} as who it's to. For only them, set isSms.`,
+    problem: `Ask whether it's for the group ${group}, where everyone reads it, or only for ${who}. For the group, use ${group} as who it's to. For only them, set via to sms, or to whatsapp if they want it there.`,
   };
 }
 
 const phoneTextTool = createTool({
   id: TOOL.phoneText,
   description:
-    "Write to someone from the phone, for text, message, tell or answer someone. If they just wrote, in WhatsApp or another app, it's an answer there; otherwise it's a text message (SMS). Alfred asks them before it goes.",
+    "Write to someone from the phone, for text, message, tell or answer someone. If they just wrote, in WhatsApp or another app, it's an answer there; otherwise it's a text message (SMS), or with via whatsapp, a new message in WhatsApp. Alfred asks them before anything goes.",
   inputSchema: z.object({
     to: z.string().min(2).max(200).describe("A name as they said it, or a phone number"),
     text: z.string().min(1).max(1000).describe("The message itself, as the owner would write it"),
-    isSms: z.boolean().optional().describe("true only when they insist on a text message"),
+    via: z
+      .enum(["whatsapp", "sms"])
+      .optional()
+      .describe(
+        "whatsapp when they say WhatsApp, sms only when they insist on a text message. Otherwise leave it out.",
+      ),
   }),
   // With nobody to send it to it never goes, so there's nothing to approve yet.
-  requireApproval: async ({ to, isSms }, { requestContext } = {}) => {
-    const { message, problem } = isSms
-      ? {}
-      : messageFrom(
-          contextInView(requestContext)?.notifications,
-          to,
-          contextInView(requestContext)?.heard,
-        );
+  requireApproval: async ({ to, via }, { requestContext } = {}) => {
+    const { notifications, heard } = contextInView(requestContext) ?? {};
+    const { message, problem } = messageFrom(notifications, to, heard, via);
     if (message || problem) return Boolean(message);
+    // It's only opened in WhatsApp, where they press send themselves.
+    if (via === "whatsapp") return false;
     return !("problem" in (await numberOf(to)));
   },
-  execute: async ({ to, text, isSms }, { requestContext }): Promise<PhoneResult> => {
+  execute: async ({ to, text, via }, { requestContext }): Promise<PhoneResult> => {
     if (to.includes("@")) {
       return { error: "NOT SENT. That's an email address, so load gmail and use gmail_send." };
     }
     const { notifications, heard } = readContext(requestContext);
-    const { message, problem } = isSms ? {} : messageFrom(notifications, to, heard);
+    const { message, problem } = messageFrom(notifications, to, heard, via);
     if (problem) return { error: `NOT SENT. ${problem}` };
+    if (!message && via === "whatsapp" && /\bgroup\b/i.test(to)) {
+      return {
+        error:
+          "NOT SENT. Alfred can only answer a WhatsApp group that has just written, not start a message to one. Say so.",
+      };
+    }
     if (message) {
-      const { key, from, app } = message;
-      return starts({ do: "reply", key, name: from, text }, `Your answer to ${from} on ${app}`);
+      const { key, from, group, app } = message;
+      return starts(
+        { do: "reply", key, name: from, text },
+        `Sending your answer to ${group ? `the group ${group}` : from} on ${app}`,
+      );
     }
     const found = await numberOf(to);
     if ("problem" in found) return { error: `NOT SENT. ${found.problem}` };
+    if (via === "whatsapp") {
+      return starts(
+        { do: "whatsapp", ...found, text },
+        `I can't press send in WhatsApp, so I'm opening your message to ${found.name} there for you to send`,
+        `NOT SENT. Alfred can't press send in WhatsApp. Say that it opens with the message to ${found.name} written, and that they have to press send. Ask nothing.`,
+      );
+    }
     return starts({ do: "text", ...found, text }, `Sending your text to ${found.name}`);
   },
 });
@@ -341,15 +375,27 @@ const phoneAlarmTool = createTool({
       .describe("true to cancel, turn off or change an alarm that's set already"),
   }),
   execute: async ({ time, days, label, change }, { requestContext }): Promise<PhoneResult> => {
-    if (change) return showsClock("alarms");
+    const { said = "", now, timezone } = readContext(requestContext);
+    if (change || IS_ABOUT_ONE_SET.test(said)) return showsClock("alarms");
     if (!time) return { error: "NOT SET. Ask what time." };
     const [hour = 0, minute = 0] = time.split(":").map(Number);
-    const { said, now, timezone } = readContext(requestContext);
+    const next = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
+    const isLater = hour * 60 + minute > next.getHours() * 60 + next.getMinutes();
     const [day] = days ?? [];
+    // After midnight, "tomorrow" is often the morning that's coming.
+    if (
+      !day &&
+      isLater &&
+      next.getHours() > 3 &&
+      /\btomorrow\b(?!.*\bto(day|night)\b)/i.test(said)
+    ) {
+      return {
+        error:
+          "NOT SET. The clock can only do the next time it's that time, which is today. Say so, and ask whether they want a reminder for tomorrow instead.",
+      };
+    }
     if (day && days?.length === 1 && said && !/\b(every|each|week\w*|\w+days)\b/i.test(said)) {
       // "8 on Saturday" is once. The clock can do that only if it's the next 8 o'clock there is.
-      const next = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
-      const isLater = hour * 60 + minute > next.getHours() * 60 + next.getMinutes();
       if (!isLater) next.setDate(next.getDate() + 1);
       if (DAYS[next.getDay()] !== day) {
         return {
@@ -363,7 +409,7 @@ const phoneAlarmTool = createTool({
     const repeats = days?.length ? days.map((day) => DAYS.indexOf(day)) : undefined;
     return starts(
       { do: "alarm", hour, minute, days: repeats, label },
-      `An alarm for ${spoken}${named ? ` every ${named}` : ""}`,
+      `Setting an alarm for ${spoken}${named ? ` every ${named}` : ""}`,
     );
   },
 });
@@ -381,8 +427,13 @@ const phoneTimerTool = createTool({
       .optional()
       .describe("true to cancel, stop or add time to a timer that's running already"),
   }),
-  execute: async ({ hours = 0, minutes = 0, seconds = 0, label, change }): Promise<PhoneResult> => {
-    if (change) return showsClock("timers");
+  execute: async (
+    { hours = 0, minutes = 0, seconds = 0, label, change },
+    { requestContext },
+  ): Promise<PhoneResult> => {
+    if (change || IS_ABOUT_ONE_SET.test(readContext(requestContext).said ?? "")) {
+      return showsClock("timers");
+    }
     const total = Math.round(hours * 3600 + minutes * 60 + seconds);
     if (!total || total > 86_400) return { error: "Ask how long the timer should be." };
     const parts = [
@@ -394,7 +445,7 @@ const phoneTimerTool = createTool({
       .filter(([count]) => count)
       .map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`)
       .join(" and ");
-    return starts({ do: "timer", seconds: total, label }, `A timer for ${long}`);
+    return starts({ do: "timer", seconds: total, label }, `Starting a timer for ${long}`);
   },
 });
 
@@ -411,9 +462,9 @@ const phoneMusicTool = createTool({
     if (!control) return { error: "Ask what they'd like to hear." };
     const says = {
       pause: "Pausing the music",
-      resume: "The music goes on",
-      next: "The next song",
-      previous: "The song before",
+      resume: "Resuming the music",
+      next: "Skipping to the next song",
+      previous: "Going back to the previous song",
     }[control];
     return starts({ do: "music", control }, says);
   },
@@ -450,13 +501,13 @@ const phoneSetTool = createTool({
         : Number(/\d+/.exec(wanted)?.[0] ?? Number.NaN);
       if (Number.isNaN(percent)) return { error: "Ask how loud, in percent." };
       const level = Math.min(100, percent);
-      return starts({ do: "volume", to: level }, `The volume at ${level}%`);
+      return starts({ do: "volume", to: level }, `Setting the volume to ${level}%`);
     }
     if (wanted !== "on" && wanted !== "off") return { error: "Say on or off." };
     const isOn = wanted === "on";
     return setting === "flashlight"
-      ? starts({ do: "flashlight", isOn }, `The flashlight ${wanted}`)
-      : starts({ do: "disturb", isOn }, `Do not disturb ${wanted}`);
+      ? starts({ do: "flashlight", isOn }, `Turning ${wanted} the flashlight`)
+      : starts({ do: "disturb", isOn }, `Turning ${wanted} do not disturb`);
   },
 });
 
@@ -465,7 +516,7 @@ registerToolset({
   always: true,
   describe: (ctx) =>
     ctx.onPhone
-      ? "phone_*: you're on the owner's phone, and these do things there: directions, calls, texts, reading and answering messages, seeing what's on the screen, alarms, timers, music, opening apps, volume, flashlight and do not disturb. Do what they ask with one, straight away. When a name fits several people, ask which one."
+      ? "phone_*: you're on the owner's phone, and these do things there: directions, calls, texts, WhatsApp messages, reading and answering messages, seeing what's on the screen, alarms, timers, music, opening apps, volume, flashlight and do not disturb. Do what they ask with one, straight away. When a name fits several people, ask which one."
       : null,
   tools: (ctx) =>
     ctx.onPhone

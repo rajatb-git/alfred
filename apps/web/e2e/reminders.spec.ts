@@ -12,7 +12,13 @@ test("sets reminders from a chat and in Settings, and removes them", async ({ pa
   await page.goto("/settings/schedules");
   const list = page.getByRole("listitem");
   await expect(list.filter({ hasText: "water the plants" })).toContainText("then every week");
-  await page.getByRole("button", { name: "Add a reminder" }).click();
+  // From the keyboard, the form has the focus, and Escape puts the form away rather than Settings.
+  const add = page.getByRole("button", { name: "Add a reminder" });
+  await add.press("Enter");
+  await expect(page.getByLabel("Remind me to")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await add.click();
   await page.getByLabel("Remind me to").fill("Call the dentist");
   await page.getByLabel("When").fill("2020-01-01T09:00");
   await page.getByRole("button", { name: "Set reminder" }).click();

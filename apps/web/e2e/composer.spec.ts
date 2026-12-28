@@ -148,3 +148,17 @@ test("each chat keeps the model that answered it", async ({ page }) => {
   await chats.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(picker).toHaveAccessibleName(/^Model: Fake Model/);
 });
+
+test("a model with a long name leaves Send on a phone's screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.route("**/api/models", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.models[0].name = "a-model-with-a-long-name:70b-instruct-q4";
+    await route.fulfill({ response, json: body });
+  });
+  await signIn(page);
+  await expect(page.getByRole("button", { name: /^Model: a-model-with/ })).toBeVisible();
+  await composer(page).fill("Good evening");
+  await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport({ ratio: 1 });
+});

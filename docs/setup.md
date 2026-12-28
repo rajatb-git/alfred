@@ -483,9 +483,11 @@ the app builds the next one.
 **On the phone:**
 
 1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
-   the app**. Open the file and allow your browser to install it when Android asks.
+   the app**, which is about 125 MB. Open the file and allow your browser to install it when Android
+   asks. If you have a trial copy of the app, remove that first.
 2. Back on that page press **Connect a phone**, then **Finish in the app**, and **Connect**.
-3. In the app, allow the microphone.
+3. In the app, allow the microphone, and notifications, as he leaves a note there when something went
+   wrong.
 4. Press **Choose** and pick Alfred assistant as the digital assistant app. If holding the power button
    opens something else, set the button to the digital assistant too. On a Pixel that's under
    Settings, System, Gestures, **Press & hold power button**; on a Samsung under Settings, Advanced
@@ -515,7 +517,10 @@ top to bottom in the app:
   He can't stop directions once they run, so he opens Maps for that.
 - "Call Priya", "Text Sam I'm running late". He finds people in your Google contacts, and asks when a
   name fits several. "Call 911" opens the dialer at once, even without a connection to Alfred, and you
-  press the call button, as Android wants. Texts are SMS, not WhatsApp.
+  press the call button, as Android wants. Texts are SMS, unless you say WhatsApp.
+- "Send Dave a WhatsApp saying happy birthday". He opens WhatsApp on Dave's chat with the message
+  written, and you press send, as WhatsApp lets no other app do that. If the number has no country code
+  in your contacts, he takes your SIM's country. He can't call on WhatsApp.
 - "Set an alarm for 6:30 on weekdays", "Ten minute timer for the pasta". They're in the phone's own
   clock. Android lets no other app change or cancel them, so he opens the clock for that. For once on
   a later day he offers a reminder instead.
@@ -573,8 +578,10 @@ answered, not the picture.
   hears his name badly, so use the button.
 - **He stopped being the assistant.** After a force stop of Alfred or of the phone's speech app, some
   Android versions no longer run him. His app says so: choose another assistant, then him again.
-- **A new version:** Alfred doesn't tell you of one. The bottom of the app shows its version, with a
-  button that gets the newest. It installs over the old one and keeps everything.
+- **A new version:** Alfred asks GitHub every six hours while a phone is connected, and sends one
+  notification for each new version. **Alfred on your phone** in his Settings and the bottom of the app
+  say so too. Press **Get the app** there on your phone, or **Get the newest version** in the app, and
+  open the file. It installs over the old one and keeps everything; nothing installs by itself.
 
 **To undo it or change phones:** **Change** under your phone's assistant gives the power button back to
 Gemini, and **Disconnect** forgets Alfred's address and key. If you lose the phone, **Disconnect the

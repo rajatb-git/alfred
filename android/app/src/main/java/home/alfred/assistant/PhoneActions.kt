@@ -16,10 +16,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
 import android.provider.MediaStore
+import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.KeyEvent
+import java.util.Locale
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
@@ -68,6 +70,23 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
                 .putExtra("sms_body", action.getString("text"))
         }
 
+        // Their chat with the text written in. WhatsApp lets no other app press send.
+        "whatsapp" -> {
+            val name = action.getString("name")
+            val number = action.getString("number")
+            val text = Uri.encode(action.getString("text"))
+            val installed = appsOf(context).map { it.activityInfo.packageName }
+            val whatsapp = listOf("com.whatsapp", "com.whatsapp.w4b").find { it in installed }
+                ?: throw PhoneProblem(context.getString(R.string.no_whatsapp, name))
+            // WhatsApp needs the country code, which contacts are often saved without.
+            val country = context.getSystemService(TelephonyManager::class.java).simCountryIso
+                .ifEmpty { Locale.getDefault().country }
+            val fullNumber = PhoneNumberUtils.formatNumberToE164(number, country.uppercase())
+                ?: throw PhoneProblem(context.getString(R.string.no_full_number, name, number))
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${fullNumber.removePrefix("+")}?text=$text"))
+                .setPackage(whatsapp)
+        }
+
         "alarm" -> Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, action.getInt("hour"))
             .putExtra(AlarmClock.EXTRA_MINUTES, action.getInt("minute"))
@@ -112,7 +131,10 @@ fun intentFor(context: Context, action: JSONObject): Intent? {
     return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-/** What they have to do themselves, when he can only open the call or the text, or null. */
+/**
+ * What they have to do themselves, when he can only open the call or the text, or null. That it's so
+ * for every WhatsApp, the server knows and says.
+ */
 fun leftToDo(context: Context, action: JSONObject): String? = when (action.optString("do")) {
     "text" -> intentFor(context, action)?.let { context.getString(R.string.press_send, action.getString("name")) }
     "call" -> if (intentFor(context, action)?.action == Intent.ACTION_DIAL) context.getString(R.string.press_call) else null

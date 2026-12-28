@@ -2,6 +2,7 @@ import {
   type AlfredMessageMetadata,
   chatRequestBodySchema,
   type ParsedChatRequest,
+  type PhoneResult,
   RESEARCH_PROMPT,
   TOOL,
   type ToolsetId,
@@ -22,6 +23,7 @@ import {
   readContext,
   safeTimezone,
 } from "../agent/context";
+import { timeNote } from "../agent/instructions";
 import { toolGroups, unloadedTools } from "../agent/toolsets";
 import type { ProtectedRoutes } from "../app";
 import { type Db, run } from "../db/client";
@@ -117,7 +119,7 @@ const SAYS_IT_STARTS =
 const SAYS_IT_IS_DONE = new RegExp(
   "\\b(it|that|(your|the)( \\w+)? (text|message|email|reply|timer|alarm|reminder|event|appointment|call))(['’]s| is| was| has been| have been)( already| now| just)* (sent|delivered|cancell?ed|deleted|unlocked)\\b|" +
     "\\b(timer|alarm|reminder) (is|has been|was)( already| now)? (set|on|running)\\b|" +
-    "^\\W*(message|text|email|reply) sent\\b|^\\W*(all )?done[.!]",
+    "^\\W*(yes\\W+)?((message|text|email|reply) sent\\b|(sent|it went( out| through)?)\\s*[.!,])|^\\W*(all )?done[.!]",
   "i",
 );
 /** To something he was asked to do, "Sure!" and "The door is now locked" say that it's done too. */
@@ -143,7 +145,11 @@ const isRequest = (text: string) =>
 /** The tools that only look something up, by their names. */
 const LOOKS_UP =
   /(^|_)(use_tools|search|read|list|lists|get|find|states|history|logbook|status|report|check|today|notifications|screen|scores|calculate|money|time|habits|snapshot|drive|research|page|attachment)(_|$)/;
-type AnyPart = { type: string; output?: { error?: unknown } };
+type AnyPart = {
+  type: string;
+  output?: { error?: unknown; says?: string };
+  errorText?: string;
+};
 
 /** Whether a part of a reply is a tool that changes something. */
 export const isActing = ({ type }: { type: string }) =>
@@ -169,9 +175,86 @@ export function claimsToAct(answer: string, before: UIMessage[], hasLooked = fal
   // "I've sent it" is right when that's the last thing that was done. When it was declined, or
   // never reached the phone, it's wrong whatever they asked.
   const latest = before.flatMap(({ parts }) => parts as AnyPart[]).findLast(isActing);
-  if (latest) return !latest.output || Boolean(latest.output.error);
-  return !ASKS_WHETHER.test(asked);
+  if (latest) {
+    const { error, says } = latest.output ?? { error: true };
+    return Boolean(error) || Boolean(says?.startsWith("I can't"));
+  }
+  // Never having done anything, "yes, I sent it" is only right when he has just looked it up.
+  return (has(SAYS_I_DID) && !hasLooked) || !ASKS_WHETHER.test(asked);
 }
+
+/** What's left of an answer without the sentences that say something was done. */
+export const withoutClaims = (answer: string) =>
+  answer
+    .split(/(?<=[.!?])\s+/)
+    .filter((said) => ![SAYS_I_DID, SAYS_IT_STARTS, SAYS_IT_IS_DONE].some((one) => one.test(said)))
+    .join(" ");
+
+/** Words that ask for nothing by themselves. */
+const PLAIN_WORDS =
+  "a an and the my me i m this some to for on in at of up with please can could would will you hey ok okay yes alfred now set start put turn switch make get give take go wake percent today tonight tomorrow morning afternoon evening";
+/** The ways to ask for a message to be sent. */
+const TEXT_WORDS = "tell send say saying let know that message answer reply ask write";
+/** And for music. "Stop the timer" isn't answered by starting one. */
+const MUSIC_WORDS = "play skip stop";
+const NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+
+/** The words of a text to compare: "ten minute" and "10 minutes" are the same. */
+const wordsOf = (text: string) =>
+  (
+    text
+      .toLowerCase()
+      .replace(/\b([ap])\.\s?m\b/g, "$1m")
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).map((word) => (NUMBERS.includes(word) ? `${NUMBERS.indexOf(word)}` : word.replace(/s$/, "")));
+
+type StepPart = {
+  type: string;
+  text?: string;
+  toolName?: string;
+  input?: unknown;
+  output?: unknown;
+};
+
+/**
+ * What the phone tools say they're doing, when that's the whole answer, so the model isn't asked
+ * once more only to put it in words. Every word of the request has to be a plain one or one that a
+ * tool was given or says. In "a ten minute timer, and will it rain", rain isn't, and he goes on.
+ */
+function phoneAnswer(messages: UIMessage[], steps: readonly { content: unknown }[]): string {
+  const parts = steps.flatMap((step) => step.content as StepPart[]);
+  const calls = parts.filter((part) => part.type === "tool-call");
+  const says = parts.flatMap((part) => {
+    const { value } = (part.output ?? {}) as { value?: PhoneResult };
+    return part.toolName?.startsWith("phone_") && value?.action && value.says ? [value.says] : [];
+  });
+  const hasWritten = parts.some((part) => part.type === "text" && part.text?.trim());
+  if (!calls.length || says.length !== calls.length || hasWritten) return "";
+
+  // What came before an answer that settled it isn't part of this request. "Ten minutes", said to
+  // "How long?", belongs to the timer, and to whatever else they asked for with it.
+  let asked = "";
+  for (const message of messages.toReversed()) {
+    if (message.role === "user") asked += ` ${textOf(message)}`;
+    else if (asked) {
+      const wasStopped = (message.metadata as AlfredMessageMetadata | undefined)?.stopped;
+      const hasFailed = (message.parts as AnyPart[]).some((p) => p.errorText || p.output?.error);
+      const said = textOf(message).replace(PLEASANTRY, "").trim();
+      if (said && !said.endsWith("?") && !hasFailed && !wasStopped) break;
+    }
+  }
+  // "An alarm for 8 tonight and 8 tomorrow" is two things, though the second has no new words.
+  if (asked.split(/\b(?:and|then|also|plus)\b/i).length > calls.length) return "";
+  const uses = (tool: string, words: string) =>
+    calls.some(({ toolName }) => toolName === tool) ? words : "";
+  const own = [uses(TOOL.phoneText, TEXT_WORDS), uses(TOOL.phoneMusic, MUSIC_WORDS)];
+  const given = calls.map(({ toolName, input }) => `${toolName} ${JSON.stringify(input)}`);
+  const known = wordsOf([PLAIN_WORDS, ...own, ...given, ...says].join(" "));
+  const words = wordsOf(asked);
+  if (!words.length || !words.every((word) => known.includes(word))) return "";
+  return `${[...new Set(says)].join(". ")}.`;
+}
+
 const NOT_CALLED =
   "You called no tool for that, so nothing has been done, whatever you said. If they asked for something, call the tool for it now. If you can't, say plainly that it isn't done.";
 
@@ -230,6 +313,7 @@ export async function startReply(
   const model = await findModel(modelId);
   const messages = await prepareMessages(body.messages as UIMessage[], model);
   const timezone = safeTimezone(body.timezone);
+  const now = new Date();
   const requestContext = makeRequestContext({
     threadId: body.id,
     modelId,
@@ -237,7 +321,7 @@ export async function startReply(
     think: Boolean(body.think),
     toolsets: body.toolsets,
     timezone,
-    now: new Date(),
+    now,
     ...options,
   });
 
@@ -256,6 +340,16 @@ export async function startReply(
       part.text = `${part.text.slice(0, 1000)}\n[The import reads the rest of the file.]\n</document>`;
     }
   }
+  // At the end of the prompt, so what's before it stays the same (see buildInstructions).
+  const latest = messages.findLastIndex((message) => message.role === "user");
+  const withTime = messages.map((message, i) =>
+    i === latest
+      ? {
+          ...message,
+          parts: [{ type: "text" as const, text: timeNote(now, timezone) }, ...message.parts],
+        }
+      : message,
+  );
   const earlierCalls = (body.messages as UIMessage[])
     .flatMap((message) => message.parts)
     .filter(isToolUIPart)
@@ -274,6 +368,7 @@ export async function startReply(
   const called = new Set<string>();
   let lastOutput: { error?: unknown } | null | undefined;
   let wasTold = false;
+  let phoneSays = "";
   const reply = await handleChatStream({
     mastra: s.mastra,
     agentId: ALFRED_AGENT_ID,
@@ -281,11 +376,17 @@ export async function startReply(
     sendReasoning: true,
     sendSources: true,
     params: {
-      messages,
+      messages: withTime,
       trigger: body.trigger,
       requestContext,
       maxSteps: MAX_STEPS,
-      stopWhen: tooManyWrongCalls,
+      stopWhen: [
+        tooManyWrongCalls,
+        ({ steps }: { steps: readonly { content: unknown }[] }) => {
+          if (options.onPhone) phoneSays = phoneAnswer(body.messages as UIMessage[], steps);
+          return Boolean(phoneSays);
+        },
+      ],
       prepareStep: ({ stepNumber, steps, tools }) => {
         if (options.onlyTools) return { activeTools: options.onlyTools };
         // From the content, as steps from before an approval come back without their toolCalls.
@@ -299,7 +400,7 @@ export async function startReply(
         for (const { name } of toolCalls) called.add(name);
         const said = text.replace(PLEASANTRY, "");
         const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
-        if (!isFinal || wasTold) return undefined;
+        if (!isFinal || wasTold || phoneSays) return undefined;
         const asked = textOf(body.messages.at(-1) as UIMessage);
         const isQuestion = /\?$|^\W*(who|what|which|when|where|why|how|did|is|are)\b/i.test(asked);
         if (options.onlyTools && !called.size && !isQuestion) {
@@ -393,6 +494,14 @@ export async function startReply(
             out.enqueue({ type: "tool-output-available", toolCallId, output });
           }
           finished.clear();
+        }
+        // The model didn't write this answer, so it goes in here, for the chat to have one too.
+        if (chunk.type === "finish" && phoneSays) {
+          out.enqueue({ type: "start-step" });
+          out.enqueue({ type: "text-start", id: "phone" });
+          out.enqueue({ type: "text-delta", id: "phone", delta: phoneSays });
+          out.enqueue({ type: "text-end", id: "phone" });
+          out.enqueue({ type: "finish-step" });
         }
         out.enqueue(chunk);
       },

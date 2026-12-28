@@ -45,10 +45,21 @@ private fun call(context: Context, path: String, body: JSONObject? = null): Stri
         // A slow model can take minutes to answer.
         connection.readTimeout = 180_000
         connection.setRequestProperty("Authorization", "Bearer ${prefs.key}")
+        // So that he can say when there's a newer version.
+        val build = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        connection.setRequestProperty("X-App-Build", build.toString())
         if (body != null) {
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            connection.connect()
+        } catch (_: SocketTimeoutException) {
+            // Nobody's there, which asking again doesn't help.
+            throw ServerProblem(context.getString(R.string.no_answer, host))
+        }
+        if (body != null) {
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
         }
         return when (connection.responseCode) {
@@ -65,12 +76,17 @@ private fun call(context: Context, path: String, body: JSONObject? = null): Stri
     }
 }
 
-/** What's wrong with the connection, or null when Alfred answers and knows this phone. */
-fun connectionProblem(context: Context): String? = try {
-    call(context, "/api/voice/check")
-    null
-} catch (problem: ServerProblem) {
-    problem.message
+/**
+ * Fails with what's wrong when Alfred doesn't answer or doesn't know this phone. Otherwise gives back
+ * the newer version of this app, or null when this is the newest.
+ */
+fun newerVersion(context: Context): String? {
+    val answer = call(context, "/api/voice/check")
+    return try {
+        if (answer.isEmpty()) null else JSONObject(answer).getString("newVersion")
+    } catch (_: JSONException) {
+        throw ServerProblem(context.getString(R.string.odd_answer))
+    }
 }
 
 /**

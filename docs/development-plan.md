@@ -62,15 +62,25 @@ Each line is working, tested, and described for the owner in `docs/status-report
   reading out and answering messages. `MessageService` sees the notifications; they go along with what's
   said, and only reach the model through `phone_notifications`. New ones are read out without it.
   `Screen` holds what was showing when he was opened. It's sent only when `isAboutTheScreen`, its
-  words go in the instructions of that one turn, and `phone_screen` looks at the picture.
+  words go in instructions of their own for that one turn, and `phone_screen` looks at the picture.
   Pictures go to Ollama's provider as base64 text: a Buffer fails there.
   It targets Android 16 (SDK 36). At 37 it would need the local network permission to reach a server
   at home. On Android 17 an app that isn't on the screen is silent, so nothing makes a sound before
   `TalkActivity` shows.
   Plain Kotlin without AndroidX. `AssistantService` is what Android keeps running, and listens when
-  `shouldListen` says so; `TalkActivity` is the conversation. Speech is the phone's own, both ways. It talks to `/api/voice/turn` with the phone's own key, and only then does the server
-  offer `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
-  (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file.
+  `shouldListen` says so; `TalkActivity` is the conversation. Listening is the phone's own speech
+  recognition. His voice is `Voice.kt`: Kyutai's Pocket TTS in sherpa-onnx, loaded while he's open, a
+  piece of a sentence at a time. It speaks like `assets/voice.wav`, the voice the owner picked
+  (Kokoro's George). That sample needs half a second of quiet at both ends, or he swallows first words.
+  Kokoro itself was too slow and skipped names it didn't know, and Supertonic 2, ten times faster, has
+  no British voice. The phone's own voice speaks if his can't be loaded, as in the tests.
+  It talks to `/api/voice/turn` with the phone's own key, and only then does the server offer
+  `phone/tools.ts`. Those only work out what's meant, and the phone does it after he has spoken
+  (`PhoneActions.kt`). A new action goes in `PhoneAction` (shared), a tool and that file. Its `says` is
+  the whole answer when the phone's tools did all they asked for, without the model being asked again:
+  `phoneAnswer` in `chat/route.ts` checks that no word of the request is left over.
+  A new WhatsApp message (`phone_text` with `via: "whatsapp"`) is only opened, through a wa.me link, so
+  it needs no yes, and he says that they have to press send.
   Small models say "Calling Priya now" and call nobody: `claimsToAct` in `chat/route.ts` sends them
   back once, and the voice route owns up if that didn't help. "I've sent it" is checked against the
   last thing that was done in the chat. A yes and a no are settled in `voice/routes.ts` without the
@@ -82,6 +92,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
+  Each request says which build of the app it's from (`X-App-Build`), kept with the phone's key.
+  `phone/updates.ts` compares it with the newest release on GitHub and tells of each version once.
+  1.17, the first one published, sends no build, so a phone that sends none counts as that.
 - **Home habits** (`home/habits.ts`): found in code in two weeks of Home Assistant's logbook, less
   what automations and scripts did. Only things that are safe to do unasked are offered, so never
   opening or unlocking. The button is the owner's OK.
@@ -122,6 +135,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
   calendar, to-dos, home and every other service load with `use_tools` in the chats that need
   them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
+- **A prompt that starts the same.** Ollama reads only what comes after the first difference from the
+  prompt before it, and the tools come after the instructions. So what changes goes last: the time
+  starts the owner's latest message (`timeNote`), and loaded tools follow the ones always there.
 - **Memory.** Alfred remembers facts the owner tells it; Settings, Memory edits them.
 - **Skills.** Three markdown-only trading skills in `apps/server/skills/`.
 - **Notifications.** MQTT from Frigate, the Portfolio Dashboard or any topic; Alfred
@@ -193,11 +209,14 @@ Google Drive took its place. Don't suggest either again.
 Other work:
 
 4. **The Android app** after the owner has used it: what they and the tester rounds find. Ideas that
-   came up: starting a WhatsApp message to someone who hasn't written, hearing "Hey Alfred" while he's
-   speaking (to stop him by voice; needs a real phone to try), and Android's own low-power
-   listening if Google opens it to other assistants. Controlling any app by reading and tapping the
-   screen was left out on purpose.
+   came up: hearing "Hey Alfred" while he's speaking (to stop him by voice; needs a real phone to
+   try), and Android's own low-power listening if Google opens it to other assistants. Controlling
+   any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
+6. **Smaller things seen in the web app** on December 28, not fixed yet: the phone's back button leaves
+   the page when the chat list is open; mail and calendar cards show "14:00" where Today says "2:00 PM";
+   a link to a deleted chat opens an empty one without a word; "Mark as paid" has no undo; the cross
+   and the thumbs-down beside bills, returns and emails look alike on a phone.
 
 ## How to pick this up
 

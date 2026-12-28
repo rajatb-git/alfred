@@ -49,3 +49,44 @@ test("the palette finds a chat, switches theme, and the shortcuts work", async (
   await page.keyboard.press("Control+/");
   await expect(composer(page)).toBeFocused();
 });
+
+test("the palette and shortcuts bring back the chat from behind Today and Settings", async ({
+  page,
+}) => {
+  await signIn(page);
+  await send(page, "Tell me about harbours");
+  const reply = page.getByText(/You said: Tell me about harbours/);
+  await expect(reply).toBeVisible();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const find = page.getByPlaceholder("Find a chat, a model or a setting");
+
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(composer(page)).toBeHidden();
+  await page.keyboard.press("Control+/");
+  await expect(composer(page)).toBeFocused();
+  await page.goBack();
+  await expect(composer(page)).toBeHidden();
+
+  // The chat that's already open, from the day's page.
+  await page.keyboard.press("Control+K");
+  await page.getByRole("option", { name: /Open now/ }).click();
+  await expect(reply).toBeVisible();
+  await expect(find).toHaveCount(0);
+
+  await page.keyboard.press("Control+,");
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Control+K");
+  await find.fill("today");
+  await page.getByRole("option", { name: "Today", exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(settings).toBeHidden();
+
+  await page.keyboard.press("Control+,");
+  await expect(settings).toBeVisible();
+  await page.keyboard.press("Control+Shift+O");
+  await expect(settings).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});

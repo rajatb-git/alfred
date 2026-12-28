@@ -31,6 +31,8 @@
     <string name="answer_question">Would you like to answer?</string>
     <string name="phone_refused">The phone couldn\'t do that. Try again, or do it on the phone yourself.</string>
     <string name="press_send">I\'ve written your text to %1$s, but it hasn\'t gone. Press send in the app that opens.</string>
+    <string name="no_whatsapp">WhatsApp isn\'t on this phone, so your message to %1$s hasn\'t gone. Ask for a text message instead.</string>
+    <string name="no_full_number">I can\'t open WhatsApp for %1$s, as %2$s isn\'t a full phone number. Save it in your contacts with its country code, such as +1, and ask again.</string>
     <string name="press_call">I\'ve put the number in. Press the call button to ring.</string>
     <string name="no_flashlight">This phone has no flashlight.</string>
     <string name="disturb_not_allowed">Alfred isn\'t allowed to change do not disturb yet. Allow it in his app.</string>
@@ -42,7 +44,7 @@
     <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
     <string name="too_slow">Alfred took too long to answer. Ask him again.</string>
     <string name="wrong_key">This phone isn\'t connected to Alfred any more. Connect it again from his Settings.</string>
-    <string name="odd_answer">Alfred answered in a way this app doesn\'t know. Get the newest version at the bottom of the Alfred assistant app.</string>
+    <string name="odd_answer">That answer wasn\'t from Alfred. If this Wi-Fi has a sign-in page, sign in there first. Otherwise get the newest version at the bottom of the Alfred assistant app.</string>
 
     <!-- Setting up -->
     <string name="title">Alfred</string>
@@ -64,6 +66,7 @@
     <string name="android_page">Alfred\'s page in Android</string>
     <string name="android_page_note">If Android calls something a restricted setting, open this, choose “Allow restricted settings” from its menu, and try again. It\'s only in that menu once Android has refused.</string>
     <string name="version">Version %1$s</string>
+    <string name="newer">Version %1$s. Version %2$s is ready.</string>
     <string name="newest">Get the newest version</string>
     <string name="apk" translatable="false">https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk</string>
     <string name="connection">Connection</string>
@@ -89,7 +92,7 @@
     <string name="disturb">Do not disturb</string>
     <string name="disturb_off">Allow this, and Alfred can turn it on and off.</string>
     <string name="messages">Your messages</string>
-    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him.</string>
+    <string name="messages_off">Allow this, and Alfred can read out your notifications and answer messages, such as in WhatsApp. They\'re sent to your own Alfred each time you talk to him. If Android calls it a restricted setting, press “Alfred\'s page in Android” at the bottom first.</string>
     <string name="messages_on">Alfred can read out your notifications and answer messages. He reads each answer back and waits for your yes.</string>
     <string name="read_out">Read new messages out by himself</string>
     <string name="read_out_note">While the phone is locked he only says who wrote, unless he may answer there.</string>

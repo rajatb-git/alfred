@@ -8,6 +8,12 @@ import { CopyField } from "./CopyField";
 import { Fold, shortDate } from "./parts";
 
 const phoneKey = ["phone-key"] as const;
+type PhoneKey = {
+  createdAt: string | null;
+  usedAt: string | null;
+  /** The version of the app that's ready, when the phone has an older one. */
+  newVersion: string | null;
+};
 const APK = "https://github.com/rajatb-git/alfred/releases/latest/download/alfred.apk";
 
 const isAndroid = /Android/i.test(navigator.userAgent);
@@ -22,7 +28,7 @@ export function PhoneSettings() {
   const client = useQueryClient();
   const stored = useQuery({
     queryKey: phoneKey,
-    queryFn: () => api<{ createdAt: string | null; usedAt: string | null }>("/api/phone-key"),
+    queryFn: () => api<PhoneKey>("/api/phone-key"),
     // So the page says so when the phone gets through.
     refetchInterval: ({ state }) => (state.data?.createdAt && !state.data.usedAt ? 3000 : false),
   });
@@ -31,7 +37,7 @@ export function PhoneSettings() {
     mutationFn: () => api<{ key: string; createdAt: string }>("/api/phone-key", { method: "POST" }),
     onSuccess: ({ key, createdAt }) => {
       setFresh(key);
-      client.setQueryData(phoneKey, { createdAt, usedAt: null });
+      client.setQueryData(phoneKey, { createdAt, usedAt: null, newVersion: null });
     },
     onError: (error) => toast.error(error.message),
   });
@@ -39,13 +45,14 @@ export function PhoneSettings() {
     mutationFn: () => api("/api/phone-key", { method: "DELETE" }),
     onSuccess: () => {
       setFresh(null);
-      client.setQueryData(phoneKey, { createdAt: null, usedAt: null });
+      client.setQueryData(phoneKey, { createdAt: null, usedAt: null, newVersion: null });
       toast.success("The phone can't reach Alfred until you connect it again.");
     },
     onError: (error) => toast.error(error.message),
   });
   const createdAt = stored.data?.createdAt;
   const usedAt = stored.data?.usedAt;
+  const newVersion = stored.data?.newVersion;
   // Once the phone has got through, the link has done its work.
   const query =
     fresh && !usedAt && new URLSearchParams({ address: window.location.origin, key: fresh });
@@ -54,25 +61,42 @@ export function PhoneSettings() {
     <Fold
       title="Alfred on your phone"
       status={
-        usedAt
-          ? "A phone is connected"
-          : createdAt
-            ? "Waiting for the phone to connect"
-            : "Make him your Android phone's assistant"
+        newVersion
+          ? `Version ${newVersion} of the app is ready`
+          : usedAt
+            ? "A phone is connected"
+            : createdAt
+              ? "Waiting for the phone to connect"
+              : "Make him your Android phone's assistant"
       }
       isOn={Boolean(usedAt)}
     >
       <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-relaxed">
         The Android app puts Alfred where Gemini is now: on the power button, and on “Hey Alfred”.
-        Install it, then open this page on that phone and connect it.
+        Install it, about 125 MB, then open this page on that phone and connect it.
       </p>
       <div className="mt-3 max-w-prose space-y-3">
+        {newVersion && (
+          <p className="text-foreground text-sm">
+            Version {newVersion} is ready. On your phone, press Get the app and open the file. It
+            keeps everything. If Android won't install it, you have a trial copy: remove that first,
+            then connect the phone again.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
+          <Button variant={newVersion ? "default" : "outline"} asChild>
             <a href={APK}>Get the app</a>
           </Button>
           {!query && (
-            <Button variant="outline" onClick={() => make.mutate()} disabled={make.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                const ends =
+                  "The phone that's connected now stops working until you connect it again.";
+                if (!usedAt || window.confirm(`${ends} Go on?`)) make.mutate();
+              }}
+              disabled={make.isPending}
+            >
               Connect a phone
             </Button>
           )}

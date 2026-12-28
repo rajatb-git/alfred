@@ -10,6 +10,8 @@ import android.app.PendingIntent
 import android.app.Person
 import android.app.RemoteInput
 import android.app.SearchManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -31,6 +33,7 @@ import android.service.notification.StatusBarNotification
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.telephony.SmsManager
+import android.telephony.TelephonyManager
 import android.util.Base64
 import android.widget.TextView
 import java.util.Calendar
@@ -76,6 +79,9 @@ class AlfredTest {
     private val keys = mutableListOf<String?>()
     private var answers = mutableListOf<String>()
     private var status = 200
+    /** What the connection check answers when there's a newer version. */
+    private var check = ""
+    private val builds = mutableListOf<String?>()
     @Volatile private var slowly = 0L
     private val failures = mutableListOf<String>()
     private val alfred = MockWebServer()
@@ -85,7 +91,11 @@ class AlfredTest {
     fun setUp() {
         alfred.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.path == "/api/voice/check") return MockResponse().setResponseCode(if (status == 200) 204 else status)
+                synchronized(builds) { builds += request.getHeader("X-App-Build") }
+                if (request.path == "/api/voice/check") {
+                    val code = if (status == 200 && check.isEmpty()) 204 else status
+                    return MockResponse().setResponseCode(code).setBody(check)
+                }
                 keys += request.getHeader("Authorization")
                 val answer = synchronized(answers) {
                     asked += JSONObject(request.body.readUtf8())
@@ -250,14 +260,67 @@ class AlfredTest {
             assertTrue(connection.text.startsWith("This phone isn't connected to Alfred any more."))
             val top = again.findViewById<TextView>(R.id.todo).text.toString()
             assertEquals("He isn't answering. What's wrong is under Connection.", top)
+            // A new link goes over the one that ended.
+            val link = "alfred://connect?address=http://127.0.0.1:${alfred.port}&key=alfred_new"
+            app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", link))
             again.findViewById<android.view.View>(R.id.paste).performClick()
             assertEquals("alfred_key", Prefs(app).key)
             (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             ShadowLooper.idleMainLooper()
-            assertNull(Prefs(app).key)
-            val todo = again.findViewById<TextView>(R.id.todo).text.toString()
-            assertEquals("Still to do: connect him, make him your assistant.", todo)
+            assertEquals("alfred_new", Prefs(app).key)
         }
+        setup.findViewById<android.view.View>(R.id.paste).performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        ShadowLooper.idleMainLooper()
+        assertNull(Prefs(app).key)
+        assertEquals("Still to do: connect him, make him your assistant.", setup.findViewById<TextView>(R.id.todo).text.toString())
+    }
+
+    @Test
+    fun speaksAPieceAtATimeAndSpellsOutLongNumbers() {
+        val words = "Your text message to (555) 010-0122: I'm running late. Should I send it to him?\nOk :)\n…"
+        val spoken = listOf(
+            "Your text message to five five five, zero one zero, zero one two two:",
+            "I'm running late.",
+            // On its own, a word or two makes the voice ramble.
+            "Should I send it to him? Ok :)",
+        )
+        assertEquals(spoken, piecesOf(words))
+        assertEquals(listOf("Dr. Lee moved your visit to seven AM."), piecesOf("Dr. Lee moved your visit to 7:00 AM."))
+        val numbers = "$1,240 on food, $12.40 on coffee, 62°F at 6:05, and 1423 Clark St."
+        assertEquals(
+            "one thousand two hundred forty dollars on food, twelve dollars and forty cents on coffee, " +
+                "62 degrees at six oh five, and 1423 Clark St.",
+            piecesOf(numbers).joinToString(" "),
+        )
+        val long = "Tomorrow you have the dentist at nine in the morning at the usual place, then lunch with Sam."
+        assertEquals(listOf(long.substringBefore(" then"), "then lunch with Sam."), piecesOf(long))
+        // The voice itself needs the phone, and here the phone's own speaks.
+        assertFalse(Voice.works)
+    }
+
+    @Test
+    fun saysWhenANewerVersionIsReady() {
+        fun shownOnceChecked(): String {
+            val setup = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            val until = System.currentTimeMillis() + 5_000
+            while (setup.findViewById<TextView>(R.id.connection).text.startsWith("Checking") && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+            assertTrue(setup.findViewById<TextView>(R.id.connection).text.startsWith("Connected"))
+            return setup.findViewById<TextView>(R.id.version).text.toString()
+        }
+        assertEquals("Version 1.1", shownOnceChecked())
+        check = """{"newVersion":"1.18"}"""
+        assertEquals("Version 1.1. Version 1.18 is ready.", shownOnceChecked())
+        // He's told which one this is, by the check and by what's said.
+        answers += """{"speech":"Hello.","continueConversation":false}"""
+        say(app, "hello", "01J")
+        assertEquals(listOf("1", "1", "1"), builds)
+        // Such as the sign-in page of a hotel's Wi-Fi.
+        check = "<html>"
+        assertThrows(ServerProblem::class.java) { newerVersion(app) }
     }
 
     @Test
@@ -627,6 +690,64 @@ class AlfredTest {
         val play = intent("""{"do":"play","what":"Miles Davis"}""")!!
         assertEquals("com.google.android.apps.youtube.music", play.`package`)
         assertEquals("Miles Davis", play.getStringExtra(SearchManager.QUERY))
+    }
+
+    private fun whatsapp(number: String) =
+        """{"do":"whatsapp","number":"$number","name":"Dave","text":"Happy birthday & see you?"}"""
+
+    @Test
+    fun opensTheirChatInWhatsappWithTheTextWrittenIn() {
+        val sim = shadowOf(app.getSystemService(TelephonyManager::class.java))
+        fun problem(number: String) = assertThrows(PhoneProblem::class.java) { intent(whatsapp(number)) }.message
+        val missing = "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead."
+        assertEquals(missing, problem("+13125550123"))
+
+        install("com.whatsapp.w4b", "WhatsApp Business")
+        assertEquals("com.whatsapp.w4b", intent(whatsapp("+13125550123"))?.`package`)
+        install("com.whatsapp", "WhatsApp")
+        sim.setSimCountryIso("us")
+        val chat = intent(whatsapp("3125550123"))!!
+        assertEquals(Intent.ACTION_VIEW, chat.action)
+        assertEquals("com.whatsapp", chat.`package`)
+        assertEquals("https://wa.me/13125550123?text=Happy%20birthday%20%26%20see%20you%3F", chat.dataString)
+        // A number that has its country keeps it, whatever the SIM's is.
+        assertEquals("/442079460958", intent(whatsapp("+442079460958"))?.data?.path)
+        sim.setSimCountryIso("gb")
+        assertEquals("/442079460958", intent(whatsapp("02079460958"))?.data?.path)
+        for (wrong in listOf("5550123", "3125550123", "*100#")) {
+            assertTrue(problem(wrong)!!.startsWith("I can't open WhatsApp for Dave, as $wrong isn't a full phone number."))
+        }
+    }
+
+    @Test
+    fun opensAWhatsappMessageOnceThePhoneIsUnlocked() {
+        install("com.whatsapp", "WhatsApp")
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        Prefs(app).answersLocked = true
+        val words = "You have no messages. I can't press send in WhatsApp, so I'm opening your message to Dave there for you to send."
+        answer(words, """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
+        open()
+        hear("send Dave a WhatsApp saying happy birthday")
+        waitFor(R.id.status, "Unlock your phone first")
+        assertNull(shadowOf(app).nextStartedActivity)
+        keyguard.setKeyguardLocked(false)
+        ShadowLooper.idleMainLooper()
+        val said = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).spokenTextList.toList()
+        assertEquals(listOf("Unlock your phone first", words), said)
+        assertEquals("com.whatsapp", shadowOf(app).nextStartedActivity.`package`)
+    }
+
+    @Test
+    fun saysSoWhenThereIsNoWhatsapp() {
+        answer("I'm opening WhatsApp.", """"continueConversation":false,"needsOk":false,"actions":[${whatsapp("+13125550123")}]""")
+        open()
+        hear("send Dave a WhatsApp saying happy birthday")
+        val problem = "WhatsApp isn't on this phone, so your message to Dave hasn't gone. Ask for a text message instead."
+        waitFor(R.id.words, problem)
+        // Not that he's opening it first.
+        assertEquals(listOf(problem), shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).spokenTextList.toList())
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test

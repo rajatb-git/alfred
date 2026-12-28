@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { showChat } from "@/features/trips/route";
 import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { browserTimezone } from "@/stores/chat-settings";
 import { Field, PageHeading, Section, timeAgo } from "./parts";
 import { Reminders } from "./Reminders";
-import { closeSettings, openSettings } from "./route";
+import { openSettings } from "./route";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -193,7 +194,7 @@ function ScheduleItem({ schedule, onEdit }: { schedule: ScheduleRecord; onEdit: 
   const client = useQueryClient();
   const changed = useSchedulesChanged();
   const openChat = (chatId: string) => {
-    closeSettings();
+    showChat();
     void aui
       .threads()
       .reload()
