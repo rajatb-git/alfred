@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shirt and jacket of Alfred's icon, as in apps/web/public/icon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#132a30" android:pathData="M0,0H512V512H0Z" />
+    <path android:fillColor="#f6ecd6" android:pathData="M57,-100H455L256,470Z" />
+    <path android:fillColor="#132a30" android:pathData="M243,300a13,13 0,1 0,26 0a13,13 0,1 0,-26 0Z" />
+    <path android:fillColor="#132a30" android:pathData="M243,366a13,13 0,1 0,26 0a13,13 0,1 0,-26 0Z" />
+    <group android:translateX="256" android:translateY="170" android:scaleX="1.32" android:scaleY="1.32">
+        <path
+            android:fillColor="#dcb566"
+            android:pathData="M-14,-16 L-92,-50 Q-100,0 -92,50 L-14,16Z"
+            android:strokeColor="#dcb566"
+            android:strokeWidth="16"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#dcb566"
+            android:pathData="M14,-16 L92,-50 Q100,0 92,50 L14,16Z"
+            android:strokeColor="#dcb566"
+            android:strokeWidth="16"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#a97f35"
+            android:pathData="M-9,-29H9a15,15 0,0 1,15 15V14a15,15 0,0 1,-15 15H-9a15,15 0,0 1,-15 -15V-14a15,15 0,0 1,15 -15Z" />
+    </group>
+</vector>

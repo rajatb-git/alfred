@@ -1,4 +1,4 @@
-import { saidYes } from "@alfred/shared";
+import { type PhoneAction, saidYes } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { buildInstructions } from "../agent/instructions";
@@ -27,7 +27,7 @@ afterEach(() => {
   setModelOverride(null);
 });
 
-async function setup() {
+async function setup(who: "voice" | "phone" = "voice") {
   const h = await createHarness({
     agents: { alfred: createAlfredAgent() },
     routes: [homeRoutes, voiceKeyRoutes],
@@ -37,17 +37,22 @@ async function setup() {
     method: "PUT",
   });
   expect(connected.status).toBe(200);
-  const { key } = (await (await h.request("/api/voice-key", { method: "POST" })).json()) as {
+  const { key } = (await (await h.request(`/api/${who}-key`, { method: "POST" })).json()) as {
     key: string;
   };
-  // Home Assistant has no session, only the key.
+  // Home Assistant and the phone have no session, only the key.
   const say = async (text: string, conversationId = "01JVOICE") => {
     const res = await h.anonymous("/api/voice/turn", {
       ...json({ text, conversationId, timezone: "America/Chicago" }),
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(200);
-    return (await res.json()) as { speech: string; continueConversation: boolean };
+    return (await res.json()) as {
+      speech: string;
+      continueConversation: boolean;
+      needsOk: boolean;
+      actions: PhoneAction[];
+    };
   };
   return { h, key, say };
 }
@@ -107,6 +112,43 @@ describe("talking to Alfred through Home Assistant", () => {
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("talking to Alfred on the phone", () => {
+  it("starts directions there, to home by Home Assistant's zone or to an address", async () => {
+    const { say } = await setup("phone");
+    const { actions, needsOk } = await say("navigate to home");
+    expect(needsOk).toBe(false);
+    expect(actions).toEqual([{ do: "navigate", to: "41.9434,-87.6553", by: "car" }]);
+    const there = await say("navigate to 12 mill lane, springfield");
+    // Only this answer's directions, not the ones before.
+    expect(there.actions).toEqual([{ do: "navigate", to: "12 mill lane, springfield", by: "car" }]);
+  });
+
+  it("asks before a lock, and says that it needs an OK", async () => {
+    const { say } = await setup("phone");
+    expect(await say("unlock the front door")).toMatchObject({ needsOk: true, actions: [] });
+    expect(await say("yes")).toMatchObject({ needsOk: false });
+    expect(home.entity("lock.front_door")?.state).toBe("unlocked");
+  });
+
+  it("has a key of its own, and gives the speaker at home no directions to start", async () => {
+    const { h, key, say } = await setup();
+    let tools: string[] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        tools = (options.tools ?? []).map((tool) => tool.name);
+        return { text: "Good evening." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await say("good evening");
+    expect(tools).not.toContain("phone_navigate");
+    await h.request("/api/phone-key", { method: "POST" });
+    await h.request("/api/phone-key", { method: "DELETE" });
+    const headers = { authorization: `Bearer ${key}` };
+    expect((await h.anonymous("/api/voice/check", { headers })).status).toBe(204);
   });
 });
 

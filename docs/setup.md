@@ -443,8 +443,62 @@ To stop it, press **Remove the key** in Alfred, or remove the integration in Hom
 
 ## Alfred on your phone
 
-Android only lets a native app be the default assistant, so Alfred can't take over the
-power button. Installed to the home screen, it comes close:
+Alfred comes to an Android phone in two ways that work side by side: the web app on your home
+screen, for chats and notifications, and an app that makes him the phone's assistant.
+
+### As your phone's assistant
+
+The app in `android/` takes Gemini's place on the power button or the swipe from a corner, and can
+listen for "Hey Alfred". You talk, he answers out loud, and "navigate to home" starts Google Maps.
+It needs Android 12 or later, and an address for Alfred that your phone can reach where you are.
+
+**Once, before the first version:** the app is built on GitHub after each change is merged, and
+signed with a key of your own, as a phone only takes updates signed with the same key. Make the key
+on any computer with OpenSSL, such as Alfred's container:
+
+```bash
+openssl req -x509 -newkey rsa:4096 -nodes -days 36500 -subj "/CN=Alfred" -keyout key.pem -out cert.pem
+```
+
+It asks for a new password next. Choose one and keep it:
+
+```bash
+openssl pkcs12 -export -name alfred -inkey key.pem -in cert.pem -out alfred.p12
+```
+
+```bash
+base64 -w0 alfred.p12
+```
+
+On GitHub, open the repository's Settings, Secrets and variables, Actions, and add two repository
+secrets: `ANDROID_KEY`, with the long line that was printed, and `ANDROID_KEY_PASSWORD`, with the
+password. Keep `alfred.p12` somewhere safe and delete the two `.pem` files. Without that file a new
+version can't update the app, and you'd have to remove it and install it again.
+
+**On the phone:**
+
+1. In the browser, open Alfred's Settings, Connections, **Alfred on your phone**, and press **Get
+   the app**. Open the file and allow your browser to install it when Android asks. Later versions
+   install the same way, over the old one.
+2. Back on that page press **Connect this phone**, then **Finish in the app**, and **Connect**.
+3. In the app, allow the microphone.
+4. Press **Choose** and pick Alfred as the digital assistant app. If your phone won't let you, open
+   Alfred's page under Settings, Apps, and allow restricted settings from its menu first. On a
+   Samsung, also set the side button to open the digital assistant when it's held.
+5. Choose when he listens for **"Hey Alfred"**: never, while the screen is on, while charging or
+   connected to your car, or always. Listening keeps the phone awake, so more of it uses more
+   battery. For the car, Android asks to let Alfred see Bluetooth devices, to know which is a car.
+
+Installing a new version keeps all of this. Force-stopping Alfred in Android's settings doesn't:
+Android then takes another assistant, and you choose him again.
+
+What you say is turned into text by the phone's own speech recognition, on the phone where it can,
+and otherwise by Google's. "Hey Alfred" itself is always heard on the phone. The app only holds a
+key for talking to Alfred; **Disconnect the phone** in his Settings ends it if you lose the phone.
+Until you turn on **Answer while the phone is locked**, he asks you to unlock it first. Anything
+that needs your OK, such as a lock or sending mail, waits for an unlocked phone either way.
+
+### On your home screen
 
 1. Open Alfred in Chrome at its HTTPS address, then **Add to home screen** from Chrome's
    menu. If Alfred is already there from before this version, remove it and add it again,

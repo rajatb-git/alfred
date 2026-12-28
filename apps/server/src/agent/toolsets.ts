@@ -17,7 +17,7 @@ type ToolGroup = {
 };
 
 type ToolsetProvider = {
-  id: BuiltinToolsetId | "mcp";
+  id: BuiltinToolsetId | "mcp" | "phone";
   /** One line for Alfred's instructions describing what this toolset is for. */
   describe?: (ctx: AlfredContext) => Promise<string | null> | string | null;
   /** Tools for this request; may be empty, for example when no account is connected. */
@@ -41,7 +41,7 @@ export function registerToolset(provider: ToolsetProvider): void {
 function enabled(provider: ToolsetProvider, ctx: AlfredContext): boolean {
   if (provider.always) return true;
   if (provider.id === "mcp") return ctx.toolsets.some((id) => id.startsWith("mcp:"));
-  return ctx.toolsets.includes(provider.id);
+  return ctx.toolsets.some((id) => id === provider.id);
 }
 
 /** Most of what's said to the voice assistant is about the house, so there it's always loaded. */

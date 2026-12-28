@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alfred</string>
+
+    <!-- Talking -->
+    <string name="listening">Listening</string>
+    <string name="thinking">Thinking</string>
+    <string name="speaking">Tap to interrupt</string>
+    <string name="idle">Tap to talk</string>
+    <string name="unlock_first">Unlock your phone first</string>
+    <string name="cannot_hear">The phone couldn\'t turn that into text (error %1$d). Try again.</string>
+    <string name="no_speech_service">This phone has no speech recognition. Install or turn on Speech Recognition and Synthesis from Google.</string>
+    <string name="no_maps">There\'s no maps app on this phone to give directions.</string>
+    <string name="no_answer">Alfred can\'t be reached at %1$s. Check your connection, and that he\'s running.</string>
+    <string name="too_slow">Alfred took too long to answer.</string>
+    <string name="wrong_key">This phone isn\'t connected to Alfred any more. Connect it again from his Settings.</string>
+    <string name="odd_answer">Alfred answered in a way this app doesn\'t know. It may need an update.</string>
+
+    <!-- Setting up -->
+    <string name="connection">Connection</string>
+    <string name="not_connected">On this phone, open Alfred in the browser. In Settings, Connections, Alfred on your phone, press Connect this phone, then Finish in the app.</string>
+    <string name="connected">Connected to %1$s</string>
+    <string name="paste">Paste the link instead</string>
+    <string name="not_a_link">That isn\'t the link from Alfred\'s settings. Copy it there first.</string>
+    <string name="connect_question">Connect this phone to Alfred at %1$s? What you say to him goes there.</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="microphone">Microphone</string>
+    <string name="microphone_off">Alfred needs it to hear you.</string>
+    <string name="microphone_on">Allowed</string>
+    <string name="allow">Allow</string>
+    <string name="assistant">Your phone\'s assistant</string>
+    <string name="assistant_off">Choose Alfred as the digital assistant app, and he answers the power button or the swipe from a corner in place of Gemini.</string>
+    <string name="assistant_on">Alfred is your assistant.</string>
+    <string name="choose">Choose</string>
+    <string name="hey_alfred">Listen for “Hey Alfred”</string>
+    <string name="hey_alfred_note">It\'s heard on the phone, and nothing is sent before it. Listening keeps the phone awake, so it uses battery, and the microphone dot shows. Alfred has to be your assistant.</string>
+    <string name="listen_never">Off</string>
+    <string name="listen_screen">While the screen is on</string>
+    <string name="listen_car">While charging, or connected to your car</string>
+    <string name="listen_always">Always</string>
+    <string name="locked">Answer while the phone is locked</string>
+    <string name="locked_note">Off, he asks you to unlock it first. On, anyone holding your phone can ask him about your mail, calendar and home. Anything that needs your OK waits for you to unlock it either way.</string>
+    <string name="try_it">Talk to Alfred</string>
+    <string name="listening_channel">Listening for “Hey Alfred”</string>
+    <string name="listening_note">Tap to change when Alfred listens.</string>
+</resources>

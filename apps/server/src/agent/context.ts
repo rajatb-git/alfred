@@ -10,8 +10,10 @@ export type AlfredContext = {
   toolsets: ToolsetId[];
   timezone: string;
   now: Date;
-  /** The reply is spoken by Home Assistant's voice assistant. */
+  /** The reply is read aloud. */
   voice?: boolean;
+  /** They're talking to the app on their phone, which can do things there. */
+  onPhone?: boolean;
 };
 
 const KEY = "alfred";

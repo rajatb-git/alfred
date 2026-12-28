@@ -31,7 +31,8 @@ export const PAGES: Record<SettingsSection, { name: string; Icon: LucideIcon; wo
   connections: {
     name: "Connections",
     Icon: PlugIcon,
-    words: "home assistant voice proxmox maps places flights flightaware mcp servers key",
+    words:
+      "home assistant voice android phone app proxmox maps places flights flightaware mcp servers key",
   },
   notifications: {
     name: "Notifications",

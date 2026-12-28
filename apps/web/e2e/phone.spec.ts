@@ -1,0 +1,26 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
+
+test("connects the Android app with a link only it can open, and disconnects it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/connections");
+  await page.getByRole("button", { name: /^Alfred on your phone/ }).click();
+  await expect(page.getByRole("link", { name: "Get the app" })).toHaveAttribute(
+    "href",
+    /releases\/latest\/download\/alfred\.apk$/,
+  );
+  await page.getByRole("button", { name: "Connect this phone" }).click();
+  const link = await page.getByRole("link", { name: "Finish in the app" }).getAttribute("href");
+  expect(link).toMatch(/^intent:\/\/connect\?.*#Intent;scheme=alfred;package=home\.alfred\./);
+
+  // The key in it lets the phone talk to Alfred, until it's disconnected.
+  const key = new URLSearchParams(link!.split("?")[1]!.split("#")[0]).get("key");
+  const headers = { authorization: `Bearer ${key}` };
+  expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(204);
+  await page.getByRole("button", { name: "Disconnect the phone" }).click();
+  await expect(page.getByRole("button", { name: "Connect this phone" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Finish in the app" })).toHaveCount(0);
+  expect((await page.request.get("/api/voice/check", { headers })).status()).toBe(401);
+});

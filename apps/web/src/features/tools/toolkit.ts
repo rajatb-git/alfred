@@ -2,7 +2,14 @@ import { TOOL } from "@alfred/shared";
 import type { ToolCallMessagePartComponent, Toolkit } from "@assistant-ui/react";
 import { Component, createElement, type ReactNode } from "react";
 import { BillsCard, BillUpdateCard } from "./bills/BillsCard";
-import { ContactsCard, DriveCard, PlacesCard, SportsCard, SumCard } from "./everyday/EverydayCards";
+import {
+  ContactsCard,
+  DriveCard,
+  NavigateCard,
+  PlacesCard,
+  SportsCard,
+  SumCard,
+} from "./everyday/EverydayCards";
 import { CalendarListCard } from "./google/CalendarListCard";
 import { DriveReadCard, DriveSearchCard } from "./google/DriveCards";
 import { EmailDraftCard, EmailReplyCard, EmailSendCard } from "./google/EmailComposeCard";
@@ -151,6 +158,7 @@ const toolkit: Toolkit = {
   [TOOL.tripsToday]: { type: "backend", display: "standalone", render: TripTodayCard },
   [TOOL.placesFind]: { type: "backend", display: "standalone", render: PlacesCard },
   [TOOL.placesDrive]: { type: "backend", display: "standalone", render: DriveCard },
+  [TOOL.phoneNavigate]: { type: "backend", display: "standalone", render: NavigateCard },
   [TOOL.contactsFind]: { type: "backend", display: "standalone", render: ContactsCard },
   [TOOL.calculate]: { type: "backend", display: "standalone", render: SumCard },
   [TOOL.convertMoney]: { type: "backend", display: "standalone", render: SumCard },

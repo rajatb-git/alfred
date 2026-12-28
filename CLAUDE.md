@@ -57,6 +57,9 @@ pnpm workspace, Node 22 or later (the owner runs Node 26 through nvm), TypeScrip
 - `packages/shared`: types and names shared by both apps.
 - `home-assistant/custom_components/alfred`: the Home Assistant integration that makes
   Alfred HA's conversation agent (Python; copied into HA's `config/custom_components`).
+- `android/`: the Android app that makes Alfred the phone's assistant. Plain Kotlin and XML views, no
+  AndroidX. Built and published by `.github/workflows/android.yml`; the signing key is a GitHub
+  secret, never in the repository.
 - `deploy/`: install script, self-update (`update.sh`), systemd units, Docker Compose, Caddy and env examples.
 
 ## Checks
@@ -89,6 +92,12 @@ The Home Assistant integration has its own tests. In a Python 3.13 virtualenv wi
 
 ```bash
 cd home-assistant && python -m pytest -q
+```
+
+The Android app needs JDK 21, Gradle 8.14 and the Android SDK (`ANDROID_HOME`):
+
+```bash
+cd android && gradle testDebugUnitTest assembleDebug
 ```
 
 The fake iCloud (`testing/fake-imap.ts`) takes the password "good-pass-word".

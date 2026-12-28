@@ -1,6 +1,7 @@
 import type {
   ContactsResult,
   DriveResult,
+  NavigateResult,
   PlacesResult,
   SportsResult,
   SumResult,
@@ -83,6 +84,23 @@ export const PlacesCard: ToolCallMessagePartComponent<{ query?: string }, Places
       </Entries>
     </>
   );
+};
+
+/** phone_navigate: the directions the phone app starts. */
+export const NavigateCard: ToolCallMessagePartComponent<{ to?: string }, NavigateResult> = ({
+  result,
+  status,
+}) => {
+  const icon = <NavigationIcon />;
+  if (!result) {
+    return (
+      <Waiting icon={icon} status={status}>
+        Finding the way
+      </Waiting>
+    );
+  }
+  if (result.error) return <Problem icon={icon}>{result.error}</Problem>;
+  return <Line icon={icon}>Directions to {result.name} on your phone</Line>;
 };
 
 /** places_drive: how long it takes, and ways to set off. */

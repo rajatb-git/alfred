@@ -1,0 +1,172 @@
+package home.alfred.assistant
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.PowerManager
+import android.service.voice.VoiceInteractionService
+import android.service.voice.VoiceInteractionSession
+import android.service.voice.VoiceInteractionSessionService
+import android.util.Log
+
+private const val CHANNEL = "listening"
+private const val NOTIFICATION = 1
+private val CARS = setOf(
+    BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO,
+    BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE,
+)
+
+fun shouldListen(listen: Listen, isScreenOn: Boolean, isCharging: Boolean, isInCar: Boolean) =
+    when (listen) {
+        Listen.NEVER -> false
+        Listen.SCREEN_ON -> isScreenOn
+        Listen.CHARGING_OR_CAR -> isCharging || isInCar
+        Listen.ALWAYS -> true
+    }
+
+/**
+ * Android keeps this running for as long as Alfred is the phone's assistant. It opens him from the
+ * lock screen, and listens for "Hey Alfred" when the owner wants that.
+ */
+class AssistantService : VoiceInteractionService() {
+    private var wakeWord: WakeWord? = null
+    private var isCharging = false
+
+    private val phoneChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_POWER_CONNECTED) isCharging = true
+            if (intent.action == Intent.ACTION_POWER_DISCONNECTED) isCharging = false
+            update()
+        }
+    }
+    private val soundChanged = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<AudioDeviceInfo>) = update()
+        override fun onAudioDevicesRemoved(removed: Array<AudioDeviceInfo>) = update()
+    }
+
+    override fun onReady() {
+        super.onReady()
+        if (running != null) return
+        running = this
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        isCharging = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        val changes = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        registerReceiver(phoneChanged, changes)
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(soundChanged, null)
+        update()
+    }
+
+    override fun onShutdown() {
+        shutDown()
+        super.onShutdown()
+    }
+
+    override fun onDestroy() {
+        shutDown()
+        super.onDestroy()
+    }
+
+    private fun shutDown() {
+        if (running !== this) return
+        running = null
+        unregisterReceiver(phoneChanged)
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(soundChanged)
+        wakeWord?.stop()
+        wakeWord = null
+    }
+
+    override fun onLaunchVoiceAssistFromKeyguard() = showSession(Bundle(), 0)
+
+    /** Starts or stops listening, after anything it depends on has changed. */
+    private fun update() {
+        val isAllowed = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val isScreenOn = getSystemService(PowerManager::class.java).isInteractive
+        val listens = isAllowed && !isTalking &&
+            shouldListen(Prefs(this).listen, isScreenOn, isCharging, isInCar())
+        if (listens == (wakeWord?.isListening == true)) return
+        wakeWord?.stop()
+        wakeWord = null
+        if (!listens) return stopForeground(STOP_FOREGROUND_REMOVE)
+        try {
+            startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (problem: IllegalStateException) {
+            // Android keeps the assistant going without it, only then there's no notification.
+            Log.w("Alfred", "Listening without a notification", problem)
+        }
+        wakeWord = WakeWord(this) { mainExecutor.execute { showSession(Bundle(), 0) } }
+    }
+
+    // Without the permission, nothing counts as a car.
+    @SuppressLint("MissingPermission")
+    private fun isInCar(): Boolean {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return false
+        val bluetooth = getSystemService(BluetoothManager::class.java)?.adapter ?: return false
+        return getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { BluetoothAdapter.checkBluetoothAddress(it.address) }
+            .any { bluetooth.getRemoteDevice(it.address).bluetoothClass?.deviceClass in CARS }
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.listening_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+        val settings = Intent(this, MainActivity::class.java)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.listening_channel))
+            .setContentText(getString(R.string.listening_note))
+            .setContentIntent(PendingIntent.getActivity(this, 0, settings, PendingIntent.FLAG_IMMUTABLE))
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private var running: AssistantService? = null
+
+        /** Two can't have the microphone at once, so he doesn't listen for his name meanwhile. */
+        var isTalking = false
+            set(value) {
+                field = value
+                update()
+            }
+
+        /** After the owner changed something in the app. */
+        fun update() = running?.update() ?: Unit
+    }
+}
+
+/** Opens Alfred over whatever is on the screen, from the power button, a swipe or his name. */
+class SessionService : VoiceInteractionSessionService() {
+    override fun onNewSession(args: Bundle?) = object : VoiceInteractionSession(this) {
+        override fun onShow(args: Bundle?, showFlags: Int) {
+            super.onShow(args, showFlags)
+            val talk = Intent(context, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(talk)
+            // Not at once: Android is still opening the session.
+            mainExecutor.execute { finish() }
+        }
+    }
+}
