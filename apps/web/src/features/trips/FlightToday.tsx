@@ -8,7 +8,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Documents } from "./Documents";
-import { degrees, skyOf, timeAt } from "./format";
+import { dayAt, degrees, skyOf, span, timeAt, weekdayAt } from "./format";
 import { useTripChange } from "./queries";
 
 type Status = NonNullable<TripFlight["status"]>;
@@ -18,7 +18,7 @@ const minutesBetween = (from?: string, to?: string) =>
 
 function statusWords({ state, scheduledOut, leaves }: Status): { words: string; bad?: boolean } {
   if (state === "delayed") {
-    return { words: `Delayed ${minutesBetween(scheduledOut, leaves)} minutes`, bad: true };
+    return { words: `Delayed ${span(minutesBetween(scheduledOut, leaves))}`, bad: true };
   }
   if (state === "cancelled") return { words: "Cancelled", bad: true };
   if (state === "diverted") return { words: "Going to another airport", bad: true };
@@ -34,6 +34,7 @@ function End({
   airport,
   time,
   scheduled,
+  day,
   terminal,
   gate,
   weather,
@@ -42,6 +43,8 @@ function End({
   airport?: TripFlight["origin"];
   time?: string;
   scheduled?: string;
+  /** The day it's booked for, as a night flight lands on another. */
+  day: string;
   terminal?: string;
   gate?: string;
   weather?: AirportWeather;
@@ -57,6 +60,9 @@ function End({
       {time && (
         <p className="text-foreground text-lg tabular-nums">
           {timeAt(time, airport?.timezone)}
+          {dayAt(time, airport?.timezone) !== day && (
+            <span className="text-base"> {weekdayAt(time, airport?.timezone)}</span>
+          )}
           {changed && (
             <s className="text-muted-foreground ms-2 text-base">
               {timeAt(scheduled!, airport?.timezone)}
@@ -199,6 +205,7 @@ export function FlightToday({
         <End
           label="From"
           airport={origin}
+          day={booking.start.slice(0, 10)}
           time={status?.leaves ?? flight?.leavesAt}
           scheduled={status?.scheduledOut}
           terminal={status?.terminal}
@@ -208,7 +215,8 @@ export function FlightToday({
         <End
           label="To"
           airport={destination}
-          time={status?.arrives}
+          day={booking.start.slice(0, 10)}
+          time={status?.arrives ?? flight?.arrivesAt}
           scheduled={status?.scheduledIn}
           terminal={status?.arrivalTerminal}
           gate={status?.arrivalGate}
@@ -245,7 +253,12 @@ export function FlightToday({
           </Button>
         </div>
       )}
-      {flight?.statusNote && <p className="text-muted-foreground mt-3">{flight.statusNote}</p>}
+      {flight?.statusNote && (
+        <p className="text-muted-foreground mt-3">
+          {flight.statusNote}
+          {flight.isOld && ` This is as it was at ${timeAt(status!.checkedAt)}.`}
+        </p>
+      )}
       {!hasFlightStatus && flight?.number && (
         <p className="text-muted-foreground mt-3">
           Add a FlightAware key to see delays, gates and bag belts here.{" "}

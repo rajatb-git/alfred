@@ -1,4 +1,4 @@
-import type { Watching } from "@alfred/shared";
+import type { Brief, Watching } from "@alfred/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { homeRoutes } from "../home/routes";
 import { addFact } from "../memory/store";
@@ -132,9 +132,10 @@ it("only counts weather that's there when the plane is", async () => {
     "api.weather.gov": warning("Severe Thunderstorm Warning", "08:00", "09:45"),
   });
   const { look } = await setup("2026-12-22T17:00", "2026-12-22T20:10", { hasKey: false });
-  expect((await look())[0]).toMatchObject({ level: "good", reasons: [] });
+  // Without its status it's never called calm.
+  expect((await look())[0]).toMatchObject({ level: "watch", reasons: [] });
   expect((await look())[0]!.says).toBe(
-    "Nothing in its way so far, and no bad weather at ORD or EWR.",
+    "Alfred can't see whether it's on time. There's no bad weather at ORD or EWR.",
   );
 
   // The afternoon before, a warning for the evening of the flight counts already.
@@ -185,7 +186,7 @@ it("follows a flight until its bags are found, and a connection that can't be ma
   const { look, h, trip } = await setup("2026-12-22T08:00", "2026-12-22T12:00");
   const left = { actual_out: "2026-12-22T14:00:00Z", actual_off: "2026-12-22T14:10:00Z" };
   now(left);
-  expect((await look())[0]!.says).toBe("It has left, and lands at 12:00 PM.");
+  expect((await look())[0]!.says).toBe("It has left, and lands at 12:00 PM Newark time.");
   now({ ...left, diverted: true });
   expect((await look())[0]!.says).toMatch(/^It's going to another airport/);
   now({ cancelled: true });
@@ -212,7 +213,10 @@ it("follows a flight until its bags are found, and a connection that can't be ma
   now({ ...left, actual_in: "2026-12-22T17:00:00Z", baggage_claim: "4" });
   vi.setSystemTime(new Date("2026-12-22T17:30:00Z"));
   const landed = (await look()).find(({ title }) => title === "AA 41 to Newark");
-  expect(landed).toMatchObject({ level: "good", says: "Landed at 12:00 PM. Bags on belt 4." });
+  expect(landed).toMatchObject({
+    level: "good",
+    says: "Landed at 12:00 PM Newark time. Bags on belt 4.",
+  });
 });
 
 it("keeps tomorrow morning's flight, whatever the model picks, and what waits for a yes", async () => {
@@ -239,6 +243,19 @@ it("keeps tomorrow morning's flight, whatever the model picks, and what waits fo
     .request("/api/watching?timezone=America/Chicago")
     .then((answer) => answer.json() as Promise<Watching>);
   expect(watched[1]).toMatchObject({ title: "Write to Rosa", url: "/chat/thr_mail" });
+});
+
+it("says when to leave, on the card and on Today, by the flight as it is now", async () => {
+  serve(NO_HAZARDS);
+  const { look, h } = await setup("2026-12-22T17:00", "2026-12-22T20:10", { isHome: true });
+  await h.request("/api/travel-time", json({ key: "good-key" }, "PUT"));
+  // 40 minutes late: at the airport by 3:40, 48 minutes away.
+  expect((await look())[0]!.says).toMatch(/^Leave by 2:52 PM\. It could be late/);
+  const brief = (await (await h.request("/api/brief?timezone=America/Chicago")).json()) as Brief;
+  const [travel] = brief.sections.find(({ title }) => title === "Travel")!.lines;
+  expect(travel?.text).toMatch(/^AA 41 to Newark, today at 5:40 PM\. Leave by 2:52 PM\./);
+  vi.setSystemTime(new Date("2026-12-22T21:05:00Z"));
+  expect((await look())[0]!.says).toMatch(/^It's time to go: 2:52 PM was the time to leave\./);
 });
 
 it("says what it couldn't look at", async () => {

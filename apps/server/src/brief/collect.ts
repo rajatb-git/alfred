@@ -20,6 +20,7 @@ import { listPapers } from "../tax/store";
 import { dayOf, listTrips } from "../trips/store";
 import { weatherTool } from "../weather/tools";
 import { birthdaysSoon } from "./birthdays";
+import { watchFlights } from "./flights";
 
 type Line = BriefSection["lines"][number];
 
@@ -88,30 +89,45 @@ export async function collect(
         }));
     },
 
-    Travel: async () =>
-      (await listTrips(db)).flatMap((trip) =>
+    Travel: async () => {
+      // A flight as it is now, rather than as it was booked.
+      const flights = (await watchFlights(db, timezone))
+        .filter((flight) => flight.day <= inDays(1))
+        .map(({ item: { id, title, when = "", says, reasons, url, level }, leaves, day: on }) => ({
+          text: [
+            `${title}, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+            // When to leave comes first.
+            says?.replace(/\.$/, ""),
+            reasons[0],
+          ]
+            .filter(Boolean)
+            .join(". "),
+          url,
+          booking: id,
+          isUrgent: level === "bad",
+          ...(on === day && { at: new Date(leaves).toISOString() }),
+        }));
+      const others = (await listTrips(db)).flatMap((trip) =>
         trip.bookings.flatMap((booking) => {
-          const on = dayOf(booking.start);
-          const isTomorrow = booking.kind === "flight" && on === inDays(1);
-          if (on !== day && !isTomorrow) return [];
+          if (booking.kind === "flight" || dayOf(booking.start) !== day) return [];
           const isStay = booking.kind === "stay";
           const time = booking.start.includes("T") && clock(booking.start);
-          const text = isStay
-            ? `Check in at ${booking.title}${time ? ` from ${time}` : ""}`
-            : `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${time ? ` at ${time}` : ""}`;
-          const url = isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today`;
           // Nobody has to be at a hotel by the minute, so it's never what's about to start.
           const starts = !isStay && time && parseWhen(booking.start, timezone).ms;
           return [
             {
-              text,
-              url,
+              text: isStay
+                ? `Check in at ${booking.title}${time ? ` from ${time}` : ""}`
+                : `${booking.title}${time ? ` at ${time}` : ""}`,
+              url: `/trips/${trip.id}/today`,
               booking: booking.id,
               ...(starts && { at: new Date(starts).toISOString() }),
             },
           ];
         }),
-      ),
+      );
+      return [...flights, ...others];
+    },
 
     Birthdays: async () =>
       hasGoogle ? (await birthdaysSoon(day)).map(({ says }) => ({ text: says })) : [],

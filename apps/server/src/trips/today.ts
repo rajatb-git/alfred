@@ -7,11 +7,11 @@ import type {
   TripToday,
 } from "@alfred/shared";
 import type { Db } from "../db/client";
-import { parseWhen } from "../lib/zoned-time";
+import { isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { airportWeather } from "../weather/forecast";
 import { flightNow, hasFlightKey } from "./flights";
 import { live } from "./live";
-import { dayOf, TRAVEL } from "./store";
+import { dayOf, shift, TRAVEL } from "./store";
 import { type Destination, driveNow } from "./traffic";
 
 const MINUTE_MS = 60_000;
@@ -80,6 +80,59 @@ async function airportNow(airport: TripAirport): Promise<TripAirportNow> {
   return now;
 }
 
+const IN_THE_AIR = new Set(["taxiing", "flying", "diverted"]);
+/** Less than this to change planes is a run, and with more than this they may leave the airport. */
+const SHORT_CHANGE_MINUTES = 45;
+const LONG_CHANGE_MS = 6 * 60 * MINUTE_MS;
+
+const leavingOf = ({ status, leavesAt }: TripFlight) =>
+  Date.parse(status?.leaves ?? leavesAt ?? "");
+const arrivalOf = ({ status, arrivesAt }: TripFlight) =>
+  Date.parse(status?.arrives ?? arrivesAt ?? "");
+
+/** The flight that brings them to where this one leaves, also when it lands too late. */
+const flightBefore = (flight: TripFlight, flights: TripFlight[]) =>
+  flights.find(
+    (other) =>
+      other !== flight &&
+      other.status?.state !== "cancelled" &&
+      flight.origin !== undefined &&
+      other.destination?.code === flight.origin.code &&
+      leavingOf(other) < leavingOf(flight) &&
+      leavingOf(flight) - arrivalOf(other) < LONG_CHANGE_MS,
+  );
+
+/** What stands in the way today, whatever is next. */
+function warningsOf(flights: TripFlight[], zone: string): string[] {
+  return flights.flatMap((flight) => {
+    const { number, status, origin } = flight;
+    const name = number ?? "Your flight";
+    if (status?.state === "cancelled") {
+      return [`${name} is cancelled. Ask the airline for another flight or your money back.`];
+    }
+    const leaves = leavingOf(flight);
+    if (leaves < Date.now()) {
+      const hasLeft = status && !["on-time", "delayed"].includes(status.state);
+      const isKnown = hasLeft || (status && !flight.isOld);
+      if (isKnown || arrivalOf(flight) < Date.now()) return [];
+      const time = new Date(leaves).toLocaleTimeString("en-US", {
+        timeZone: origin?.timezone ?? zone,
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return [`${name} was to leave at ${time}. Alfred can't see whether it has.`];
+    }
+    const before = flightBefore(flight, flights);
+    const minutes = before && Math.round((leaves - arrivalOf(before)) / MINUTE_MS);
+    if (minutes === undefined || minutes >= SHORT_CHANGE_MINUTES) return [];
+    return [
+      minutes > 0
+        ? `Only ${minutes} minutes to change planes in ${origin!.code}.`
+        : `You'd land in ${origin!.code} after ${name} has left. Ask the airline for a later one.`,
+    ];
+  });
+}
+
 /** "Park Ave 1, New York", also when the address has the city in it already. */
 const withCity = (place: string, city = "") => (place.includes(city) ? place : `${place}, ${city}`);
 
@@ -93,22 +146,28 @@ export async function tripToday(
   zone: string,
 ): Promise<TripToday> {
   const lands = (booking: TripBooking) => dayOf(booking.end ?? booking.start);
-  const booked = trip.bookings.filter(
-    (b) => dayOf(b.start) === day || (b.kind === "flight" && lands(b) === day),
+  const dayIn = (iso: string, timeZone: string) => isoDate(localParts(Date.parse(iso), timeZone));
+  const near = trip.bookings.filter(
+    (b) =>
+      b.kind === "flight" && ([day, shift(day, -1)].includes(dayOf(b.start)) || lands(b) === day),
   );
-  const flights: TripFlight[] = await Promise.all(
-    booked.filter((b) => b.kind === "flight").map((booking) => flightNow(db, booking)),
+  const flights: TripFlight[] = (
+    await Promise.all(near.map((booking) => flightNow(db, booking)))
+  ).filter(({ bookingId, origin, status }) => {
+    const booking = near.find((b) => b.id === bookingId)!;
+    if (dayOf(booking.start) === day || lands(booking) === day) return true;
+    // One that's late into the next day leaves on that one.
+    return Boolean(status?.leaves && dayIn(status.leaves, origin?.timezone ?? zone) === day);
+  });
+  const booked = trip.bookings.filter((b) =>
+    b.kind === "flight" ? flights.some((f) => f.bookingId === b.id) : dayOf(b.start) === day,
   );
   await Promise.all(
     flights.map(async (flight) => {
       const { origin, destination, status } = flight;
       if (status?.state === "landed" || status?.state === "cancelled") return;
       const leaves = Date.parse(status?.leaves ?? flight.leavesAt ?? "");
-      const booking = booked.find((b) => b.id === flight.bookingId)!;
-      const end = booking.end?.includes("T") ? booking.end : undefined;
-      const arrives = status?.arrives
-        ? Date.parse(status.arrives)
-        : end && destination && parseWhen(end, destination.timezone).ms;
+      const arrives = Date.parse(status?.arrives ?? flight.arrivesAt ?? "");
       flight.weather = {
         from: origin && leaves > Date.now() ? await airportWeather(origin, leaves) : undefined,
         to: destination && arrives ? await airportWeather(destination, arrives) : undefined,
@@ -128,7 +187,9 @@ export async function tripToday(
       flight?.status?.leaves ??
       flight?.leavesAt ??
       new Date(parseWhen(booking.start, zone).ms).toISOString();
-    return Date.parse(at) > Date.now() ? [{ booking, flight, at }] : [];
+    // The hotel is still ahead when its rooms have long been ready.
+    const isTonight = booking.kind === "stay" && dayIn(new Date().toISOString(), zone) === day;
+    return Date.parse(at) > Date.now() || isTonight ? [{ booking, flight, at }] : [];
   });
   // A hotel's rooms being ready at 3 is no reason to miss the train at 3:15.
   const isStay = ({ booking }: (typeof ahead)[number]) => Number(booking.kind === "stay");
@@ -139,6 +200,7 @@ export async function tripToday(
     checkedAt: new Date().toISOString(),
     flights,
     hasFlightStatus: await hasFlightKey(db),
+    warnings: warningsOf(flights, zone),
   };
   if (!next) return today;
   today.next = { bookingId: next.booking.id, at: next.at };
@@ -148,17 +210,14 @@ export async function tripToday(
   if (origin) today.airport = await airportNow(origin);
 
   // Off one plane and onto the next: there's nowhere to drive.
-  const before = flights
-    .filter((f) => f !== flight && f.destination?.code === origin?.code && origin)
-    .map((f) => {
-      const arriving = trip.bookings.find((b) => b.id === f.bookingId)!;
-      if (f.status?.arrives) return Date.parse(f.status.arrives);
-      const end = arriving.end?.includes("T") ? arriving.end : undefined;
-      return end ? parseWhen(end, origin!.timezone).ms : Number.NaN;
-    })
-    .find((arrives) => arrives < Date.parse(next.at));
+  const before = flight && flightBefore(flight, flights);
   if (before) {
-    today.connection = Math.round((Date.parse(next.at) - before) / MINUTE_MS);
+    // Once they've landed, what's left of it counts down.
+    today.isThere = before.status
+      ? before.status.state === "landed"
+      : arrivalOf(before) < Date.now();
+    const from = today.isThere ? Date.now() : arrivalOf(before);
+    today.connection = Math.round((Date.parse(next.at) - from) / MINUTE_MS);
     return today;
   }
 
@@ -196,7 +255,12 @@ export async function tripToday(
     (b) => b.kind === "stay" && b.place && dayOf(b.start) < day && dayOf(b.end ?? b.start) >= day,
   );
   const from = hotel && { name: hotel.title, address: withCity(hotel.place!, hotel.city) };
-  today.drive = await driveNow(db, to, travelsFirst ? (from ?? "not known yet") : undefined);
+  const isUp = flights.some(({ status }) => status && IN_THE_AIR.has(status.state));
+  const later = isUp ? "not known yet" : travelsFirst ? (from ?? "not known yet") : undefined;
+  today.drive = await driveNow(db, to, later);
+  today.isThere = today.drive.isThere;
+  // At the hotel there's nothing more to get to.
+  if (isCheckIn && today.drive.miles === 0) return { ...today, next: undefined, drive: undefined };
   if (today.drive.minutes !== undefined && !isCheckIn) {
     today.leaveBy = new Date(beThere - today.drive.minutes * MINUTE_MS).toISOString();
   }

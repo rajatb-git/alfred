@@ -167,8 +167,9 @@ export type TripFlight = {
   airline?: string;
   origin?: TripAirport;
   destination?: TripAirport;
-  /** From the booking, on the clock of its airport. */
+  /** From the booking, on the clocks of its airports. */
   leavesAt?: string;
+  arrivesAt?: string;
   status?: {
     state: "on-time" | "delayed" | "cancelled" | "diverted" | "taxiing" | "flying" | "landed";
     scheduledOut?: string;
@@ -182,8 +183,10 @@ export type TripFlight = {
     bagBelt?: string;
     checkedAt: string;
   };
-  /** Why there's no status. */
+  /** Why there's no status, or no newer one. */
   statusNote?: string;
+  /** FlightAware doesn't answer, and the status is what it last said. */
+  isOld?: boolean;
   plane?: {
     /** Still bringing other people to where this flight starts. */
     inbound: boolean;
@@ -212,6 +215,8 @@ export type TripDrive = {
   navigateUrl: string;
   /** Open the Uber or Lyft app with the trip filled in. */
   rides?: { uber: string; lyft: string };
+  /** They're there, or as good as. */
+  isThere?: boolean;
   /** Why there's no time, and whether Settings is where to put it right. */
   note?: string;
   inSettings?: boolean;
@@ -244,8 +249,12 @@ export type TripToday = {
   /** The booking to get to next, and when it starts. */
   next?: { bookingId: string; at: string };
   flights: TripFlight[];
-  /** Minutes between landing and the next flight, when it leaves from the same airport. */
+  /** Minutes to change planes, or left of them once the first one has landed. */
   connection?: number;
+  /** They're at the airport already, so there's nowhere to drive. */
+  isThere?: boolean;
+  /** What stands in the way: a flight that's cancelled, or a change of planes that can't be made. */
+  warnings?: string[];
   drive?: TripDrive;
   airport?: TripAirportNow;
   beThereBy?: string;

@@ -12,6 +12,7 @@ const TRAFFIC_SECONDS = 180;
 /** Farther than this isn't a drive, it's another trip. */
 const MAX_DRIVE_MILES = 400;
 const METERS_IN_MILE = 1609.34;
+const THERE_MILES = 2;
 
 type Point = { latitude: number; longitude: number };
 /** Where to drive to: what to call it, and its place or address. */
@@ -123,6 +124,11 @@ export async function driveNow(
   const from = later ?? (await ownerPlace(db));
   if ("problem" in from) return { ...drive, note: from.problem, inSettings: from.inSettings };
   drive.from = from.name;
+  // An airport is big, and where it's said to be is its middle. Some live right beside one.
+  const isHome = from.name === "home";
+  if (!isHome && to.point && "latitude" in from && milesBetween(from, to.point) < THERE_MILES) {
+    return { ...drive, isThere: true };
+  }
   if (to.point && "latitude" in from && milesBetween(from, to.point) > MAX_DRIVE_MILES) {
     const miles = Math.round(milesBetween(from, to.point));
     return { ...drive, note: `${to.name} is ${miles} miles from ${drive.from}.` };

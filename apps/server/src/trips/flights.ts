@@ -1,9 +1,9 @@
 import type { TripBooking, TripFlight } from "@alfred/shared";
 import { seal, unseal } from "../crypto/secret-box";
 import type { Db } from "../db/client";
-import { DAY_MS, parseWhen } from "../lib/zoned-time";
+import { DAY_MS, isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { deleteSetting, getSetting, SETTING, setSetting } from "../settings/store";
-import { airportIn, airportOf, milesBetween } from "./airports";
+import { airportIn, airportOf, milesBetween, zoneIn } from "./airports";
 import { LiveError, live } from "./live";
 
 const AEROAPI = "https://aeroapi.flightaware.com/aeroapi";
@@ -112,6 +112,12 @@ function statusOf(flight: AeroFlight): NonNullable<TripFlight["status"]> {
   };
 }
 
+/** How long a status that was seen still counts when FlightAware doesn't answer. */
+const STATUS_KEPT_MS = 6 * HOUR_MS;
+type Seen = Pick<TripFlight, "status" | "origin" | "destination">;
+/** What was last known of each flight. */
+const lastSeen = new Map<string, Seen>();
+
 /** Where a plane is, when a receiver hears it in the air. */
 async function planeAt(query: string) {
   try {
@@ -150,19 +156,25 @@ export async function flightNow(db: Db, booking: TripBooking): Promise<TripFligh
     flight.manageUrl = pages?.manage ?? search(`${name} manage booking add bags`);
     flight.trackUrl = `https://www.flightaware.com/live/flight/${airline?.icao ?? found.airline}${found.number}`;
   }
+  const hasTime = booking.start.includes("T");
   const leaves =
-    flight.origin && booking.start.includes("T")
-      ? parseWhen(booking.start, flight.origin.timezone).ms
-      : undefined;
+    flight.origin && hasTime ? parseWhen(booking.start, flight.origin.timezone).ms : undefined;
   if (leaves) flight.leavesAt = new Date(leaves).toISOString();
+  if (flight.destination && booking.end?.includes("T")) {
+    const { ms } = parseWhen(booking.end, flight.destination.timezone);
+    flight.arrivesAt = new Date(ms).toISOString();
+  }
 
   let registration: string | undefined;
   const saved = await getSetting<{ key: string }>(db, SETTING.flightStatus);
   if (!found)
     flight.statusNote = "The booking has no flight number, so its status can't be checked.";
   else if (saved) {
-    // Without a time, noon: the day is what matters.
-    const about = leaves ?? Date.parse(`${booking.start.slice(0, 10)}T12:00:00Z`);
+    // Without a time, noon: the day is what matters. "Chicago" has a clock without its airport.
+    const bookedDay = booking.start.slice(0, 10);
+    const zone = flight.origin?.timezone ?? zoneIn(booking.from) ?? "UTC";
+    const about = parseWhen(hasTime ? booking.start : `${bookedDay}T12:00`, zone).ms;
+    const key = `${booking.id} ${booking.title} ${booking.start}`;
     if (about > Date.now() + 2 * DAY_MS) {
       flight.statusNote = "Live status starts two days before the flight.";
     } else {
@@ -179,17 +191,28 @@ export async function flightNow(db: Db, booking: TripBooking): Promise<TripFligh
             "x-apikey": unseal(saved.key),
           }),
         );
-        const flights = (said.flights ?? []) as AeroFlight[];
+        if (!Array.isArray(said.flights)) throw new Error("FlightAware's answer has no flights.");
+        const flights = said.flights as AeroFlight[];
         const gap = (item: AeroFlight) => Math.abs(Date.parse(item.scheduled_out ?? "") - about);
+        // One that flies every day has yesterday's within reach too.
+        const isOtherDay = ({ origin, scheduled_out }: AeroFlight) => {
+          const from = airportOf(origin?.code_iata ?? undefined)?.timezone ?? zone;
+          const day = scheduled_out && isoDate(localParts(Date.parse(scheduled_out), from));
+          return Number(day !== bookedDay);
+        };
         // The same number can fly two legs a day, so it has to leave from the right place.
         const mine = flights
           .filter((item) => !flight.origin || item.origin?.code_iata === flight.origin.code)
-          .sort((a, b) => gap(a) - gap(b))[0];
+          .sort((a, b) => isOtherDay(a) - isOtherDay(b) || gap(a) - gap(b))[0];
         if (mine) {
           flight.status = statusOf(mine);
           flight.origin ??= airportOf(mine.origin?.code_iata ?? undefined);
-          flight.destination ??= airportOf(mine.destination?.code_iata ?? undefined);
+          // The airline knows better than a name in the booking.
+          flight.destination =
+            airportOf(mine.destination?.code_iata ?? undefined) ?? flight.destination;
           registration = mine.registration ?? undefined;
+          const { status, origin, destination } = flight;
+          lastSeen.set(key, { status, origin, destination });
         } else {
           const from = flight.origin ? ` from ${flight.origin.code}` : "";
           flight.statusNote = `FlightAware has no ${flight.number}${from} that day. Check the number with the airline.`;
@@ -199,6 +222,10 @@ export async function flightNow(db: Db, booking: TripBooking): Promise<TripFligh
         flight.statusNote = refused
           ? "FlightAware turned the key down. Check it in Settings, Connections."
           : "FlightAware couldn't be reached just now.";
+        const seen = lastSeen.get(key);
+        if (seen && Date.now() - Date.parse(seen.status!.checkedAt) < STATUS_KEPT_MS) {
+          Object.assign(flight, seen, { isOld: true });
+        }
       }
     }
   }

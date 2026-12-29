@@ -104,6 +104,20 @@ function Notices({ notices }: Pick<Brief, "notices">) {
   );
 }
 
+function Linked({ text, url }: { text: string; url?: string }) {
+  if (!url) return <span>{text}</span>;
+  const isOurs = url.startsWith("/");
+  return (
+    <a
+      href={url}
+      className={link}
+      {...(isOurs ? { onClick: openInPlace } : { target: "_blank", rel: "noopener noreferrer" })}
+    >
+      {text}
+    </a>
+  );
+}
+
 /** The owner's day on one page, in the place of the chat. */
 export function BriefPage() {
   const { data, error } = useQuery({
@@ -139,7 +153,16 @@ export function BriefPage() {
                 day: "numeric",
               })}
             </h1>
-            <p className="text-foreground/90 mt-3 text-lg leading-relaxed">{data.opening}</p>
+            <p className="text-foreground/90 mt-3 text-lg leading-relaxed">
+              <Linked
+                text={data.opening}
+                url={
+                  data.sections
+                    .flatMap(({ lines }) => lines)
+                    .find(({ text }) => text === data.opening)?.url
+                }
+              />
+            </p>
             {data.sections
               .flatMap(({ title, lines: all }) => {
                 // The first sentence is often one of them.
@@ -161,19 +184,7 @@ export function BriefPage() {
                         {isUrgent && (
                           <CircleAlertIcon aria-hidden className="mt-1 size-4 shrink-0" />
                         )}
-                        {url ? (
-                          <a
-                            href={url}
-                            className={link}
-                            {...(url.startsWith("/")
-                              ? { onClick: openInPlace }
-                              : { target: "_blank", rel: "noopener noreferrer" })}
-                          >
-                            {text}
-                          </a>
-                        ) : (
-                          <span>{text}</span>
-                        )}
+                        <Linked text={text} url={url} />
                       </li>
                     ))}
                   </ul>

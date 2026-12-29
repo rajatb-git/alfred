@@ -25,7 +25,8 @@ export function useTripsRoute(): TripsRoute | null {
 }
 
 function go(path: string) {
-  if (window.location.pathname !== path) window.history.pushState(null, "", path);
+  const { pathname, search } = window.location;
+  if (pathname + search !== path) window.history.pushState(null, "", path);
   // Settings and the pages both listen for this, so whichever is no longer open goes away.
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -43,8 +44,9 @@ export function openInPlace(event: MouseEvent<HTMLAnchorElement>) {
   // With a key held, the browser opens it in a new tab or window.
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  const path = event.currentTarget.pathname;
-  const settings = settingsSectionOf(path);
+  const { pathname, search } = event.currentTarget;
+  const settings = settingsSectionOf(pathname);
   if (settings) openSettings(settings);
-  else go(path);
+  // "?day=" says which day of a trip.
+  else go(pathname + search);
 }
