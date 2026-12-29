@@ -80,6 +80,36 @@ export function entriesFor(trip: Pick<TripRecord, "bookings" | "page">, day: str
 }
 
 /** "9:40 AM" for "09:40", as the browser writes times. */
+const TRAVELS = ["flight", "train", "bus", "boat"];
+
+/**
+ * What a trip still misses, by day: a night with nowhere to stay, once one is booked, and a way
+ * back, once there's a way there.
+ */
+export function gapsIn(trip: Pick<TripRecord, "bookings" | "startsOn" | "endsOn">) {
+  const gaps: Record<string, string> = {};
+  const covers = ({ start, end = start }: TripBooking, night: string) =>
+    start.slice(0, 10) <= night && end.slice(0, 10) > night;
+  const legs = trip.bookings
+    .filter(({ kind }) => TRAVELS.includes(kind))
+    .toSorted((a, b) => a.start.localeCompare(b.start));
+  if (trip.bookings.some(({ kind }) => kind === "stay")) {
+    for (const night of daysOf(trip).slice(0, -1)) {
+      // A night flight is a place to sleep too.
+      const sleeps = trip.bookings.some((b) => b.kind !== "car" && covers(b, night));
+      const isAway = !legs.length || legs[0]!.start.slice(0, 10) <= night;
+      if (!sleeps && isAway) gaps[night] = "Nowhere to stay this night yet";
+    }
+  }
+  // With a change of planes, the way there is more than one leg.
+  const [first, last] = [legs[0], legs.at(-1)].map((leg) => leg?.start.slice(0, 10));
+  const isOnlyThere = first && last && Date.parse(last) - Date.parse(first) <= 86_400_000;
+  if (isOnlyThere && trip.endsOn > last) {
+    gaps[trip.endsOn] = "No way back booked yet";
+  }
+  return gaps;
+}
+
 export const clock = (time: string) =>
   new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, {
     hour: "numeric",

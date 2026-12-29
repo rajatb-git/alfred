@@ -6,6 +6,7 @@ import { clearAccessTokens } from "../google/client";
 import { setConsentOverride } from "../google/consent-override";
 import { setGoogleFetch } from "../google/http";
 import { googleRoutes } from "../google/routes";
+import { deleteFact, listFacts } from "../memory/store";
 import { setModelOverride } from "../models/registry";
 import { installFakeGoogle } from "../testing/fake-google-world";
 import { createHarness, type Harness, json } from "../testing/harness";
@@ -51,7 +52,7 @@ async function setup({ google = true } = {}) {
   return h;
 }
 
-async function send(h: Harness, messages: UIMessage[]) {
+async function send(h: Harness, messages: UIMessage[], more: string[] = []) {
   const res = await h.request(
     "/api/chat",
     json({
@@ -59,7 +60,7 @@ async function send(h: Harness, messages: UIMessage[]) {
       messages,
       modelId: FAKE_MODEL_INFO.id,
       timezone: "Europe/London",
-      toolsets: ["web", "gmail", "calendar", "tasks", "home", "files", "memory"],
+      toolsets: ["web", "gmail", "calendar", "tasks", "home", "files", "memory", ...more],
     }),
   );
   return toAssistantMessage(await readChunks(res));
@@ -78,6 +79,64 @@ afterEach(() => {
 });
 
 describe("tools on demand", () => {
+  it("has a group ready when a message names what it's for", async () => {
+    const h = await setup();
+    play();
+    await send(h, [userMessage("Remind me at 6 to call Mom")], ["reminders"]);
+    // Asked outright, there's nothing else to choose from at first.
+    expect(steps[0]!.tools).toContain(TOOL.remindersAdd);
+    expect(steps[0]!.tools.every((name) => name.startsWith("reminders_"))).toBe(true);
+    expect(steps[0]!.last).toContain("You have these tools now: reminders_*");
+    steps = [];
+    play();
+    await send(h, [userMessage("Remind me what my reminders are")], ["reminders"]);
+    expect(steps[0]!.tools).toEqual(expect.arrayContaining([TOOL.remindersList, TOOL.webSearch]));
+    steps = [{ tools: [], groups: "", system: "", last: "" }];
+    play();
+    await send(h, [userMessage("What's the capital of Peru?")], ["reminders"]);
+    expect(steps[1]!.tools).not.toContain(TOOL.remindersAdd);
+  });
+
+  it("keeps what they ask him to remember, also when he only says that he did", async () => {
+    const h = await setup();
+    const asked = "Remember that I teach Year 9 English, and my day ends at 3:30 PM.";
+    play({ text: "Understood. I have saved that information." });
+    await send(h, [userMessage(asked)]);
+    // Memory is all he's offered at first.
+    expect(steps.map(({ tools }) => tools)).toEqual([[TOOL.remember]]);
+    const kept = async () => (await listFacts(h.services.db)).map(({ fact }) => fact);
+    const inTheirWords = "In their words: “I teach Year 9 English, and my day ends at 3:30 PM.”";
+    expect(await kept()).toEqual([inTheirWords]);
+    play({ text: "Okay." });
+    await send(h, [userMessage("Remember I parked on level 3, spot 42")]);
+    expect((await kept()).at(-1)).toBe("In their words: “I parked on level 3, spot 42”");
+    // Neither of these asks him to keep anything.
+    for (const other of ["remember that Thai place, what was it called?", "remember the milk"]) {
+      steps = [];
+      play({ text: "Do you mean Lotus?" });
+      await send(h, [userMessage(other)]);
+      expect(steps[0]!.tools.length, other).toBeGreaterThan(1);
+    }
+    await deleteFact(h.services.db, (await listFacts(h.services.db)).at(-1)!.id);
+    play(call(TOOL.remember, { fact: "The owner has a dog called Biscuit" }));
+    await send(h, [userMessage("remember that my dog is called Biscuit")]);
+    expect(await kept()).toEqual([inTheirWords, "The owner has a dog called Biscuit"]);
+  });
+
+  it("is sent back, twice at most, when he says he did something and called no tool", async () => {
+    const h = await setup();
+    const says = { text: "I have added the milk to your list." };
+    play(says, says, says, says);
+    await send(h, [userMessage("Add milk to my shopping list")]);
+    expect(steps).toHaveLength(3);
+    expect(steps[1]!.last).toContain("You called no tool for that");
+    // What he writes in the answer itself is done by writing it.
+    steps = [];
+    play({ text: "I've added it. Dear all, the trip costs $40 a head." });
+    await send(h, [userMessage("Can you make this letter say what the trip costs?")]);
+    expect(steps).toHaveLength(1);
+  });
+
   it("offers only the small tools, and lists the rest in a line each", async () => {
     const h = await setup();
     play();

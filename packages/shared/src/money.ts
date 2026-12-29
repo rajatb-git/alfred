@@ -23,6 +23,8 @@ export type MoneyWeek = {
   spending?: Pick<SpendingReport, "categories">;
   /** Missing when Alfred doesn't look for bills. */
   bills?: { id: string; payee: string; says: string; isUrgent: boolean }[];
+  /** He looks for them, and hasn't been through the mail once yet. */
+  isReadingBills?: boolean;
   /** What couldn't be looked at just now. */
   problems: string[];
   /** Whether it comes as a notification on Sundays. */

@@ -1,7 +1,7 @@
 import type { ManualRecord, UpkeepUnit } from "@alfred/shared";
 import { all, type Db, one, run } from "../db/client";
 import { newId, nowIso } from "../lib/ids";
-import { deleteUpload } from "../uploads/store";
+import { deleteIfUnused } from "../uploads/store";
 
 type Row = {
   id: string;
@@ -105,6 +105,6 @@ export async function removeManual(db: Db, dataDir: string, id: string): Promise
   if (!row) return false;
   await run(db, "DELETE FROM upkeep WHERE manual_id = ?", [id]);
   await run(db, "DELETE FROM manuals WHERE id = ?", [id]);
-  if (row.upload_id) await deleteUpload(db, dataDir, row.upload_id);
+  if (row.upload_id) await deleteIfUnused(db, dataDir, row.upload_id);
   return true;
 }

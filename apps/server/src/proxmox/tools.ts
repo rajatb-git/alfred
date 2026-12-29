@@ -300,6 +300,7 @@ registerToolset({
   // "Such as the homeassistant VM", as small models otherwise take that for the house.
   summary:
     "any VM, container, server or backup, whatever its name, such as the homeassistant VM: what's up or down, start, stop, turn off, reboot, back up, whether backups worked, and how full the disks are",
+  words: /\b(proxmox|vms?|virtual machines?|lxcs?|servers?|back ?ups?|backed up)\b/i,
   describe: () =>
     "proxmox_*: the owner's Proxmox server, which Alfred runs on. proxmox_status shows everything on it; look there first for the exact name of a machine. proxmox_power starts, shuts down, stops or reboots one, and proxmox_backup backs one up. A stopped machine may be off on purpose, so say it's stopped, not broken. Starting and backing up happen straight away; the rest wait for the owner's OK.",
   tools: async () => {

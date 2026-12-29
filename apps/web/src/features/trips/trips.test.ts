@@ -1,6 +1,6 @@
 import type { TripRecord } from "@alfred/shared";
 import { describe, expect, it } from "vitest";
-import { countdown, daysOf, degrees, entriesFor } from "./format";
+import { countdown, daysOf, degrees, entriesFor, gapsIn } from "./format";
 import { tripsRouteOf } from "./route";
 
 const dates = { startsOn: "2027-06-02", endsOn: "2027-06-04" };
@@ -14,6 +14,29 @@ describe("a trip's dates", () => {
     expect(countdown(dates, at("2027-06-04"))).toBe("Day 3 of 3");
     expect(countdown(dates, at("2027-06-05"))).toBe("Over");
     expect(daysOf(dates)).toEqual(["2027-06-02", "2027-06-03", "2027-06-04"]);
+  });
+
+  it("notices a night with nowhere to stay, and no way back", () => {
+    const booking = (kind: string, start: string, end?: string, title = kind) =>
+      ({ id: title, kind, title, start, end }) as TripRecord["bookings"][number];
+    const trip = { startsOn: "2027-01-04", endsOn: "2027-01-07" };
+    const out = booking("flight", "2027-01-04T17:30", "2027-01-04T20:45", "UA 1200");
+    const hotel = booking("stay", "2027-01-05T15:00", "2027-01-07");
+    expect(gapsIn({ ...trip, bookings: [out, hotel] })).toEqual({
+      "2027-01-04": "Nowhere to stay this night yet",
+      "2027-01-07": "No way back booked yet",
+    });
+    // Two planes to get there are still only the way there.
+    const second = booking("flight", "2027-01-04T23:00", undefined, "UA 88");
+    expect(gapsIn({ ...trip, bookings: [out, second] })).toEqual({
+      "2027-01-07": "No way back booked yet",
+    });
+    const back = booking("flight", "2027-01-07T18:00", undefined, "UA 1201");
+    const first = booking("stay", "2027-01-04", "2027-01-05", "Inn");
+    expect(gapsIn({ ...trip, bookings: [out, first, hotel, back] })).toEqual({});
+    // Staying with friends isn't booked, and neither is driving there.
+    expect(gapsIn({ ...trip, bookings: [out, back] })).toEqual({});
+    expect(gapsIn({ ...trip, bookings: [] })).toEqual({});
   });
 
   it("puts a day's bookings in order, with check-out and then the ideas", () => {

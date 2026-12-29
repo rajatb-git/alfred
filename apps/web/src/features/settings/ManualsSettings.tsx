@@ -24,10 +24,10 @@ import { ProductDetails } from "./ProductDetails";
 import { Field, FormButtons, PageHeading, Section, shortDate } from "./parts";
 
 /** "Breville BES500, 72 pages, warranty until 3 Jun 2028. Descale due 1 Jan". */
-function aboutOf({ model, pages, warrantyUntil, upkeep }: ManualRecord): string {
+function aboutOf({ product, model, pages, warrantyUntil, upkeep }: ManualRecord): string {
   const day = (iso: string) => shortDate(`${iso}T12:00:00`);
   const about = [
-    model,
+    model !== product && model,
     pages && `${pages} pages`,
     warrantyUntil && `warranty until ${day(warrantyUntil)}`,
   ];
@@ -48,7 +48,8 @@ function AddManual({ onDone }: { onDone: () => void }) {
       if (!file)
         return api<ManualSaveResult>(
           "/api/manuals",
-          jsonBody({ product, model, noManual, ...(url.trim() ? { url } : {}) }),
+          // The label can be behind the cooker, and without a manual to find nothing needs it.
+          jsonBody({ product, model: model || product, noManual, ...(url.trim() && { url }) }),
         );
       const form = new FormData();
       form.append("file", file);
@@ -97,7 +98,7 @@ function AddManual({ onDone }: { onDone: () => void }) {
           {(id) => (
             <Input
               id={id}
-              required
+              required={!noManual}
               value={model}
               maxLength={80}
               onChange={(e) => setModel(e.target.value)}

@@ -30,7 +30,7 @@ There are two ways to run it:
 
 ## Install on a Proxmox LXC
 
-In the container, as root, install what Alfred needs: git, curl, Node.js 22 or newer, and
+In the container, as root, install what Alfred needs: git, curl, Node.js 26 or newer, and
 pnpm. Skip any the container already has. Node.js from nvm is fine too. On Debian or
 Ubuntu, without nvm:
 
@@ -39,7 +39,7 @@ apt-get update && apt-get install -y git curl
 ```
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
 ```
 
 ```bash
@@ -217,6 +217,24 @@ The setup code is in the log:
 
 ```bash
 docker compose logs alfred | grep "setup code"
+```
+
+After changing `alfred.env`, run this again, as a restart alone doesn't read it:
+
+```bash
+docker compose up -d alfred
+```
+
+To update:
+
+```bash
+git pull && docker compose up -d --build
+```
+
+For a forgotten password:
+
+```bash
+docker compose exec alfred node dist/cli.js set-password
 ```
 
 For HTTPS on your own domain, copy `Caddyfile.example` to `Caddyfile` and put your
@@ -683,6 +701,12 @@ To copy the data folder safely, stop Alfred first:
 
 ```bash
 systemctl stop alfred && tar czf alfred-backup.tgz -C /var/lib alfred /etc/alfred && systemctl start alfred
+```
+
+To put a backup back, install Alfred first, then in the folder with the backup:
+
+```bash
+systemctl stop alfred && tar xzf alfred-backup.tgz -C /var/lib alfred && tar xzf alfred-backup.tgz -C / etc/alfred && chown -R alfred:alfred /var/lib/alfred && chown root:alfred /etc/alfred/alfred.env && systemctl start alfred
 ```
 
 ## When something's wrong

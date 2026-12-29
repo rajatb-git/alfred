@@ -11,7 +11,7 @@ export const WORD_FOR_WORD =
  * "tell her I'll read it tonight" is an answer.
  */
 export const ASKS_FOR_THE_WORDS =
-  /^\W*((please|can|could|would|you|alfred|ok|okay|sure|just|hey|wait|and|so)\W+)*(read (me|out|it|that|them|the|what)|repeat|say (it|that) again|word for word|exactly\W*$|what (does|did|do|has) .{1,40}\b(say|said|write|written|wrote)\b|what exactly|(the )?(whole|full|entire) (message|thing|text))/i;
+  /^\W*((please|can|could|would|you|alfred|ok|okay|sure|just|hey|wait|and|so|yes|yeah|yep|no|nah|nope)\W+)*(read (me|out|it|that|them|the|what)|(tell me )?what['’]?(s|d)? .{1,40}\b(says?|said|wrote)\b|repeat|say (it|that) again|word for word|exactly\W*$|what (does|did|do|has) .{1,40}\b(say|said|write|written|wrote)\b|what exactly|(the )?(whole|full|entire) (message|thing|text))/i;
 
 const SYSTEM = `You tell the owner of a phone out loud what a message they got is about.
 Answer with one or two short sentences, at most 30 words, that start with who wrote it, and nothing else.

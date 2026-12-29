@@ -1,5 +1,8 @@
+import type { ReminderRecord, TripsState } from "@alfred/shared";
 import { useAui, useAuiState } from "@assistant-ui/react";
+import { useQuery } from "@tanstack/react-query";
 import {
+  AlarmClockIcon,
   CheckIcon,
   CpuIcon,
   LogOutIcon,
@@ -33,6 +36,8 @@ import { PAGES } from "@/features/settings/pages";
 import { shortDate } from "@/features/settings/parts";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
 import { openBrief, openMoney, openTrips, showChat } from "@/features/trips/route";
+import { api } from "@/lib/api";
+import { queryKeys } from "@/lib/query";
 import { switchTheme, useAppearance } from "@/stores/appearance";
 import { useChatSettings } from "@/stores/chat-settings";
 import { focusComposer, useUi } from "@/stores/ui";
@@ -60,6 +65,17 @@ export function CommandPalette() {
   const currentModel = useCurrentModel();
   const setModelId = useChatSettings((s) => s.setModelId);
   const { resolved } = useAppearance();
+
+  const { data: trips } = useQuery({
+    queryKey: queryKeys.trips,
+    queryFn: () => api<TripsState>("/api/trips"),
+    enabled: open,
+  });
+  const { data: reminders } = useQuery({
+    queryKey: queryKeys.reminders,
+    queryFn: () => api<ReminderRecord[]>("/api/reminders"),
+    enabled: open,
+  });
 
   // Run after the dialog closes, so focus lands where the action wants it.
   const [query, setQuery] = useState("");
@@ -96,7 +112,7 @@ export function CommandPalette() {
       >
         <DialogTitle className="sr-only">Search chats and commands</DialogTitle>
         <DialogDescription className="sr-only">
-          Type to find a chat, a model or a setting. Enter opens it.
+          Type to find a chat, a trip, a reminder or a setting. Enter opens it.
         </DialogDescription>
         <Command
           loop
@@ -106,8 +122,8 @@ export function CommandPalette() {
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Find a chat, a model or a setting"
-            aria-label="Find a chat, a model or a setting"
+            placeholder="Find a chat, a trip or a setting"
+            aria-label="Find a chat, a trip or a setting"
             className="h-12 text-base"
           />
           <CommandList className="max-h-[60vh] p-1.5">
@@ -193,6 +209,33 @@ export function CommandPalette() {
                 ))}
               </CommandGroup>
             )}
+
+            {query.trim() && (trips?.trips.length || reminders?.length) ? (
+              <CommandGroup heading="Trips and reminders">
+                {trips?.trips.map(({ id, title, destination, bookings }) => (
+                  <CommandItem
+                    key={id}
+                    value={`trip ${id}`}
+                    keywords={[title, destination, ...bookings.map((booking) => booking.title)]}
+                    onSelect={() => run(() => openTrips(id))}
+                  >
+                    <LuggageIcon />
+                    <span className="truncate">{title}</span>
+                  </CommandItem>
+                ))}
+                {reminders?.map(({ id, text }) => (
+                  <CommandItem
+                    key={id}
+                    value={`reminder ${id}`}
+                    keywords={[text, "reminder"]}
+                    onSelect={() => run(() => openSettings("schedules"))}
+                  >
+                    <AlarmClockIcon />
+                    <span className="truncate">{text}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
 
             {models?.reachable && models.models.length > 1 && (
               <CommandGroup heading="Model">

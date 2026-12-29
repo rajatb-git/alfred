@@ -228,7 +228,7 @@ const failure = (error: unknown): { error: string } => ({ error: googleErrorMess
 export const gmailSearchTool = createTool({
   id: TOOL.gmailSearch,
   description:
-    "Search the owner's email, in Gmail and iCloud Mail, with Gmail search syntax (from:, to:, subject:, is:unread, newer_than:7d, has:attachment). Without an account it searches every connected account.",
+    "Search the owner's email, in Gmail and iCloud Mail, with Gmail search syntax (from:, to:, subject:, is:unread, newer_than:7d, has:attachment). Without an account it searches every connected account. Only narrow it by time, folder or subject when the owner did, and say how you narrowed it.",
   inputSchema: z.object({
     query: z.string().describe('Gmail search, for example "is:unread newer_than:2d"'),
     account: accountField,

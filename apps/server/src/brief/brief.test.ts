@@ -1,12 +1,14 @@
 import type { Brief } from "@alfred/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBill, keepBill } from "../bills/store";
+import { run } from "../db/client";
 import { setMcpFetch } from "../mcp/http";
 import { mcpRoutes } from "../mcp/routes";
 import { setModelOverride } from "../models/registry";
 import { savePackage } from "../packages/store";
 import { setPushSend } from "../push/push";
 import { pushRoutes } from "../push/routes";
+import { addReminder } from "../reminders/store";
 import { saveReturn } from "../returns/store";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { createFakeMcpServer } from "../testing/fake-mcp-server";
@@ -113,6 +115,19 @@ describe("the morning brief", () => {
       "Streamly",
       "Water",
     ]);
+  });
+
+  it("opens with what comes first, in the calendar or not", async () => {
+    const { db, read } = await setup("Hello.");
+    await run(db, "DELETE FROM bills");
+    const medicine = { text: "Calpol for Sam", starts: "2026-12-28T06:55", timezone: ZONE };
+    await addReminder(db, medicine);
+    await addReminder(db, { ...medicine, text: "Ring school", starts: "2026-12-28T08:15" });
+    expect((await read()).opening).toBe(
+      "You have 2 things ahead of you today. First, 6:55 AM: Calpol for Sam.",
+    );
+    at("07:00");
+    expect((await read()).opening).toMatch(/one thing ahead of you today\. First, 8:15 AM/);
   });
 
   it("waits for tomorrow when it's switched on after its time, or the morning has gone", async () => {

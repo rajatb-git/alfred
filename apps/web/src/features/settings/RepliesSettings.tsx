@@ -71,7 +71,9 @@ export function RepliesSettings() {
             )}
           />
         ) : (
-          <p className="text-muted-foreground mt-1 text-sm">{none}</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {data?.checkedAt ? none : "Not known until Alfred has read your email."}
+          </p>
         )}
       </Section>
     );

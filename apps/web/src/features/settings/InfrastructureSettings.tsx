@@ -171,6 +171,7 @@ export function InfrastructureSettings() {
               <Row label="Home Assistant">
                 {info.connections.homeAssistant ? "Set up" : "Not set up"}
               </Row>
+              <Row label="Proxmox">{info.connections.proxmox ? "Set up" : "Not set up"}</Row>
               <Row label="MQTT broker">
                 {!info.connections.broker
                   ? "Not set up"

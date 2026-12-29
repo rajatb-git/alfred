@@ -41,6 +41,7 @@ import { createThread, getThread, upsertMessage } from "../threads/store";
 import { uploadIdFromUrl } from "../uploads/preprocess";
 import { readExtract } from "../uploads/store";
 import "./declines";
+import { addFact } from "../memory/store";
 import { prepareMessages } from "./prepare";
 
 const MAX_STEPS = 12;
@@ -103,11 +104,19 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
   return undefined;
 }
 
+/** "Remember that I teach until 3:30". A small model says that it will, and saves nothing. */
+export const REMEMBER =
+  /^\W*((please|hey|ok|okay|and|alfred|can you|could you)\W+)*(remember|don['’]t forget|keep in mind) (that|this|i(?! (need|have|should|must|want) to\b)|i['’]m|my|we|our|he|she|they)\b(?!.*(\?|\b(what|where|when|who|which|how) (was|is|did|do|were|are)\b))/i;
+
+/** "Remind me at 6 to…", and not "remind me what Sam said". */
+const REMIND =
+  /^\W*((please|hey|ok|okay|and|alfred|can you|could you|will you)\W+)*(remind me\b(?! (what|who|where|when|why|how|which|of)\b)|set (me )?(a|another) reminder\b)/i;
+
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
 const DONE =
-  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told(?! you)|added(?! up)|put|moved|deleted|removed|booked|unlocked|locked|archived|saved|scheduled|replied|reminded)";
+  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told(?! you)|added(?! up)|put|moved|deleted|removed|booked|unlocked|locked|archived|saved|noted|remembered|scheduled|replied|reminded)";
 /** "I've already sent it", and "I'll set it", of which nothing comes after this answer. */
 const SAYS_I_DID = new RegExp(
   `\\bI(['’]ve| have)?( already| now| just| also| successfully)* ${DONE}\\b|` +
@@ -184,6 +193,16 @@ export function claimsToAct(answer: string, before: UIMessage[], hasLooked = fal
   // Never having done anything, "yes, I sent it" is only right when he has just looked it up.
   return (has(SAYS_I_DID) && !hasLooked) || !ASKS_WHETHER.test(asked);
 }
+
+/** The most words of an answer that only says something was done. A longer one holds what was asked. */
+const MOST_CLAIMING = 60;
+
+/** The same in a typed chat, where "add a line on costs" can be done in the answer itself. */
+const claimsInShort = (answer: string, asked: UIMessage) =>
+  asked.role === "user" &&
+  isRequest(textOf(asked)) &&
+  answer.split(/\s+/).length <= MOST_CLAIMING &&
+  answer.split(/(?<=[.!?])\s+/).some((said) => SAYS_I_DID.test(said) && !CLAIMS_NOTHING.test(said));
 
 /** What's left of an answer without the sentences that say something was done. */
 export const withoutClaims = (answer: string) =>
@@ -336,17 +355,23 @@ export async function startReply(
     toolsets: body.toolsets,
     timezone,
     now,
+    said: textOf((body.messages as UIMessage[]).findLast(({ role }) => role === "user")!),
     ...options,
   });
 
   // Each step sees the small tools and the groups this chat has loaded, not every tool there is.
   const research = researchFirst(body.messages as UIMessage[], body.toolsets);
   const groups = await toolGroups(readContext(requestContext));
+  const { said = "" } = readContext(requestContext);
+  const ready = groups.filter(({ words }) => words?.test(said));
   const importing = await importFirst(
     s,
     body.messages as UIMessage[],
     groups.flatMap((group) => group.tools),
   );
+  const isNew = messages.at(-1)?.role === "user";
+  const remembers = isNew && body.toolsets.includes("memory") && REMEMBER.test(said);
+  const reminding = isNew && REMIND.test(said) && ready.find(({ name }) => name === "reminders");
   if (importing) {
     // The import reads the file itself, so the model only needs to see what it is.
     for (const part of messages.at(-1)!.parts) {
@@ -361,7 +386,17 @@ export async function startReply(
       ? {
           ...message,
           parts: [
-            { type: "text" as const, text: `${timeNote(now, timezone)}${options.note ?? ""}` },
+            {
+              type: "text" as const,
+              text: [
+                timeNote(now, timezone),
+                options.note,
+                ready.length &&
+                  `[You have these tools now: ${ready.map(({ notes }) => notes).join(" ")}]\n\n`,
+              ]
+                .filter(Boolean)
+                .join(""),
+            },
             ...message.parts,
           ],
         }
@@ -384,7 +419,8 @@ export async function startReply(
   const finished = new Map<string, unknown>();
   const called = new Set<string>();
   let lastOutput: { error?: unknown } | null | undefined;
-  let wasTold = false;
+  /** How often he was sent back. A small model can promise twice what it doesn't do. */
+  let told = 0;
   let phoneSays = "";
   const reply = await handleChatStream({
     mastra: s.mastra,
@@ -406,34 +442,55 @@ export async function startReply(
       ],
       prepareStep: ({ stepNumber, steps, tools }) => {
         if (options.onlyTools) return { activeTools: options.onlyTools };
+        if (remembers && stepNumber === 0) {
+          const toolName = TOOL.remember;
+          return { activeTools: [toolName], toolChoice: { type: "tool" as const, toolName } };
+        }
+        // With forty tools to choose from, a small one calls none, and says that it's set.
+        if (reminding && stepNumber === 0) return { activeTools: reminding.tools };
         // From the content, as steps from before an approval come back without their toolCalls.
         const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
-        const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
+        const waiting = groups.filter((group) => !ready.includes(group));
+        const hidden = unloadedTools(waiting, [...earlierCalls, ...made]);
         const activeTools = Object.keys(tools ?? {}).filter((name) => !hidden.includes(name));
         return research?.({ stepNumber }) ?? importing?.({ stepNumber }) ?? { activeTools };
       },
       // "I'm uploading these now", with no tool called, isn't an answer. It's told so once.
       onIterationComplete: ({ toolCalls, text, isFinal }) => {
         for (const { name } of toolCalls) called.add(name);
-        const said = text.replace(PLEASANTRY, "");
-        const isPromise = called.size === 1 && called.has(TOOL.useTools) && !said.includes("?");
-        if (!isFinal || wasTold || phoneSays) return undefined;
+        const answer = text.replace(PLEASANTRY, "");
+        // Once he has been told, owning up to it settles it.
+        const isHonest = told ? OWNS_UP.test(answer) : answer.includes("?");
+        const isPromise = called.size === 1 && called.has(TOOL.useTools) && !isHonest;
+        if (!isFinal || told >= 2 || phoneSays) return undefined;
+        // They asked for it plainly, so it's kept as they said it when he only says that he did.
+        if (remembers && !called.has(TOOL.remember)) {
+          called.add(TOOL.remember);
+          void addFact(
+            s.db,
+            `In their words: “${said.replace(/^.*?\b(remember|forget|mind)\s+((that|this)\b:?\s*)?/i, "").trim()}”`,
+          ).catch((e) => console.error("[alfred] couldn't save what they asked to remember:", e));
+          return undefined;
+        }
         const asked = textOf(body.messages.at(-1) as UIMessage);
         const isQuestion = /\?$|^\W*(who|what|which|when|where|why|how|did|is|are)\b/i.test(asked);
         if (options.onlyTools && !called.size && !isQuestion) {
-          wasTold = true;
+          told++;
           return { continue: true, feedback: NOT_SENT };
         }
         const before = body.messages as UIMessage[];
         const hasActed = [...called].some((name) => isActing({ type: `tool-${name}` }));
-        if (options.onPhone && !hasActed && claimsToAct(said, before, called.size > 0)) {
-          wasTold = true;
+        const claims = options.onPhone
+          ? claimsToAct(answer, before, called.size > 0)
+          : claimsInShort(answer, before.at(-1)!);
+        if (!hasActed && claims) {
+          told++;
           return { continue: true, feedback: NOT_CALLED };
         }
         // "I've noted that", when the tool that would have said it can't.
-        const isFalse = Boolean(lastOutput?.error) && !OWNS_UP.test(said);
+        const isFalse = Boolean(lastOutput?.error) && !OWNS_UP.test(answer);
         if (!isPromise && !isFalse) return undefined;
-        wasTold = true;
+        told++;
         if (!isFalse) return { continue: true, feedback: NOTHING_DONE };
         const why = typeof lastOutput?.error === "string" ? ` It said: ${lastOutput.error}` : "";
         return {

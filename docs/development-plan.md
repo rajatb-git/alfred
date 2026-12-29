@@ -132,7 +132,10 @@ Each line is working, tested, and described for the owner in `docs/status-report
   by exact model), purchase and warranty dates, and upkeep that comes round. It answers from the
   matching pages and suggests upkeep the manual states (`manuals/`).
 - **Reminders.** Set in chat, by voice or in Settings; sent with no model involved
-  (`reminders/run.ts`). Chat can make scheduled prompts too.
+  (`reminders/run.ts`). Chat can make scheduled prompts too. A reminder's day and time are doubted
+  when they fit nothing the owner said (`lib/said-when.ts`), and never changed: a version that put
+  them right made more of them wrong. Out loud, what's stored is told (`voice/in-words.ts`). "Remember that" is always kept, whether he calls the tool or not
+  (`chat/route.ts`). `docs/feedback-log.md` has what testers found, and what became of it.
 - **Trips.** Bookings from email, the calendar, chat or by hand. Mail and calendar are compared,
   and what's in doubt is asked, never guessed (`trips/questions.ts`). Alfred builds a
   page for each trip a section at a time (`trips/build.ts`); chat can add or change any section.
@@ -149,7 +152,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   Robinhood sign-in is built but on hold (see below).
 - **Tools on demand.** Web, memory, attachments and skills are always offered. Mail,
   calendar, to-dos, home and every other service load with `use_tools` in the chats that need
-  them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home).
+  them, and stay for that chat (`agent/toolsets.ts`; voice chats start with the home). A group with
+  `words` is there from the start when a message has one of them, such as "server" for Proxmox.
 - **A prompt that starts the same.** Ollama reads only what comes after the first difference from the
   prompt before it, and the tools come after the instructions. So what changes goes last: the time
   starts the owner's latest message (`timeNote`), and loaded tools follow the ones always there.

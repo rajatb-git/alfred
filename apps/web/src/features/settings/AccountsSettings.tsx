@@ -155,6 +155,10 @@ function SetupSteps({ status }: { status: GoogleStatus }) {
         <li>
           Restart Alfred so it reads them:
           <CopyField label="Restart command" value="systemctl restart alfred" />
+          <span className="text-muted-foreground mt-1.5 block text-xs">
+            With Docker, the file is deploy/alfred.env, and docker compose up -d in that folder
+            makes Alfred read it.
+          </span>
         </li>
       </ol>
     </div>

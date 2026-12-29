@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
+import { stopReply } from "../chat/route";
 import { resolveDefaultModelId } from "../models/registry";
 import { exportThread } from "./export";
 import {
@@ -60,7 +61,10 @@ export const threadRoutes: ProtectedRoutes = (app, s) => {
   });
 
   app.delete("/api/threads/:id", async (c) => {
-    const deleted = await deleteThread(s.db, c.req.param("id"));
+    const id = c.req.param("id");
+    // One that's still being answered would be made again when that's saved.
+    await stopReply(id);
+    const deleted = await deleteThread(s.db, s.config.dataDir, id);
     return deleted ? c.body(null, 204) : c.json({ error: "No such chat" }, 404);
   });
 

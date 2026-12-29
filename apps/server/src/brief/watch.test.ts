@@ -289,6 +289,8 @@ it("shows only what matters, as the model sees it, and never fills the card up",
     return (await look()).watched.map(({ title, when }) => `${title} ${when}`);
   };
 
+  // With no mail, calendar or home connected, he can't say that nothing needs them.
+  expect((await look()).isBlind).toBe(true);
   // Nothing is urgent, so until the model has looked there's nothing to show.
   expect(await look()).toMatchObject({ isChoosing: true, watched: [], more: 3 });
   expect(await chosen()).toEqual(["Mia's school play 4:20 PM"]);

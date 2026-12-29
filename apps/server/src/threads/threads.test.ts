@@ -4,6 +4,7 @@ import { addFact } from "../memory/store";
 import { setModelOverride } from "../models/registry";
 import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
+import { uploadRoutes } from "../uploads/routes";
 import { threadRoutes } from "./routes";
 import { cleanTitle } from "./title";
 
@@ -30,6 +31,28 @@ describe("threads API", () => {
     expect(list[0]).toMatchObject({ title: "Trip plans", status: "archived" });
     expect((await h.request(`/api/threads/${created.id}`, { method: "DELETE" })).status).toBe(204);
     expect(await (await h.request("/api/threads")).json()).toEqual([]);
+  });
+
+  it("deletes the files of a chat with it, unless they're somewhere else too", async () => {
+    const h = await createHarness({ routes: [threadRoutes, uploadRoutes] });
+    const upload = async (name: string) => {
+      const form = new FormData();
+      form.append("file", new File(["Clause 7"], name, { type: "text/plain" }));
+      return (await (await h.request("/api/uploads", { method: "POST", body: form })).json()).id;
+    };
+    const chat = async (files: string[]) => {
+      const { id } = await (await h.request("/api/threads", json({}))).json();
+      const parts = files.map((file) => ({ type: "file", url: `/api/uploads/${file}/content` }));
+      const said = { ...message(`m-${id}`, null, "user", ""), content: { role: "user", parts } };
+      await h.request(`/api/threads/${id}/messages`, json(said));
+      return id;
+    };
+    const [only, shared] = [await upload("only.txt"), await upload("shared.txt")];
+    const first = await chat([only, shared]);
+    await chat([shared]);
+    await h.request(`/api/threads/${first}`, { method: "DELETE" });
+    const look = async (id: string) => (await h.request(`/api/uploads/${id}/content`)).status;
+    expect([await look(only), await look(shared)]).toEqual([404, 200]);
   });
 
   it("exports a chat with its tool calls, timings and errors", async () => {

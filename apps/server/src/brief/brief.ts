@@ -34,10 +34,15 @@ function plainOpening(sections: BriefSection[]): string {
   if (!sections.length) return "There's nothing that needs you today.";
   const urgent = sections.flatMap(({ lines }) => lines).find(({ isUrgent }) => isUrgent);
   if (urgent) return urgent.text;
-  const events = sections.find(({ title }) => title === "Calendar")?.lines;
-  if (events) {
-    const count = events.length === 1 ? "one thing" : `${events.length} things`;
-    return `You have ${count} on your calendar. First, ${events[0]!.text}.`;
+  // A medicine at 6 comes before the lunch in the calendar.
+  const ahead = sections
+    .filter(({ title }) => title === "Calendar" || title === "To do")
+    .flatMap(({ lines }) => lines)
+    .filter(({ at }) => at && Date.parse(at) > Date.now())
+    .sort((a, b) => a.at!.localeCompare(b.at!));
+  if (ahead.length) {
+    const count = ahead.length === 1 ? "one thing" : `${ahead.length} things`;
+    return `You have ${count} ahead of you today. First, ${ahead[0]!.text}.`;
   }
   return sections[0]!.lines[0]!.text;
 }

@@ -265,7 +265,7 @@ export const homeCallServiceTool = createTool({
     try {
       const home = await connectedHome();
       const domain = input.domain.trim().toLowerCase();
-      const service = input.service.trim().toLowerCase();
+      const service = input.service.trim().toLowerCase().replace(`${domain}.`, "");
       if (!NAME.test(domain) || !NAME.test(service)) {
         return { states: [], error: `${input.domain}.${input.service} isn't a service name.` };
       }
@@ -444,6 +444,28 @@ export const homeGetAutomationTool = createTool({
 
 const step = z.record(z.string(), z.unknown());
 
+/** What makes a request one for an automation, rather than for now. */
+const COMES_ROUND =
+  /\b(automat\w*|every|each|when(ever)?|if|always|daily|nightly|weekly|routine|schedule|sun(set|rise)|at (\d|noon|midnight)|in the (morning|evening)|at night)\b/i;
+
+/** The services an automation calls that Home Assistant doesn't have. */
+async function madeUp(home: SavedHome, actions: unknown, signal?: AbortSignal): Promise<string[]> {
+  const named = [
+    ...JSON.stringify(actions).matchAll(/"(?:action|service)":"([a-z0-9_]+)\.([a-z0-9_]+)"/g),
+  ];
+  const known = await getJson<{ domain: string; services: Record<string, unknown> }[]>(
+    home,
+    "/api/services",
+    signal,
+  );
+  return named
+    .filter(
+      ([, domain, service]) =>
+        !known.some((one) => one.domain === domain && service! in one.services),
+    )
+    .map(([, domain, service]) => `${domain}.${service}`);
+}
+
 export const homeSaveAutomationTool = createTool({
   id: TOOL.homeSaveAutomation,
   description:
@@ -458,9 +480,24 @@ export const homeSaveAutomationTool = createTool({
     mode: z.enum(["single", "restart", "queued", "parallel"]).optional(),
   }),
   requireApproval: (input) => automationAsks(input.actions),
-  execute: async (input, { abortSignal }): Promise<HomeAutomationResult> => {
+  execute: async (input, { abortSignal, requestContext }): Promise<HomeAutomationResult> => {
+    const { said = "" } = requestContext ? readContext(requestContext) : {};
+    if (!input.entity_id && /\bnow\b/i.test(said) && !COMES_ROUND.test(said)) {
+      return {
+        alias: input.alias,
+        error:
+          "They want this done once, now, and an automation comes round again.\nDo it with home_call_service, or proxmox_backup for a machine, or say that you can't.",
+      };
+    }
     try {
       const home = await connectedHome();
+      const unknown = await madeUp(home, input.actions, abortSignal);
+      if (unknown.length) {
+        return {
+          alias: input.alias,
+          error: `Home Assistant has no action called ${unknown.join(" or ")}.\nFind the right one with home_list_services.`,
+        };
+      }
       // Home Assistant's own editor names new automations by the time they were made.
       const id = input.entity_id
         ? await automationId(home, input.entity_id, abortSignal)

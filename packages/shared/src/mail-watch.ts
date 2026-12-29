@@ -115,6 +115,8 @@ export type Watching = {
   problems: string[];
   /** The model is still choosing, or a service hasn't answered yet. */
   isChoosing: boolean;
+  /** Nothing is connected that would tell him of the day. */
+  isBlind: boolean;
 };
 
 /** One part of the owner's day. */

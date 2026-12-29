@@ -37,6 +37,7 @@ export type SystemStatus = SystemLive & {
     googleAccounts: number;
     mcpServers: number;
     homeAssistant: boolean;
+    proxmox: boolean;
     broker: NotificationStatus | null;
     pushDevices: number;
     schedules: number;

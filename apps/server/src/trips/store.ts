@@ -147,8 +147,11 @@ export async function addBooking(db: Db, tripId: string, booking: NewBooking): P
       if (number && number === numberIn(booking.title)) return true;
     }
     if (item.confirmation && same(item.confirmation, booking.confirmation)) {
-      // The way there and the way back often share one confirmation.
-      return same(item.from, booking.from) && same(item.to, booking.to);
+      // The way there and the way back often share one confirmation, and so do two hotels that
+      // were booked together.
+      return TRAVEL.has(item.kind)
+        ? same(item.from, booking.from) && same(item.to, booking.to)
+        : same(item.title, booking.title) || item.start === booking.start;
     }
     return item.start === booking.start && same(item.title, booking.title);
   });
@@ -168,18 +171,21 @@ export async function addBooking(db: Db, tripId: string, booking: NewBooking): P
 }
 
 /** Changes what a booking says. A new time is notified about anew. */
+/** Changes what's given of a booking. Null takes something out. */
 export async function changeBooking(
   db: Db,
   id: string,
-  change: Partial<NewBooking>,
-): Promise<void> {
+  change: { [K in keyof NewBooking]?: NewBooking[K] | null },
+): Promise<boolean> {
   const row = await one<{ trip_id: string; booking: string }>(
     db,
     "SELECT trip_id, booking FROM trip_bookings WHERE id = ?",
     [id],
   );
-  if (!row) return;
-  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  if (!row) return false;
+  const given = Object.entries(change)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => [key, value ?? undefined]);
   const booking = { ...JSON.parse(row.booking), ...Object.fromEntries(given) } as NewBooking;
   await run(
     db,
@@ -188,6 +194,7 @@ export async function changeBooking(
     [JSON.stringify(booking), booking.start, booking.start, id],
   );
   await fitDates(db, row.trip_id);
+  return true;
 }
 
 export async function removeBooking(db: Db, dataDir: string, id: string): Promise<boolean> {

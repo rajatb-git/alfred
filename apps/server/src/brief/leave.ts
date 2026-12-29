@@ -111,12 +111,11 @@ export async function switchLeave(
     if (!(await listAccounts(db)).length) {
       return "Connect a Google account in Settings, Accounts first, for your calendar.";
     }
-    if (!(await getHome(db))) {
-      return "Connect Home Assistant in Settings, Connections first, so Alfred knows where you are.";
-    }
-    if (!(await getSetting(db, SETTING.googleMaps))) {
-      return "Add a Google Maps key in Settings, Connections first, for the traffic.";
-    }
+    const missing = [
+      !(await getHome(db)) && "connect Home Assistant, so Alfred knows where you are",
+      !(await getSetting(db, SETTING.googleMaps)) && "add a Google Maps key, for the traffic",
+    ].filter(Boolean);
+    if (missing.length) return `In Settings, Connections, first ${missing.join(", and ")}.`;
   }
   const saved = await getSetting<SavedLeave>(db, SETTING.leave);
   await setSetting(db, SETTING.leave, { told: [], ...saved, enabled, timezone, error: null });

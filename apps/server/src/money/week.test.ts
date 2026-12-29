@@ -84,7 +84,11 @@ it("tells of the accounts, the spending and the bills on Sunday morning, once", 
       JSON.stringify(spent),
     ]);
   }
-  await setSetting(db, SETTING.bills, { enabled: true, timezone: ZONE });
+  await setSetting(db, SETTING.bills, {
+    enabled: true,
+    timezone: ZONE,
+    checkedAt: "2026-12-20T15:00:00Z",
+  });
   await keepBill(db, bill("Power", { amount: 98.1, due: "2026-12-30" }));
   await keepBill(db, bill("Water", { amount: 40, due: "2027-01-20" }));
   const radio = { kind: "subscription", status: "paid", every: "month", due: "2027-01-01" };
@@ -121,4 +125,13 @@ it("says what's missing, and what couldn't be reached", async () => {
   });
   await h.request("/api/mcp/servers", json({ name: "Portfolio", url: "http://gone.local/mcp" }));
   expect((await read()).problems[0]).toMatch(/^Your accounts couldn't be looked at\./);
+});
+
+it("says that bills aren't known until the mail has been read once", async () => {
+  const { db, read } = await setup();
+  await setSetting(db, SETTING.bills, { enabled: true, timezone: ZONE, checkedAt: null });
+  expect(await read()).toMatchObject({ isReadingBills: true, opening: "" });
+  const checkedAt = "2026-12-20T15:00:00Z";
+  await setSetting(db, SETTING.bills, { enabled: true, timezone: ZONE, checkedAt });
+  expect(await read()).toMatchObject({ bills: [], opening: "There are no bills this week." });
 });

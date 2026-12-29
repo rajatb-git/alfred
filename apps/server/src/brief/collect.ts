@@ -94,10 +94,14 @@ export async function collect(
           const on = dayOf(booking.start);
           const isTomorrow = booking.kind === "flight" && on === inDays(1);
           if (on !== day && !isTomorrow) return [];
-          const at = booking.start.includes("T") ? ` at ${clock(booking.start)}` : "";
-          const text = `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${at}`;
+          const isStay = booking.kind === "stay";
+          const time = booking.start.includes("T") && clock(booking.start);
+          const text = isStay
+            ? `Check in at ${booking.title}${time ? ` from ${time}` : ""}`
+            : `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${time ? ` at ${time}` : ""}`;
           const url = isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today`;
-          const starts = booking.start.includes("T") && parseWhen(booking.start, timezone).ms;
+          // Nobody has to be at a hotel by the minute, so it's never what's about to start.
+          const starts = !isStay && time && parseWhen(booking.start, timezone).ms;
           return [
             {
               text,

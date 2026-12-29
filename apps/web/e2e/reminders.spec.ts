@@ -26,9 +26,27 @@ test("sets reminders from a chat and in Settings, and removes them", async ({ pa
   await page.getByLabel("When").fill("2031-01-01T09:00");
   await page.getByRole("button", { name: "Set reminder" }).click();
   await expect(list.filter({ hasText: "Call the dentist" })).toContainText("2031");
+  // It can be changed, to certain days too, and one taken off by mistake comes back.
+  const change = page.getByRole("button", { name: "Change the reminder “Call the dentist”" });
+  await change.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+  await change.click();
+  await page.getByLabel("How often").first().selectOption("On certain days");
+  await page.getByText("Mon", { exact: true }).click();
+  await page.getByText("Fri", { exact: true }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  // The message with the Undo names it too, so the row is known by its days.
+  const dentist = list.filter({ hasText: "then every Monday and Friday" });
+  await expect(dentist).toContainText("Call the dentist");
+  await page.getByRole("button", { name: "Remove the reminder “Call the dentist”" }).click();
+  await expect(dentist).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(dentist).toContainText("Call the dentist");
   for (const text of ["water the plants", "Call the dentist"]) {
-    await page.getByRole("button", { name: `Remove the reminder “${text}”` }).click();
-    await expect(list.filter({ hasText: text })).toHaveCount(0);
+    const remove = page.getByRole("button", { name: `Remove the reminder “${text}”` });
+    await remove.click();
+    await expect(remove).toHaveCount(0);
   }
 });
 

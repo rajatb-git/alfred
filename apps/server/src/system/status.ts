@@ -7,6 +7,7 @@ import { one } from "../db/client";
 import { hasModelOverride } from "../models/registry";
 import { listenerStatus } from "../notifications/listener";
 import { getNotifications } from "../notifications/store";
+import { getProxmox } from "../proxmox/connection";
 import type { Services } from "../services";
 import { getSetting, SETTING } from "../settings/store";
 
@@ -130,6 +131,7 @@ export async function systemStatus(s: Services): Promise<SystemStatus> {
       googleAccounts: await count(s, "SELECT COUNT(*) AS n FROM google_accounts"),
       mcpServers: await count(s, "SELECT COUNT(*) AS n FROM mcp_servers WHERE enabled = 1"),
       homeAssistant: Boolean(home),
+      proxmox: Boolean(await getProxmox(s.db)),
       broker: notifications?.brokerUrl ? listenerStatus() : null,
       pushDevices: await count(s, "SELECT COUNT(*) AS n FROM push_subscriptions"),
       schedules: await count(s, "SELECT COUNT(*) AS n FROM schedules WHERE enabled = 1"),

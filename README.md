@@ -21,7 +21,7 @@ service, such as on a Proxmox LXC.
 
 ## Install
 
-See [docs/setup.md](docs/setup.md). On a Debian or Ubuntu container with Node.js 22 or
+See [docs/setup.md](docs/setup.md). On a Debian or Ubuntu container with Node.js 26 or
 newer and pnpm installed, in short:
 
 ```bash

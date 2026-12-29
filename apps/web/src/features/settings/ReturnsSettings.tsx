@@ -108,7 +108,9 @@ export function ReturnsSettings() {
               )}
             />
           ) : (
-            <p className="text-muted-foreground mt-1 text-sm">Nothing yet.</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {data?.checkedAt ? "Nothing yet." : "Not known until Alfred has read your email."}
+            </p>
           )}
         </Section>
       )}

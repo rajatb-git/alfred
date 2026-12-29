@@ -1,6 +1,7 @@
 import type { MessageRecord, ThreadRecord, ThreadSearchHit, ThreadStatus } from "@alfred/shared";
 import { all, type Db, one, run } from "../db/client";
 import { newId, nowIso } from "../lib/ids";
+import { deleteIfUnused } from "../uploads/store";
 
 type ThreadRow = {
   id: string;
@@ -70,8 +71,13 @@ export async function updateThread(
   return toThread(next);
 }
 
-export async function deleteThread(db: Db, id: string): Promise<boolean> {
+/** Deletes a chat with the files in it, unless another chat, a manual or a trip has them too. */
+export async function deleteThread(db: Db, dataDir: string, id: string): Promise<boolean> {
+  const written = (await listMessages(db, id)).map(({ content }) => JSON.stringify(content)).join();
   await run(db, "DELETE FROM messages WHERE thread_id = ?", [id]);
+  for (const upload of new Set(written.match(/upl_\w+/g))) {
+    await deleteIfUnused(db, dataDir, upload);
+  }
   await run(db, "DELETE FROM chat_errors WHERE thread_id = ?", [id]);
   return (await run(db, "DELETE FROM threads WHERE id = ?", [id])) > 0;
 }

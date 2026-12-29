@@ -1,8 +1,8 @@
-import type {
-  ReminderListResult,
-  ReminderRecord,
-  ReminderResult,
-  ScheduleRecord,
+import {
+  type ReminderListResult,
+  type ReminderResult,
+  repeatWords,
+  type ScheduleRecord,
 } from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { AlarmClockIcon, CalendarClockIcon } from "lucide-react";
@@ -26,10 +26,6 @@ export function whenWords(iso: string, now = new Date()): string {
   return `${day} at ${time}`;
 }
 
-/** ", then every 2 weeks", or nothing for one that comes once. */
-export const repeatWords = ({ every = 1, unit }: ReminderRecord) =>
-  unit ? `, then every ${every === 1 ? unit : `${every} ${unit}s`}` : "";
-
 /** reminders_add: what was set, and for when. */
 export const ReminderCard: ToolCallMessagePartComponent<{ text?: string }, ReminderResult> = ({
   result,
@@ -43,12 +39,12 @@ export const ReminderCard: ToolCallMessagePartComponent<{ text?: string }, Remin
       </Waiting>
     );
   }
-  const { reminder, warning, error } = result;
+  const { reminder, doubt, warning, error } = result;
   if (error || !reminder) return <Problem icon={icon}>No reminder was set: {error}</Problem>;
   return (
     <Line icon={icon}>
       <span className="text-foreground">{reminder.text}</span>, {whenWords(reminder.nextAt)}
-      {repeatWords(reminder)}
+      {repeatWords(reminder)}.{doubt && <span className="text-rose"> {doubt} Is that right?</span>}
       {warning && <span className="text-rose"> {warning}</span>}
     </Line>
   );
@@ -95,7 +91,7 @@ export const ReminderListCard: ToolCallMessagePartComponent<
 /** reminders_remove */
 export const ReminderRemoveCard: ToolCallMessagePartComponent<
   { id?: string },
-  { removed: boolean; error?: string }
+  { removed: boolean; what?: string; error?: string }
 > = ({ result, status }) => {
   const icon = <AlarmClockIcon />;
   if (!result) {
@@ -108,6 +104,8 @@ export const ReminderRemoveCard: ToolCallMessagePartComponent<
   return result.error ? (
     <Problem icon={icon}>{result.error}</Problem>
   ) : (
-    <Line icon={icon}>Removed the reminder</Line>
+    <Line icon={icon}>
+      Removed the reminder{result.what && <span className="text-foreground">: {result.what}</span>}
+    </Line>
   );
 };

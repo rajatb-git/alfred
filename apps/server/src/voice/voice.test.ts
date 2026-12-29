@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   setHomeFetch(null);
   setModelOverride(null);
 });
@@ -196,6 +197,24 @@ describe("talking to Alfred on the phone", () => {
       { do: "reply", key: one.key, name: "Sam Carter", text: "Two minutes away" },
     ]);
     const told = "Sam Carter on WhatsApp: asks if you're close. Would you like to answer?";
+    // Said to "Would you like to answer?", these ask for the words, and a yes after them doesn't
+    // answer for the owner.
+    for (const text of [
+      "yes, read it",
+      "No, read it to me",
+      "tell me what it says",
+      "what's it say",
+    ]) {
+      expect(
+        (await say(text, "01JYESREAD", { notifications, readOut: told })).speech,
+        text,
+      ).toMatch(/^Are you close\?.* Would you like to answer\?$/);
+      expect((await say("yes", "01JYESREAD", { notifications })).speech).toBe("What should I say?");
+    }
+    await say("read it", "01JNOREAD", { notifications, readOut: told });
+    expect((await say("no thanks", "01JNOREAD", { notifications })).speech).toBe(
+      "Okay, I'll leave it.",
+    );
     // Someone else whose name starts the same, first in the list.
     const other = {
       ...one,
@@ -630,6 +649,34 @@ describe("talking to Alfred on the phone", () => {
     expect(tools).toEqual(["phone_text"]);
   });
 
+  it("tells a reminder as it's stored, whatever he makes of it", async () => {
+    // Tuesday, 9 AM in Chicago.
+    vi.useFakeTimers({ now: new Date("2026-12-22T15:00:00Z"), toFake: ["Date"] });
+    const { say } = await setup("phone");
+    let at = "2026-12-24T16:00";
+    let words = "I have set a reminder for Thursday at 4 PM. It may snow then.";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        const isDone = JSON.stringify(prompt.at(-1)).includes('"when"');
+        const input = { text: "Call Tom's parents", at };
+        return isDone ? { text: words } : { toolCalls: [{ toolName: "reminders_add", input }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const ask = "remind me on Thursday at 4 PM to call Tom's parents";
+    const zone = { timezone: "America/Chicago" };
+    const right = await say(ask, "01JREM", zone);
+    expect(right.speech).toMatch(
+      /^I'll remind you Thursday, December 24 at 4:00 PM: Call Tom's parents\. No phone .* It may snow then\.$/,
+    );
+    // He stood by the wrong day, and says the right one.
+    at = "2026-12-23T16:00";
+    words = "I've set it for Thursday at 4 PM.";
+    const wrong = await say(ask, "01JREM2", zone);
+    expect(wrong.speech).toMatch(/^I'll remind you tomorrow at 4:00 PM: .* Is that right\?$/);
+    expect(wrong.continueConversation).toBe(true);
+  });
+
   it("says what the phone does when the model has no words for it", async () => {
     const { say } = await setup("phone");
     let words = "";
@@ -650,6 +697,8 @@ describe("talking to Alfred on the phone", () => {
   });
 
   it("answers with what the phone does, without asking the model again", async () => {
+    // Before seven in the morning, "7 tomorrow" is asked about.
+    vi.useFakeTimers({ now: new Date("2026-12-22T15:00:00Z"), toFake: ["Date"] });
     const { h, say } = await setup("phone");
     const call = (name: string, input: object) => ({ toolName: `phone_${name}`, input });
     const ten = call("timer", { minutes: 10 });
@@ -887,6 +936,9 @@ describe("an answer that was written to be read", () => {
     expect((await say("which bills are coming up")).speech).toBe(
       "You have 5 bills, $3,215 in total. Water: $45.00, overdue by 2 days. Want the details?",
     );
+    const own = "- Water: $45.00, due today, pay it yourself";
+    written = ["You have 5 bills. Most of them pay themselves.", ...bills, ...more, own].join("\n");
+    expect((await say("which bills are coming up")).speech).toMatch(/due today, pay it yourself\./);
     written = [...bills, more[0], "- Water: $45.00", "- Gas: $118.42"].join("\n");
     expect((await say("which bills are coming up")).speech).toBe(
       "Rent: $2,150, due January 1. Chase: $812, due January 5. Want the details?",
@@ -931,6 +983,11 @@ describe("an answer that was written to be read", () => {
         "what's the weather like",
         "It's -5°F, so wear **two** layers.",
         "It's minus 5°F, so wear two layers.",
+      ],
+      [
+        "and tomorrow",
+        "Highs of 38°-42° and a 30%-40% chance of rain.",
+        "Highs of 38° to 42° and a 30% to 40% chance of rain.",
       ],
       ["turn on the porch light", "The light isn't one of yours, so it can't be done."],
     ] as const;
@@ -1105,6 +1162,10 @@ describe("spoken words", () => {
         input: { domain: "lock", service: "unlock", entity_id: "lock.front_door" },
       }),
     ).toBe("unlock the front door");
+    const twice = { domain: "lock", service: "lock.unlock", entity_id: "lock.front_door" };
+    expect(describeAction({ type: "tool-home_call_service", input: twice })).toBe(
+      "unlock the front door",
+    );
     // Wherever the model puts it, the yes is for what's named.
     const unlock = { domain: "lock", service: "unlock" };
     const inData = { ...unlock, data: { entity_id: ["lock.front_door", "lock.shed"] } };
