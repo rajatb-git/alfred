@@ -57,11 +57,17 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   await expect(now.getByText("40 minutes late so far")).toBeVisible();
   await expect(now.getByText(/Winter Storm Warning until /)).toBeVisible();
   await expect(now.getByText("Checked just now")).toBeVisible();
-  await now.getByRole("button", { name: "Ask Alfred whether to change it" }).click();
+  // The question goes below what was being written.
+  await composer(page).fill("Half a thought");
+  await now.getByRole("button", { name: "Ask Alfred what to do" }).click();
   await expect(composer(page)).toHaveValue(
-    /^Look at my flight AA 41 to Newark, tomorrow at 5:40 pm/,
+    /^Half a thought\n\nLook at my flight AA 41 to Newark, tomorrow at 5:40 PM/,
   );
+  // With the keyboard up, the message box can still be reached.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await composer(page).click();
   await composer(page).fill("");
+  await page.setViewportSize({ width: 390, height: 844 });
   await now.getByRole("link", { name: "AA 41 to Newark" }).click();
   await expect(page).toHaveURL(new RegExp(`/trips/${id}/today`));
 

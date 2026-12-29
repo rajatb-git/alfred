@@ -98,6 +98,10 @@ export type Watched = {
   says?: string;
   /** Why, the worst first. */
   reasons: string[];
+  /** What couldn't be looked at, or has to be set up first. */
+  note?: string;
+  /** What to ask Alfred about it. */
+  ask?: string;
   url?: string;
 };
 
@@ -107,6 +111,8 @@ export type Watching = {
   watched: Watched[];
   /** How many other things the day has. */
   more: number;
+  /** The parts of the day that couldn't be looked at, such as "Calendar". */
+  problems: string[];
   /** The model is still choosing, or a service hasn't answered yet. */
   isChoosing: boolean;
 };

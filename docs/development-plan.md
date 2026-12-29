@@ -51,8 +51,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   look and its errors.
 - **Today** (`brief/`): `collect.ts` gathers the day without the model, which only writes the
   opening line, kept if every name and number in it is real.
-- **What matters today** (`brief/watch.ts`, `features/brief/DayCard.tsx`): the card over a new chat. A
-  flight today and weather warnings come first by rule; the model orders the rest of `collect.ts`'s
+- **What matters today** (`brief/watch.ts`, `brief/flights.ts`, `features/brief/DayCard.tsx`): the card
+  over a new chat. A flight in the next day, weather warnings and a chat that waits for a yes come first
+  by rule. It's only calm about a flight when everything about it could be looked at; the model orders the rest of `collect.ts`'s
   lines, in the background, by hour and by what's on the list. Without a model it's urgent, then soon,
   then a fixed order. `useFreshStart` opens a new chat after half an hour away.
 - **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
@@ -76,6 +77,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   recognition. His voice is `Voice.kt`: Kyutai's Pocket TTS in sherpa-onnx, loaded while he's open, a
   piece of a sentence at a time. It speaks like `assets/voice.wav`, the voice the owner picked
   (Kokoro's George). That sample needs half a second of quiet at both ends, or he swallows first words.
+  He takes little of its pace: from a sample a third faster he speaks 4% quicker, about 190 words a minute,
+  but more clearly. Percentages with a decimal are spelled out for him, as "1.3%" came out as one percent.
   Kokoro itself was too slow and skipped names it didn't know, and Supertonic 2, ten times faster, has
   no British voice. The phone's own voice speaks if his can't be loaded, as in the tests.
   It talks to `/api/voice/turn` with the phone's own key, and only then does the server offer
@@ -92,7 +95,12 @@ Each line is working, tested, and described for the owner in `docs/status-report
   was read back (`voice/in-words.ts` for the calendar and mail), and never from a locked phone.
   Anything else is a new request, with the old one marked as not done. Every answer has an `answerId`;
   the phone sends back the last one it got and didn't drop (`lastAnswer`), so one that was lost or cut
-  short is marked as not done too. "Hey Alfred" is
+  short is marked as not done too.
+  What he looked up is told, not read out (`voice/out-loud.ts`, for the speaker at home too): of a report
+  with many figures or words he says the sentences, rounded, and leaves out the rows of its tables and
+  lists, unless one needs the owner, such as an overdue bill. Asking the model to put it in fewer words
+  was tried and dropped: a small one mixed up the figures. Doses, recipes and codes stay whole. All of it
+  stays in the chat, for "give me the details". "Hey Alfred" is
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.

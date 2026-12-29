@@ -83,16 +83,19 @@ export async function alertsFor({
     );
     type Properties = {
       event: string;
+      onset?: string | null;
       ends?: string | null;
       expires?: string | null;
       instruction?: string | null;
     };
     return (said.features as { properties: Properties }[]).map(({ properties }) => {
-      const { event, ends, expires, instruction } = properties;
+      const { event, onset, ends, expires, instruction } = properties;
       const until = ends ?? expires;
       return {
         event,
         until: until ? sayTime(until) : undefined,
+        from: onset ?? undefined,
+        to: until ?? undefined,
         advice: instruction?.replace(/\s+/g, " ").trim().slice(0, 300) || undefined,
       };
     });

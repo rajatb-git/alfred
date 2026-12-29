@@ -140,7 +140,7 @@ const ASKS_WHETHER = /^\W*(did|have|has|is|are|was|were)\b/i;
 /** "Ten minute timer", "lights off". */
 const SHORT_REQUEST =
   /\b(timer|alarm)( (for|at)\b|\W*$)|\blights? (on|off)\W*$|^\W*remember (that|this)\b/i;
-const isRequest = (text: string) =>
+export const isRequest = (text: string) =>
   text.split(/[.?!,;]|\b(?:and|then)\b/i).some((clause) => REQUEST.test(clause)) ||
   (SHORT_REQUEST.test(text) && !ASKS_ABOUT.test(text) && !ASKS_WHETHER.test(text));
 
@@ -308,7 +308,11 @@ export async function startReply(
   options: Pick<
     AlfredContext,
     "voice" | "onPhone" | "said" | "heard" | "notifications" | "screen" | "canSeeScreen"
-  > & { onlyTools?: string[] } = {},
+  > & {
+    onlyTools?: string[];
+    /** What only the model has to know of this message, such as what they've just heard. */
+    note?: string;
+  } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -356,7 +360,10 @@ export async function startReply(
     i === latest
       ? {
           ...message,
-          parts: [{ type: "text" as const, text: timeNote(now, timezone) }, ...message.parts],
+          parts: [
+            { type: "text" as const, text: `${timeNote(now, timezone)}${options.note ?? ""}` },
+            ...message.parts,
+          ],
         }
       : message,
   );

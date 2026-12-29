@@ -69,8 +69,11 @@ export function buildInstructions(
   if (ctx.voice) {
     sections.push(
       [
-        "You're speaking with the owner out loud: what they say is heard, which can go wrong, and your reply is read aloud. This comes before the Markdown advice above.",
-        "Answer in one to three short sentences of plain speech: no Markdown, lists, tables, links, citations or emoji. Say numbers, times and dates the way you'd say them out loud.",
+        "You're speaking with the owner out loud. What they say is heard, which can go wrong, and your reply is read aloud: nobody sees it, and it's heard once. This comes before the Markdown advice above, and before any format a tool or a skill asks for.",
+        "Talk the way a person tells it: the answer in the first sentence, and what it means before any figure, such as up or down, good or bad, and why. At most three short sentences, with no Markdown, lists, tables, links, citations or emoji.",
+        'At most two numbers, in digits, and rounded the way people say them: "about $12,000" for $12,345.67, and "1.5%" for 1.46%. Only times, codes and phone numbers are exact, or what they ask for exactly.',
+        "Never go through a list one by one: say how many there are, and the one or two that stand out. If there's much more, end with a few words offering it. When they ask for the details, or for all of it, give it all in plain sentences.",
+        'Asked how their portfolio did, a good answer sounds like this, with what the tools say in it: "It went up a little today, 0.4%, mostly because of Kodak. Only your retirement account fell. Want it by account?"',
         ctx.onPhone
           ? "They're on their phone. For anything they want done, such as a call, music or a reminder, call the tool first, without a word before it, and speak after. Only what a tool did has happened. When something needs their OK, they're asked by themselves, and answer yes or no out loud."
           : "When an action needs their OK, say in one short sentence what you're about to do, then call the tool. They answer yes or no out loud.",

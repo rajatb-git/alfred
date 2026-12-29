@@ -11,6 +11,7 @@ import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel, systemText } from "../testing/mock-model";
 import { getThread, listMessages } from "../threads/store";
 import "../tools";
+import { rounded } from "./out-loud";
 import { describeAction, voiceKeyRoutes } from "./routes";
 
 const TOKEN = "ha-long-lived-token";
@@ -195,6 +196,26 @@ describe("talking to Alfred on the phone", () => {
       { do: "reply", key: one.key, name: "Sam Carter", text: "Two minutes away" },
     ]);
     const told = "Sam Carter on WhatsApp: asks if you're close. Would you like to answer?";
+    // Someone else whose name starts the same, first in the list.
+    const other = {
+      ...one,
+      key: "o",
+      from: "Sam",
+      texts: ["The party is on Friday"],
+      canReply: true,
+    };
+    const both = { notifications: [other, ...notifications], readOut: told };
+    expect((await say("what does it say?", "01JBOTHS", both)).speech).toMatch(/^Are you close\?/);
+    // None of these ask for the words, and a no is a no.
+    expect((await say("no, don't read it out", "01JDONT", both)).speech).toBe(
+      "Okay, I'll leave it.",
+    );
+    for (const answer of ["tell Sam I'll read it tonight", "tell Sam that's exactly right"]) {
+      expect((await say(answer, "01JTELL", both)).speech, answer).not.toMatch(/Are you close/);
+    }
+    // And what he left out can be asked about.
+    await say("is the table ready?", "01JASKT", both);
+    expect(seen).toContain("They've just been told of this message from Sam Carter");
     const written = await say("what does it say?", "01JFULL", { notifications, readOut: told });
     expect(written).toMatchObject({
       speech: "Are you close? Table is ready. Would you like to answer?",
@@ -202,7 +223,7 @@ describe("talking to Alfred on the phone", () => {
     });
     // For one that comes in by itself, the phone asks what it's about.
     const gist = await h.anonymous("/api/voice/gist", {
-      ...json({ from: "Sam", texts: ["Table is ready"] }),
+      ...json({ from: "Sam", texts: ["The table by the window is ready"] }),
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
     });
     expect(await gist.json()).toEqual({ gist: "writes about ready." });
@@ -814,6 +835,176 @@ describe("talking to Alfred on the phone", () => {
   });
 });
 
+describe("an answer that was written to be read", () => {
+  const PORTFOLIO = [
+    "Your portfolio is worth **$312,458.27**, down $4,127.93 (-1.30%) today:",
+    "",
+    "| Account | Value | Today |",
+    "|---|---|---|",
+    "| RB Main | $142,310.55 | -1.99% |",
+    "| Roth IRA | $68,204.18 | -1.32% |",
+    "- Nvidia fell 4.12%.",
+    "- Exxon rose 0.75%.",
+    "",
+    "Chip makers fell after new export rules, and they're a third of what you hold. The rest of it hardly moved, and your dividends came in as they should.",
+    "The market opens again tomorrow at the usual time, and nothing you own reports before Friday.",
+    "",
+    "Would you like it by sector?",
+  ].join("\n");
+  /** What it says in sentences. The accounts and the shares are for the eye. */
+  const SHORT =
+    "Your portfolio is worth about $312,000, down $4,128 today. Chip makers fell after new export rules, and they're a third of what you hold.";
+  let written = PORTFOLIO;
+
+  beforeEach(() => {
+    written = PORTFOLIO;
+    setModelOverride(
+      scriptedModel(() => ({ text: written })),
+      [FAKE_MODEL_INFO],
+    );
+  });
+
+  it("is told in its own few sentences, on the phone and at home, and stays whole in the chat", async () => {
+    for (const who of ["phone", "voice"] as const) {
+      const { h, say } = await setup(who);
+      const { speech, continueConversation } = await say("how did my portfolio change today");
+      expect(speech).toMatch(SHORT);
+      expect(speech).toMatch(/ Would you like it by sector\?$/);
+      expect(speech).not.toMatch(/Roth|Nvidia|Exxon/);
+      expect(continueConversation).toBe(true);
+      const chat = JSON.stringify(await listMessages(h.services.db, "voice-01JVOICE"));
+      expect(chat).toContain("$142,310.55");
+    }
+  });
+
+  it("says what needs them wherever it stands, and from a bare list the first two", async () => {
+    const { say } = await setup("phone");
+    const bills = ["- Rent: $2,150.00, due January 1", "- Chase: $812.45, due January 5"];
+    const more = ["- Xfinity: $89.00, due January 8", "- Water: $45.00, overdue by 2 days"];
+    written = ["You have 5 bills, $3,214.87 in total:", ...bills, ...more, "- Gas: $118.42"].join(
+      "\n",
+    );
+    expect((await say("which bills are coming up")).speech).toBe(
+      "You have 5 bills, $3,215 in total. Water: $45.00, overdue by 2 days. Want the details?",
+    );
+    written = [...bills, more[0], "- Water: $45.00", "- Gas: $118.42"].join("\n");
+    expect((await say("which bills are coming up")).speech).toBe(
+      "Rent: $2,150, due January 1. Chase: $812, due January 5. Want the details?",
+    );
+  });
+
+  it("is told whole when they ask for that, or say yes to hearing more", async () => {
+    const { say } = await setup("phone");
+    for (const text of ["give me the details", "tell me everything", "yes please"]) {
+      await say("how did my portfolio change today");
+      const { speech } = await say(text);
+      expect(speech, text).toContain(
+        "RB Main: value about $142,000, today minus 2%. Roth IRA: value about $68,200",
+      );
+      expect(speech, text).toMatch(/by sector\?$/);
+    }
+    const exact = await say("what is it exactly");
+    expect(exact.speech).toContain(
+      "down $4,127.93 (minus 1.30%) today. RB Main: value $142,310.55",
+    );
+  });
+
+  it("is only shortened when it's a report, and never a dose, a recipe or a code", async () => {
+    const { say } = await setup();
+    const cases = [
+      // Every word of these counts, and "9:50 a.m." doesn't end a sentence.
+      [
+        "is my flight on time",
+        "No, it leaves at 9:50 a.m. from gate C18, not B12. You'll likely miss your Lisbon flight, as you have only 23 minutes.",
+        "No, it leaves at 9:50 AM from gate C18, not B12. You'll likely miss your Lisbon flight, as you have only 23 minutes.",
+      ],
+      [
+        "can I take more Tylenol",
+        "You had $5 worth: 1,000 mg at 5:45 PM, so 500 mg more, but not before 11:45 PM. That's 50% of $1, 20% of $2, and 5% of $3.",
+      ],
+      [
+        "how do I make pancakes",
+        "Mix 5% of this, 10% of that, 20% more, 30% flour, 35% milk. Fry.",
+      ],
+      ["what's the door code", "It's 4821# or *67, and the password is Blue_Fox."],
+      [
+        "what's the weather like",
+        "It's -5°F, so wear **two** layers.",
+        "It's minus 5°F, so wear two layers.",
+      ],
+      ["turn on the porch light", "The light isn't one of yours, so it can't be done."],
+    ] as const;
+    for (const [text, answer, said = answer] of cases) {
+      written = answer;
+      expect((await say(text)).speech, text).toBe(said);
+    }
+  });
+
+  it("says what's missing, offers the rest, and knows what they heard", async () => {
+    const { say } = await setup("phone");
+    written = `${PORTFOLIO.replace("Would you like it by sector?", "")}\nI couldn't get a price for one small holding. I'm not a financial advisor.`;
+    const { speech } = await say("how did my portfolio change today");
+    expect(speech).toMatch(/I couldn't get a price for one small holding\. Want the details\?$/);
+    expect(speech).not.toContain("advisor");
+    let seen = "";
+    setModelOverride(
+      scriptedModel((prompt) => {
+        seen = JSON.stringify(prompt.at(-1));
+        return { text: written };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    // A yes with more in it still gets everything.
+    expect((await say("yes, by account")).speech).toContain("RB Main: value about $142,000");
+    expect(seen).toContain("they only heard this");
+  });
+
+  it("isn't what's read back before a yes, nor someone's message", async () => {
+    const { say } = await setup("phone");
+    const text = `The rent is $12,345.67, the deposit $2,500.50 and the fee 1.255%. ${"Call me. ".repeat(40)}`;
+    const calls = { toolCalls: [{ toolName: "phone_text", input: { to: "5550100199", text } }] };
+    setModelOverride(
+      scriptedModel(() => calls),
+      [FAKE_MODEL_INFO],
+    );
+    const { speech, needsOk } = await say("text 5550100199 about the rent");
+    expect(needsOk).toBe(true);
+    expect(speech).toBe(`Your text message to 5550100199: ${text.trim()} Should I send it?`);
+
+    setModelOverride(scriptedModel(defaultFakeScript), [FAKE_MODEL_INFO]);
+    const sam = { key: "s", app: "WhatsApp", from: "Sam", texts: [text], isMessage: true };
+    const notifications = [{ ...sam, canReply: true }];
+    const read = await say("read my messages word for word", "01JLONG", { notifications });
+    expect(read.speech).toBe(`Sam on WhatsApp: ${text.trim()}`);
+  });
+
+  it("has its numbers rounded, and nothing else", () => {
+    const cases = [
+      ["$12,345.67", "about $12,300"],
+      ["It's $1234567 now.", "It's about $1,230,000 now."],
+      [
+        "nearly $48,760, but under $48,475 for the lower rate",
+        "nearly $48,800, but under $48,475 for the lower rate",
+      ],
+      ["up $450.20 (1.25%)", "up $450 (1.25%)"],
+      ["12,345 dollars and 5 cents", "about $12,300"],
+      ["$1,240.50, then $99.95", "$1,241, then $99.95"],
+      ["up 1.46 percent, 7% or 0.03%", "up 1.5 percent, 7% or 0.03%"],
+      ["The rate is 3.75%, and was 3.625%.", "The rate is 3.75%, and was 3.6%."],
+    ];
+    for (const [text, said] of cases) expect(rounded(text!), text).toBe(said);
+    const same = [
+      "$46.75 billion",
+      "$1.2M",
+      "Flight 1234 at 6:45",
+      "312-555-0100",
+      "5-10%",
+      "$100",
+    ];
+    for (const text of same) expect(rounded(text), text).toBe(text);
+  });
+});
+
 describe("talking hands-free in the app", () => {
   it("asks who an email goes to and what would happen, in the words of the voice assistant", async () => {
     const { h } = await setup();
@@ -973,5 +1164,6 @@ describe("spoken words", () => {
     );
     expect(text).toMatch(/read aloud/);
     expect(text).toMatch(/They answer yes or no out loud/);
+    expect(text).toMatch(/At most two numbers/);
   });
 });

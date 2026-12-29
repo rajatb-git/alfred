@@ -117,7 +117,7 @@ export const SPARE_MODEL_INFO: ModelInfo = {
   capabilities: { vision: false, tools: true, thinking: false },
 };
 
-/** Text of the last user message in a prompt, without the time it starts with. */
+/** Text of the last user message in a prompt, without the time and the notes it starts with. */
 export function lastUserText(prompt: LanguageModelV4Prompt): string {
   for (let i = prompt.length - 1; i >= 0; i--) {
     const message = prompt[i]!;
@@ -125,7 +125,7 @@ export function lastUserText(prompt: LanguageModelV4Prompt): string {
     return message.content
       .map((part) => (part.type === "text" ? part.text : ""))
       .join(" ")
-      .replace(/^\[It is now [^\]]*\]/, "")
+      .replace(/^(\[[^\]]*\]\s*)+/, "")
       .trim();
   }
   return "";

@@ -3,6 +3,9 @@ export type WeatherAlert = {
   event: string;
   /** Such as "Wednesday 8:00 PM", on the clock there. */
   until?: string;
+  /** When it starts and ends, as instants. */
+  from?: string;
+  to?: string;
   /** What the weather service says to do. */
   advice?: string;
 };

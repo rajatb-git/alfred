@@ -23,7 +23,12 @@ export function pushText(message: UIMessage | undefined, length = PUSH_LENGTH): 
     .map((part) => (part.type === "text" ? part.text : ""))
     .join(" ")
     .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#*_>`|]/g, "")
+    // Only what's Markdown: "4821#", "*67" and "Blue_Fox" are codes.
+    .replace(/^\s*(#{1,6}|>)\s+/gm, "")
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/(?<![\w*])([*_])(?=\S)([^*_\n]+?)(?<=\S)\1(?![\w*])/g, "$2")
+    .replace(/^\s*[*+-]\s+/gm, "")
+    .replace(/[`|]/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\s+/g, " ")
     .trim();

@@ -6,7 +6,7 @@ import { listEvents } from "../google/calendar/tools";
 import { watchState } from "../google/gmail/watch";
 import { tasksListTool } from "../google/tasks/tools";
 import { getHome } from "../home/connection";
-import { addDays, isoDate, localParts, parseIsoDate } from "../lib/zoned-time";
+import { addDays, isoDate, localParts, parseIsoDate, parseWhen } from "../lib/zoned-time";
 import { listManuals } from "../manuals/store";
 import { readAccounts } from "../money/accounts";
 import { listPackages } from "../packages/store";
@@ -92,7 +92,15 @@ export async function collect(
           const at = booking.start.includes("T") ? ` at ${clock(booking.start)}` : "";
           const text = `${isTomorrow ? "Tomorrow: " : ""}${booking.title}${at}`;
           const url = isTomorrow ? `/trips/${trip.id}` : `/trips/${trip.id}/today`;
-          return [{ text, url, booking: booking.id }];
+          const starts = booking.start.includes("T") && parseWhen(booking.start, timezone).ms;
+          return [
+            {
+              text,
+              url,
+              booking: booking.id,
+              ...(starts && { at: new Date(starts).toISOString() }),
+            },
+          ];
         }),
       ),
 
