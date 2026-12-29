@@ -1,144 +1,170 @@
-import { saidYes } from "@alfred/shared";
-import { generateText } from "ai";
 import { PLEASANTRY } from "../chat/route";
 import { EMOJI } from "../lib/for-the-ear";
-import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import { pushText } from "../schedules/run";
 
 /** Then they get all of the answer, however long. */
 const WANTS_ALL =
-  /\b(details?|detailed|(?<!\b(?:is|was) |['’]s )everything|in full|full|lists?|the rest|one by one|each|every|break (it|that|them) down|tell me more|go on|what else)\b/i;
+  /\b(details?|detailed|everything|in full|full|all of (it|them)|whole|lists?|the (rest|others)|one by one|each|every|break (it|that|them) down|more|go on|keep going|what else|again)\b/i;
 /** And with these, the numbers as they are too. */
 const WANTS_EXACT =
   /\b(exact(ly)?|precise(ly)?|to the (cent|penny)|word for word|read|what does it say)\b/i;
+/** An answer to "Want the details?", such as "yes, by account". */
+const SAYS_YES = /^\W*(yes|yeah|yep|yup|sure|please|ok|okay|go ahead)\b/i;
+/** Half a recipe, a story or a way to do something is worth nothing. */
+const ASKS_FOR_A_WHOLE =
+  /\b(recipe|ingredients|steps|instructions|directions|story|poem|joke|toast|speech|write|draft|how (do|to|can|should|does))\b/i;
+/** And half a dose, an allergy or a warning is dangerous. */
+const MUST_STAY_WHOLE =
+  /\b(\d+ ?(mg|mcg|ml|g|units)|dos(e|es|age)|tablets?|pills?|allerg\w+|poison\w*|911|emergency|gas leak|smell gas|carbon monoxide)\b/i;
 
-/** Of more than this, what was heard first is gone by the end. */
-const MOST_WORDS = 60;
-const MOST_NUMBERS = 3;
-/** When it has to be cut, it still has all its numbers, so shorter. In letters. */
-const CUT_LENGTH = 240;
-
-const NUMBERS = /\$?\d[\d.,:/-]*( (dollars|percent))?|\b(dollars|percent)\b/gi;
-/** "Want it by account?", which can go. "Which one should I book?" needs what came before it. */
-const OFFER =
-  /^\W*((would|do) you (like|want)|want|shall I|should I (tell|give|list|read)|let me)\b/i;
+/** Of more figures than this, or more words, what was heard first is gone by the end. */
+const MOST_FIGURES = 4;
+const MOST_WORDS = 90;
+const FIGURES = /\$\s?\d|\d\s?%|\d (dollars|percent)\b/gi;
+/** What needs them is said, wherever it stands: also in a list, and that something is missing. */
+const NEEDS_THEM =
+  /\b(overdue|late|failed|declined|cancell?ed|overlap\w*|clash\w*|expired?|over (your )?budget|warning|urgent|miss|(I|we) ((ca|could|did|was|were)n['’]t|cannot|could not|was unable))\b/i;
+/** "Here's how it changed today:" */
+const SAYS_NOTHING = /^here(['’]s| is| are)\b/i;
+/** Of a report, this is as much as is told. */
+const TOLD_WORDS = 50;
+const OFFERS_MORE = "Want the details?";
 
 const wordsIn = (text: string) => text.split(/\s+/).length;
 const sentencesOf = (text: string) =>
-  text.split(/(?<!\b(?:Dr|Mrs?|Ms|St)\.)(?<=[.!?…])\s+/).filter(Boolean);
+  text
+    .split(/(?<!\b(?:Dr|Mrs?|Ms|St|No|vs)\.)(?<=[.!?…])\s+(?=["“(]?[\p{Lu}\d$])/u)
+    .filter(Boolean);
 
-/** The sign of "-1.3%", which isn't heard. */
-const MINUS = /(?<![\w)])[-−](?=\$\d|\d[\d.,]*\s?%)/g;
+/** The sign of "-1.3%" or "-5°", which isn't heard. */
+const MINUS = /(?<![\w)])[-−](?=\$\d|\d[\d.,]*\s?[%°])/g;
 
-/** Numbers the way people say them. */
+/** The numbers of a report the way people say them. A limit, such as "under $48,475", stays exact. */
 export function rounded(text: string): string {
-  return (
-    text
-      .replace(
-        /\$?(\d[\d,]*(?:\.\d+)?) dollars\b(?: and (\d\d?) cents)?/gi,
-        (_, dollars: string, cents?: string) =>
-          `$${dollars}${cents ? `.${cents.padStart(2, "0")}` : ""}`,
-      )
+  return text
+    .replace(
+      /\$?(\d[\d,]*(?:\.\d+)?) dollars\b(?: and (\d\d?) cents)?/gi,
+      (_, dollars: string, cents?: string) =>
+        `$${dollars}${cents ? `.${cents.padStart(2, "0")}` : ""}`,
+    )
+    .replace(
+      /(?<!\b(?:than|under|over|above|below|to|least|most|exactly) )(\b(?:about|around|nearly|almost|roughly|approximately|just) )?\$(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,.]*\d|\s?(?:thousand|million|billion|trillion|[kmbt]\b))/gi,
+      (all, before: string | undefined, dollars: string, cents = "") => {
+        const exact = Number(dollars.replaceAll(",", "") + cents);
+        if (exact < 100) return all;
+        const round = exact < 10_000 ? Math.round(exact) : Number(exact.toPrecision(3));
+        const about = before ?? (exact >= 10_000 && round !== exact ? "about " : "");
+        return `${about}$${round.toLocaleString("en-US")}`;
+      },
+    )
+    .replace(
+      /\b[1-9]\d*\.(?!(?:25|50|75)(?!\d))\d{2,}(?=\s?(%|percent\b))/gi,
+      (percent) => `${Number(Number(percent).toFixed(1))}`,
+    );
+}
+
+type Sentence = { text: string; isRow: boolean };
+
+/** What was written, as sentences: each row of a table or a list is one, with its column's name. */
+function asSentences(written: string): Sentence[] {
+  let columns: string[] = [];
+  const lines = written.replace(EMOJI, "").split("\n");
+  return lines.flatMap((line, i) => {
+    if (!/[\p{L}\d]/u.test(line)) return [];
+    const isTable = /^\s*\|/.test(line);
+    const listed = /^\s*([-*+•]|\d+[.)])\s+/;
+    let words = line.replace(/\[\d+\]\([^)]*\)/g, "").replace(listed, "");
+    if (isTable) {
+      const cells = line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim());
+      if (/^[\s|:-]+$/.test(lines[i + 1] ?? "")) {
+        columns = cells;
+        return [];
+      }
+      const [name = "", ...rest] = cells;
+      words = `${name}: ${rest.map((cell, at) => `${columns[at + 1]?.toLowerCase() ?? ""} ${cell}`.trim()).join(", ")}`;
+    }
+    const plain = pushText(
+      { id: "said", role: "assistant", parts: [{ type: "text", text: words }] },
+      Number.POSITIVE_INFINITY,
+    )
       .replace(MINUS, "minus ")
+      // "At 9 a.m. from gate C18" is one sentence.
       .replace(
-        /(\b(?:about|around|nearly|almost|roughly|approximately|over|under|than|just) )?\$(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,.]*\d|\s?(?:thousand|million|billion|trillion|[kmbt]\b))/gi,
-        (all, before: string | undefined, dollars: string, cents = "") => {
-          const exact = Number(dollars.replaceAll(",", "") + cents);
-          if (exact < 100) return all;
-          const round = exact < 10_000 ? Math.round(exact) : Number(exact.toPrecision(3));
-          const about = before ?? (exact >= 10_000 && round !== exact ? "about " : "");
-          return `${about}$${round.toLocaleString("en-US")}`;
-        },
+        /\b([aApP])\.\s?[mM]\.(?=(\s+\p{Lu}|$)?)/gu,
+        (_, letter: string, ends?: string) =>
+          `${letter.toUpperCase()}M${ends === undefined ? "" : "."}`,
       )
-      // An expense ratio of 0.03% isn't nothing, and a rate of 3.75% is said like that.
-      .replace(/\d+\.(?!(?:25|50|75)(?!\d))\d{2,}(?=\s?(%|percent\b))/gi, (percent) =>
-        Number(percent) < 0.1 ? percent : `${Number(Number(percent).toFixed(1))}`,
-      )
-  );
+      // "You have six events:" is a sentence of its own when it's heard.
+      .replace(/:$/, ".");
+    const text = /[.!?…;,]$/.test(plain) ? plain : `${plain}.`;
+    return sentencesOf(text).map((text) => ({ text, isRow: isTable || listed.test(line) }));
+  });
 }
 
-/** As many whole sentences as fit. */
+/** As much as fits, and a word about the rest. */
 function cut(sentences: string[], length: number): string {
-  let said = sentences[0] ?? "";
-  for (const sentence of sentences.slice(1)) {
-    if (said.length + sentence.length >= length) break;
-    said += ` ${sentence}`;
-  }
-  return said;
+  const said = [...sentences];
+  while (said.length > 1 && said.join(" ").length > length) said.pop();
+  return `${said.join(" ")}${said.length < sentences.length ? " The rest is in the chat." : ""}`;
 }
 
-const SYSTEM = `Someone asked something on the phone. You get what they asked and the answer as it was written down, and you say it to them out loud.
-They can't see anything, and forget what they hear at once. So tell only what they most need to know, the way a friend would, in two or three short sentences of at most 45 words together:
-1. The answer to what they asked, and what it means: up or down since when, or how many there are. Say why only when the answer does.
-2. The one or two things that stand out. What's late, wrong, dangerous or needs them to do something comes before what's only big.
-Use at most two numbers in all, copied from the answer. A change is an amount or a percentage, not both. Keep times, days, places and names, and what happens then, exactly as they are.
-Never go through the answer one thing after another. Leave the rest out, and say nothing that isn't in the answer.
-Speak in plain sentences: no lists, no Markdown, and no question at the end.`;
+const figuresIn = (text: string) => text.match(FIGURES)?.length ?? 0;
 
-/** A written answer in two or three spoken sentences, or null when no model could. */
-async function inShort(asked: string, written: string): Promise<string | null> {
-  const model = await resolveDefaultModelId();
-  if (!model) return null;
-  try {
-    const { text } = await generateText({
-      model: createChatModel(model),
-      system: SYSTEM,
-      prompt: `The written answer:\n${written.slice(0, 8000)}\n\nThey asked: ${asked}\nSay it to them, and answer that first:`,
-      maxOutputTokens: 200,
-      providerOptions: { ollama: { think: false } },
-      abortSignal: AbortSignal.timeout(30_000),
-    });
-    return text.trim() || null;
-  } catch (error) {
-    console.error("[alfred] couldn't put an answer in fewer words:", error);
-    return null;
+/**
+ * What a report comes to. It says that in sentences, and its tables and lists are for the eye. So
+ * it's told in its own words, and nothing can be made up.
+ */
+function inShort(sentences: Sentence[]): string {
+  const plain = sentences.filter(({ text }) => !text.endsWith("?") && !SAYS_NOTHING.test(text));
+  const prose = plain.filter(({ isRow }) => !isRow);
+  const [first, ...rest] = prose.length ? prose : plain.slice(0, 2);
+  if (!first) return "";
+  const told = [first];
+  const urgent = plain.filter(({ text }) => NEEDS_THEM.test(text));
+  for (const sentence of [...urgent, ...rest.filter(({ text }) => figuresIn(text) < 3)]) {
+    const words = wordsIn([...told, sentence].map(({ text }) => text).join(" "));
+    if (!told.includes(sentence) && words <= TOLD_WORDS) told.push(sentence);
   }
+  return (
+    sentences
+      .filter((sentence) => told.includes(sentence))
+      .map(({ text }) => text)
+      .join(" ")
+      // A change is said as an amount or a percentage, not as both.
+      .replace(/(\$[\d,.]*\d) \((?:minus |[+-])?[\d.]+%\)/g, "$1")
+  );
 }
 
 /**
- * An answer that was looked up, the way a person would tell it: rounded, and in a few sentences when
- * it was written to be read. All of it stays in the chat, for "give me the details".
+ * An answer the way a person would tell it. Only a report, with more figures or words than anyone
+ * can follow, is told in a few sentences, always with an offer of the rest, which stays in the chat.
  */
-export async function outLoud(asked: string, written: string, length: number): Promise<string> {
-  const isExact = WANTS_EXACT.test(asked);
-  const answer = isExact ? written.replace(MINUS, "minus ") : rounded(written);
-  // Each line of a list or a table is a sentence, or nobody hears where it ends.
-  const lines = answer
-    .replace(EMOJI, "")
-    // The heads of a table's columns.
-    .replace(/^\s*\|.*\n\s*\|[\s|:-]+$/gm, "")
-    .split("\n")
-    .filter((line) => /\w/.test(line))
-    .map((line) =>
-      line
-        .replace(/\[\d+\]\([^)]*\)/g, "")
-        .replace(/^[\s|]*([-*+•]\s+|\d+[.)]\s+)?/, "")
-        .replace(/[*_`|\s]+$/, "")
-        .replace(/\s*\|\s*/g, ", ")
-        .replace(/(?<![.!?…:;,])$/, "."),
-    );
-  const text = pushText(
-    { id: "said", role: "assistant", parts: [{ type: "text", text: lines.join(" ") }] },
-    Number.POSITIVE_INFINITY,
-  );
-  // A yes is to "Want it by account?".
-  if (isExact || WANTS_ALL.test(asked) || saidYes(asked)) return cut(sentencesOf(text), length);
+export function outLoud(
+  asked: string,
+  written: string,
+  /** `hasLooked`: he looked it up. `wasShort`: his last answer was told in a few sentences. */
+  { length, hasLooked, wasShort }: { length: number; hasLooked: boolean; wasShort: boolean },
+): { speech: string; isShort: boolean } {
+  const sentences = asSentences(written);
+  const exact = sentences.map(({ text }) => text);
+  const text = exact.join(" ");
+  const isReport = figuresIn(text) > MOST_FIGURES || (hasLooked && wordsIn(text) > MOST_WORDS);
+  if (!isReport || WANTS_EXACT.test(asked) || MUST_STAY_WHOLE.test(text)) {
+    return { speech: cut(exact, length), isShort: false };
+  }
 
-  const sentences = sentencesOf(text.replace(PLEASANTRY, ""));
-  const question = sentences.at(-1)?.endsWith("?") ? sentences.pop()! : "";
-  const plain = sentences.join(" ");
-  const isShort =
-    wordsIn(plain) <= MOST_WORDS && (plain.match(NUMBERS)?.length ?? 0) <= MOST_NUMBERS;
-  if (isShort || (question && !OFFER.test(question))) return cut(sentencesOf(text), length);
+  const wantsAll = WANTS_ALL.test(asked) || (wasShort && SAYS_YES.test(asked));
+  if (wantsAll || ASKS_FOR_A_WHOLE.test(asked)) {
+    return { speech: cut(exact.map(rounded), length), isShort: false };
+  }
 
-  const short = (await inShort(asked, answer)) ?? "";
-  const said = sentencesOf(rounded(short).replace(/[*_#`]/g, ""))
-    .filter((sentence) => !sentence.endsWith("?"))
-    .slice(0, 3)
-    .join(" ");
-  if (said && wordsIn(short) < wordsIn(plain)) return `${said} ${question}`.trim();
-  const start = cut(sentences, CUT_LENGTH);
-  return start === plain
-    ? `${plain} ${question}`.trim()
-    : `${start} There's more, if you ask me for the details.`;
+  // "Would you like it by sector?" is as good an offer as his own.
+  const last = text
+    .replace(PLEASANTRY, "")
+    .match(/[^.!?]*\?\s*$/)?.[0]
+    .trim();
+  return { speech: `${rounded(inShort(sentences))} ${last || OFFERS_MORE}`, isShort: true };
 }

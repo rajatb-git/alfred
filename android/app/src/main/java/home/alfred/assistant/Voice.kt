@@ -42,6 +42,7 @@ private fun spellOut(words: String) = words
     }
     .replace(Regex("\\b\\d{1,3}(,\\d{3})+\\b")) { inWords(it.value) }
     .replace(Regex("°\\s?[FC]?\\b"), " degrees")
+    .replace(Regex("(?<=\\d)#"), " pound").replace(Regex("\\*(?=\\d)"), "star ")
     // "1.3%" comes out as one percent.
     .replace(Regex("\\b(\\d+)\\.(\\d+)\\s?(%|percent\\b)")) {
         val (whole, rest) = it.destructured

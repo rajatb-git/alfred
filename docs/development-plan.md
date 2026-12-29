@@ -96,10 +96,11 @@ Each line is working, tested, and described for the owner in `docs/status-report
   Anything else is a new request, with the old one marked as not done. Every answer has an `answerId`;
   the phone sends back the last one it got and didn't drop (`lastAnswer`), so one that was lost or cut
   short is marked as not done too.
-  What he looked up is told, not read out (`voice/out-loud.ts`, for the speaker at home too): code rounds the
-  numbers, and with more than three of them or 60 words the model is asked once more to say it in two or
-  three sentences. The whole answer stays in the chat, for "give me the details". What he did or couldn't
-  do, what's read back before a yes, and messages are never put another way. "Hey Alfred" is
+  What he looked up is told, not read out (`voice/out-loud.ts`, for the speaker at home too): of a report
+  with many figures or words he says the sentences, rounded, and leaves out the rows of its tables and
+  lists, unless one needs the owner, such as an overdue bill. Asking the model to put it in fewer words
+  was tried and dropped: a small one mixed up the figures. Doses, recipes and codes stay whole. All of it
+  stays in the chat, for "give me the details". "Hey Alfred" is
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.

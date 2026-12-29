@@ -308,7 +308,11 @@ export async function startReply(
   options: Pick<
     AlfredContext,
     "voice" | "onPhone" | "said" | "heard" | "notifications" | "screen" | "canSeeScreen"
-  > & { onlyTools?: string[] } = {},
+  > & {
+    onlyTools?: string[];
+    /** What only the model has to know of this message, such as what they've just heard. */
+    note?: string;
+  } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
   | { error: string }
@@ -356,7 +360,10 @@ export async function startReply(
     i === latest
       ? {
           ...message,
-          parts: [{ type: "text" as const, text: timeNote(now, timezone) }, ...message.parts],
+          parts: [
+            { type: "text" as const, text: `${timeNote(now, timezone)}${options.note ?? ""}` },
+            ...message.parts,
+          ],
         }
       : message,
   );

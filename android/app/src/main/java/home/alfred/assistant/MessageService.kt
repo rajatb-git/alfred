@@ -144,8 +144,9 @@ class MessageService : NotificationListenerService() {
         return true
     }
 
-    private fun readOut(key: String) {
-        val posted = shown().find { it.key == key } ?: return
+    /** The message, while it's still there and may be told of now. */
+    private fun toTell(key: String): StatusBarNotification? {
+        val posted = shown().find { it.key == key } ?: return null
         val audio = getSystemService(AudioManager::class.java)
         val hasOwnSound = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in OWN_SOUND }
         val ranking = Ranking().also { currentRanking.getRanking(key, it) }
@@ -158,7 +159,11 @@ class MessageService : NotificationListenerService() {
         val isQuiet = currentInterruptionFilter != INTERRUPTION_FILTER_ALL ||
             audio.mode != AudioManager.MODE_NORMAL ||
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
-        if (!isWanted || isQuiet) return
+        return posted.takeIf { isWanted && !isQuiet }
+    }
+
+    private fun readOut(key: String) {
+        val posted = toTell(key) ?: return
         val since = readUntil[key] ?: startedAt
         val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
         if (fresh.isEmpty()) return
@@ -168,21 +173,23 @@ class MessageService : NotificationListenerService() {
         val app = appOf(posted)
         val whoWrote = getString(if (several) R.string.messages_waiting else R.string.message_waiting, from, app)
         val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (isLocked && !Prefs(this).answersLocked) return announce(whoWrote, whoWrote, false)
+        if (isLocked && !Prefs(this).answersLocked) return announce(key, whoWrote, whoWrote, false)
         val canReply = replyOf(posted.notification) != null
         thread {
             val gist = gistOf(this, from, fresh.map { if (several) "${it.sender}: ${it.text}" else it.text })
             // Without it he says who wrote, and what they wrote can still be asked for.
             val words = if (gist == null) whoWrote else getString(R.string.new_message, from, app, gist)
             val all = if (canReply) "$words ${getString(R.string.answer_question)}" else words
-            handler.post { announce(all, whoWrote, canReply) }
+            handler.post { announce(key, all, whoWrote, canReply) }
         }
     }
 
     /** He takes a moment to open, and a second message mustn't take the first one's place. */
-    private fun announce(words: String, whileLocked: String, canReply: Boolean) {
+    private fun announce(key: String, words: String, whileLocked: String, canReply: Boolean) {
+        // Summing it up took a while, and they may be in a call by now.
+        if (toTell(key) == null) return
         if (AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil) {
-            handler.postDelayed({ announce(words, whileLocked, canReply) }, BUSY_MS)
+            handler.postDelayed({ announce(key, words, whileLocked, canReply) }, BUSY_MS)
             return
         }
         opensUntil = SystemClock.uptimeMillis() + OPENING_MS
