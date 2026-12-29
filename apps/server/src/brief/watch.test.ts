@@ -218,7 +218,7 @@ it("follows a flight until its bags are found, and a connection that can't be ma
 it("keeps tomorrow morning's flight, whatever the model picks, and what waits for a yes", async () => {
   const { h, look } = await setup("2026-12-23T06:10", "2026-12-23T09:10");
   setModelOverride(
-    scriptedModel(() => ({ text: "3, 2" })),
+    scriptedModel(() => ({ text: "1: 3\n2: 3" })),
     [FAKE_MODEL_INFO],
   );
   vi.setSystemTime(new Date("2026-12-23T02:00:00Z"));
@@ -263,9 +263,9 @@ it("warns of the weather at home, with what the weather service advises", async 
   ]);
 });
 
-it("shows the one or two things of the day that matter most, as the model sees them", async () => {
+it("shows only what matters, as the model sees it, and never fills the card up", async () => {
   let asked = "";
-  let says = "2";
+  let says = "1: 1\n2: 3\n3: 1";
   setModelOverride(
     scriptedModel((prompt) => {
       asked = JSON.stringify(prompt);
@@ -283,27 +283,41 @@ it("shows the one or two things of the day that matter most, as the model sees t
   await add("Take the bins out", "20:00");
   const look = async () =>
     (await (await request("/api/watching?timezone=America/Chicago")).json()) as Watching;
-  const titles = async () => (await look()).watched.map(({ title }) => title);
+  const chosen = async () => {
+    await look();
+    await vi.waitFor(async () => expect((await look()).isChoosing).toBe(false));
+    return (await look()).watched.map(({ title, when }) => `${title} ${when}`);
+  };
 
-  // Until the model has chosen, it's in the order of the day.
-  const before = await look();
-  expect(before).toMatchObject({ isChoosing: true, more: 1 });
-  expect(before.watched[0]).toMatchObject({
-    topic: "To do",
-    title: "Water the plants",
-    when: "4:00 PM",
-  });
-  await vi.waitFor(async () => expect((await look()).isChoosing).toBe(false));
+  // Nothing is urgent, so until the model has looked there's nothing to show.
+  expect(await look()).toMatchObject({ isChoosing: true, watched: [], more: 3 });
+  expect(await chosen()).toEqual(["Mia's school play 4:20 PM"]);
   expect(asked).toContain("daughter is called Mia");
-  expect(await titles()).toEqual(["Mia's school play", "Water the plants"]);
+  expect((await look()).more).toBe(2);
 
-  // As the time comes it says how long there is, and what's over goes away.
-  says = "None of these";
+  // An answer without marks changes nothing.
+  says = "The play, of course";
   vi.setSystemTime(new Date("2026-12-22T21:35:00Z"));
-  expect((await look()).watched.map(({ when }) => when)).toEqual([
-    "4:20 PM, in 45 minutes",
-    "4:00 PM, in 25 minutes",
-  ]);
+  expect(await chosen()).toEqual(["Mia's school play 4:20 PM, in 45 minutes"]);
+  // What's over goes away, and nothing takes its place.
+  says = "1: 1";
   vi.setSystemTime(new Date("2026-12-22T23:00:00Z"));
-  expect(await titles()).toEqual(["Take the bins out"]);
+  expect(await chosen()).toEqual([]);
+  expect((await look()).more).toBe(1);
+});
+
+it("shows what's about to start when no model can look", async () => {
+  setModelOverride(null, []);
+  const { services, request } = await createHarness({ routes: [briefRoutes] });
+  for (const [text, time] of [
+    ["Dentist", "09:40"],
+    ["Take the bins out", "20:00"],
+  ]) {
+    const starts = `2026-12-22T${time}`;
+    await addReminder(services.db, { text: text!, starts, timezone: "America/Chicago" });
+  }
+  const answer = await request("/api/watching?timezone=America/Chicago");
+  const { watched, more } = (await answer.json()) as Watching;
+  expect(watched).toMatchObject([{ title: "Dentist", when: "9:40 AM, in 40 minutes" }]);
+  expect(more).toBe(1);
 });

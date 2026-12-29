@@ -1,9 +1,10 @@
 import type { Brief } from "@alfred/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keepBill } from "../bills/store";
+import { getBill, keepBill } from "../bills/store";
 import { setMcpFetch } from "../mcp/http";
 import { mcpRoutes } from "../mcp/routes";
 import { setModelOverride } from "../models/registry";
+import { savePackage } from "../packages/store";
 import { setPushSend } from "../push/push";
 import { pushRoutes } from "../push/routes";
 import { saveReturn } from "../returns/store";
@@ -84,6 +85,34 @@ describe("the morning brief", () => {
     const brief = await read();
     expect(brief.sections.map(({ title }) => title)).toEqual(["Bills"]);
     expect(brief.problems).toEqual([]);
+  });
+
+  it("lets go of what's over, also when no email says so", async () => {
+    const { db, read } = await setup("Hello.");
+    await setSetting(db, SETTING.packages, { enabled: true, timezone: ZONE });
+    const bill = (await getBill(db, "b"))!;
+    const add = (payee: string, due: string, more: object = {}) =>
+      keepBill(db, { ...bill, id: payee, payee, due, ...more });
+    await add("Water", "2026-12-26");
+    await add("Rent", "2026-12-14");
+    await add("Google Fi", "2026-12-14", { autopay: true });
+    await add("Gym", "2026-12-14", { status: "failed" });
+    const trial = { kind: "subscription", status: "paid", trial: true };
+    await add("Paperly", "2026-12-20", trial);
+    await add("Streamly", "2026-12-29", trial);
+    const parcel = { status: "out_for_delivery", account: "a@example.com" } as const;
+    const went = (sender: string, updatedAt: string) =>
+      savePackage(db, { ...parcel, sender, order: sender, updatedAt, threadId: sender });
+    await went("Zappos", "2026-12-24T15:00:00Z");
+    await went("Etsy", "2026-12-28T11:00:00Z");
+    const lines = (await read()).sections.flatMap((section) => section.lines);
+    expect(lines.map(({ text }) => text.replace(/:.*(?= from)|: .*/, "")).sort()).toEqual([
+      "Arriving today from Etsy",
+      "Gym",
+      "Lakeshore Power",
+      "Streamly",
+      "Water",
+    ]);
   });
 
   it("waits for tomorrow when it's switched on after its time, or the morning has gone", async () => {

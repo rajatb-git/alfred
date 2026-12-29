@@ -26,6 +26,11 @@ type Line = BriefSection["lines"][number];
 /** Nothing on the page is worth waiting longer for. */
 const PATIENCE_MS = 15_000;
 const SOON_DAYS = 3;
+/**
+ * Not everything that's done sends an email. So what was due stays this long, and then it's over as
+ * far as the day goes, unless an email says that it went wrong. Its own page has it for longer.
+ */
+const LATE_DAYS = 2;
 const MOST_LINES = 12;
 
 /** "9:40 AM" for a wall-clock time such as 2027-06-02T09:40. */
@@ -135,7 +140,10 @@ export async function collect(
           // One that pays itself needs nobody.
           ({ status, trial, due, autopay }) =>
             status === "failed" ||
-            (((status === "due" && !autopay) || trial) && due && due <= soon),
+            (due &&
+              due <= soon &&
+              ((status === "due" && !autopay && due >= inDays(-LATE_DAYS)) ||
+                (trial && due >= day))),
         )
         .map(({ payee, says, status }) => ({
           text: `${payee}: ${says}`,
@@ -148,8 +156,10 @@ export async function collect(
       if (!(await isOn(SETTING.packages))) return [];
       return (await listPackages(db))
         .filter(
-          ({ status, expected }) =>
-            status === "out_for_delivery" || (status !== "delivered" && expected === day),
+          ({ status, expected, updatedAt }) =>
+            (status === "out_for_delivery" &&
+              isoDate(localParts(Date.parse(updatedAt), timezone)) === day) ||
+            (status !== "delivered" && expected === day),
         )
         .map(({ sender, items }) => ({
           text: `Arriving today: ${items ?? "a package"} from ${sender}`,

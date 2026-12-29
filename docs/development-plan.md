@@ -53,9 +53,12 @@ Each line is working, tested, and described for the owner in `docs/status-report
   opening line, kept if every name and number in it is real.
 - **What matters today** (`brief/watch.ts`, `brief/flights.ts`, `features/brief/DayCard.tsx`): the card
   over a new chat. A flight in the next day, weather warnings and a chat that waits for a yes come first
-  by rule. It's only calm about a flight when everything about it could be looked at; the model orders the rest of `collect.ts`'s
-  lines, in the background, by hour and by what's on the list. Without a model it's urgent, then soon,
-  then a fixed order. `useFreshStart` opens a new chat after half an hour away.
+  by rule. It's only calm about a flight when everything about it could be looked at. The model gives each
+  of the other lines of `collect.ts` a mark from 0 to 3, in the background, and only a 2 or 3 is shown, so
+  a quiet day leaves the card with nothing. (Asked to pick the best two, a small model filled it up.)
+  Without a model it shows what's urgent or starts within the hour. What was due stays on the day for two
+  days and then goes, as not everything that's done sends an email.
+  `useFreshStart` opens a new chat after half an hour away.
 - **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
   Today. A location has to look like an address, as Google Maps finds something for any words.
 - **Hands-free talking** (web `features/talk/`): the browser's own speech recognition and voices.
