@@ -1105,6 +1105,10 @@ describe("spoken words", () => {
         input: { domain: "lock", service: "unlock", entity_id: "lock.front_door" },
       }),
     ).toBe("unlock the front door");
+    const twice = { domain: "lock", service: "lock.unlock", entity_id: "lock.front_door" };
+    expect(describeAction({ type: "tool-home_call_service", input: twice })).toBe(
+      "unlock the front door",
+    );
     // Wherever the model puts it, the yes is for what's named.
     const unlock = { domain: "lock", service: "unlock" };
     const inData = { ...unlock, data: { entity_id: ["lock.front_door", "lock.shed"] } };

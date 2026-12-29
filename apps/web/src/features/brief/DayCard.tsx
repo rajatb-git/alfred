@@ -122,7 +122,8 @@ export function DayCard() {
   });
   const { problems = [] } = data ?? {};
   let nothing = "There's nothing that needs you today.";
-  if (!data || data.isChoosing) nothing = "Looking at your day";
+  if (data?.isBlind) nothing = "Connect your mail and calendar, and what matters today shows here.";
+  else if (!data || data.isChoosing) nothing = "Looking at your day";
   else if (problems.length) nothing = "Alfred couldn't look at everything just now.";
   else if (data.more) nothing = "Nothing needs you right now.";
   return (

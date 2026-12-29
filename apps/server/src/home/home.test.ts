@@ -12,7 +12,7 @@ import { TOOL } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
-import { makeRequestContext } from "../agent/context";
+import { makeRequestContext, readContext } from "../agent/context";
 import { buildTools } from "../agent/toolsets";
 import { chatRoutes } from "../chat/route";
 import { setModelOverride } from "../models/registry";
@@ -312,6 +312,29 @@ describe("the Home Assistant tools", () => {
     });
     expect(gone.deleted).toBe(true);
     expect(home.automations[made.id!]).toBeUndefined();
+  });
+
+  it("makes no automation of something for now, nor with an action that doesn't exist", async () => {
+    await connected();
+    const backup = {
+      alias: "Daily backup",
+      triggers: [{ trigger: "time", at: "09:34:00" }],
+      actions: [{ action: "system_backup.run_backup" }],
+    };
+    const save = (said: string, input: object = backup) => {
+      const ctx = makeRequestContext({ ...readContext(context()), said });
+      return run<HomeAutomationResult>(homeSaveAutomationTool, input, ctx);
+    };
+    const before = Object.keys(home.automations).length;
+    expect((await save("back up the homeassistant vm now")).error).toMatch(
+      /^They want this done once/,
+    );
+    expect((await save("back it up every night")).error).toMatch(
+      /^Home Assistant has no action called system_backup\.run_backup\./,
+    );
+    expect(Object.keys(home.automations)).toHaveLength(before);
+    const lights = { ...backup, actions: [{ action: "light.turn_off" }] };
+    expect((await save("now turn the lights off every night", lights)).saved).toBe(true);
   });
 
   it("saves a camera snapshot for the chat, and says what a vision model saw", async () => {

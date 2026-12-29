@@ -7,6 +7,7 @@ import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { CountUp } from "@/components/alfred/CountUp";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { NoDevices } from "@/features/notifications/NoDevices";
 import { CategoryList, dollars } from "@/features/tools/spending/SpendingCards";
 import { openInPlace, showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
@@ -186,6 +187,7 @@ export function MoneyPage() {
               />
               <label htmlFor={id}>Notify me of this every Sunday at 9 in the morning</label>
             </div>
+            {data.isOn && <NoDevices so="this reaches nobody" />}
           </article>
         )}
       </div>

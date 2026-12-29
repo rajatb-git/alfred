@@ -10,6 +10,7 @@ type Row = {
   timezone: string;
   every: number | null;
   unit: RepeatUnit | null;
+  days: string | null;
   next_at: string;
 };
 
@@ -20,12 +21,18 @@ export type NewReminder = {
   timezone: string;
   every?: number;
   unit?: RepeatUnit;
+  /** The days of the week it comes on, 0 for Sunday, with `unit: "day"`. */
+  days?: number[];
 };
+
+const daysOf = ({ days }: Row) => (days ? days.split(",").map(Number) : undefined);
 
 const toRecord = (row: Row): ReminderRecord => ({
   id: row.id,
   text: row.text,
   ...(row.unit ? { every: Number(row.every), unit: row.unit } : {}),
+  ...(row.days ? { days: daysOf(row) } : {}),
+  starts: row.starts,
   nextAt: row.next_at,
   timezone: row.timezone,
 });
@@ -33,6 +40,7 @@ const toRecord = (row: Row): ReminderRecord => ({
 /** The first time after `after` that a reminder comes round, or null when it won't again. */
 export function nextTime(reminder: Omit<NewReminder, "text">, after: Date): Date | null {
   const { starts, timezone, every = 1, unit } = reminder;
+  const days = reminder.days ?? (unit === "weekday" ? [1, 2, 3, 4, 5] : undefined);
   const first = parseIsoDate(starts.slice(0, 10))!;
   const [hour, minute] = starts.slice(11).split(":").map(Number);
   // Counted from the first time, so the 31st stays the 31st after a shorter month.
@@ -40,7 +48,7 @@ export function nextTime(reminder: Omit<NewReminder, "text">, after: Date): Date
     const day =
       unit === "weekday" ? addDays(first, i) : unit ? addUnits(first, i * every, unit) : first;
     const at = new Date(zonedToUtc({ ...day, hour, minute }, timezone));
-    const skip = unit === "weekday" && [0, 6].includes(weekdayOf(day));
+    const skip = days && !days.includes(weekdayOf(day));
     if (at > after && !skip) return at;
     if (!unit) return null;
   }
@@ -51,15 +59,21 @@ export async function listReminders(db: Db): Promise<ReminderRecord[]> {
   return (await all<Row>(db, "SELECT * FROM reminders ORDER BY next_at")).map(toRecord);
 }
 
-/** Adds a reminder; undefined when its time has passed and it doesn't repeat. */
-export async function addReminder(db: Db, input: NewReminder): Promise<ReminderRecord | undefined> {
+/**
+ * Adds a reminder, or changes the one with this id; undefined when its time has passed and it
+ * doesn't repeat, and then nothing has changed.
+ */
+export async function addReminder(
+  db: Db,
+  input: NewReminder,
+  id = newId("rem", 8),
+): Promise<ReminderRecord | undefined> {
   const next = nextTime(input, new Date());
   if (!next) return undefined;
-  const id = newId("rem", 8);
   await run(
     db,
-    `INSERT INTO reminders (id, text, starts, timezone, every, unit, next_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO reminders (id, text, starts, timezone, every, unit, days, next_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.text,
@@ -67,12 +81,16 @@ export async function addReminder(db: Db, input: NewReminder): Promise<ReminderR
       input.timezone,
       input.unit ? (input.every ?? 1) : null,
       input.unit ?? null,
+      input.days?.join(",") ?? null,
       next.toISOString(),
       nowIso(),
     ],
   );
   return toRecord((await one<Row>(db, "SELECT * FROM reminders WHERE id = ?", [id]))!);
 }
+
+export const hasReminder = async (db: Db, id: string): Promise<boolean> =>
+  Boolean(await one(db, "SELECT id FROM reminders WHERE id = ?", [id]));
 
 export async function removeReminder(db: Db, id: string): Promise<boolean> {
   return (await run(db, "DELETE FROM reminders WHERE id = ?", [id])) > 0;
@@ -87,7 +105,13 @@ export async function takeDueReminders(db: Db, now: Date): Promise<ReminderRecor
   for (const row of due) {
     const { starts, timezone } = row;
     const next = nextTime(
-      { starts, timezone, every: row.every ?? undefined, unit: row.unit ?? undefined },
+      {
+        starts,
+        timezone,
+        every: row.every ?? undefined,
+        unit: row.unit ?? undefined,
+        days: daysOf(row),
+      },
       now,
     );
     if (next) {

@@ -95,7 +95,9 @@ export function BillsSettings() {
           />
         ) : (
           <p className="text-muted-foreground mt-1 text-sm">
-            {check.isPending ? "Still reading." : none}
+            {data?.enabled && (check.isPending || !data.checkedAt)
+              ? "Not known until Alfred has read your email."
+              : none}
           </p>
         )}
       </Section>

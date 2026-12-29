@@ -142,7 +142,9 @@ const ACTIONS: Record<string, string> = {
 
 /** What an action waiting for an OK would do, in a few spoken words. */
 export function describeAction(part: ToolPart): string {
-  const { domain, service, entity_id, data, guest, action, trip } = part.input ?? {};
+  const { domain, entity_id, data, guest, action, trip } = part.input ?? {};
+  // "lock.unlock" is only "unlock" to anyone else.
+  const service = part.input?.service?.split(".").at(-1);
   if (domain && service) {
     // Named in either place, it's what a yes is for.
     const things = [...idsIn(entity_id), ...idsIn(data?.entity_id)].map((id) =>
@@ -274,7 +276,7 @@ const ASKS_TO_READ = /\b(read|messages?|notifications?|whatsapps?|texts)\b/i;
 const ASKS_FOR_ONE_THING = /\b(what (time|day|date)|when|where|why|which|how (much|many|long))\b/i;
 
 const NOT_ANSWERED =
-  "They didn't say yes to this, so it wasn't done and nothing was sent. If they want it another way, call this again with the change.";
+  "There was no yes to this, so it wasn't done and nothing was sent.\nIf they want it another way, call this again with the change.";
 const CUT_SHORT =
   "NOT DONE. They cut in before the phone did this. Do it again only if they still want it.";
 

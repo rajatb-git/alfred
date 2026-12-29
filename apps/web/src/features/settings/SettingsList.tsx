@@ -1,4 +1,10 @@
-import type { ManualRecord, MemoryFact, ReminderRecord, ScheduleRecord } from "@alfred/shared";
+import type {
+  MailWatch,
+  ManualRecord,
+  MemoryFact,
+  ReminderRecord,
+  ScheduleRecord,
+} from "@alfred/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon, SearchIcon } from "lucide-react";
 import { motion } from "motion/react";
@@ -75,21 +81,25 @@ function useStatuses(): Partial<Record<SettingsSection, string>> {
   const due = bills?.bills.filter(
     ({ kind, status }) => kind === "bill" && (status === "due" || status === "failed"),
   );
+  /** "Nothing due" isn't so before the first look at the mail is done. */
+  const found = (watch: MailWatch, words: string) => {
+    if (!watch.enabled) return "Off";
+    return watch.checkedAt ? words : "Reading your email";
+  };
   const waiting = replies?.waiting.filter(({ on }) => on === "me").length ?? 0;
   const model = models?.models.find(({ id }) => id === models.defaultModelId);
   return {
     accounts: accounts && count(accounts.length, "Google account"),
     connections: servers && (names.join(", ") || "Nothing connected"),
     notifications: push && (push.devices ? `On, on ${count(push.devices, "device")}` : "Off"),
-    replies: replies && (replies.enabled ? `${waiting || "Nobody"} waiting for you` : "Off"),
+    replies: replies && found(replies, `${waiting || "Nobody"} waiting for you`),
     schedules:
       reminders &&
       schedules &&
       `${count(reminders.length, "reminder")}, ${count(schedules.length, "scheduled prompt").toLowerCase()}`,
-    packages: packages && (packages.enabled ? `${onTheWay || "Nothing"} on the way` : "Off"),
-    returns:
-      returns && (returns.enabled ? `${returns.returns.length || "Nothing"} can go back` : "Off"),
-    bills: bills && (bills.enabled ? `${due?.length || "Nothing"} due` : "Off"),
+    packages: packages && found(packages, `${onTheWay || "Nothing"} on the way`),
+    returns: returns && found(returns, `${returns.returns.length || "Nothing"} can go back`),
+    bills: bills && found(bills, `${due?.length || "Nothing"} due`),
     spending:
       spending &&
       (spending.banks.length

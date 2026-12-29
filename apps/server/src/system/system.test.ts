@@ -34,6 +34,7 @@ describe("/api/system", () => {
       googleAccounts: 0,
       mcpServers: 0,
       homeAssistant: false,
+      proxmox: false,
       broker: null,
       pushDevices: 0,
       schedules: 0,

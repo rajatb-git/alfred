@@ -1,12 +1,13 @@
 import type { Brief } from "@alfred/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, CircleAlertIcon, WalletIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { toast } from "sonner";
 import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { NoDevices } from "@/features/notifications/NoDevices";
 import { openInPlace, openMoney, showChat } from "@/features/trips/route";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
@@ -19,6 +20,7 @@ const link = "underline-offset-4 hover:underline";
 function BriefTime({ settings }: Pick<Brief, "settings">) {
   const client = useQueryClient();
   const id = useId();
+  const time = useRef<HTMLInputElement>(null);
   const save = useMutation({
     mutationFn: (change: Partial<Brief["settings"]>) =>
       api<Brief["settings"]>(
@@ -37,11 +39,14 @@ function BriefTime({ settings }: Pick<Brief, "settings">) {
       <Switch
         id={id}
         checked={settings.enabled}
-        disabled={save.isPending}
-        onCheckedChange={(enabled) => save.mutate({ enabled })}
+        // With the time as it stands in the box: leaving that for the switch saves it only now.
+        onCheckedChange={(enabled) =>
+          save.mutate({ enabled, time: time.current?.value || settings.time })
+        }
       />
       <label htmlFor={id}>Notify me of this every day at</label>
       <Input
+        ref={time}
         type="time"
         aria-label="Time of the brief"
         className="w-32"
@@ -81,7 +86,6 @@ function Notices({ notices }: Pick<Brief, "notices">) {
             <Switch
               id={`${id}-${name}`}
               checked={notices[name].enabled}
-              disabled={turn.isPending}
               onCheckedChange={(enabled) => turn.mutate({ name, enabled })}
             />
             <label htmlFor={`${id}-${name}`}>{label}</label>
@@ -136,37 +140,45 @@ export function BriefPage() {
               })}
             </h1>
             <p className="text-foreground/90 mt-3 text-lg leading-relaxed">{data.opening}</p>
-            {data.sections.map(({ title, lines }) => (
-              <section key={title} className="mt-7">
-                <h2 className="text-foreground text-sm font-semibold">{title}</h2>
-                <ul className="mt-1.5 space-y-1.5">
-                  {lines.map(({ text, url, isUrgent }) => (
-                    <li
-                      key={text}
-                      className={cn(
-                        "flex items-start gap-2 leading-relaxed",
-                        isUrgent ? "text-rose" : "text-foreground/85",
-                      )}
-                    >
-                      {isUrgent && <CircleAlertIcon aria-hidden className="mt-1 size-4 shrink-0" />}
-                      {url ? (
-                        <a
-                          href={url}
-                          className={link}
-                          {...(url.startsWith("/")
-                            ? { onClick: openInPlace }
-                            : { target: "_blank", rel: "noopener noreferrer" })}
-                        >
-                          {text}
-                        </a>
-                      ) : (
-                        <span>{text}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {data.sections
+              .flatMap(({ title, lines: all }) => {
+                // The first sentence is often one of them.
+                const lines = all.filter(({ text }) => text !== data.opening);
+                return lines.length ? [{ title, lines }] : [];
+              })
+              .map(({ title, lines }) => (
+                <section key={title} className="mt-7">
+                  <h2 className="text-foreground text-sm font-semibold">{title}</h2>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {lines.map(({ text, url, isUrgent }) => (
+                      <li
+                        key={text}
+                        className={cn(
+                          "flex items-start gap-2 leading-relaxed",
+                          isUrgent ? "text-rose" : "text-foreground/85",
+                        )}
+                      >
+                        {isUrgent && (
+                          <CircleAlertIcon aria-hidden className="mt-1 size-4 shrink-0" />
+                        )}
+                        {url ? (
+                          <a
+                            href={url}
+                            className={link}
+                            {...(url.startsWith("/")
+                              ? { onClick: openInPlace }
+                              : { target: "_blank", rel: "noopener noreferrer" })}
+                          >
+                            {text}
+                          </a>
+                        ) : (
+                          <span>{text}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             {data.problems.map((problem) => (
               <p key={problem} className="text-muted-foreground mt-6 text-sm">
                 {problem}
@@ -178,6 +190,9 @@ export function BriefPage() {
             </Button>
             <BriefTime settings={data.settings} />
             <Notices notices={data.notices} />
+            {(data.settings.enabled ||
+              data.notices.leave.enabled ||
+              data.notices.birthdays.enabled) && <NoDevices so="these reach nobody" />}
           </article>
         )}
       </div>

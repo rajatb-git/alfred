@@ -168,10 +168,11 @@ export async function addBooking(db: Db, tripId: string, booking: NewBooking): P
 }
 
 /** Changes what a booking says. A new time is notified about anew. */
+/** Changes what's given of a booking. Null takes something out. */
 export async function changeBooking(
   db: Db,
   id: string,
-  change: Partial<NewBooking>,
+  change: { [K in keyof NewBooking]?: NewBooking[K] | null },
 ): Promise<void> {
   const row = await one<{ trip_id: string; booking: string }>(
     db,
@@ -179,7 +180,9 @@ export async function changeBooking(
     [id],
   );
   if (!row) return;
-  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  const given = Object.entries(change)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => [key, value ?? undefined]);
   const booking = { ...JSON.parse(row.booking), ...Object.fromEntries(given) } as NewBooking;
   await run(
     db,

@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { all, type Db } from "../db/client";
 import { getHome } from "../home/connection";
 import { ownerPlace } from "../home/owner";
+import { allMailClients } from "../icloud/client";
 import { listFacts } from "../memory/store";
 import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import { listTrips } from "../trips/store";
@@ -118,7 +119,9 @@ async function choose(db: Db, items: Watched[], timezone: string): Promise<strin
     providerOptions: { ollama: { think: false } },
     abortSignal: AbortSignal.timeout(60_000),
   });
-  const marks = [...text.matchAll(/^\W*(\d+)\W+(\d)\b/gm)].map(([, number, mark]) => ({
+  // Of a single line, a small model gives only the mark.
+  const answer = items.length === 1 && /^\W*\d\W*$/.test(text) ? `1: ${text}` : text;
+  const marks = [...answer.matchAll(/^\W*(\d+)\W+(\d)\b/gm)].map(([, number, mark]) => ({
     id: items[Number(number) - 1]?.id ?? "",
     mark: Number(mark),
   }));
@@ -242,6 +245,7 @@ export async function watching(db: Db, timezone: string): Promise<Watching> {
     more: first.length + rest.length - watched.length,
     problems,
     isChoosing: isWaiting || choice.isChoosing,
+    isBlind: !(await allMailClients()).length && !(await getHome(db)),
   };
 }
 

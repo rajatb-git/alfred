@@ -45,7 +45,7 @@ export function LoginScreen({
     setBusy(true);
     try {
       if (setup) await api("/api/auth/setup", jsonBody({ password, setupCode }));
-      await api("/api/auth/login", jsonBody({ password }));
+      else await api("/api/auth/login", jsonBody({ password }));
       client.setQueryData<AuthStatus>(queryKeys.auth, { authenticated: true, passwordSet: true });
       await client.invalidateQueries();
     } catch (err) {

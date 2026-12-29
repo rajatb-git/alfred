@@ -71,6 +71,19 @@ test("finds a trip in the mail, builds its page, and changes it from the page an
   await page.getByLabel("Starts, time").fill("20:00");
   await page.getByRole("button", { name: "Add booking" }).click();
   await expect(days.getByText("Ramiro")).toBeVisible();
+  // It can be changed, and goes only when they mean it.
+  await page.getByRole("button", { name: "Change Ramiro" }).click();
+  await expect(page.getByLabel("What is it")).toBeFocused();
+  await page.getByLabel("Starts, time").fill("21:15");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(days.getByText("Ramiro, 9:15 PM")).toBeVisible();
+  const takeOff = page.getByRole("button", { name: "Take Ramiro off the trip" });
+  await takeOff.click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(days.getByText("Ramiro")).toBeVisible();
+  await takeOff.click();
+  await page.getByRole("button", { name: "Take it off" }).click();
+  await expect(days.getByText("Ramiro")).toHaveCount(0);
 
   // Asking goes to a new chat, which knows the trip, and can add to its page.
   await page.getByRole("button", { name: "Ask about this trip" }).click();

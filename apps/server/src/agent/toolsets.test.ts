@@ -51,7 +51,7 @@ async function setup({ google = true } = {}) {
   return h;
 }
 
-async function send(h: Harness, messages: UIMessage[]) {
+async function send(h: Harness, messages: UIMessage[], more: string[] = []) {
   const res = await h.request(
     "/api/chat",
     json({
@@ -59,7 +59,7 @@ async function send(h: Harness, messages: UIMessage[]) {
       messages,
       modelId: FAKE_MODEL_INFO.id,
       timezone: "Europe/London",
-      toolsets: ["web", "gmail", "calendar", "tasks", "home", "files", "memory"],
+      toolsets: ["web", "gmail", "calendar", "tasks", "home", "files", "memory", ...more],
     }),
   );
   return toAssistantMessage(await readChunks(res));
@@ -78,6 +78,31 @@ afterEach(() => {
 });
 
 describe("tools on demand", () => {
+  it("has a group ready when a message names what it's for", async () => {
+    const h = await setup();
+    play();
+    await send(h, [userMessage("Remind me at 6 to call Mom")], ["reminders"]);
+    expect(steps[0]!.tools).toContain(TOOL.remindersAdd);
+    expect(steps[0]!.last).toContain("You have these tools now: reminders_*");
+    play();
+    await send(h, [userMessage("What's the capital of Peru?")], ["reminders"]);
+    expect(steps[1]!.tools).not.toContain(TOOL.remindersAdd);
+  });
+
+  it("is sent back when he says he saved something and called no tool", async () => {
+    const h = await setup();
+    const asked = "Remember that I teach Year 9 English, and my day ends at 3:30 PM.";
+    play({ text: "Understood. I have saved that information." });
+    await send(h, [userMessage(asked)]);
+    expect(steps).toHaveLength(2);
+    expect(steps[1]!.last).toContain("You called no tool for that");
+    // What he writes in the answer itself is done by writing it.
+    steps = [];
+    play({ text: "I've added it. Dear all, the trip costs $40 a head." });
+    await send(h, [userMessage("Can you make this letter say what the trip costs?")]);
+    expect(steps).toHaveLength(1);
+  });
+
   it("offers only the small tools, and lists the rest in a line each", async () => {
     const h = await setup();
     play();

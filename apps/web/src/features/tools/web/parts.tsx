@@ -1,7 +1,7 @@
 import type { ToolCallMessagePartProps } from "@assistant-ui/react";
 import { ChevronDownIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { SourceIcon } from "@/components/assistant-ui/elements/sources.aui";
 import { cn } from "@/lib/utils";
 
@@ -139,10 +139,15 @@ export function Waiting({
   );
 }
 
+/** What went wrong. After a line break, or in capitals before it, is what's only for the model. */
 export function Problem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <Line icon={icon}>
-      <span className="text-rose">{children}</span>
+      <span className="text-rose">
+        {Children.map(children, (part) =>
+          typeof part === "string" ? part.replace(/^NOT [A-Z]+\. |\n[\s\S]*$/g, "") : part,
+        )}
+      </span>
     </Line>
   );
 }

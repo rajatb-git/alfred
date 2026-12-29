@@ -59,7 +59,7 @@ test("the palette and shortcuts bring back the chat from behind Today and Settin
   const reply = page.getByText(/You said: Tell me about harbours/);
   await expect(reply).toBeVisible();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  const find = page.getByPlaceholder("Find a chat, a model or a setting");
+  const find = page.getByPlaceholder("Find a chat, a trip or a setting");
 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(composer(page)).toBeHidden();

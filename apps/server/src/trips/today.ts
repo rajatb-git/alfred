@@ -80,6 +80,9 @@ async function airportNow(airport: TripAirport): Promise<TripAirportNow> {
   return now;
 }
 
+/** "Park Ave 1, New York", also when the address has the city in it already. */
+const withCity = (place: string, city = "") => (place.includes(city) ? place : `${place}, ${city}`);
+
 /**
  * What the owner needs on a day of a trip, right now. `zone` is the time zone their phone is in.
  */
@@ -169,8 +172,7 @@ export async function tripToday(
     }
   } else if (booking.place || booking.city) {
     const { title, place, city = "" } = booking;
-    const address = place && !place.includes(city) ? `${place}, ${city}` : (place ?? city);
-    to = { name: title, address: place ? address : `${title}, ${city}` };
+    to = { name: title, address: withCity(place ?? title, city) };
   }
 
   if (flight) {
@@ -178,11 +180,22 @@ export async function tripToday(
     today.leadMinutes = booking.leadMinutes ?? (abroad ? 180 : 120);
   } else today.leadMinutes = booking.leadMinutes ?? (TRAVEL.has(booking.kind) ? 30 : 0);
   const beThere = Date.parse(next.at) - today.leadMinutes * MINUTE_MS;
-  today.beThereBy = new Date(beThere).toISOString();
+  // Nobody has to be at a hotel the minute its rooms are ready.
+  const isCheckIn = booking.kind === "stay";
+  if (!isCheckIn) today.beThereBy = new Date(beThere).toISOString();
   if (!to) return today;
 
-  today.drive = await driveNow(db, to);
-  if (today.drive.minutes !== undefined) {
+  // Once they've flown, where they are now says nothing about that day. The hotel they wake up in does.
+  const travelsFirst = trip.bookings.some((b) => {
+    const leaves = parseWhen(b.start, zone).ms;
+    return b.id !== booking.id && TRAVEL.has(b.kind) && leaves > Date.now() && leaves < beThere;
+  });
+  const hotel = trip.bookings.find(
+    (b) => b.kind === "stay" && b.place && dayOf(b.start) < day && dayOf(b.end ?? b.start) >= day,
+  );
+  const from = hotel && { name: hotel.title, address: withCity(hotel.place!, hotel.city) };
+  today.drive = await driveNow(db, to, travelsFirst ? (from ?? "not known yet") : undefined);
+  if (today.drive.minutes !== undefined && !isCheckIn) {
     today.leaveBy = new Date(beThere - today.drive.minutes * MINUTE_MS).toISOString();
   }
   return today;

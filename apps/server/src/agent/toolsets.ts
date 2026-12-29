@@ -14,6 +14,7 @@ type ToolGroup = {
   /** How to use the tools, given once they're loaded. */
   notes: string;
   tools: string[];
+  words?: RegExp;
 };
 
 type ToolsetProvider = {
@@ -24,6 +25,11 @@ type ToolsetProvider = {
   tools: (ctx: AlfredContext) => Promise<ToolMap> | ToolMap;
   /** Makes this a group Alfred loads when it needs it: what it's for, in one short line. */
   summary?: string;
+  /**
+   * Words that leave no doubt what a message is about. Then the group is there from the start: a
+   * small model asked about its servers looked at the house instead, and said all was well.
+   */
+  words?: RegExp;
   /** Groups of its own, for MCP, where each server is one. */
   groups?: (ctx: AlfredContext) => Promise<ToolGroup[]>;
   /** Always on, whatever the composer toggles say. */
@@ -95,7 +101,8 @@ export async function toolGroups(ctx: AlfredContext): Promise<ToolGroup[]> {
     const tools = Object.keys(await provider.tools(ctx));
     if (tools.length === 0) continue;
     const notes = (await provider.describe?.(ctx)) ?? "";
-    groups.push({ name: provider.id, summary: provider.summary ?? "", notes, tools });
+    const { id, summary = "", words } = provider;
+    groups.push({ name: id, summary, notes, tools, words });
   }
   return groups;
 }

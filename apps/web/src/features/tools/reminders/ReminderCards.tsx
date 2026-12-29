@@ -1,8 +1,8 @@
-import type {
-  ReminderListResult,
-  ReminderRecord,
-  ReminderResult,
-  ScheduleRecord,
+import {
+  type ReminderListResult,
+  type ReminderResult,
+  repeatWords,
+  type ScheduleRecord,
 } from "@alfred/shared";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { AlarmClockIcon, CalendarClockIcon } from "lucide-react";
@@ -26,10 +26,6 @@ export function whenWords(iso: string, now = new Date()): string {
   return `${day} at ${time}`;
 }
 
-/** ", then every 2 weeks", or nothing for one that comes once. */
-export const repeatWords = ({ every = 1, unit }: ReminderRecord) =>
-  unit ? `, then every ${every === 1 ? unit : `${every} ${unit}s`}` : "";
-
 /** reminders_add: what was set, and for when. */
 export const ReminderCard: ToolCallMessagePartComponent<{ text?: string }, ReminderResult> = ({
   result,
@@ -48,8 +44,7 @@ export const ReminderCard: ToolCallMessagePartComponent<{ text?: string }, Remin
   return (
     <Line icon={icon}>
       <span className="text-foreground">{reminder.text}</span>, {whenWords(reminder.nextAt)}
-      {repeatWords(reminder)}
-      {warning && <span className="text-rose"> {warning}</span>}
+      {repeatWords(reminder)}.{warning && <span className="text-rose"> {warning}</span>}
     </Line>
   );
 };

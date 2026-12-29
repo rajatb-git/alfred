@@ -22,6 +22,7 @@ const run = <T>(
   // biome-ignore lint/suspicious/noExplicitAny: tools are called directly, as Mastra would
   tool: { execute?: any },
   input: unknown,
+  said?: string,
 ) =>
   tool.execute(input, {
     requestContext: makeRequestContext({
@@ -31,6 +32,7 @@ const run = <T>(
       toolsets: [],
       timezone: ZONE,
       now: new Date(),
+      said,
     }),
   }) as Promise<T>;
 
@@ -201,5 +203,59 @@ describe("upkeep", () => {
     expect((await h.request(`/api/manuals/${kettle.id}`, { method: "DELETE" })).status).toBe(204);
     const left = await db.execute("SELECT COUNT(*) AS n FROM upkeep");
     expect(Number(left.rows[0]?.n)).toBe(0);
+  });
+});
+
+describe("a reminder asked for in words", () => {
+  it("isn't set for another day or time than they said, unless he insists", async () => {
+    const { db } = await setup();
+    const said = "remind me to call Tom's parents on Thursday at 4 PM";
+    const add = (at: string) =>
+      run<ReminderResult>(remindersAddTool, { text: "Call Tom's parents", at }, said);
+    const wrong = await add("2026-12-23T16:00");
+    expect(wrong.error).toMatch(/^NOT SET\. They said Thursday, which is 2026-12-24\./);
+    expect(await listReminders(db)).toEqual([]);
+    expect((await add("2026-12-24T16:00")).when).toBe("Thu 24 Dec 2026, 16:00");
+    await add("2026-12-26T16:00");
+    expect((await add("2026-12-26T16:00")).reminder).toBeDefined();
+  });
+
+  it("leaves out the days they left out, whatever the model makes of it", async () => {
+    const { db } = await setup();
+    const said =
+      "Remind me every weekday at 8:45 to check the court list, except on the days I'm in court, which is Thursdays.";
+    const at = "2026-12-23T08:45";
+    const input = { text: "Check the court list", at, unit: "day" };
+    const { reminder, when } = await run<ReminderResult>(remindersAddTool, input, said);
+    expect(reminder?.days).toEqual([1, 2, 3, 5]);
+    expect(when).toMatch(/, then every Monday, Tuesday, Wednesday and Friday$/);
+    // After Wednesday comes Friday, and then Monday.
+    const next = (after: string) =>
+      nextTime({ ...reminder!, timezone: ZONE }, new Date(after))?.toISOString();
+    expect(next("2026-12-23T15:00:00Z")).toBe("2026-12-25T14:45:00.000Z");
+    expect(next("2026-12-25T15:00:00Z")).toBe("2026-12-28T14:45:00.000Z");
+    expect(await listReminders(db)).toMatchObject([{ days: [1, 2, 3, 5] }]);
+  });
+
+  it("is changed in one step, so the old one is never lost", async () => {
+    const { db, h } = await setup();
+    const input = { text: "Calpol for Sam", at: "2026-12-22T18:39" };
+    const { reminder } = await run<ReminderResult>(remindersAddTool, input);
+    const change = (at: string, replaces = reminder!.id) =>
+      run<ReminderResult>(remindersAddTool, { ...input, at, replaces });
+    expect((await change("2026-12-22T17:15", "rem_none")).error).toMatch(
+      /no reminder with that id/,
+    );
+    expect((await change("2026-12-21T17:15")).error).toMatch(/time has passed/);
+    expect(await listReminders(db)).toMatchObject([{ nextAt: "2026-12-23T00:39:00.000Z" }]);
+    await change("2026-12-22T17:15");
+    expect(await listReminders(db)).toMatchObject([{ nextAt: "2026-12-22T23:15:00.000Z" }]);
+
+    // By hand, in Settings.
+    const body = { text: "Calpol", starts: "2026-12-22T17:30", timezone: ZONE };
+    const put = (id: string) => h.request(`/api/reminders/${id}`, { ...json(body), method: "PUT" });
+    expect((await put(reminder!.id)).status).toBe(200);
+    expect((await put("rem_none")).status).toBe(404);
+    expect(await listReminders(db)).toMatchObject([{ text: "Calpol" }]);
   });
 });

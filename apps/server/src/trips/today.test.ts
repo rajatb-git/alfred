@@ -124,6 +124,49 @@ describe("getting to the airport", () => {
     });
   });
 
+  it("starts from where they'll be on a day after they've flown, and never guesses that", async () => {
+    const hotel: NewBooking = {
+      kind: "stay",
+      title: "The Garden Hotel",
+      place: "12 Oak St",
+      city: "Newark",
+      start: "2026-12-23T15:00",
+      end: "2026-12-25",
+    };
+    const meeting = (start: string): NewBooking => ({
+      kind: "activity",
+      title: "Client meeting",
+      place: "200 Park Ave, Newark",
+      start,
+    });
+    const { today, db, id } = await setup([
+      { ...flight, start: "2026-12-22T17:00" },
+      hotel,
+      meeting("2026-12-24T09:00"),
+    ]);
+    // A room that's ready at 3 PM is no reason to leave at 2.
+    const arriving = await today("&day=2026-12-23");
+    expect(arriving.next?.at).toBe("2026-12-23T21:00:00.000Z");
+    expect(arriving.leaveBy).toBeUndefined();
+    expect(arriving.beThereBy).toBeUndefined();
+    expect(arriving.drive).toMatchObject({ note: expect.stringMatching(/^You'll have traveled/) });
+    // The next morning they wake up in the hotel.
+    posted = [];
+    const morning = await today("&day=2026-12-24");
+    expect(morning.drive).toMatchObject({ from: "The Garden Hotel", minutes: 48 });
+    expect(morning.leaveBy).toBe("2026-12-24T14:12:00.000Z");
+    expect(posted.join()).toContain('"origin":{"address":"12 Oak St, Newark"}');
+    // With nowhere to stay there's no telling.
+    await addBooking(db, id, meeting("2026-12-27T09:00"));
+    const later = await today("&day=2026-12-27");
+    expect(later).toMatchObject({ beThereBy: "2026-12-27T15:00:00.000Z" });
+    expect(later.leaveBy).toBeUndefined();
+    // Once they're there, the phone knows best.
+    vi.setSystemTime(new Date("2026-12-24T11:00:00Z"));
+    clearLive();
+    expect((await today("&day=2026-12-24")).drive?.from).toBe("home");
+  });
+
   it("tells the model the times on each airport's own clock", async () => {
     await setup([flight]);
     const requestContext = makeRequestContext({

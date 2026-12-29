@@ -27,7 +27,7 @@ type Route = {
 /** Google's best way by car with the traffic right now. */
 async function routeNow(
   key: string,
-  from: Point,
+  from: Point | string,
   to: Destination,
   keep: number,
 ): Promise<Route | undefined> {
@@ -36,7 +36,7 @@ async function routeNow(
     location: { latLng: { latitude, longitude } },
   });
   const body = {
-    origin: at(from),
+    origin: typeof from === "string" ? { address: from } : at(from),
     destination: to.point ? at(to.point) : { address: to.address },
     travelMode: "DRIVE",
     routingPreference: "TRAFFIC_AWARE",
@@ -74,8 +74,15 @@ export async function saveMapsKey(db: Db, key: string): Promise<string | undefin
   return undefined;
 }
 
-/** The drive from where Home Assistant says the owner is, with the traffic right now. */
-export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
+/**
+ * The drive with the traffic right now, from where Home Assistant says the owner is, or from where
+ * they'll be: a place, or somewhere that isn't known yet.
+ */
+export async function driveNow(
+  db: Db,
+  to: Destination,
+  later?: { name: string; address: string } | "not known yet",
+): Promise<TripDrive> {
   const params = new URLSearchParams({
     api: "1",
     // Google Maps starts from where the phone is.
@@ -107,10 +114,16 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
     };
   }
 
-  const from = await ownerPlace(db);
+  if (later === "not known yet") {
+    return {
+      ...drive,
+      note: "You'll have traveled by then, so the drive shows once you're there.",
+    };
+  }
+  const from = later ?? (await ownerPlace(db));
   if ("problem" in from) return { ...drive, note: from.problem, inSettings: from.inSettings };
   drive.from = from.name;
-  if (to.point && milesBetween(from, to.point) > MAX_DRIVE_MILES) {
+  if (to.point && "latitude" in from && milesBetween(from, to.point) > MAX_DRIVE_MILES) {
     const miles = Math.round(milesBetween(from, to.point));
     return { ...drive, note: `${to.name} is ${miles} miles from ${drive.from}.` };
   }
@@ -120,8 +133,8 @@ export async function driveNow(db: Db, to: Destination): Promise<TripDrive> {
     return { ...drive, note: "Add a Google Maps key to see the traffic.", inSettings: true };
   }
   try {
-    const { latitude, longitude } = from;
-    const route = await routeNow(unseal(saved.key), { latitude, longitude }, to, TRAFFIC_SECONDS);
+    const start = "address" in from ? from.address : from;
+    const route = await routeNow(unseal(saved.key), start, to, TRAFFIC_SECONDS);
     if (!route?.duration) return { ...drive, note: "Google Maps found no way there by car." };
     const minutes = (seconds: string) => Math.round(Number.parseFloat(seconds) / 60);
     return {

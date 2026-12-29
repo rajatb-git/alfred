@@ -60,7 +60,7 @@ export const threadRoutes: ProtectedRoutes = (app, s) => {
   });
 
   app.delete("/api/threads/:id", async (c) => {
-    const deleted = await deleteThread(s.db, c.req.param("id"));
+    const deleted = await deleteThread(s.db, s.config.dataDir, c.req.param("id"));
     return deleted ? c.body(null, 204) : c.json({ error: "No such chat" }, 404);
   });
 

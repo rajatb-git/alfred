@@ -29,7 +29,9 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
     if (today.leaveBy) words.push(`Leave by ${at(today.leaveBy, nextZone)}.`);
     const early = today.leadMinutes ? `, ${today.leadMinutes} minutes before it leaves` : "";
     words.push(
-      `Be there for ${titleOf(next.bookingId)} by ${at(today.beThereBy!, nextZone)}${early}.`,
+      today.beThereBy
+        ? `Be there for ${titleOf(next.bookingId)} by ${at(today.beThereBy, nextZone)}${early}.`
+        : `Check in at ${titleOf(next.bookingId)} from ${at(next.at, nextZone)}.`,
     );
   }
   const driving = drive && driveWords(drive);

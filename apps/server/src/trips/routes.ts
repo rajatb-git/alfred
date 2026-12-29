@@ -166,6 +166,20 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     return c.json(await answer(id), 201);
   });
 
+  // The owner's own change of a booking. A box that was emptied is taken out.
+  app.put("/api/trips/:id/bookings/:booking", async (c) => {
+    const parsed = bookingSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message }, 400);
+    const empty = { end: null, from: null, to: null, place: null, confirmation: null };
+    const given = Object.entries(parsed.data).filter(([, value]) => value !== undefined);
+    await changeBooking(s.db, c.req.param("booking"), {
+      ...empty,
+      details: null,
+      ...Object.fromEntries(given),
+    });
+    return c.json(await answer(c.req.param("id")));
+  });
+
   // Puts one detail right, such as the airport of a city with two, or the airline's new time.
   app.patch("/api/trips/:id/bookings/:booking", async (c) => {
     const parsed = z

@@ -107,7 +107,7 @@ const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
 
 const DONE =
-  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told(?! you)|added(?! up)|put|moved|deleted|removed|booked|unlocked|locked|archived|saved|scheduled|replied|reminded)";
+  "(called|sent|set|started|stopped|cancell?ed|turned|opened|texted|messaged|paused|changed|informed|told(?! you)|added(?! up)|put|moved|deleted|removed|booked|unlocked|locked|archived|saved|noted|remembered|scheduled|replied|reminded)";
 /** "I've already sent it", and "I'll set it", of which nothing comes after this answer. */
 const SAYS_I_DID = new RegExp(
   `\\bI(['’]ve| have)?( already| now| just| also| successfully)* ${DONE}\\b|` +
@@ -184,6 +184,16 @@ export function claimsToAct(answer: string, before: UIMessage[], hasLooked = fal
   // Never having done anything, "yes, I sent it" is only right when he has just looked it up.
   return (has(SAYS_I_DID) && !hasLooked) || !ASKS_WHETHER.test(asked);
 }
+
+/** The most words of an answer that only says something was done. A longer one holds what was asked. */
+const MOST_CLAIMING = 60;
+
+/** The same in a typed chat, where "add a line on costs" can be done in the answer itself. */
+const claimsInShort = (answer: string, asked: UIMessage) =>
+  asked.role === "user" &&
+  isRequest(textOf(asked)) &&
+  answer.split(/\s+/).length <= MOST_CLAIMING &&
+  answer.split(/(?<=[.!?])\s+/).some((said) => SAYS_I_DID.test(said) && !CLAIMS_NOTHING.test(said));
 
 /** What's left of an answer without the sentences that say something was done. */
 export const withoutClaims = (answer: string) =>
@@ -336,12 +346,15 @@ export async function startReply(
     toolsets: body.toolsets,
     timezone,
     now,
+    said: textOf((body.messages as UIMessage[]).findLast(({ role }) => role === "user")!),
     ...options,
   });
 
   // Each step sees the small tools and the groups this chat has loaded, not every tool there is.
   const research = researchFirst(body.messages as UIMessage[], body.toolsets);
   const groups = await toolGroups(readContext(requestContext));
+  const { said = "" } = readContext(requestContext);
+  const ready = groups.filter(({ words }) => words?.test(said));
   const importing = await importFirst(
     s,
     body.messages as UIMessage[],
@@ -361,7 +374,17 @@ export async function startReply(
       ? {
           ...message,
           parts: [
-            { type: "text" as const, text: `${timeNote(now, timezone)}${options.note ?? ""}` },
+            {
+              type: "text" as const,
+              text: [
+                timeNote(now, timezone),
+                options.note,
+                ready.length &&
+                  `[You have these tools now: ${ready.map(({ notes }) => notes).join(" ")}]\n\n`,
+              ]
+                .filter(Boolean)
+                .join(""),
+            },
             ...message.parts,
           ],
         }
@@ -408,7 +431,8 @@ export async function startReply(
         if (options.onlyTools) return { activeTools: options.onlyTools };
         // From the content, as steps from before an approval come back without their toolCalls.
         const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
-        const hidden = unloadedTools(groups, [...earlierCalls, ...made]);
+        const waiting = groups.filter((group) => !ready.includes(group));
+        const hidden = unloadedTools(waiting, [...earlierCalls, ...made]);
         const activeTools = Object.keys(tools ?? {}).filter((name) => !hidden.includes(name));
         return research?.({ stepNumber }) ?? importing?.({ stepNumber }) ?? { activeTools };
       },
@@ -426,7 +450,10 @@ export async function startReply(
         }
         const before = body.messages as UIMessage[];
         const hasActed = [...called].some((name) => isActing({ type: `tool-${name}` }));
-        if (options.onPhone && !hasActed && claimsToAct(said, before, called.size > 0)) {
+        const claims = options.onPhone
+          ? claimsToAct(said, before, called.size > 0)
+          : claimsInShort(said, before.at(-1)!);
+        if (!hasActed && claims) {
           wasTold = true;
           return { continue: true, feedback: NOT_CALLED };
         }

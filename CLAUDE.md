@@ -6,7 +6,7 @@ example in a Proxmox LXC. One owner, signed in with a password.
 
 Read `docs/development-plan.md` first: it says what is built, what is left and what to
 build next. `docs/status-report.md` is the running report to the owner, newest work at
-the top. `docs/setup.md` is the install guide.
+the top. `docs/feedback-log.md` is what testers ran into. `docs/setup.md` is the install guide.
 
 ## Simple code (the owner's rule)
 

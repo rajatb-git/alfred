@@ -99,7 +99,7 @@ export async function numberOf(
   return {
     problem: why
       ? `Their contacts couldn't be looked at. ${why}`
-      : `Nobody called ${who} is in their contacts. Ask for the number.`,
+      : `Nobody called ${who} is in the phone's contacts.\nAsk for the number.`,
   };
 }
 

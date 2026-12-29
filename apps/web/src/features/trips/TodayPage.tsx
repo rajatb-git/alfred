@@ -47,6 +47,13 @@ function Next({
             {booking.title} leaves at {timeAt(today.next!.at, zone)}.
           </p>
         </>
+      ) : !leave ? (
+        <>
+          <p className="font-display text-foreground text-4xl leading-tight font-medium">
+            Check in from <span className="whitespace-nowrap">{timeAt(today.next!.at, zone)}</span>
+          </p>
+          <p className="text-foreground mt-1.5 text-lg">{booking.title}</p>
+        </>
       ) : (
         <>
           <p className="text-muted-foreground">
@@ -59,7 +66,7 @@ function Next({
             )}
           >
             {leaveBy ? "Leave by" : "Be there by"}{" "}
-            <span className="whitespace-nowrap">{timeAt(leave!, zone)}</span>
+            <span className="whitespace-nowrap">{timeAt(leave, zone)}</span>
           </p>
           <p className="text-foreground mt-1.5 text-lg">
             {booking.title} {booking.kind === "flight" ? "leaves" : "is"} at{" "}
@@ -266,6 +273,9 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
       )}
       {today && !next && isToday && (
         <p className="text-foreground text-lg">Nothing more to get to today.</p>
+      )}
+      {today && !next && !isToday && !flights.length && !rest.length && (
+        <p className="text-muted-foreground text-lg">Nothing planned</p>
       )}
       {flights.map((flight) => (
         <FlightToday
