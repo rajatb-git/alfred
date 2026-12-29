@@ -65,71 +65,80 @@ const spansIn = (said: string): number[] =>
 const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
+/** "On Thursday" and "Thursday at 4" say when. "For Thursday" and "Thursday's lesson" say what about. */
+const ON_DAY = new RegExp(
+  `(?<=\\b(?:on|next|this|coming|every|each) )(?:${DAY.source})|(?:${DAY.source})(?= (?:at|morning|afternoon|evening|night|\\d))`,
+  "gi",
+);
+const HAS_DATE =
+  /\b\d{1,2}(st|nd|rd|th)\b|\b\d{1,2}\/\d{1,2}\b|\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)/;
+const FROM_NOW = /\b(in|within) (about |around )?(half|an?|\d|[a-z]+ (hour|min))|from now\b/;
+/** With one of these, a time that's named can be of something else: "tonight, about the 3 PM meeting". */
+const IS_VAGUE =
+  /\b(tonight|morning|afternoon|evening|lunch|dinner|breakfast|bed|later|before|after|by|until)\b/;
+
 /**
- * What doesn't fit between what the owner said and the day and time a model made of it, as
- * 2026-12-31T16:00, or nothing. A small model gets a weekday or a sum wrong and is sure of it.
+ * The day and time the owner asked for, when it isn't what a model made of their words, and why.
+ * `at` is like 2026-12-31T16:00. A small model gets a weekday or a sum wrong and is sure of it.
  */
-export function unlikeSaid(
+export function rightTime(
   asked: string,
   at: string,
   now: number,
   timezone: string,
-): string | undefined {
-  const said = asked.toLowerCase().replace(/[’]/g, "'");
+): { at: string; why: string } | undefined {
+  const said = asked.toLowerCase().replace(/’/g, "'");
   const today = localParts(now, timezone);
-  const date = parseIsoDate(at.slice(0, 10));
-  if (!date) return undefined;
+  let date = parseIsoDate(at.slice(0, 10));
+  let time = at.slice(11, 16);
+  if (!date || !time) return undefined;
+  const why: string[] = [];
+  const isFromNow = FROM_NOW.test(said);
 
   const leftOut = daysLeftOut(said);
-  const named = weekdaysIn(said).filter((day) => !leftOut.includes(day));
+  const named = weekdaysIn((said.match(ON_DAY) ?? []).join(" ")).filter(
+    (d) => !leftOut.includes(d),
+  );
   const isTomorrow = /\btomorrow\b/.test(said);
   const isToday = /\b(today|tonight|this (morning|afternoon|evening))\b/.test(said);
-  const hasDate =
-    /\b\d{1,2}(st|nd|rd|th)\b|\b\d{1,2}\/\d{1,2}\b|\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)/.test(
-      said,
-    );
-  if (!hasDate && (named.length || isTomorrow || isToday)) {
+  if (!HAS_DATE.test(said) && !isFromNow && (named.length || isTomorrow || isToday)) {
     const daysOn = Math.round((Date.parse(isoDate(date)) - Date.parse(isoDate(today))) / DAY_MS);
     // At 2 AM, "tomorrow" is often the day that has begun, and "tonight" runs past midnight.
-    const isNight = today.hour < 5 || Number(at.slice(11, 13)) < 5;
+    const isNight = today.hour < 5 || Number(time.slice(0, 2)) < 5;
     const fits =
       named.includes(weekdayOf(date)) ||
       (isTomorrow && (daysOn === 1 || (isNight && daysOn === 0))) ||
       (isToday && (daysOn === 0 || (isNight && daysOn === 1)));
     if (!fits) {
-      const right = named.length
+      date = named.length
         ? addDays(today, (named[0]! - weekdayOf(today) + 7) % 7 || 7)
         : addDays(today, isTomorrow ? 1 : 0);
-      const word = named.length ? DAYS[named[0]!] : isTomorrow ? "tomorrow" : "today";
-      return `They said ${word}, which is ${isoDate(right)}. ${isoDate(date)} is a ${DAYS[weekdayOf(date)]}.`;
+      why.push(`they said ${named.length ? DAYS[named[0]!] : isTomorrow ? "tomorrow" : "today"}`);
     }
   }
 
   const times = timesIn(said);
   const spans = spansIn(said);
-  // "Remind me tonight about the 3 PM meeting" is about another time than the one it names.
-  const isVague = /\b(tonight|morning|afternoon|evening|lunch|dinner|breakfast|bed|later)\b/;
-  if (!times.length || at.length < 16 || (!spans.length && isVague.test(said))) return undefined;
-  const wanted = Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16));
-  const wrap = (minutes: number) => (minutes + 4 * HALF_DAY) % (2 * HALF_DAY);
-  const counted = times.flatMap((time) => spans.map((span) => wrap(time + span)));
-  const before = times.flatMap((time) => spans.map((span) => wrap(time - span)));
-  const minuteNow = today.hour * 60 + today.minute;
-  const fromNow = /\b(in|within) (about |around )?(half|an?|\d|[a-z]+ (hour|min))|from now\b/.test(
-    said,
-  )
-    ? spans.map((span) => wrap(minuteNow + span))
-    : [];
-  if (
-    [...times, ...counted, ...before].includes(wanted) ||
-    fromNow.some((time) => Math.abs(time - wanted) <= 3)
-  ) {
-    return undefined;
+  if (times.length && (spans.length || !IS_VAGUE.test(said))) {
+    const wanted = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    const wrap = (minutes: number) => (minutes + 4 * HALF_DAY) % (2 * HALF_DAY);
+    const counted = times.flatMap((one) => spans.map((span) => wrap(one + span)));
+    const before = times.flatMap((one) => spans.map((span) => wrap(one - span)));
+    const minuteNow = today.hour * 60 + today.minute;
+    const fits =
+      [...times, ...counted, ...before].includes(wanted) ||
+      (isFromNow && spans.some((span) => Math.abs(wrap(minuteNow + span) - wanted) <= 3));
+    if (!fits) {
+      const [next] = (counted.length ? counted : times).toSorted(
+        (a, b) => wrap(a - minuteNow) - wrap(b - minuteNow),
+      );
+      time = clock(next!);
+      const isPast = isoDate(date) === isoDate(today) && next! <= minuteNow;
+      if (isPast) date = addDays(date, 1);
+      why.push(`it's ${time} by the times they gave`);
+    }
   }
-  const next = (counted.length ? counted : times)
-    .toSorted((a, b) => wrap(a - minuteNow) - wrap(b - minuteNow))
-    .slice(0, 1);
-  return `${clock(wanted)} doesn't fit the times they gave. Counted from those it's ${clock(next[0]!)}.`;
+  return why.length ? { at: `${isoDate(date)}T${time}`, why: why.join(", and ") } : undefined;
 }
 
 /**
@@ -138,3 +147,12 @@ export function unlikeSaid(
  */
 export const daysLeftOut = (said: string): number[] =>
   weekdaysIn(/\b(except|but not|not on|other than|apart from)\b([^.!?]*)/i.exec(said)?.[2] ?? "");
+
+/** "On Thursday at 4" is once, and "every Thursday" and "on Thursdays" aren't. */
+export const isOnce = (said: string): boolean =>
+  /\b(today|tonight|tomorrow|(on|next|this) (mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(
+    said,
+  ) &&
+  !/\b(every|each|daily|weekly|monthly|yearly|repeat\w*|(mon|tues|wednes|thurs|fri|satur|sun|week)days)\b/i.test(
+    said,
+  );

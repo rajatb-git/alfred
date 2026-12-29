@@ -6,6 +6,7 @@ import { clearAccessTokens } from "../google/client";
 import { setConsentOverride } from "../google/consent-override";
 import { setGoogleFetch } from "../google/http";
 import { googleRoutes } from "../google/routes";
+import { listFacts } from "../memory/store";
 import { setModelOverride } from "../models/registry";
 import { installFakeGoogle } from "../testing/fake-google-world";
 import { createHarness, type Harness, json } from "../testing/harness";
@@ -89,12 +90,27 @@ describe("tools on demand", () => {
     expect(steps[1]!.tools).not.toContain(TOOL.remindersAdd);
   });
 
-  it("is sent back when he says he saved something and called no tool", async () => {
+  it("keeps what they ask him to remember, also when he only says that he did", async () => {
     const h = await setup();
     const asked = "Remember that I teach Year 9 English, and my day ends at 3:30 PM.";
     play({ text: "Understood. I have saved that information." });
     await send(h, [userMessage(asked)]);
-    expect(steps).toHaveLength(2);
+    // Memory is all he's offered at first.
+    expect(steps.map(({ tools }) => tools)).toEqual([[TOOL.remember]]);
+    const kept = async () => (await listFacts(h.services.db)).map(({ fact }) => fact);
+    const inTheirWords = "In their words: “I teach Year 9 English, and my day ends at 3:30 PM.”";
+    expect(await kept()).toEqual([inTheirWords]);
+    play(call(TOOL.remember, { fact: "The owner has a dog called Biscuit" }));
+    await send(h, [userMessage("remember that my dog is called Biscuit")]);
+    expect(await kept()).toEqual([inTheirWords, "The owner has a dog called Biscuit"]);
+  });
+
+  it("is sent back, twice at most, when he says he did something and called no tool", async () => {
+    const h = await setup();
+    const says = { text: "I have added the milk to your list." };
+    play(says, says, says, says);
+    await send(h, [userMessage("Add milk to my shopping list")]);
+    expect(steps).toHaveLength(3);
     expect(steps[1]!.last).toContain("You called no tool for that");
     // What he writes in the answer itself is done by writing it.
     steps = [];

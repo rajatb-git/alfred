@@ -35,6 +35,8 @@ export type ReminderResult = {
   reminder?: ReminderRecord;
   /** Its time and how it repeats, in words. */
   when?: string;
+  /** Set when the time isn't the one the model gave, for it to say so. */
+  note?: string;
   /** Set when no phone or browser would get it. */
   warning?: string;
   error?: string;

@@ -10,10 +10,10 @@ An IT engineer, a finance analyst, a lawyer, a nurse with two children and a tea
 
 | How bad | Who | What happened | Now |
 |---|---|---|---|
-| 5 | Nurse | "He had it at quarter past 1, no more for 4 hours, remind me": set for 6:39, and after a correction for 5:39 | The day and time are checked against what was said, and he's sent back when they don't fit |
+| 5 | Nurse | "He had it at quarter past 1, no more for 4 hours, remind me": set for 6:39, and after a correction for 5:39 | The day and time are checked against what was said. When they don't fit, the right one is set, and he says so and asks whether it's right |
 | 5 | Teacher | "Thursday at 4 PM" was set for Wednesday, and he called it Thursday | The same check |
 | 5 | Lawyer | "Every weekday except Thursdays" was set for every day, and he said it wasn't | Reminders can come on certain days, and the days left out are always left out |
-| 5 | Teacher | "I have saved that information", and nothing was saved | He's sent back to do it, or to say it isn't done |
+| 5 | Teacher | "I have saved that information", and nothing was saved | What they plainly ask him to remember is always kept, in their own words if he doesn't do it. For anything else he's sent back to do it, or to say it isn't done |
 | 5 | IT | "Back up the homeassistant VM now" made a daily automation with an action that doesn't exist | No automation for something that's wanted now, and none with an action Home Assistant doesn't have |
 | 5 | IT | "Anything wrong with the servers or the house?" He only looked at the house, and said all was well | Naming a server, a VM or a backup puts the Proxmox tools in his hands from the start |
 | 5 | Lawyer | A deleted chat left its attached contract behind | Its files go with it, unless another chat, a trip or a manual has them too |
@@ -37,6 +37,8 @@ An IT engineer, a finance analyst, a lawyer, a nurse with two children and a tea
 | 2 | Teacher | "Tell me when to leave" named one missing connection, and after that the next | It names both |
 | 2 | Teacher | The keyboard lost its place on a switch and in the booking form | It keeps it |
 | 1 | Finance, teacher | A storm warning stood twice on Today, and a day of a trip with nothing planned was blank | Once, and it says "Nothing planned" |
+
+The five hardest questions were asked again on the same small model with the fixes in. The medicine came at 5:15, the call on Thursday the 31st, the court list on every weekday but Thursday, and the school day was in memory. For the servers he reported the failed backup and the stopped machines, and for "back up now" he asked where to keep it.
 
 ### Not changed
 

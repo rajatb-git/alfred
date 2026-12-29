@@ -207,17 +207,27 @@ describe("upkeep", () => {
 });
 
 describe("a reminder asked for in words", () => {
-  it("isn't set for another day or time than they said, unless he insists", async () => {
-    const { db } = await setup();
+  it("is set for the day and time they said, whatever the model makes of it", async () => {
+    await setup();
     const said = "remind me to call Tom's parents on Thursday at 4 PM";
     const add = (at: string) =>
       run<ReminderResult>(remindersAddTool, { text: "Call Tom's parents", at }, said);
-    const wrong = await add("2026-12-23T16:00");
-    expect(wrong.error).toMatch(/^NOT SET\. They said Thursday, which is 2026-12-24\./);
-    expect(await listReminders(db)).toEqual([]);
-    expect((await add("2026-12-24T16:00")).when).toBe("Thu 24 Dec 2026, 16:00");
-    await add("2026-12-26T16:00");
-    expect((await add("2026-12-26T16:00")).reminder).toBeDefined();
+    const put = await add("2026-12-23T16:00");
+    expect(put.when).toBe("Thu 24 Dec 2026, 16:00");
+    expect(put.note).toMatch(
+      /^Set for 2026-12-24T16:00, not 2026-12-23T16:00, as they said Thursday/,
+    );
+    expect((await add("2026-12-24T16:00")).note).toBeUndefined();
+    // "On Thursday" is once, whatever he fills in.
+    const input = { text: "Call them", at: "2026-12-24T16:00", days: ["thursday"] };
+    const once = await run<ReminderResult>(remindersAddTool, { ...input, unit: "day" }, said);
+    expect(once.reminder?.unit).toBeUndefined();
+    const every = await run<ReminderResult>(
+      remindersAddTool,
+      input,
+      "on Thursdays at 4, call them",
+    );
+    expect(every.when).toMatch(/, then every Thursday$/);
   });
 
   it("leaves out the days they left out, whatever the model makes of it", async () => {

@@ -4,7 +4,7 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { readContext } from "../agent/context";
 import { registerToolset } from "../agent/toolsets";
-import { daysLeftOut, unlikeSaid } from "../lib/said-when";
+import { daysLeftOut, isOnce, rightTime } from "../lib/said-when";
 import { isoDate, localParts, localStamp, parseWhen } from "../lib/zoned-time";
 import { countSubscriptions } from "../push/push";
 import { createSchedule, deleteSchedule, listSchedules } from "../schedules/store";
@@ -22,8 +22,6 @@ const DAYS = [
   "friday",
   "saturday",
 ] as const;
-/** The chat and the time that was doubted last, so that he can insist on it. */
-let doubted = "";
 
 /** The wall-clock time at an instant, as 2026-12-22T18:00. */
 function wallClock(ms: number, timezone: string): string {
@@ -56,24 +54,20 @@ export const remindersAddTool = createTool({
   }),
   execute: async (input, { requestContext }): Promise<ReminderResult> => {
     const { db } = services();
-    const { threadId, timezone, said = "" } = readContext(requestContext);
+    const { timezone, said = "" } = readContext(requestContext);
     try {
       const { ms, date } = parseWhen(input.at, timezone);
       if (date) return { error: "Say what time of day, such as 2026-12-22T09:00." };
       const { text, replaces } = input;
-      const starts = wallClock(ms, timezone);
-      const doubt = unlikeSaid(said, starts, Date.now(), timezone);
-      if (doubt && doubted !== `${threadId} ${starts}`) {
-        doubted = `${threadId} ${starts}`;
-        return {
-          error: `NOT SET. ${doubt} Set it for the right time now. Only if they meant ${starts}, call this again as it was.`,
-        };
-      }
+      const worked = wallClock(ms, timezone);
+      const right = rightTime(said, worked, Date.now(), timezone);
+      const starts = right?.at ?? worked;
       if (replaces && !(await hasReminder(db, replaces))) {
         return { error: "There's no reminder with that id. Look it up with reminders_list." };
       }
       let { every, unit } = input;
       let days = input.days?.map((day) => DAYS.indexOf(day));
+      if (isOnce(said)) every = unit = days = undefined;
       if (days?.length) [every, unit] = [1, "day"];
       const leftOut = daysLeftOut(said);
       if (leftOut.length && (unit === "day" || unit === "weekday")) {
@@ -96,6 +90,9 @@ export const remindersAddTool = createTool({
         reminder,
         // A small model reads the time in the record wrong, as that's in UTC.
         when: localStamp(reminder.nextAt, timezone) + repeatWords(reminder),
+        ...(right && {
+          note: `Set for ${right.at}, not ${worked}, as ${right.why}. Tell them the time, and ask whether that's right.`,
+        }),
         ...((await countSubscriptions(db)) ? {} : { warning: NO_DEVICE }),
       };
     } catch (error) {
