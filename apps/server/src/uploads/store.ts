@@ -153,3 +153,15 @@ export async function deleteUpload(db: Db, dataDir: string, id: string): Promise
   );
   return removed > 0;
 }
+
+/** Deletes a file once no chat, product or trip has it any more. */
+export async function deleteIfUnused(db: Db, dataDir: string, id: string): Promise<void> {
+  const has = `%${id}%`;
+  const used = await one(
+    db,
+    `SELECT id FROM messages WHERE content LIKE ? UNION SELECT id FROM manuals WHERE upload_id = ?
+     UNION SELECT id FROM trip_bookings WHERE booking LIKE ? UNION SELECT id FROM trips WHERE page LIKE ?`,
+    [has, id, has, has],
+  );
+  if (!used) await deleteUpload(db, dataDir, id);
+}

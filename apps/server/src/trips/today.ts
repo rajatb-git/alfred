@@ -130,7 +130,9 @@ export async function tripToday(
       new Date(parseWhen(booking.start, zone).ms).toISOString();
     return Date.parse(at) > Date.now() ? [{ booking, flight, at }] : [];
   });
-  const [next] = ahead.sort((a, b) => a.at.localeCompare(b.at));
+  // A hotel's rooms being ready at 3 is no reason to miss the train at 3:15.
+  const isStay = ({ booking }: (typeof ahead)[number]) => Number(booking.kind === "stay");
+  const [next] = ahead.sort((a, b) => isStay(a) - isStay(b) || a.at.localeCompare(b.at));
 
   const today: TripToday = {
     day,

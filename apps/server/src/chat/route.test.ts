@@ -15,7 +15,8 @@ import {
   systemText,
 } from "../testing/mock-model";
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
-import { listMessages } from "../threads/store";
+import { threadRoutes } from "../threads/routes";
+import { getThread, listMessages } from "../threads/store";
 import "../web/tools";
 import { chatRoutes, neverSilent } from "./route";
 
@@ -35,7 +36,10 @@ registerToolset({
 });
 
 async function setup() {
-  return createHarness({ agents: { alfred: createAlfredAgent() }, routes: [chatRoutes] });
+  return createHarness({
+    agents: { alfred: createAlfredAgent() },
+    routes: [chatRoutes, threadRoutes],
+  });
 }
 
 const chat = (messages: UIMessage[], extra: Record<string, unknown> = {}) =>
@@ -281,6 +285,16 @@ describe("POST /api/chat", () => {
       const { reply, text } = await savedReply(h);
       expect(text?.length).toBeLessThan(words.length);
       expect((reply!.content as UIMessage).metadata).toMatchObject({ stopped: true });
+    });
+
+    it("doesn't bring a deleted chat back when the reply to it is done", async () => {
+      slowReply(20);
+      const h = await setup();
+      const { reader } = await startReply(h);
+      await reader.cancel();
+      await h.request("/api/threads/thread-1", { method: "DELETE" });
+      expect(await (await h.request("/api/chat/running")).json()).toEqual([]);
+      expect(await getThread(h.services.db, "thread-1")).toBeUndefined();
     });
 
     it("lists the chats it is still writing in, until each reply is saved", async () => {

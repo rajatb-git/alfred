@@ -71,7 +71,6 @@ async function accountsWeek(db: Db, inDays: (days: number) => string) {
 
 /** What has to be paid or renews until a day, with what's late. */
 async function billsUntil(db: Db, today: string, until: string) {
-  if (!(await watchState(db, SETTING.bills)).enabled) return undefined;
   return (await listBills(db, today)).filter(
     ({ kind, status, due }) =>
       status === "failed" ||
@@ -90,7 +89,10 @@ export async function readWeek(db: Db, timezone: string): Promise<Omit<MoneyWeek
   const week = daysOf(`${inDays(-7)} to ${inDays(-1)}`, today)!;
   const report = await reportOf(db, week, today);
   const spending = (await listBanks(db)).length > 0 ? report : undefined;
-  const bills = await billsUntil(db, today, inDays(6));
+  const { enabled, checkedAt } = await watchState(db, SETTING.bills);
+  // Before the mail has been read once, it isn't known.
+  const isReadingBills = enabled && !checkedAt;
+  const bills = enabled && checkedAt ? await billsUntil(db, today, inDays(6)) : undefined;
 
   const opening: string[] = [];
   const known = accounts?.filter(({ change }) => change !== undefined) ?? [];
@@ -123,6 +125,7 @@ export async function readWeek(db: Db, timezone: string): Promise<Omit<MoneyWeek
       says,
       isUrgent: status === "failed",
     })),
+    isReadingBills,
     problems,
   };
 }

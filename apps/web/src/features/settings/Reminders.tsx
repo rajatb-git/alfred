@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { whenWords } from "@/features/tools/reminders/ReminderCards";
+import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { useLivelyList } from "@/hooks/use-lively-list";
 import { api, jsonBody } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
@@ -28,21 +29,22 @@ function ReminderForm({ reminder, onDone }: { reminder?: ReminderRecord; onDone?
   const client = useQueryClient();
   const [text, setText] = useState(reminder?.text ?? "");
   const [starts, setStarts] = useState(reminder?.starts ?? "");
-  const [repeat, setRepeat] = useState<RepeatUnit | "days" | "">(
-    reminder?.days ? "days" : (reminder?.unit ?? ""),
+  // "Every 2 weeks" was asked for in a chat, and the list has no box for the 2.
+  const own = reminder && (reminder.every ?? 1) > 1 ? repeatWords(reminder).slice(12) : undefined;
+  const [repeat, setRepeat] = useState<RepeatUnit | "days" | "own" | "">(
+    own ? "own" : reminder?.days ? "days" : (reminder?.unit ?? ""),
   );
   const [days, setDays] = useState(reminder?.days ?? []);
   const save = useMutation({
     mutationFn: () => {
-      const unit = repeat === "days" ? "day" : repeat;
+      const unit = repeat === "days" ? "day" : repeat === "own" ? reminder?.unit : repeat;
       const body = {
         text,
         starts,
         timezone: browserTimezone(),
         ...(unit && { unit }),
         ...(repeat === "days" && { days }),
-        // "Every 2 weeks" was asked for in a chat, and the form has no box for the 2.
-        ...(reminder?.unit === unit && repeat !== "days" && { every: reminder.every }),
+        ...(repeat === "own" && { every: reminder?.every }),
       };
       return reminder
         ? api<ReminderRecord>(`/api/reminders/${reminder.id}`, jsonBody(body, "PUT"))
@@ -57,14 +59,23 @@ function ReminderForm({ reminder, onDone }: { reminder?: ReminderRecord; onDone?
       void client.invalidateQueries({ queryKey: queryKeys.reminders });
       onDone?.();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      toast.error(error.message);
+      // It can have been removed in another window.
+      void client.invalidateQueries({ queryKey: queryKeys.reminders });
+    },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate();
   };
   return (
-    <form onSubmit={submit} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
+    <form
+      onSubmit={submit}
+      data-escape-cancels
+      onKeyDown={(e) => e.key === "Escape" && onDone?.()}
+      className="mt-3 grid items-end gap-3 sm:grid-cols-2"
+    >
       <div className="sm:col-span-2">
         <Field label="Remind me to">
           {(id) => (
@@ -95,10 +106,11 @@ function ReminderForm({ reminder, onDone }: { reminder?: ReminderRecord; onDone?
           <select
             id={id}
             value={repeat}
-            onChange={(e) => setRepeat(e.target.value as RepeatUnit | "days" | "")}
+            onChange={(e) => setRepeat(e.target.value as RepeatUnit | "days" | "own" | "")}
             className="border-input bg-background/60 h-9 w-full rounded-md border px-2 text-sm"
           >
             <option value="">Once</option>
+            {own && <option value="own">Every {own}</option>}
             {Object.entries(REPEATS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -149,6 +161,49 @@ function ReminderForm({ reminder, onDone }: { reminder?: ReminderRecord; onDone?
   );
 }
 
+/** One reminder, or the form to change it. */
+function Row({ reminder, onRemove }: { reminder: ReminderRecord; onRemove: () => void }) {
+  const [isEditing, setEditing] = useState(false);
+  const changeRef = useFocusOnClose<HTMLButtonElement>(isEditing);
+  if (isEditing) {
+    return (
+      <li className="border-border/70 border-b py-2.5 last:border-b-0">
+        <ReminderForm reminder={reminder} onDone={() => setEditing(false)} />
+      </li>
+    );
+  }
+  return (
+    <li className="border-border/70 flex items-start gap-1 border-b py-2.5 text-sm last:border-b-0">
+      <div className="me-2 min-w-0 flex-1">
+        <p className="text-foreground [overflow-wrap:anywhere]">{reminder.text}</p>
+        <p className="text-muted-foreground">
+          {whenWords(reminder.nextAt).replace(/^t/, "T")}
+          {repeatWords(reminder)}
+        </p>
+      </div>
+      <Button
+        ref={changeRef}
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
+        aria-label={`Change the reminder “${reminder.text}”`}
+        onClick={() => setEditing(true)}
+      >
+        <PencilIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
+        aria-label={`Remove the reminder “${reminder.text}”`}
+        onClick={onRemove}
+      >
+        <XIcon />
+      </Button>
+    </li>
+  );
+}
+
 /** The reminders that are set, and a line to add one. */
 export function Reminders() {
   const client = useQueryClient();
@@ -159,13 +214,13 @@ export function Reminders() {
   });
   const changed = () => client.invalidateQueries({ queryKey: queryKeys.reminders });
   const onError = (error: Error) => toast.error(error.message);
-  const [editing, setEditing] = useState<string>();
   const remove = useMutation({
     mutationFn: ({ id }: ReminderRecord) => api(`/api/reminders/${id}`, { method: "DELETE" }),
     onSuccess: (_gone, reminder) => {
       void changed();
       toast("Reminder removed", {
         description: reminder.text,
+        duration: 10_000,
         action: {
           label: "Undo",
           onClick: () =>
@@ -185,44 +240,7 @@ export function Reminders() {
       )}
       <ul ref={rows} className="mt-1">
         {reminders.data?.map((reminder) => (
-          <li
-            key={reminder.id}
-            className="border-border/70 flex items-start gap-1 border-b py-2.5 text-sm last:border-b-0"
-          >
-            {editing === reminder.id ? (
-              <div className="flex-1">
-                <ReminderForm reminder={reminder} onDone={() => setEditing(undefined)} />
-              </div>
-            ) : (
-              <>
-                <div className="me-2 min-w-0 flex-1">
-                  <p className="text-foreground [overflow-wrap:anywhere]">{reminder.text}</p>
-                  <p className="text-muted-foreground">
-                    {whenWords(reminder.nextAt).replace(/^t/, "T")}
-                    {repeatWords(reminder)}
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
-                  aria-label={`Change the reminder “${reminder.text}”`}
-                  onClick={() => setEditing(reminder.id)}
-                >
-                  <PencilIcon />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-8 pointer-coarse:size-10 shrink-0"
-                  aria-label={`Remove the reminder “${reminder.text}”`}
-                  onClick={() => remove.mutate(reminder)}
-                >
-                  <XIcon />
-                </Button>
-              </>
-            )}
-          </li>
+          <Row key={reminder.id} reminder={reminder} onRemove={() => remove.mutate(reminder)} />
         ))}
       </ul>
       <OpensForm label="Add a reminder">

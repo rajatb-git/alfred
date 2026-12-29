@@ -51,6 +51,8 @@ function times({ start, end, kind }: TripBooking): string {
 function Entry({ trip, entry }: { trip: TripRecord; entry: DayEntry }) {
   const change = useTripChange();
   const [doing, setDoing] = useState<"changing" | "removing">();
+  const changeRef = useFocusOnClose<HTMLButtonElement>(doing === "changing");
+  const removeRef = useFocusOnClose<HTMLButtonElement>(doing === "removing");
   if (entry.type === "idea") {
     return (
       <li className="flex gap-3.5">
@@ -164,6 +166,7 @@ function Entry({ trip, entry }: { trip: TripRecord; entry: DayEntry }) {
       </div>
       <span className="flex shrink-0 opacity-0 transition-opacity group-hover/booking:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
         <Button
+          ref={changeRef}
           variant="ghost"
           size="icon"
           className="text-muted-foreground size-7 pointer-coarse:size-10"
@@ -173,6 +176,7 @@ function Entry({ trip, entry }: { trip: TripRecord; entry: DayEntry }) {
           <PencilIcon />
         </Button>
         <Button
+          ref={removeRef}
           variant="ghost"
           size="icon"
           className="text-muted-foreground size-7 pointer-coarse:size-10"

@@ -36,6 +36,8 @@ export async function createHarness(
 ): Promise<Harness> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "alfred-test-"));
   const config = loadConfig({
+    // A real Ollama on this machine would answer, slowly, where a test expects no model.
+    OLLAMA_URL: "http://127.0.0.1:9",
     NODE_ENV: "test",
     DATA_DIR: dataDir,
     WEB_DIST: path.join(dataDir, "web"),

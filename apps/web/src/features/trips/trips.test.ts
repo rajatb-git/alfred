@@ -26,6 +26,11 @@ describe("a trip's dates", () => {
       "2027-01-04": "Nowhere to stay this night yet",
       "2027-01-07": "No way back booked yet",
     });
+    // Two planes to get there are still only the way there.
+    const second = booking("flight", "2027-01-04T23:00", undefined, "UA 88");
+    expect(gapsIn({ ...trip, bookings: [out, second] })).toEqual({
+      "2027-01-07": "No way back booked yet",
+    });
     const back = booking("flight", "2027-01-07T18:00", undefined, "UA 1201");
     const first = booking("stay", "2027-01-04", "2027-01-05", "Inn");
     expect(gapsIn({ ...trip, bookings: [out, first, hotel, back] })).toEqual({});

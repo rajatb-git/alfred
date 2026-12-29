@@ -154,7 +154,12 @@ export function MoneyPage() {
               missing={
                 data.bills
                   ? undefined
-                  : { text: "Let Alfred find your bills in your email", url: "/settings/bills" }
+                  : {
+                      text: data.isReadingBills
+                        ? "Not known until Alfred has read your email"
+                        : "Let Alfred find your bills in your email",
+                      url: "/settings/bills",
+                    }
               }
             >
               <ul className="mt-1.5 space-y-1.5">

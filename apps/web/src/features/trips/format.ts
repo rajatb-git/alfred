@@ -101,7 +101,10 @@ export function gapsIn(trip: Pick<TripRecord, "bookings" | "startsOn" | "endsOn"
       if (!sleeps && isAway) gaps[night] = "Nowhere to stay this night yet";
     }
   }
-  if (legs.length === 1 && trip.endsOn > legs[0]!.start.slice(0, 10)) {
+  // With a change of planes, the way there is more than one leg.
+  const [first, last] = [legs[0], legs.at(-1)].map((leg) => leg?.start.slice(0, 10));
+  const isOnlyThere = first && last && Date.parse(last) - Date.parse(first) <= 86_400_000;
+  if (isOnlyThere && trip.endsOn > last) {
     gaps[trip.endsOn] = "No way back booked yet";
   }
   return gaps;

@@ -1,8 +1,9 @@
-import type { TripsState } from "@alfred/shared";
+import type { TripRecord, TripsState } from "@alfred/shared";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { safeTimezone } from "../agent/context";
 import type { ProtectedRoutes } from "../app";
+import { dayWords } from "../bills/store";
 import type { Db } from "../db/client";
 import { allMailClients } from "../icloud/client";
 import { newId } from "../lib/ids";
@@ -16,12 +17,14 @@ import { answerQuestion, looseQuestions } from "./questions";
 import {
   addBooking,
   changeBooking,
+  dayOf,
   deleteFiles,
   getTrip,
   listTrips,
   removeBooking,
   removeTrip,
   saveTrip,
+  shift,
   updatePage,
 } from "./store";
 import { tripToday } from "./today";
@@ -57,7 +60,30 @@ const bookingSchema = z
     confirmation: optionalText,
     details: optionalText,
   })
-  .refine((booking) => !booking.end || booking.end >= booking.start, "It ends before it starts.");
+  .refine(({ kind, start, end }) => {
+    if (!end) return true;
+    const [from, to] = [dayOf(start), dayOf(end)];
+    // Over the date line, a plane lands the day before by the clock there.
+    if (kind === "flight") return to >= shift(from, -1);
+    // With the time left out on either side, only the days can be compared.
+    const hasTimes = start.includes("T") && end.includes("T");
+    return from === to && hasTimes ? end >= start : to >= from;
+  }, "It ends before it starts.");
+/** A date typed wrong would make the trip months long. */
+const FARTHEST_DAYS = 7;
+
+/** Why a booking's dates look wrong for this trip, if they do. */
+function tooFar(trip: TripRecord, { start, end = start }: { start: string; end?: string }) {
+  const [first, last] = [dayOf(start), dayOf(end)].sort();
+  if (
+    first! >= shift(trip.startsOn, -FARTHEST_DAYS) &&
+    last! <= shift(trip.endsOn, FARTHEST_DAYS)
+  ) {
+    return undefined;
+  }
+  const day = first! < shift(trip.startsOn, -FARTHEST_DAYS) ? first! : last!;
+  return `${dayWords(day)} is far outside the trip. Check the date, or change the trip's own dates first.`;
+}
 
 async function state(db: Db): Promise<TripsState> {
   const settings = await getSetting<TripSettings>(db, SETTING.trips);
@@ -136,6 +162,16 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     const before = await getTrip(s.db, c.req.param("id"));
     if (!before) return c.json({ error: "No such trip" }, 404);
     const { title, ...trip } = parsed.data;
+    const outside = before.bookings.filter(
+      ({ start, end = start }) => dayOf(start) < trip.startsOn || dayOf(end) > trip.endsOn,
+    );
+    if (outside.length) {
+      const names = outside.map((booking) => booking.title).join(" and ");
+      return c.json(
+        { error: `${names} would be outside those days. Change or remove that first.` },
+        400,
+      );
+    }
     // Once the owner has set it, it's theirs, and no longer joins another trip by itself.
     const saved = await saveTrip(s.db, { ...trip, id: before.id, title: title || before.title });
     if (saved.page.weather) await refreshWeather(s.db, saved);
@@ -161,7 +197,10 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
     const id = c.req.param("id");
     const parsed = bookingSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message }, 400);
-    if (!(await getTrip(s.db, id))) return c.json({ error: "No such trip" }, 404);
+    const trip = await getTrip(s.db, id);
+    if (!trip) return c.json({ error: "No such trip" }, 404);
+    const problem = tooFar(trip, parsed.data);
+    if (problem) return c.json({ error: problem }, 400);
     await addBooking(s.db, id, parsed.data);
     return c.json(await answer(id), 201);
   });
@@ -170,12 +209,21 @@ export const tripRoutes: ProtectedRoutes = (app, s) => {
   app.put("/api/trips/:id/bookings/:booking", async (c) => {
     const parsed = bookingSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message }, 400);
+    const trip = await getTrip(s.db, c.req.param("id"));
+    const booking = trip?.bookings.find(({ id }) => id === c.req.param("booking"));
+    if (!trip || !booking) {
+      return c.json({ error: "That's no longer on the trip. It was taken off in between." }, 404);
+    }
+    const problem = tooFar(trip, parsed.data);
+    if (problem) return c.json({ error: problem }, 400);
     const empty = { end: null, from: null, to: null, place: null, confirmation: null };
     const given = Object.entries(parsed.data).filter(([, value]) => value !== undefined);
-    await changeBooking(s.db, c.req.param("booking"), {
+    await changeBooking(s.db, booking.id, {
       ...empty,
       details: null,
       ...Object.fromEntries(given),
+      // The city came with the old address.
+      ...(parsed.data.place !== booking.place && { city: null }),
     });
     return c.json(await answer(c.req.param("id")));
   });

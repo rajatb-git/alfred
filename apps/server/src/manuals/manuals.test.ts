@@ -5,6 +5,7 @@ import { FAKE_MANUAL_URL, fakeWeb } from "../testing/fake-web";
 import { makePdf, uploadForm } from "../testing/fixtures";
 import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
+import { createThread, upsertMessage } from "../threads/store";
 import { uploadRoutes } from "../uploads/routes";
 import { setWebOverride } from "../web/override";
 import { bestPages } from "./pages";
@@ -56,6 +57,18 @@ describe("saving a manual", () => {
     expect((await h.request(`/api/manuals/${manual?.id}`, { method: "DELETE" })).status).toBe(204);
     expect(await (await h.request("/api/manuals")).json()).toEqual([]);
     expect((await h.request(file)).status).toBe(404);
+  });
+
+  it("leaves the file when a chat has it too", async () => {
+    const h = await setup();
+    const { manual } = await save(ESPRESSO);
+    const file = `/api/uploads/${manual!.uploadId}`;
+    await createThread(h.services.db, { id: "thr_1" });
+    const content = { role: "user", parts: [{ type: "file", url: `${file}/content` }] };
+    const said = { id: "m1", parent_id: null, format: "ai-sdk/v6", content };
+    await upsertMessage(h.services.db, "thr_1", said);
+    await h.request(`/api/manuals/${manual!.id}`, { method: "DELETE" });
+    expect((await h.request(file)).status).toBe(200);
   });
 
   it("refuses one from the web that's for another model, and keeps nothing of it", async () => {

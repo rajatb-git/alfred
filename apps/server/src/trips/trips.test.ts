@@ -489,6 +489,56 @@ describe("looking after trips", () => {
     expect(new URL(asked[1]!).hostname).toBe("api.open-meteo.com");
   });
 
+  it("takes a booking as it's written by hand, and says what can't be right", async () => {
+    const { h, db } = await setup();
+    const dates = { startsOn: "2027-04-10", endsOn: "2027-04-17" };
+    const { id } = await saveTrip(db, { title: "Italy", destination: "Italy", ...dates });
+    const send = async (method: string, path: string, body: object) => {
+      const res = await h.request(`/api/trips/${id}${path}`, { ...json(body), method });
+      return (await res.json()) as TripRecord & { error?: string };
+    };
+    const stay = (title: string, start: string, end: string, more = {}) => ({
+      kind: "stay",
+      title,
+      start,
+      end,
+      confirmation: "7281930045",
+      ...more,
+    });
+    // Two hotels booked together have one number.
+    await send("POST", "/bookings", stay("Hotel Artemide", "2027-04-10", "2027-04-13"));
+    const both = stay("Hotel Spadai", "2027-04-13", "2027-04-17");
+    const { bookings } = await send("POST", "/bookings", both);
+    expect(bookings.map(({ title }) => title)).toEqual(["Hotel Artemide", "Hotel Spadai"]);
+
+    // May for April would make the trip months long, and shorter dates would hide a hotel.
+    const path = `/bookings/${bookings[1]!.id}`;
+    const wrong = stay("Hotel Spadai", "2027-04-13", "2027-06-17");
+    expect((await send("PUT", path, wrong)).error).toMatch(/^Thu, Jun 17 is far outside the trip/);
+    const shorter = { destination: "Italy", ...dates, endsOn: "2027-04-14" };
+    expect((await send("PATCH", "", shorter)).error).toBe(
+      "Hotel Spadai would be outside those days. Change or remove that first.",
+    );
+
+    // Over the date line it lands before it left, and a day without a time is only a day.
+    const fly = { kind: "flight", title: "HA 822", from: "Tokyo", to: "Honolulu" };
+    const landed = { ...fly, start: "2027-04-12T20:00", end: "2027-04-12T08:05" };
+    expect((await send("POST", "/bookings", landed)).error).toBeUndefined();
+    const dayOnly = {
+      kind: "train",
+      title: "FR 9410",
+      start: "2027-04-13T17:30",
+      end: "2027-04-13",
+    };
+    expect((await send("POST", "/bookings", dayOnly)).error).toBeUndefined();
+    const back = { ...dayOnly, title: "FR 1", end: "2027-04-13T09:00" };
+    expect((await send("POST", "/bookings", back)).error).toBe("It ends before it starts.");
+
+    // Taken off in another window.
+    await send("DELETE", path, {});
+    expect((await send("PUT", path, both)).error).toMatch(/^That's no longer on the trip/);
+  });
+
   it("lists what's coming up, and asks before removing a whole trip", async () => {
     const { h, db } = await setup();
     const add = (body: object) => h.request("/api/trips", json(body));

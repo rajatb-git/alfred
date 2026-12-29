@@ -27,7 +27,11 @@ test("sets reminders from a chat and in Settings, and removes them", async ({ pa
   await page.getByRole("button", { name: "Set reminder" }).click();
   await expect(list.filter({ hasText: "Call the dentist" })).toContainText("2031");
   // It can be changed, to certain days too, and one taken off by mistake comes back.
-  await page.getByRole("button", { name: "Change the reminder “Call the dentist”" }).click();
+  const change = page.getByRole("button", { name: "Change the reminder “Call the dentist”" });
+  await change.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+  await change.click();
   await page.getByLabel("How often").first().selectOption("On certain days");
   await page.getByText("Mon", { exact: true }).click();
   await page.getByText("Fri", { exact: true }).click();

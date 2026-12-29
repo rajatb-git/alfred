@@ -124,6 +124,21 @@ describe("getting to the airport", () => {
     });
   });
 
+  it("never lets a hotel's check-in hide the flight to it", async () => {
+    const hotel: NewBooking = {
+      kind: "stay",
+      title: "The Garden Hotel",
+      place: "12 Oak St",
+      city: "Newark",
+      start: "2026-12-22T15:00",
+      end: "2026-12-24",
+    };
+    const { today, ids } = await setup([hotel, flight]);
+    const now = await today();
+    expect(now.next?.bookingId).toBe(ids[1]);
+    expect(now.leaveBy).toBe("2026-12-22T20:52:00.000Z");
+  });
+
   it("starts from where they'll be on a day after they've flown, and never guesses that", async () => {
     const hotel: NewBooking = {
       kind: "stay",
