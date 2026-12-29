@@ -60,7 +60,7 @@ const PATIENCE_MS = 4_000;
 const MOST = 2;
 /** With a flight and a warning or two, none of them gives way. */
 const MOST_FIRST = 3;
-/** For when no model can choose, after what's urgent and what starts within three hours. */
+/** The order the model gets them in, after what's urgent and what starts within three hours. */
 const TOPICS = [
   "Calendar",
   "Travel",
@@ -76,18 +76,29 @@ const TOPICS = [
 
 type Day = { readAt: number; read: Promise<{ sections: BriefSection[]; problems: string[] }> };
 const days = new WeakMap<Db, Day>();
-type Choice = { from: string; ids: string[]; isChoosing: boolean };
+/** No `ids` until the model has chosen, and none in it when nothing on the list matters. */
+type Choice = { from: string; ids?: string[]; isChoosing: boolean };
 const choices = new WeakMap<Db, Choice>();
 
-const SYSTEM = `You're the butler of the owner of this list, which is what's going on in their life today.
-Choose the one or two things that matter most to them right now: what they'd be sorry to miss, be late for or lose money by.
-Health, family, travel, money going wrong and anything with a time that's near come before routine. Everyday meetings, small amounts, and what can wait until tomorrow only count when there's nothing else.
-Answer with their numbers only, the most important first, such as: 3, 1`;
+/** Good to know, and nothing to do about: that's on the page of the day, and never on the card. */
+const ONLY_TO_KNOW = ["Weather", "Spent yesterday"];
 
-/** Has the model choose what matters most, by what it knows about the owner. */
-async function choose(db: Db, items: Watched[], timezone: string): Promise<string[]> {
+const SYSTEM = `You're the butler of the owner of this list, which is what's going on in their life today.
+Give each line a mark for how much it matters that they know it right now:
+3: health, family, travel, an interview or another appointment that isn't routine, money going wrong, or a last chance.
+2: something else they have to do, pay or answer today or tomorrow.
+1: routine, such as chores, regular meetings and deliveries, and what can wait.
+0: what's done or over, what happens by itself, and what's only good to know, such as what an account is worth.
+Answer with every line's number and its mark, and nothing else, such as:
+1: 1
+2: 3`;
+/** With less than this it isn't shown, also when that leaves the card with nothing. */
+const LEAST_MARK = 2;
+
+/** Has the model weigh each thing by what it knows about the owner, and gives back what matters. */
+async function choose(db: Db, items: Watched[], timezone: string): Promise<string[] | undefined> {
   const modelId = await resolveDefaultModelId();
-  if (!modelId) return [];
+  if (!modelId) return undefined;
   const facts = (await listFacts(db)).slice(-40).map(({ fact }) => `- ${fact}`);
   const now = new Date().toLocaleString("en-US", {
     timeZone: timezone,
@@ -103,16 +114,24 @@ async function choose(db: Db, items: Watched[], timezone: string): Promise<strin
     model: createChatModel(modelId),
     system: SYSTEM,
     prompt: `It's ${now}.\n\nWhat you know about them:\n${facts.join("\n") || "- Nothing yet"}\n\nThe list:\n${list.join("\n")}`,
-    maxOutputTokens: 50,
+    maxOutputTokens: 10 * items.length + 50,
     providerOptions: { ollama: { think: false } },
     abortSignal: AbortSignal.timeout(60_000),
   });
-  return (text.match(/\d+/g) ?? []).flatMap((number) => items[Number(number) - 1]?.id ?? []);
+  const marks = [...text.matchAll(/^\W*(\d+)\W+(\d)\b/gm)].map(([, number, mark]) => ({
+    id: items[Number(number) - 1]?.id ?? "",
+    mark: Number(mark),
+  }));
+  if (!marks.length) throw new Error(`The model gave no marks: ${text.slice(0, 100)}`);
+  return marks
+    .filter(({ mark }) => mark >= LEAST_MARK)
+    .sort((a, b) => b.mark - a.mark)
+    .map(({ id }) => id);
 }
 
 /**
- * The one or two things that matter most to the owner right now. A flight in the next day, a weather
- * warning and what waits for their OK always come first, and the model chooses among the rest.
+ * The one or two things that matter most to the owner right now, or nothing. A flight in the next day,
+ * a weather warning and what waits for their OK always come first, and the model chooses among the rest.
  */
 export async function watching(db: Db, timezone: string): Promise<Watching> {
   const now = Date.now();
@@ -154,9 +173,10 @@ export async function watching(db: Db, timezone: string): Promise<Watching> {
     flights.some(({ item }) => mentions(text, item.title));
   const lines = (read?.sections ?? []).flatMap(({ title: topic, lines }) =>
     lines.flatMap(({ text, url, isUrgent, at, booking }): (Watched & { rank: number })[] => {
+      if (ONLY_TO_KNOW.includes(topic)) return [];
       const minutes = at ? Math.round((Date.parse(at) - now) / 60_000) : undefined;
       if (minutes !== undefined && minutes < -15) return [];
-      if (isFlight(text, booking) || (topic === "Weather" && isUrgent)) return [];
+      if (isFlight(text, booking)) return [];
       const isNear = minutes !== undefined && minutes < 180;
       const topicRank = TOPICS.indexOf(topic);
       // "4:00 PM: Dentist" and "Lakeshore Power: $98.10 due tomorrow" are a title and more.
@@ -195,10 +215,11 @@ export async function watching(db: Db, timezone: string): Promise<Watching> {
     ...lines.sort((a, b) => a.rank - b.rank).map(({ rank, ...item }) => item),
   ];
 
-  // The model takes a few seconds, so it chooses while the last choice, or the plain order, shows.
+  // The model takes a few seconds, so it chooses while the last choice shows, or before the first
+  // one what's urgent or about to start.
   const from = `${new Date(now).getHours()} ${rest.map(({ id }) => id).join("\n")}`;
-  let choice = choices.get(db) ?? { from: "", ids: [], isChoosing: false };
-  if (read && rest.length > 1 && choice.from !== from) {
+  let choice = choices.get(db) ?? { from: "", isChoosing: false };
+  if (read && rest.length > 0 && choice.from !== from) {
     const next: Choice = { from, ids: choice.ids, isChoosing: true };
     choice = next;
     choices.set(db, next);
@@ -207,11 +228,10 @@ export async function watching(db: Db, timezone: string): Promise<Watching> {
       .catch((error) => console.error("[alfred] couldn't choose what matters today:", error))
       .finally(() => Object.assign(next, { isChoosing: false }));
   }
-  const place = ({ id }: Watched) => {
-    const at = choice.ids.indexOf(id);
-    return at < 0 ? choice.ids.length : at;
-  };
-  const best = rest.toSorted((a, b) => place(a) - place(b));
+  // It isn't filled up: when nothing on the list matters, the card says so.
+  const best = choice.ids
+    ? choice.ids.flatMap((id) => rest.find((item) => item.id === id) ?? [])
+    : rest.filter(({ level }) => level !== "good");
   const watched = [
     ...first.slice(0, MOST_FIRST),
     ...best.slice(0, Math.max(0, MOST - first.length)),
