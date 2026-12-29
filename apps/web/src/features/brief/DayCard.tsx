@@ -90,21 +90,19 @@ function WatchedItem({ item }: { item: Watched }) {
             {more > 0 && <li className="text-muted-foreground">And {more} more on its page</li>}
           </ul>
         )}
-        {item.topic === "Flight" && item.level !== "good" && (
+        {item.note && <p className="text-muted-foreground mt-1 text-sm">{item.note}</p>}
+        {item.ask && (
           <Button
             variant="outline"
             size="sm"
             className="mt-2"
             onClick={() => {
-              aui
-                .composer()
-                .setText(
-                  `Look at my flight ${item.title}, ${item.when?.toLowerCase()}: its status, both airports and the weather. Should I still take it, or change it?`,
-                );
+              const typed = aui.composer().getState().text;
+              aui.composer().setText(typed ? `${typed}\n\n${item.ask}` : item.ask!);
               focusComposerEnd();
             }}
           >
-            Ask Alfred whether to change it
+            Ask Alfred what to do
           </Button>
         )}
       </div>
@@ -122,15 +120,17 @@ export function DayCard() {
     refetchInterval: ({ state }) => (state.data?.isChoosing ? 4_000 : 60_000),
     refetchOnWindowFocus: "always",
   });
-  const nothing = data?.isChoosing
-    ? "Looking at your day"
-    : data?.more
-      ? "Nothing needs you right now."
-      : "There's nothing that needs you today.";
+  const { problems = [] } = data ?? {};
+  let nothing = "There's nothing that needs you today.";
+  if (!data || data.isChoosing) nothing = "Looking at your day";
+  else if (problems.length) nothing = "Alfred couldn't look at everything just now.";
+  else if (data.more) nothing = "Nothing needs you right now.";
   return (
     <section
       aria-label="What matters today"
-      className="glass-strong page-in sticky top-3 z-10 mb-6 rounded-2xl p-4 shadow-lg shadow-black/10"
+      // It floats where there's room. On a small screen, such as above a keyboard, it scrolls away,
+      // and it never takes more than half, as the message box comes first.
+      className="glass-strong page-in scrollbar-thin mb-6 max-h-[50dvh] min-h-20 shrink-0 overflow-y-auto rounded-2xl p-4 shadow-lg shadow-black/10 [@media(min-height:700px)]:sticky [@media(min-height:700px)]:top-3 [@media(min-height:700px)]:z-10"
     >
       {data?.watched.length ? (
         <ul className="space-y-3">
@@ -140,7 +140,12 @@ export function DayCard() {
         </ul>
       ) : (
         <p className="text-foreground/90 text-sm leading-relaxed">
-          {data ? nothing : error ? "Your day couldn't be looked at." : "Looking at your day"}
+          {error && !data ? "Your day couldn't be looked at." : nothing}
+        </p>
+      )}
+      {problems.length > 0 && (
+        <p className="text-muted-foreground mt-3 text-sm">
+          Couldn't look at: {problems.join(", ").toLowerCase()}.
         </p>
       )}
       <div className="text-muted-foreground mt-3 flex items-baseline justify-between gap-3 text-xs">

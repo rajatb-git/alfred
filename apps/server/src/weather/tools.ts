@@ -111,7 +111,7 @@ export const weatherTool = createTool({
     const [forecast, alerts] = await Promise.allSettled([forecastFor(target), alertsFor(target)]);
     if (alerts.status === "rejected") result.alertsNote = "The alerts couldn't be checked.";
     else if (!alerts.value) result.alertsNote = "Alerts are only known in the US.";
-    else if (alerts.value.length) result.alerts = alerts.value;
+    else if (alerts.value.length) result.alerts = alerts.value.map(({ from, to, ...said }) => said);
     else result.alertsNote = "There are no weather alerts there now.";
     if (target.icao) {
       const hazards = await hazardsAt(target.icao, Date.now(), Date.now() + 24 * HOUR_MS).catch(

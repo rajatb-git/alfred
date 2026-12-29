@@ -119,7 +119,7 @@ describe("real answers", () => {
         "Move to an interior room on the lowest floor of a well-built building\naway from windows.",
     };
     web({ "api.weather.gov": { features: [{ properties }] } });
-    expect(await alertsFor({ latitude: 30.4, longitude: -85.7 })).toEqual([
+    expect(await alertsFor({ latitude: 30.4, longitude: -85.7 })).toMatchObject([
       {
         event: "Tornado Warning",
         until: "Wednesday 8:00 AM",

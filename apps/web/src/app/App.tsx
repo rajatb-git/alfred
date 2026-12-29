@@ -68,9 +68,13 @@ function Layout() {
   useModelFollowsChat();
   useLaunchAction();
   const aui = useAui();
+  const waitsForOk = useAuiState(
+    (s) => s.thread.messages.at(-1)?.status?.type === "requires-action",
+  );
   useFreshStart(() => {
-    // Not in the middle of something: talking out loud, or a reply that's still being written.
-    if (isTalking || working) return;
+    // Not in the middle of something: talking out loud, a reply that's still being written, or an
+    // email that waits for Send.
+    if (isTalking || working || waitsForOk) return;
     showChat();
     void aui.threads.switchToNewThread();
   });
