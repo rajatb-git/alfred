@@ -63,6 +63,8 @@ class TalkActivity : Activity(), RecognitionListener {
     private var phase = Phase.IDLE
     private var recognizer: SpeechRecognizer? = null
     private var hearsOnPhone = true
+    private var hasSpoken = false
+    private var hasAskedAgain = false
 
     /** His own voice. Null on a phone that can't run it, which then speaks for him. */
     private var voice: Voice? = null
@@ -91,10 +93,18 @@ class TalkActivity : Activity(), RecognitionListener {
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
     private lateinit var pulse: ObjectAnimator
-    /** Quiets the music while they talk. */
+    /** Quiets the music while they talk, and quiets him for an alarm. */
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(SPEECH)
+        .setOnAudioFocusChangeListener { change ->
+            // While he listens, it's the phone's own speech recognition that takes the sound.
+            val isTaken = change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+            if (isTaken && phase == Phase.SPEAKING) hush()
+        }
         .build()
+    private val onCall = AudioManager.OnModeChangedListener { mode ->
+        if (mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL) hush()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -145,6 +155,7 @@ class TalkActivity : Activity(), RecognitionListener {
             @Deprecated("Android still asks for it")
             override fun onError(id: String) = runOnUiThread { spoken() }
         })
+        getSystemService(AudioManager::class.java).addOnModeChangedListener(mainExecutor, onCall)
         // On Android 17 the buttons change his own volume, and before that the music's.
         volumeControlStream = SPEECH.volumeControlStream
         // Once he's on the screen, as Android 17 keeps an app that isn't silent.
@@ -195,6 +206,7 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private fun listenIfAllowed() {
+        hasAskedAgain = false
         // A yes only counts from someone who can unlock the phone.
         if (Prefs(this).answersLocked && !needsOk) listen() else unlocked { listen() }
     }
@@ -202,12 +214,12 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun isLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     /** Asks for the phone to be unlocked, out loud, as they may not be looking. */
-    private fun unlocked(then: () -> Unit) {
+    private fun unlocked(words: Int = R.string.unlock_first, then: () -> Unit) {
         if (!isLocked()) return then()
         whenUnlocked = then
-        tell(getString(R.string.unlock_first)) {
+        tell(getString(words)) {
             rest()
-            findViewById<TextView>(R.id.status).setText(R.string.unlock_first)
+            findViewById<TextView>(R.id.status).setText(words)
         }
         getSystemService(KeyguardManager::class.java)
             .requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
@@ -272,6 +284,12 @@ class TalkActivity : Activity(), RecognitionListener {
         phoneVoice.stop()
     }
 
+    /** The phone rings: he stops in the middle of a word and gets out of the way. */
+    private fun hush() {
+        stopAll()
+        finish()
+    }
+
     /** Waits for a tap or his name. */
     private fun rest(words: String? = null) {
         stopAll()
@@ -290,6 +308,7 @@ class TalkActivity : Activity(), RecognitionListener {
         show(Phase.LISTENING)
         // They may not be looking, so they hear that he's listening.
         beep.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
+        hasSpoken = false
         recognizer?.setRecognitionListener(this)
         recognizer?.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -331,6 +350,11 @@ class TalkActivity : Activity(), RecognitionListener {
 
     /** Nobody answered. What needed no yes still happens. */
     private fun heardNothing() {
+        // Someone did speak. Only once, as a noisy car sounds like that too.
+        if (hasSpoken && !hasAskedAgain && readOut == null) {
+            hasAskedAgain = true
+            return tell(getString(R.string.say_again)) { listen() }
+        }
         when {
             readOut != null -> finish()
             needsOk -> {
@@ -344,11 +368,12 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun ask(text: String) {
         val answered = readOut
         readOut = null
+        hasAskedAgain = false
         if (EMERGENCY.matches(text)) {
             val isAmerican = Locale.getDefault().country in setOf("US", "CA")
             val number = Regex("112|999").find(text)?.value ?: if (isAmerican || '9' in text) "911" else "112"
             todo += JSONObject().put("do", "call").put("number", number)
-            return tell(getString(R.string.press_call)) { act() }
+            return unlocked(R.string.unlock_emergency) { tell(getString(R.string.press_call)) { act() } }
         }
         show(Phase.THINKING, text)
         val isLocked = isLocked()
@@ -394,7 +419,7 @@ class TalkActivity : Activity(), RecognitionListener {
             }
         }
         // Nothing opens over the lock, so he asks for that before he says that it's done.
-        if (needsOk || todo.any(::opensSomething)) unlocked(saying) else saying()
+        if (needsOk || todo.any(::opensSomething)) unlocked(then = saying) else saying()
     }
 
     private fun opensSomething(action: JSONObject) = try {
@@ -485,6 +510,7 @@ class TalkActivity : Activity(), RecognitionListener {
         phoneVoice.shutdown()
         beep.release()
         network.shutdownNow()
+        getSystemService(AudioManager::class.java).removeOnModeChangedListener(onCall)
         super.onDestroy()
     }
 
@@ -495,7 +521,10 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     override fun onReadyForSpeech(params: Bundle?) = Unit
-    override fun onBeginningOfSpeech() = Unit
+    override fun onBeginningOfSpeech() {
+        hasSpoken = true
+    }
+
     override fun onRmsChanged(rmsdB: Float) = Unit
     override fun onBufferReceived(buffer: ByteArray?) = Unit
     override fun onEndOfSpeech() = Unit

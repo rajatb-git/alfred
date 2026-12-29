@@ -24,6 +24,27 @@ One tester went through seven trips by hand, from the evening before until the h
 | 3       | "Nothing more to get to today" after landing with the hotel ahead, or for a cancelled flight                              | The way to the hotel, and that it's cancelled                                                      |
 | 3       | No time said whose clock it's on, and a night flight's no day                                                             | The card and Today do, when it isn't the phone's clock, and the trip's page has the day            |
 
+## December 29, 2026, midday: the phone, while driving
+
+A second tester used the Android app on a pretend phone for 50 minutes: messages coming in quickly, calls, do not disturb, the screen turned, the server gone. Messages, "yes", "no" and problems said aloud went well.
+
+### Fixed
+
+| How bad | What happened                                                                                           | Now                                                                               |
+| ------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 4       | He kept talking while the phone rang, and asked "What should I say?" into the call                      | He stops when it rings, or for an alarm                                           |
+| 4       | "Never mind" was told before the message it was about                                                   | Messages wait in line, and the next is only summed up once the one before is told |
+| 3       | A message that came during a call, or was being summed up when it began, was never told                 | It's told once the call is over, if it's still unread                             |
+| 3       | One that was being summed up when do not disturb came on was lost                                       | It comes along with the next one from that person                                 |
+| 3       | Four messages in a row were told as three                                                               | They're told as one                                                               |
+| 2       | A message was lost when he was slow to open                                                             | The next one waits until he's really there                                        |
+| 2       | He closed without a word when he couldn't make out what was said                                        | "I didn't catch that. Say it again.", once                                        |
+| 4       | On a locked phone, "call 911" said the number was in before anything had opened (from reading the code) | He first asks to unlock it, or to press the emergency button on the lock screen   |
+
+### Not changed
+
+- A locked phone, a real call's screen and the power button can't be tried on the pretend phone.
+
 ## December 29, 2026, morning: talking, and ordinary mistakes
 
 Two testers. One talked to him as in the car or the kitchen, and tried 230 everyday ways to ask for a reminder. The other installed by the guide and made the mistakes everyone makes. The app on a phone couldn't be tested, as the pretend phone didn't start.

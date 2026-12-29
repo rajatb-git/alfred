@@ -32,7 +32,8 @@ private val OWN_SOUND = setOf(
 /** People often send a few in a row, which are read together. */
 private const val WAIT_MS = 2_500L
 private const val BUSY_MS = 5_000L
-private const val OPENING_MS = 5_000L
+/** He takes a moment to open, on a slow phone a long one. */
+private const val OPENING_MS = 15_000L
 private const val MOST = 20
 
 /** One line of a conversation. `sender` is null for what the owner wrote. */
@@ -60,9 +61,14 @@ class MessageService : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val startedAt = System.currentTimeMillis()
 
-    /** The newest message of each conversation that was read out. */
+    /** The newest message of each conversation that he told of. */
     private val readUntil = mutableMapOf<String, Long>()
+    /** The conversations with something new, the one that has waited longest first, and from when to tell it. */
+    private val waiting = linkedMapOf<String, Long>()
+    /** From summing one up until he says it, as the next one mustn't overtake it. */
+    private var isTelling = false
     private var opensUntil = 0L
+    private val next = Runnable { tellNext() }
 
     override fun onListenerConnected() {
         running = this
@@ -80,8 +86,8 @@ class MessageService : NotificationListenerService() {
 
     override fun onNotificationPosted(posted: StatusBarNotification) {
         if (Prefs(this).readOut == ReadOut.NEVER || !isMessage(posted.notification)) return
-        handler.removeCallbacksAndMessages(posted.key)
-        handler.postDelayed({ readOut(posted.key) }, posted.key, WAIT_MS)
+        waiting[posted.key] = SystemClock.uptimeMillis() + WAIT_MS
+        handler.postDelayed(next, WAIT_MS)
     }
 
     private fun appOf(posted: StatusBarNotification) = try {
@@ -155,11 +161,28 @@ class MessageService : NotificationListenerService() {
             ReadOut.OWN_SOUND -> hasOwnSound
             ReadOut.ALWAYS -> true
         }
-        // Not a chat that's muted, nor during do not disturb or a call.
+        // Not a chat that's muted, nor during do not disturb.
         val isQuiet = currentInterruptionFilter != INTERRUPTION_FILTER_ALL ||
-            audio.mode != AudioManager.MODE_NORMAL ||
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT
         return posted.takeIf { isWanted && !isQuiet }
+    }
+
+    /** In a call, talking, or about to with the message before. */
+    private fun isBusy() = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL ||
+        AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil
+
+    /** One at a time, so that "never mind" comes after what it's about. */
+    private fun tellNext() {
+        if (isTelling || waiting.isEmpty()) return
+        if (isBusy()) {
+            handler.removeCallbacks(next)
+            handler.postDelayed(next, BUSY_MS)
+            return
+        }
+        val key = waiting.entries.firstOrNull { it.value <= SystemClock.uptimeMillis() }?.key ?: return
+        waiting.remove(key)
+        readOut(key)
+        tellNext()
     }
 
     private fun readOut(key: String) {
@@ -167,31 +190,35 @@ class MessageService : NotificationListenerService() {
         val since = readUntil[key] ?: startedAt
         val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
         if (fresh.isEmpty()) return
-        readUntil[key] = fresh.maxOf { it.at }
+        val until = fresh.maxOf { it.at }
+        isTelling = true
         val several = fresh.map { it.sender }.distinct().size > 1
         val from = groupOf(posted)?.takeIf { several } ?: fromOf(posted)
         val app = appOf(posted)
         val whoWrote = getString(if (several) R.string.messages_waiting else R.string.message_waiting, from, app)
         val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (isLocked && !Prefs(this).answersLocked) return announce(key, whoWrote, whoWrote, false)
+        if (isLocked && !Prefs(this).answersLocked) return announce(key, whoWrote, whoWrote, false, until)
         val canReply = replyOf(posted.notification) != null
         thread {
             val gist = gistOf(this, from, fresh.map { if (several) "${it.sender}: ${it.text}" else it.text })
             // Without it he says who wrote, and what they wrote can still be asked for.
             val words = if (gist == null) whoWrote else getString(R.string.new_message, from, app, gist)
             val all = if (canReply) "$words ${getString(R.string.answer_question)}" else words
-            handler.post { announce(key, all, whoWrote, canReply) }
+            handler.post { announce(key, all, whoWrote, canReply, until) }
         }
     }
 
-    /** He takes a moment to open, and a second message mustn't take the first one's place. */
-    private fun announce(key: String, words: String, whileLocked: String, canReply: Boolean) {
+    private fun announce(key: String, words: String, whileLocked: String, canReply: Boolean, until: Long) {
         // Summing it up took a while, and they may be in a call by now.
-        if (toTell(key) == null) return
-        if (AssistantService.isTalking || SystemClock.uptimeMillis() < opensUntil) {
-            handler.postDelayed({ announce(key, words, whileLocked, canReply) }, BUSY_MS)
+        if (isBusy()) {
+            handler.postDelayed({ announce(key, words, whileLocked, canReply, until) }, BUSY_MS)
             return
         }
+        isTelling = false
+        handler.postDelayed(next, BUSY_MS)
+        // Read by now, or do not disturb came on. Then it comes along with the next one from them.
+        if (toTell(key) == null) return
+        readUntil[key] = until
         opensUntil = SystemClock.uptimeMillis() + OPENING_MS
         AssistantService.readOut(words, whileLocked, canReply)
     }

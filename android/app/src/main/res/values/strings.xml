@@ -17,6 +17,8 @@
     <string name="speaking">Tap to interrupt</string>
     <string name="idle">Tap to talk</string>
     <string name="unlock_first">Unlock your phone first</string>
+    <string name="unlock_emergency">Unlock your phone, or press the emergency button on the lock screen</string>
+    <string name="say_again">I didn\'t catch that. Say it again.</string>
     <string name="cannot_hear">The phone couldn\'t turn that into words. Try again.</string>
     <string name="no_signal">There\'s no signal to turn that into words. Try again when there is.</string>
     <string name="no_speech_service">This phone has no speech recognition. Install or turn on Speech Recognition and Synthesis from Google.</string>

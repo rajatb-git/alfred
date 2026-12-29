@@ -668,6 +668,46 @@ class AlfredTest {
     }
 
     @Test
+    fun stopsInTheMiddleOfAWordWhenThePhoneRings() {
+        answer("A long story.")
+        open()
+        hear("tell me a story")
+        waitFor(R.id.words, "A long story.")
+        assertFalse(talk.get().isFinishing)
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_RINGTONE
+        ShadowLooper.idleMainLooper()
+        assertTrue(talk.get().isFinishing)
+        assertTrue(shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).isStopped)
+    }
+
+    @Test
+    fun asksOnceMoreWhenItCouldNotBeMadeOut() {
+        open()
+        repeat(2) {
+            waitFor(R.id.status, "Listening")
+            val ears = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+            talk.get().onBeginningOfSpeech()
+            ears.triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)
+            waitFor(R.id.words, "I didn't catch that. Say it again.")
+        }
+        waitFor(R.id.status, "Tap to talk")
+    }
+
+    @Test
+    fun asksToUnlockBeforeHeSaysThatTheEmergencyNumberIsIn() {
+        Prefs(app).answersLocked = true
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        open()
+        hear("call 911")
+        waitFor(R.id.words, "Unlock your phone, or press the emergency button on the lock screen")
+        assertNull(shadowOf(app).nextStartedActivity)
+        keyguard.setKeyguardLocked(false)
+        ShadowLooper.idleMainLooper()
+        assertEquals("tel:911", shadowOf(app).nextStartedActivity?.dataString)
+    }
+
+    @Test
     fun setsAlarmsAndTimersInTheClock() {
         val alarm = intent("""{"do":"alarm","hour":6,"minute":5,"days":[0,5],"label":"Gym"}""")!!
         assertEquals(AlarmClock.ACTION_SET_ALARM, alarm.action)
