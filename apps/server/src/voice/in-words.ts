@@ -1,4 +1,4 @@
-import { TOOL } from "@alfred/shared";
+import { type ReminderResult, repeatWords, TOOL } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import type { GcalEvent } from "../google/calendar/format";
 import { eventUrl } from "../google/calendar/tools";
@@ -7,7 +7,7 @@ import { type GmailMessage, header } from "../google/gmail/format";
 import { GMAIL, recipientsOf, replyContext } from "../google/gmail/tools";
 import { TASKS } from "../google/tasks/tools";
 import { forTheEar } from "../lib/for-the-ear";
-import { DAY_MS, parseWhen } from "../lib/zoned-time";
+import { DAY_MS, isoDate, localParts, parseWhen } from "../lib/zoned-time";
 import { pushText } from "../schedules/run";
 
 /** The parts of the inputs that are said. */
@@ -67,6 +67,20 @@ function whenIn(text: string, timeZone: string, isSameDay = false): string {
     ...(date ? {} : { hour: "numeric", minute: "2-digit" }),
     timeZone,
   }).format(ms);
+}
+
+/** What a reminder really is, as it's stored: a small model says the time that was meant. */
+export function reminderInWords(
+  { reminder, doubt, warning }: ReminderResult,
+  timeZone: string,
+): string {
+  const { text, nextAt } = reminder!;
+  const dayOf = (ms: number) => Date.parse(isoDate(localParts(ms, timeZone)));
+  const daysOn = Math.round((dayOf(Date.parse(nextAt)) - dayOf(Date.now())) / DAY_MS);
+  const time = whenIn(nextAt, timeZone, daysOn < 2);
+  const when = daysOn === 0 ? `today at ${time}` : daysOn === 1 ? `tomorrow at ${time}` : time;
+  const said = `I'll remind you ${when}${repeatWords(reminder!)}: ${text.replace(/[.!]$/, "")}.`;
+  return [said, warning, doubt && "Is that right?"].filter(Boolean).join(" ");
 }
 
 /** Its end, with the day only when that's another one. */

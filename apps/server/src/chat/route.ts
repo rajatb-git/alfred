@@ -105,8 +105,12 @@ async function importFirst(s: Services, messages: UIMessage[], tools: string[]) 
 }
 
 /** "Remember that I teach until 3:30". A small model says that it will, and saves nothing. */
-const REMEMBER =
-  /^\W*((please|hey|ok|okay|and|alfred|can you|could you)\W+)*(remember|don['’]t forget|keep in mind) (that|this)\b/i;
+export const REMEMBER =
+  /^\W*((please|hey|ok|okay|and|alfred|can you|could you)\W+)*(remember|don['’]t forget|keep in mind) (that|this|i(?! (need|have|should|must|want) to\b)|i['’]m|my|we|our|he|she|they)\b(?!.*(\?|\b(what|where|when|who|which|how) (was|is|did|do|were|are)\b))/i;
+
+/** "Remind me at 6 to…", and not "remind me what Sam said". */
+const REMIND =
+  /^\W*((please|hey|ok|okay|and|alfred|can you|could you|will you)\W+)*(remind me\b(?! (what|who|where|when|why|how|which|of)\b)|set (me )?(a|another) reminder\b)/i;
 
 const NOTHING_DONE =
   "You loaded tools and used none, so nothing has been done, and nothing goes on after this reply. If the owner asked for something these tools do, call the tool now. If you can't, say plainly that it isn't done and why.";
@@ -365,8 +369,9 @@ export async function startReply(
     body.messages as UIMessage[],
     groups.flatMap((group) => group.tools),
   );
-  const remembers =
-    body.toolsets.includes("memory") && messages.at(-1)?.role === "user" && REMEMBER.test(said);
+  const isNew = messages.at(-1)?.role === "user";
+  const remembers = isNew && body.toolsets.includes("memory") && REMEMBER.test(said);
+  const reminding = isNew && REMIND.test(said) && ready.find(({ name }) => name === "reminders");
   if (importing) {
     // The import reads the file itself, so the model only needs to see what it is.
     for (const part of messages.at(-1)!.parts) {
@@ -441,6 +446,8 @@ export async function startReply(
           const toolName = TOOL.remember;
           return { activeTools: [toolName], toolChoice: { type: "tool" as const, toolName } };
         }
+        // With forty tools to choose from, a small one calls none, and says that it's set.
+        if (reminding && stepNumber === 0) return { activeTools: reminding.tools };
         // From the content, as steps from before an approval come back without their toolCalls.
         const made = steps.flatMap((step) => step.content.filter((p) => p.type === "tool-call"));
         const waiting = groups.filter((group) => !ready.includes(group));
@@ -459,9 +466,10 @@ export async function startReply(
         // They asked for it plainly, so it's kept as they said it when he only says that he did.
         if (remembers && !called.has(TOOL.remember)) {
           called.add(TOOL.remember);
-          void addFact(s.db, `In their words: “${said.replace(REMEMBER, "").trim()}”`).catch((e) =>
-            console.error("[alfred] couldn't save what they asked to remember:", e),
-          );
+          void addFact(
+            s.db,
+            `In their words: “${said.replace(/^.*?\b(remember|forget|mind)\s+((that|this)\b:?\s*)?/i, "").trim()}”`,
+          ).catch((e) => console.error("[alfred] couldn't save what they asked to remember:", e));
           return undefined;
         }
         const asked = textOf(body.messages.at(-1) as UIMessage);

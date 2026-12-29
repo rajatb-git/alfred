@@ -132,9 +132,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
   by exact model), purchase and warranty dates, and upkeep that comes round. It answers from the
   matching pages and suggests upkeep the manual states (`manuals/`).
 - **Reminders.** Set in chat, by voice or in Settings; sent with no model involved
-  (`reminders/run.ts`). Chat can make scheduled prompts too. A reminder's day and time are put
-  right by what the owner said (`lib/said-when.ts`), as small models get "Thursday" and "four hours
-  after quarter past one" wrong. "Remember that" is always kept, whether he calls the tool or not
+  (`reminders/run.ts`). Chat can make scheduled prompts too. A reminder's day and time are doubted
+  when they fit nothing the owner said (`lib/said-when.ts`), and never changed: a version that put
+  them right made more of them wrong. Out loud, what's stored is told (`voice/in-words.ts`). "Remember that" is always kept, whether he calls the tool or not
   (`chat/route.ts`). `docs/feedback-log.md` has what testers found, and what became of it.
 - **Trips.** Bookings from email, the calendar, chat or by hand. Mail and calendar are compared,
   and what's in doubt is asked, never guessed (`trips/questions.ts`). Alfred builds a

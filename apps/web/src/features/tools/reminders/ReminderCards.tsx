@@ -39,12 +39,13 @@ export const ReminderCard: ToolCallMessagePartComponent<{ text?: string }, Remin
       </Waiting>
     );
   }
-  const { reminder, warning, error } = result;
+  const { reminder, doubt, warning, error } = result;
   if (error || !reminder) return <Problem icon={icon}>No reminder was set: {error}</Problem>;
   return (
     <Line icon={icon}>
       <span className="text-foreground">{reminder.text}</span>, {whenWords(reminder.nextAt)}
-      {repeatWords(reminder)}.{warning && <span className="text-rose"> {warning}</span>}
+      {repeatWords(reminder)}.{doubt && <span className="text-rose"> {doubt} Is that right?</span>}
+      {warning && <span className="text-rose"> {warning}</span>}
     </Line>
   );
 };
@@ -90,7 +91,7 @@ export const ReminderListCard: ToolCallMessagePartComponent<
 /** reminders_remove */
 export const ReminderRemoveCard: ToolCallMessagePartComponent<
   { id?: string },
-  { removed: boolean; error?: string }
+  { removed: boolean; what?: string; error?: string }
 > = ({ result, status }) => {
   const icon = <AlarmClockIcon />;
   if (!result) {
@@ -103,6 +104,8 @@ export const ReminderRemoveCard: ToolCallMessagePartComponent<
   return result.error ? (
     <Problem icon={icon}>{result.error}</Problem>
   ) : (
-    <Line icon={icon}>Removed the reminder</Line>
+    <Line icon={icon}>
+      Removed the reminder{result.what && <span className="text-foreground">: {result.what}</span>}
+    </Line>
   );
 };

@@ -4,7 +4,7 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { readContext } from "../agent/context";
 import { registerToolset } from "../agent/toolsets";
-import { daysLeftOut, isOnce, rightTime } from "../lib/said-when";
+import { daysLeftOut, doubtAbout } from "../lib/said-when";
 import { isoDate, localParts, localStamp, parseWhen } from "../lib/zoned-time";
 import { countSubscriptions } from "../push/push";
 import { createSchedule, deleteSchedule, listSchedules } from "../schedules/store";
@@ -13,6 +13,8 @@ import { addReminder, hasReminder, listReminders, removeReminder } from "./store
 
 const NO_DEVICE =
   "No phone or browser gets Alfred's notifications yet, so this won't reach you. You can turn them on in Settings, Notifications.";
+/** The chat and the reminder that was doubted last, so that he can stand by it. */
+let doubted = "";
 const DAYS = [
   "sunday",
   "monday",
@@ -54,21 +56,27 @@ export const remindersAddTool = createTool({
   }),
   execute: async (input, { requestContext }): Promise<ReminderResult> => {
     const { db } = services();
-    const { timezone, said = "" } = readContext(requestContext);
+    const { threadId, timezone, said = "" } = readContext(requestContext);
     try {
-      const { ms, date } = parseWhen(input.at, timezone);
+      // They mean the owner's clock, also when they write it as a time in UTC.
+      const { ms, date } = parseWhen(input.at.replace(/(\.\d+)?Z$/i, ""), timezone);
       if (date) return { error: "Say what time of day, such as 2026-12-22T09:00." };
       const { text, replaces } = input;
-      const worked = wallClock(ms, timezone);
-      const right = rightTime(said, worked, Date.now(), timezone);
-      const starts = right?.at ?? worked;
+      const starts = wallClock(ms, timezone);
       if (replaces && !(await hasReminder(db, replaces))) {
         return { error: "There's no reminder with that id. Look it up with reminders_list." };
       }
       let { every, unit } = input;
       let days = input.days?.map((day) => DAYS.indexOf(day));
-      if (isOnce(said)) every = unit = days = undefined;
       if (days?.length) [every, unit] = [1, "day"];
+      const doubt = doubtAbout(said, starts, Boolean(unit), Date.now(), timezone);
+      const asked = `${threadId} ${starts} ${unit} ${days}`;
+      if (doubt && doubted !== asked) {
+        doubted = asked;
+        return {
+          error: `${doubt}\nNothing is set yet. Look at what they said again. If yours was wrong, call this with the right one. If it was right, call it again exactly as it was. If it isn't clear, ask them.`,
+        };
+      }
       const leftOut = daysLeftOut(said);
       if (leftOut.length && (unit === "day" || unit === "weekday")) {
         const all =
@@ -90,9 +98,7 @@ export const remindersAddTool = createTool({
         reminder,
         // A small model reads the time in the record wrong, as that's in UTC.
         when: localStamp(reminder.nextAt, timezone) + repeatWords(reminder),
-        ...(right && {
-          note: `Set for ${right.at}, not ${worked}, as ${right.why}. Tell them the time, and ask whether that's right.`,
-        }),
+        ...(doubt && { doubt }),
         ...((await countSubscriptions(db)) ? {} : { warning: NO_DEVICE }),
       };
     } catch (error) {
@@ -153,14 +159,29 @@ export const remindersListTool = createTool({
   },
 });
 
+const CHANGES = /\b(change|move|make|push|switch|shift|reschedule|postpone)\b/i;
+const REMOVES = /\b(remove|delete|cancel|drop|clear|forget|get rid|take off|don['’]t need)\b/i;
+
 export const remindersRemoveTool = createTool({
   id: TOOL.remindersRemove,
   description: "Remove a reminder or something done on a schedule, by its id from reminders_list.",
   inputSchema: z.object({ id: z.string() }),
-  execute: async ({ id }): Promise<{ removed: boolean; error?: string }> => {
+  execute: async (
+    { id },
+    { requestContext },
+  ): Promise<{ removed: boolean; what?: string; error?: string }> => {
     const { db } = services();
+    const { said = "" } = readContext(requestContext);
+    if (CHANGES.test(said) && !REMOVES.test(said)) {
+      return {
+        removed: false,
+        error:
+          "They asked for a change, so nothing was removed.\nCall reminders_add with the new time, and this id in replaces.",
+      };
+    }
+    const { text: what } = (await listReminders(db)).find((reminder) => reminder.id === id) ?? {};
     const removed = (await removeReminder(db, id)) || (await deleteSchedule(db, id));
-    return removed ? { removed } : { removed, error: "There's no reminder with that id." };
+    return removed ? { removed, what } : { removed, error: "There's no reminder with that id." };
   },
 });
 

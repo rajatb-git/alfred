@@ -2,6 +2,35 @@
 
 What people who tried Alfred ran into, and what became of it. Newest round first.
 
+## December 29, 2026, morning: talking, and ordinary mistakes
+
+Two testers. One talked to him as in the car or the kitchen, and tried 230 everyday ways to ask for a reminder. The other installed by the guide and made the mistakes everyone makes. The app on a phone couldn't be tested, as the pretend phone didn't start.
+
+### Fixed
+
+| How bad | What happened | Now |
+|---|---|---|
+| 5 | The check added the night before, which put reminder times right by itself, made 28 of 166 right times wrong: "the day after tomorrow" became tomorrow, and "change my 6 o'clock to 7" stayed at 6 | It never changes a time. It only holds back one that nobody said, which happened to 1 of 241 right times, and 17 of 18 wrong ones |
+| 5 | He said the time that was asked for, not the one that was stored | Out loud, the stored one is told, and in a chat the card shows it. If it was doubted, he asks whether it's right |
+| 5 | On a travel day, a hotel's check-in at 3 hid when to leave for the train at 3:15 | Check-in is never the next thing to get to while there's something else |
+| 5 | Two hotels with one confirmation number: the second replaced the first | Both are kept |
+| 5 | The install guide asked for Node.js 22, and the script wants 26 | The guide says 26. It also has restoring a backup, and updating and passwords with Docker |
+| 4 | Shorter dates hid a trip's bookings, and a month typed wrong made it months long | He names what would fall outside, and asks to check a date far off |
+| 4 | A deleted chat came back when he was still answering | It stays deleted |
+| 4 | "It ends before it starts" for a flight over the date line, or a day with no time | Both can be saved |
+| 4 | Asked to change a reminder, he removed another one, and didn't say which | A change can't remove one, and he says what was removed |
+| 4 | "Yes, read it" about a message made him write an answer, and a yes to "Would you like to answer?" made one up | He reads it, and asks "What should I say?" |
+| 4 | "38°-42°" was said as "38 minus 42" | "38 to 42" |
+| 3 | "Every 2 weeks" showed as "Every week" when changed; a product's file went from its chat too; "no bills" before the mail was read; a change to something removed elsewhere was lost without a word | All four are right |
+| 3 | A short answer left out "due today" and a leak | What needs doing is always said |
+| 3 | "Remember I parked on level 3" wasn't kept, and he blamed Ollama | It's kept, and he only names Ollama when it's down |
+
+### Not changed
+
+| How bad | What happened | Why |
+|---|---|---|
+| 4 | This small model sometimes calls no tool for a reminder | He says that nothing was done. Try it on the bigger model |
+
 ## December 29, 2026: five people, five jobs
 
 An IT engineer, a finance analyst, a lawyer, a nurse with two children and a teacher, all played by agents, each lived with their own Alfred for about 50 minutes. Nobody gave them a list. Their mail, calendar, home, server and banks were pretend. Alfred ran on a much smaller model than the owner's, so what he answered wrong here may go right there; the checks added for it help either way. "How bad" is their own mark: 1 is a shrug, 5 is "I'd stop using it".
@@ -10,7 +39,7 @@ An IT engineer, a finance analyst, a lawyer, a nurse with two children and a tea
 
 | How bad | Who | What happened | Now |
 |---|---|---|---|
-| 5 | Nurse | "He had it at quarter past 1, no more for 4 hours, remind me": set for 6:39, and after a correction for 5:39 | The day and time are checked against what was said. When they don't fit, the right one is set, and he says so and asks whether it's right |
+| 5 | Nurse | "He had it at quarter past 1, no more for 4 hours, remind me": set for 6:39, and after a correction for 5:39 | A day or time that nobody said isn't set until he has looked again or asked, and out loud he tells the time that's really stored |
 | 5 | Teacher | "Thursday at 4 PM" was set for Wednesday, and he called it Thursday | The same check |
 | 5 | Lawyer | "Every weekday except Thursdays" was set for every day, and he said it wasn't | Reminders can come on certain days, and the days left out are always left out |
 | 5 | Teacher | "I have saved that information", and nothing was saved | What they plainly ask him to remember is always kept, in their own words if he doesn't do it. For anything else he's sent back to do it, or to say it isn't done |

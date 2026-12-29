@@ -23,7 +23,7 @@ const MOST_WORDS = 90;
 const FIGURES = /\$\s?\d|\d\s?%|\d (dollars|percent)\b/gi;
 /** What needs them is said, wherever it stands: also in a list, and that something is missing. */
 const NEEDS_THEM =
-  /\b(overdue|late|failed|declined|cancell?ed|overlap\w*|clash\w*|expired?|over (your )?budget|warning|urgent|miss|(I|we) ((ca|could|did|was|were)n['’]t|cannot|could not|was unable))\b/i;
+  /\b(overdue|late|failed|declined|cancell?ed|overlap\w*|clash\w*|expired?|over (your )?budget|warning|urgent|miss|due (today|tomorrow|now)|leak\w*|smoke|went off|unlocked|left open|pay (it |this )?yourself|leave (home |the house )?(by|now)|(I|we) ((ca|could|did|was|were)n['’]t|cannot|could not|was unable))\b/i;
 /** "Here's how it changed today:" */
 const SAYS_NOTHING = /^here(['’]s| is| are)\b/i;
 /** Of a report, this is as much as is told. */
@@ -36,8 +36,10 @@ const sentencesOf = (text: string) =>
     .split(/(?<!\b(?:Dr|Mrs?|Ms|St|No|vs)\.)(?<=[.!?…])\s+(?=["“(]?[\p{Lu}\d$])/u)
     .filter(Boolean);
 
+/** "38°-42°" and "5-10%" go from one to the other. */
+const RANGE = /(\d\s?[%°]?[CF]?)\s?[-–]\s?(?=\$?\d[\d.,]*\s?[%°])/g;
 /** The sign of "-1.3%" or "-5°", which isn't heard. */
-const MINUS = /(?<![\w)])[-−](?=\$\d|\d[\d.,]*\s?[%°])/g;
+const MINUS = /(?<![\w)%°]|[%°] )[-−](?=\$\d|\d[\d.,]*\s?[%°])/g;
 
 /** The numbers of a report the way people say them. A limit, such as "under $48,475", stays exact. */
 export function rounded(text: string): string {
@@ -90,6 +92,7 @@ function asSentences(written: string): Sentence[] {
       { id: "said", role: "assistant", parts: [{ type: "text", text: words }] },
       Number.POSITIVE_INFINITY,
     )
+      .replace(RANGE, "$1 to ")
       .replace(MINUS, "minus ")
       // "At 9 a.m. from gate C18" is one sentence.
       .replace(

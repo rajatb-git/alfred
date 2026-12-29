@@ -6,7 +6,7 @@ import { clearAccessTokens } from "../google/client";
 import { setConsentOverride } from "../google/consent-override";
 import { setGoogleFetch } from "../google/http";
 import { googleRoutes } from "../google/routes";
-import { listFacts } from "../memory/store";
+import { deleteFact, listFacts } from "../memory/store";
 import { setModelOverride } from "../models/registry";
 import { installFakeGoogle } from "../testing/fake-google-world";
 import { createHarness, type Harness, json } from "../testing/harness";
@@ -83,8 +83,15 @@ describe("tools on demand", () => {
     const h = await setup();
     play();
     await send(h, [userMessage("Remind me at 6 to call Mom")], ["reminders"]);
+    // Asked outright, there's nothing else to choose from at first.
     expect(steps[0]!.tools).toContain(TOOL.remindersAdd);
+    expect(steps[0]!.tools.every((name) => name.startsWith("reminders_"))).toBe(true);
     expect(steps[0]!.last).toContain("You have these tools now: reminders_*");
+    steps = [];
+    play();
+    await send(h, [userMessage("Remind me what my reminders are")], ["reminders"]);
+    expect(steps[0]!.tools).toEqual(expect.arrayContaining([TOOL.remindersList, TOOL.webSearch]));
+    steps = [{ tools: [], groups: "", system: "", last: "" }];
     play();
     await send(h, [userMessage("What's the capital of Peru?")], ["reminders"]);
     expect(steps[1]!.tools).not.toContain(TOOL.remindersAdd);
@@ -100,6 +107,17 @@ describe("tools on demand", () => {
     const kept = async () => (await listFacts(h.services.db)).map(({ fact }) => fact);
     const inTheirWords = "In their words: “I teach Year 9 English, and my day ends at 3:30 PM.”";
     expect(await kept()).toEqual([inTheirWords]);
+    play({ text: "Okay." });
+    await send(h, [userMessage("Remember I parked on level 3, spot 42")]);
+    expect((await kept()).at(-1)).toBe("In their words: “I parked on level 3, spot 42”");
+    // Neither of these asks him to keep anything.
+    for (const other of ["remember that Thai place, what was it called?", "remember the milk"]) {
+      steps = [];
+      play({ text: "Do you mean Lotus?" });
+      await send(h, [userMessage(other)]);
+      expect(steps[0]!.tools.length, other).toBeGreaterThan(1);
+    }
+    await deleteFact(h.services.db, (await listFacts(h.services.db)).at(-1)!.id);
     play(call(TOOL.remember, { fact: "The owner has a dog called Biscuit" }));
     await send(h, [userMessage("remember that my dog is called Biscuit")]);
     expect(await kept()).toEqual([inTheirWords, "The owner has a dog called Biscuit"]);

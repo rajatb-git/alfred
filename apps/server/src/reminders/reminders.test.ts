@@ -11,7 +11,12 @@ import { createHarness, json } from "../testing/harness";
 import { reminderRoutes } from "./routes";
 import { sendDue } from "./run";
 import { listReminders, nextTime } from "./store";
-import { remindersAddTool, remindersListTool, remindersPromptTool } from "./tools";
+import {
+  remindersAddTool,
+  remindersListTool,
+  remindersPromptTool,
+  remindersRemoveTool,
+} from "./tools";
 
 const ZONE = "America/Chicago";
 // Tuesday, 9 AM in Chicago.
@@ -207,27 +212,32 @@ describe("upkeep", () => {
 });
 
 describe("a reminder asked for in words", () => {
-  it("is set for the day and time they said, whatever the model makes of it", async () => {
-    await setup();
+  it("isn't set when it doesn't fit what they said, unless he stands by it", async () => {
+    const { db } = await setup();
     const said = "remind me to call Tom's parents on Thursday at 4 PM";
-    const add = (at: string) =>
-      run<ReminderResult>(remindersAddTool, { text: "Call Tom's parents", at }, said);
-    const put = await add("2026-12-23T16:00");
-    expect(put.when).toBe("Thu 24 Dec 2026, 16:00");
-    expect(put.note).toMatch(
-      /^Set for 2026-12-24T16:00, not 2026-12-23T16:00, as they said Thursday/,
+    const add = (at: string, more = {}) =>
+      run<ReminderResult>(remindersAddTool, { text: "Call Tom's parents", at, ...more }, said);
+    const wrong = await add("2026-12-23T16:00");
+    expect(wrong.error).toMatch(
+      /^Thursday was asked for, and 2026-12-23 is a Wednesday\..*\nNothing/,
     );
-    expect((await add("2026-12-24T16:00")).note).toBeUndefined();
-    // "On Thursday" is once, whatever he fills in.
-    const input = { text: "Call them", at: "2026-12-24T16:00", days: ["thursday"] };
-    const once = await run<ReminderResult>(remindersAddTool, { ...input, unit: "day" }, said);
-    expect(once.reminder?.unit).toBeUndefined();
-    const every = await run<ReminderResult>(
-      remindersAddTool,
-      input,
-      "on Thursdays at 4, call them",
-    );
-    expect(every.when).toMatch(/, then every Thursday$/);
+    expect((await add("2026-12-24T16:00", { days: ["thursday"] })).error).toMatch(/coming round/);
+    expect(await listReminders(db)).toEqual([]);
+    // A model writes the owner's clock as UTC now and then.
+    expect((await add("2026-12-24T16:00:00.000Z")).when).toBe("Thu 24 Dec 2026, 16:00");
+    await add("2026-12-26T16:00");
+    expect((await add("2026-12-26T16:00")).reminder).toBeDefined();
+  });
+
+  it("isn't removed when they asked to change it, and says what was removed", async () => {
+    const { db } = await setup();
+    const input = { text: "Feed the dog", at: "2026-12-22T18:00" };
+    const { reminder } = await run<ReminderResult>(remindersAddTool, input);
+    const remove = (said: string) =>
+      run<{ removed: boolean; what?: string }>(remindersRemoveTool, { id: reminder!.id }, said);
+    expect((await remove("change my 6 o'clock reminder to 7")).removed).toBe(false);
+    expect(await listReminders(db)).toHaveLength(1);
+    expect(await remove("cancel that")).toEqual({ removed: true, what: "Feed the dog" });
   });
 
   it("leaves out the days they left out, whatever the model makes of it", async () => {
