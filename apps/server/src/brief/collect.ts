@@ -60,6 +60,14 @@ export async function collect(
   const isOn = async (key: string) => (await watchState(db, key)).enabled;
   const hasGoogle = (await listAccounts(db)).length > 0;
 
+  const problems: string[] = [];
+  /** What one account didn't give, when the others did. */
+  const notAll = (title: string, errors: { account: string; error: string }[] = []) => {
+    for (const { account, error } of errors) {
+      problems.push(`${title} couldn't be looked at for ${account}. ${error}`);
+    }
+  };
+
   const parts: Record<string, () => Promise<Line[]>> = {
     Weather: async () => {
       if (!(await getHome(db))) return [];
@@ -79,7 +87,7 @@ export async function collect(
         { timeMin: day, timeMax: day },
         { timeZone: timezone, now: Date.now() },
       );
-      if (errors?.length && !events.length) throw new Error(errors[0]!.error);
+      notAll("Calendar", errors);
       return events
         .filter((event) => event.myResponse !== "declined")
         .map((event) => ({
@@ -134,7 +142,8 @@ export async function collect(
 
     "To do": async () => {
       const reminders = (await listReminders(db))
-        .filter(({ nextAt }) => isoDate(localParts(Date.parse(nextAt), timezone)) === day)
+        // One that couldn't be sent yesterday is still to do.
+        .filter(({ nextAt }) => isoDate(localParts(Date.parse(nextAt), timezone)) <= day)
         .map(({ text, nextAt }) => ({ text: `${timeOf(nextAt)}: ${text}`, at: nextAt }));
       const upkeep = (await listManuals(db)).flatMap(({ product, upkeep: tasks }) =>
         tasks
@@ -143,6 +152,7 @@ export async function collect(
       );
       if (!hasGoogle) return [...reminders, ...upkeep];
       const result = (await tasksListTool.execute!({}, {} as never)) as TasksResult;
+      notAll("To do", result.error ? [{ account: "Google", error: result.error }] : result.errors);
       const tasks = result.tasks
         .filter(({ due, done }) => due && due <= day && !done)
         .map(({ title, due, link }) => ({
@@ -254,7 +264,6 @@ export async function collect(
     },
   };
 
-  const problems: string[] = [];
   const sections = await Promise.all(
     Object.entries(parts).map(async ([title, read]) => {
       let timer: NodeJS.Timeout | undefined;

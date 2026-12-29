@@ -1,4 +1,4 @@
-import type { ScheduleInput, ScheduleRecord } from "@alfred/shared";
+import { type ScheduleInput, type ScheduleRecord, TOOL } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
@@ -6,10 +6,16 @@ import { run } from "../db/client";
 import { setModelOverride } from "../models/registry";
 import { addSubscription, type PushMessage, setPushSend } from "../push/push";
 import { createHarness, json } from "../testing/harness";
-import { FAKE_MODEL_INFO, lastUserText, scriptedModel, systemText } from "../testing/mock-model";
+import {
+  FAKE_MODEL_INFO,
+  lastIsToolResult,
+  lastUserText,
+  scriptedModel,
+  systemText,
+} from "../testing/mock-model";
 import { getThread, listMessages } from "../threads/store";
 import { scheduleRoutes } from "./routes";
-import { pushText } from "./run";
+import { pushText, tellOfCutOff } from "./run";
 import { dueSchedules, nextRunAfter } from "./store";
 
 const morning: ScheduleInput = {
@@ -112,6 +118,33 @@ describe("/api/schedules", () => {
     const [after] = (await (await request("/api/schedules")).json()) as ScheduleRecord[];
     expect(after?.lastChatId).toBe(chatId);
     expect(after?.lastError).toBeNull();
+  });
+
+  it("doesn't pass half an answer off as one, nor lose a run that a restart cut off", async () => {
+    setModelOverride(
+      scriptedModel((prompt) => {
+        if (lastIsToolResult(prompt)) throw new Error("terminated");
+        return {
+          text: "You have three things today, and the first",
+          toolCalls: [{ toolName: TOOL.webSearch, input: { query: "x" } }],
+        };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const { request, services, pushes } = await setup();
+    const schedule = (await (
+      await request("/api/schedules", json(morning))
+    ).json()) as ScheduleRecord;
+    await request(`/api/schedules/${schedule.id}/run`, { method: "POST" });
+    await vi.waitFor(() => expect(pushes).toHaveLength(1), { timeout: 10_000 });
+    expect(pushes[0]?.body).toMatch(/^It didn't run: The answer got cut off part way\./);
+
+    // As a restart leaves it: started, and no word of how it ended.
+    await run(services.db, "UPDATE schedules SET last_error = NULL");
+    await tellOfCutOff(services);
+    await tellOfCutOff(services);
+    expect(pushes).toHaveLength(2);
+    expect(pushes[1]?.body).toMatch(/Alfred restarted before the answer was done/);
   });
 
   it("stays quiet when the answer needs nothing, and sends a shorter one when it does", async () => {

@@ -1,7 +1,7 @@
 import { TOOL } from "@alfred/shared";
 import type { UIMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chatRoutes } from "../chat/route";
+import { chatRoutes, stopReply } from "../chat/route";
 import { clearAccessTokens } from "../google/client";
 import { setConsentOverride } from "../google/consent-override";
 import { setGoogleFetch } from "../google/http";
@@ -16,7 +16,7 @@ import "../tools";
 import { createAlfredAgent } from "./alfred";
 
 /** What the model was given at each step: its tools, what use_tools can load, and so on. */
-let steps: { tools: string[]; groups: string; system: string; last: string }[] = [];
+let steps: { tools: string[]; groups: string; system: string; last: string; all: string }[] = [];
 
 /** Plays these steps in order, then says "Done.". */
 function play(...script: ScriptStep[]) {
@@ -27,6 +27,7 @@ function play(...script: ScriptStep[]) {
         groups: JSON.stringify(options.tools?.find((tool) => tool.name === TOOL.useTools)),
         system: systemText(prompt),
         last: JSON.stringify(prompt.at(-1)),
+        all: JSON.stringify(prompt),
       });
       return script.shift() ?? { text: "Done." };
     }),
@@ -91,7 +92,7 @@ describe("tools on demand", () => {
     play();
     await send(h, [userMessage("Remind me what my reminders are")], ["reminders"]);
     expect(steps[0]!.tools).toEqual(expect.arrayContaining([TOOL.remindersList, TOOL.webSearch]));
-    steps = [{ tools: [], groups: "", system: "", last: "" }];
+    steps = [{ tools: [], groups: "", system: "", last: "", all: "" }];
     play();
     await send(h, [userMessage("What's the capital of Peru?")], ["reminders"]);
     expect(steps[1]!.tools).not.toContain(TOOL.remindersAdd);
@@ -135,6 +136,39 @@ describe("tools on demand", () => {
     play({ text: "I've added it. Dear all, the trip costs $40 a head." });
     await send(h, [userMessage("Can you make this letter say what the trip costs?")]);
     expect(steps).toHaveLength(1);
+  });
+
+  it("isn't told to call the tool again once he has called it", async () => {
+    const h = await setup();
+    const says = { text: "I have added the milk to your list." };
+    play(
+      call(TOOL.useTools, { groups: ["tasks"] }),
+      says,
+      call(TOOL.tasksAdd, { title: "Milk" }),
+      says,
+    );
+    await send(h, [userMessage("Add milk to my shopping list")]);
+    expect(steps[2]!.last).toContain("nothing has been done");
+    expect(steps[3]!.last).toContain("tool-result");
+    expect(steps[3]!.all).not.toContain("nothing has been done");
+    expect(steps).toHaveLength(4);
+  });
+
+  it("stops at an error, and does nothing more that nobody sees", async () => {
+    const h = await setup();
+    let step = 0;
+    setModelOverride(
+      scriptedModel(() => {
+        step++;
+        if (step === 1) return call(TOOL.useTools, { groups: ["tasks"] });
+        if (step === 2) throw new Error("terminated");
+        return call(TOOL.tasksAdd, { title: `Milk ${step}` });
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    await send(h, [userMessage("Add milk to my shopping list")]);
+    await stopReply("thread-tools");
+    expect(step).toBe(2);
   });
 
   it("offers only the small tools, and lists the rest in a line each", async () => {

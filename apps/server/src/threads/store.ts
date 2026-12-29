@@ -117,12 +117,36 @@ function messageText(content: unknown): string {
     .slice(0, 20_000);
 }
 
-/** Inserts a message, or replaces it if the browser saves the same id again. */
+const DONE = ["output-available", "output-error", "output-denied"];
+const callsOf = (content: unknown) =>
+  ((content as { parts?: { toolCallId?: string; state?: string }[] } | null)?.parts ?? []).filter(
+    ({ toolCallId }) => toolCallId,
+  );
+
+/** Whether a copy of a message still waits for what the stored one has the result of. */
+export function isBehind(copy: unknown, stored: unknown): boolean {
+  const states = new Map(callsOf(copy).map(({ toolCallId, state }) => [toolCallId, state]));
+  return callsOf(stored).some(({ toolCallId, state = "" }) => {
+    const copied = states.get(toolCallId);
+    return DONE.includes(state) && copied !== undefined && copied !== state;
+  });
+}
+
+/**
+ * Inserts a message, or replaces it if the browser saves the same id again. A page that still shows
+ * the question, when it was answered on another device, doesn't take the result away.
+ */
 export async function upsertMessage(
   db: Db,
   threadId: string,
   message: MessageRecord,
 ): Promise<void> {
+  const stored = await one<{ content: string }>(
+    db,
+    "SELECT content FROM messages WHERE thread_id = ? AND id = ?",
+    [threadId, message.id],
+  );
+  if (stored && isBehind(message.content, JSON.parse(stored.content))) return;
   const now = nowIso();
   await run(
     db,

@@ -96,27 +96,20 @@ export async function removeReminder(db: Db, id: string): Promise<boolean> {
   return (await run(db, "DELETE FROM reminders WHERE id = ?", [id])) > 0;
 }
 
-/**
- * The reminders whose time has come, each moved on to its next time or removed. One missed while
- * Alfred was off comes once, however many times it would have.
- */
-export async function takeDueReminders(db: Db, now: Date): Promise<ReminderRecord[]> {
+/** The reminders whose time has come. One missed while Alfred was off comes once. */
+export async function dueReminders(db: Db, now: Date): Promise<ReminderRecord[]> {
   const due = await all<Row>(db, "SELECT * FROM reminders WHERE next_at <= ?", [now.toISOString()]);
-  for (const row of due) {
-    const { starts, timezone } = row;
-    const next = nextTime(
-      {
-        starts,
-        timezone,
-        every: row.every ?? undefined,
-        unit: row.unit ?? undefined,
-        days: daysOf(row),
-      },
-      now,
-    );
-    if (next) {
-      await run(db, "UPDATE reminders SET next_at = ? WHERE id = ?", [next.toISOString(), row.id]);
-    } else await removeReminder(db, row.id);
-  }
   return due.map(toRecord);
+}
+
+/** Moves a reminder that was sent on to its next time, or removes it when there's none. */
+export async function moveOn(db: Db, reminder: ReminderRecord, now: Date): Promise<void> {
+  const next = nextTime(reminder, now);
+  if (!next) await removeReminder(db, reminder.id);
+  else {
+    await run(db, "UPDATE reminders SET next_at = ? WHERE id = ?", [
+      next.toISOString(),
+      reminder.id,
+    ]);
+  }
 }

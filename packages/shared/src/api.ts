@@ -83,6 +83,10 @@ export const chatRequestBodySchema = z.object({
 export type ParsedChatRequest = z.output<typeof chatRequestBodySchema>;
 
 /** Metadata the server attaches to each assistant message. */
+/** Said when a yes or no comes in that another device has given already. */
+export const ANSWERED_ALREADY =
+  "You've answered this already, on another device. This is what came of it.";
+
 export type AlfredMessageMetadata = {
   modelId?: string;
   createdAt?: number;

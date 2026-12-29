@@ -285,9 +285,17 @@ export const homeCallServiceTool = createTool({
       const states = named.length
         ? await Promise.all(named.map((id) => getJson<HaState>(home, `/api/states/${id}`)))
         : changed.slice(0, 20);
+      // Home Assistant skips these without a word, other than to reload one.
+      const isReload = domain === "homeassistant" && !/^(turn_|toggle)/.test(service);
+      const gone = isReload ? [] : states.filter(({ state }) => state === "unavailable");
+      const names = gone.map((state) => entityView(state).name).join(" and ");
+      const rest = gone.length < states.length ? " The rest is done." : "";
       return {
         states: states.map((state) => entityView(state)),
         ...(Array.isArray(answer) ? {} : { response: answer.service_response }),
+        ...(gone.length && {
+          error: `Home Assistant can't reach ${names}, so nothing changed there.${rest} Check the power, the battery or the connection.`,
+        }),
       };
     } catch (error) {
       return { states: [], error: problem(error) };

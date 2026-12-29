@@ -14,6 +14,7 @@ import {
   useBills,
   useHabits,
   useHomeAssistant,
+  useHomeStatus,
   useMcpServers,
   usePackages,
   useProxmox,
@@ -39,6 +40,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n || "No"} ${n ==
 function useStatuses(): Partial<Record<SettingsSection, string>> {
   const accounts = useGoogleAccounts().data;
   const home = useHomeAssistant().data;
+  const homeStatus = useHomeStatus(Boolean(home)).data;
   const proxmox = useProxmox().data;
   const servers = useMcpServers().data;
   const packages = usePackages().data;
@@ -77,6 +79,7 @@ function useStatuses(): Partial<Record<SettingsSection, string>> {
     ...(servers ?? []).map((s) => s.name),
   ];
   const names = connected.filter(Boolean);
+  const signedOut = accounts?.filter(({ status }) => status !== "ok").length;
   const onTheWay = packages?.packages.filter(({ status }) => status !== "delivered").length ?? 0;
   const due = bills?.bills.filter(
     ({ kind, status }) => kind === "bill" && (status === "due" || status === "failed"),
@@ -89,8 +92,16 @@ function useStatuses(): Partial<Record<SettingsSection, string>> {
   const waiting = replies?.waiting.filter(({ on }) => on === "me").length ?? 0;
   const model = models?.models.find(({ id }) => id === models.defaultModelId);
   return {
-    accounts: accounts && count(accounts.length, "Google account"),
-    connections: servers && (names.join(", ") || "Nothing connected"),
+    accounts:
+      accounts &&
+      (signedOut
+        ? `${signedOut} of ${count(accounts.length, "Google account")} signed out`
+        : count(accounts.length, "Google account")),
+    connections:
+      servers &&
+      (homeStatus?.ok === false
+        ? "Home Assistant doesn't answer"
+        : names.join(", ") || "Nothing connected"),
     notifications: push && (push.devices ? `On, on ${count(push.devices, "device")}` : "Off"),
     replies: replies && found(replies, `${waiting || "Nobody"} waiting for you`),
     schedules:

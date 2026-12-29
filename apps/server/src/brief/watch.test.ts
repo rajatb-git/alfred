@@ -242,7 +242,11 @@ it("keeps tomorrow morning's flight, whatever the model picks, and what waits fo
   const { watched } = await h
     .request("/api/watching?timezone=America/Chicago")
     .then((answer) => answer.json() as Promise<Watching>);
-  expect(watched[1]).toMatchObject({ title: "Write to Rosa", url: "/chat/thr_mail" });
+  expect(watched[1]).toMatchObject({
+    title: "Should I send it?",
+    says: expect.stringContaining("“Write to Rosa”"),
+    url: "/chat/thr_mail",
+  });
 });
 
 it("says when to leave, on the card and on Today, by the flight as it is now", async () => {

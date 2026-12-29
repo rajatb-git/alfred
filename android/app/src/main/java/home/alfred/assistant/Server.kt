@@ -22,6 +22,8 @@ class Reply(
     val actions: List<JSONObject>,
     /** Its number, or null when no answer came. */
     val id: String?,
+    /** The keys of the messages that are read out in it. */
+    val heardNow: List<String> = emptyList(),
 )
 
 /** What went wrong, in words for the owner. */
@@ -37,7 +39,7 @@ fun readLink(link: Uri?): Pair<String, String>? {
 }
 
 /** Asks Alfred's server something, and gives back what it answers. */
-private fun call(context: Context, path: String, body: JSONObject? = null): String {
+private fun call(context: Context, path: String, body: JSONObject? = null, patienceMs: Int = 180_000): String {
     val prefs = Prefs(context)
     val address = prefs.address ?: throw ServerProblem(context.getString(R.string.wrong_key))
     val host = Uri.parse(address).host
@@ -45,7 +47,7 @@ private fun call(context: Context, path: String, body: JSONObject? = null): Stri
         val connection = URL("$address$path").openConnection() as HttpURLConnection
         connection.connectTimeout = 10_000
         // A slow model can take minutes to answer.
-        connection.readTimeout = 180_000
+        connection.readTimeout = patienceMs
         connection.setRequestProperty("Authorization", "Bearer ${prefs.key}")
         // So that he can say when there's a newer version.
         val build = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
@@ -94,7 +96,8 @@ fun newerVersion(context: Context): String? {
 /** What a new message is about, to be said out loud, or null when he can't tell now. */
 fun gistOf(context: Context, from: String, texts: List<String>): String? = try {
     val body = JSONObject().put("from", from.take(200)).put("texts", JSONArray(texts.takeLast(20).map { it.take(1_000) }))
-    JSONObject(call(context, "/api/voice/gist", body)).getString("gist")
+    // The next messages wait for this one, and without it he still says who wrote.
+    JSONObject(call(context, "/api/voice/gist", body, patienceMs = 45_000)).getString("gist")
 } catch (problem: Exception) {
     Log.w("Alfred", "Couldn't tell what a message is about", problem)
     null
@@ -102,13 +105,15 @@ fun gistOf(context: Context, from: String, texts: List<String>): String? = try {
 
 /**
  * Sends what was said to Alfred and waits for his answer. Everything with the same `conversation`
- * is one chat. `readOut` is what this answers, when he read out a message by himself.
+ * is one chat. `readOut` is what this answers, when he read out a message by himself, and `cutIn`
+ * whether they did so before he was done.
  */
 fun say(
     context: Context,
     text: String,
     conversation: String,
     readOut: String? = null,
+    cutIn: Boolean = false,
     isLocked: Boolean = false,
     lastAnswer: String = "",
 ): Reply {
@@ -121,6 +126,7 @@ fun say(
             .put("conversationId", conversation)
             .put("timezone", TimeZone.getDefault().id)
             .put("readOut", readOut)
+            .put("cutIn", cutIn)
             .put("isLocked", isLocked)
             .put("lastAnswer", lastAnswer)
             .put("notifications", MessageService.running?.view())
@@ -135,6 +141,7 @@ fun say(
             asksBack = json.getBoolean("continueConversation"),
             needsOk = json.optBoolean("needsOk"),
             id = json.optString("answerId").ifEmpty { null },
+            heardNow = json.optJSONArray("heardNow")?.let { keys -> List(keys.length()) { keys.getString(it) } }.orEmpty(),
             actions = List(actions?.length() ?: 0) { actions!!.getJSONObject(it) },
         )
     } catch (_: JSONException) {

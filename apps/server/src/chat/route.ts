@@ -1,5 +1,6 @@
 import {
   type AlfredMessageMetadata,
+  ANSWERED_ALREADY,
   chatRequestBodySchema,
   type ParsedChatRequest,
   type PhoneNotificationsResult,
@@ -14,6 +15,7 @@ import {
   getToolName,
   isToolUIPart,
   readUIMessageStream,
+  type ToolUIPart,
   type UIMessage,
   type UIMessageChunk,
 } from "ai";
@@ -37,7 +39,7 @@ import {
   resolveDefaultModelId,
 } from "../models/registry";
 import type { Services } from "../services";
-import { createThread, getThread, upsertMessage } from "../threads/store";
+import { createThread, getThread, isBehind, listMessages, upsertMessage } from "../threads/store";
 import { uploadIdFromUrl } from "../uploads/preprocess";
 import { readExtract } from "../uploads/store";
 import "./declines";
@@ -155,7 +157,7 @@ export const isRequest = (text: string) =>
 
 /** The tools that only look something up, by their names. */
 const LOOKS_UP =
-  /(^|_)(use_tools|search|read|list|lists|get|find|states|history|logbook|status|report|check|today|notifications|screen|scores|calculate|money|time|habits|snapshot|drive|research|page|attachment)(_|$)/;
+  /(^|_)(use_tools|skill|search|read|list|lists|get|find|states|history|logbook|status|report|check|today|notifications|screen|scores|calculate|money|time|habits|snapshot|drive|research|page|attachment)(_|$)/;
 type AnyPart = {
   type: string;
   output?: { error?: unknown; says?: string };
@@ -262,10 +264,9 @@ function phoneAnswer(messages: UIMessage[], steps: readonly { content: unknown }
   for (const message of messages.toReversed()) {
     if (message.role === "user") asked += ` ${textOf(message)}`;
     else if (asked) {
-      const wasStopped = (message.metadata as AlfredMessageMetadata | undefined)?.stopped;
       const hasFailed = (message.parts as AnyPart[]).some((p) => p.errorText || p.output?.error);
       const said = textOf(message).replace(PLEASANTRY, "").trim();
-      if (said && !said.endsWith("?") && !hasFailed && !wasStopped) break;
+      if (said && !said.endsWith("?") && !hasFailed && !wasStopped(message)) break;
     }
   }
   // "An alarm for 8 tonight and 8 tomorrow" is two things, though the second has no new words.
@@ -296,6 +297,8 @@ export const OWNS_UP = /\?|n['’]t\b|\b(can)?not\b|\bunable\b|\bfailed\b|\berro
 /** "Is there anything else?", which isn't a question about what was asked. */
 export const PLEASANTRY = /[^.!?\n]*\b(anything else|(help|assist) you)\b[^.!?\n]*\?/gi;
 
+const WAITS = "approval-requested";
+
 /** How often a reply being written is saved, so a reload shows what there is so far. */
 const SAVE_EVERY_MS = 2000;
 
@@ -309,6 +312,16 @@ export async function stopReply(threadId: string): Promise<void> {
   running.get(threadId)?.abort();
   await saving.get(threadId)?.catch(() => undefined);
 }
+
+/** Whether a reply was written to its end, or waits for a yes. One that was cut off has no time. */
+export function isFinished(message: UIMessage | undefined): boolean | undefined {
+  const { durationMs, finishReason } = (message?.metadata ?? {}) as AlfredMessageMetadata;
+  const waits = message?.parts.some((part) => "state" in part && part.state === WAITS);
+  return waits || (Boolean(durationMs) && finishReason !== "error");
+}
+
+export const wasStopped = (message: UIMessage | undefined): boolean =>
+  Boolean((message?.metadata as AlfredMessageMetadata | undefined)?.stopped);
 
 /** How many replies are being written; an update waits for them. */
 export const repliesRunning = () => running.size;
@@ -334,13 +347,17 @@ export async function startReply(
   } = {},
 ): Promise<
   | { stream: ReadableStream<UIMessageChunk>; saved: Promise<UIMessage | undefined> }
-  | { error: string }
+  | { error: string; isAnswered?: boolean }
 > {
+  const known = await catchUp(s.db, body.id, body.messages as UIMessage[]);
+  if (!known) {
+    return { error: ANSWERED_ALREADY, isAnswered: true };
+  }
+  body = { ...body, messages: known.messages };
   const modelId = body.modelId || (await resolveDefaultModelId());
   if (!modelId) {
     return {
-      error:
-        "No chat model is available. Check that Ollama is running and has a model installed (for example `ollama pull qwen3-vl:8b`).",
+      error: "No chat model is available. Check that Ollama is running and has a model installed.",
     };
   }
   const model = await findModel(modelId);
@@ -391,6 +408,8 @@ export async function startReply(
               text: [
                 timeNote(now, timezone),
                 options.note,
+                known.done.length &&
+                  `[They asked for another try. The last one did these, and they stay done, so don't do them again: ${known.done.join(" ")}]\n\n`,
                 ready.length &&
                   `[You have these tools now: ${ready.map(({ notes }) => notes).join(" ")}]\n\n`,
               ]
@@ -440,7 +459,13 @@ export async function startReply(
           return Boolean(phoneSays);
         },
       ],
-      prepareStep: ({ stepNumber, steps, tools }) => {
+      prepareStep: ({ stepNumber, steps, tools, messages: soFar, messageList }) => {
+        // What sent him back stays last in what he reads. Once he has called something, it isn't so
+        // any more, and he'd do the same again.
+        if (steps.at(-1)?.content.some((part) => part.type === "tool-call")) {
+          const notes = soFar.filter(({ content }) => content.metadata?.iterationFeedback);
+          messageList.removeByIds(notes.map(({ id }) => id));
+        }
         if (options.onlyTools) return { activeTools: options.onlyTools };
         if (remembers && stepNumber === 0) {
           const toolName = TOOL.remember;
@@ -456,8 +481,10 @@ export async function startReply(
         return research?.({ stepNumber }) ?? importing?.({ stepNumber }) ?? { activeTools };
       },
       // "I'm uploading these now", with no tool called, isn't an answer. It's told so once.
-      onIterationComplete: ({ toolCalls, text, isFinal }) => {
+      onIterationComplete: ({ toolCalls, text, isFinal, finishReason }) => {
         for (const { name } of toolCalls) called.add(name);
+        // The page has the error and nothing after it, so nothing more is done either.
+        if (finishReason === "error") return undefined;
         const answer = text.replace(PLEASANTRY, "");
         // Once he has been told, owning up to it settles it.
         const isHonest = told ? OWNS_UP.test(answer) : answer.includes("?");
@@ -525,13 +552,15 @@ export async function startReply(
           contextLength: contextWindow(model),
           think: Boolean(body.think),
           toolsets: body.toolsets,
+          // After an approval, it isn't finished again until its end.
+          ...(!isNew && { durationMs: 0 }),
         };
       }
       if (part.type === "finish") {
         const usage = part.totalUsage;
         return {
           modelId,
-          durationMs: Date.now() - started,
+          durationMs: Math.max(1, Date.now() - started),
           firstTokenMs: firstTokenAt ? firstTokenAt - started : undefined,
           contextLength: contextWindow(model),
           contextTokens,
@@ -635,7 +664,7 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
     const parsed = chatRequestBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid chat request" }, 400);
     const reply = await startReply(s, parsed.data, { voice: parsed.data.voice });
-    if ("error" in reply) return c.json({ error: reply.error }, 503);
+    if ("error" in reply) return c.json({ error: reply.error }, reply.isAnswered ? 409 : 503);
     const response = createUIMessageStreamResponse({ stream: reply.stream });
     return new Response(neverSilent(response.body!, BEAT_MS), response);
   });
@@ -663,6 +692,50 @@ export const chatRoutes: ProtectedRoutes = (app, s) => {
 };
 
 /**
+ * Brings what a page sent up to date with what's stored: keeps the messages that never got here,
+ * such as one sent without a connection, and puts in the results of what was answered on another
+ * device. Nothing when what it answers has been answered already. `done` is what an earlier try at
+ * the last message has done.
+ */
+async function catchUp(
+  db: Db,
+  threadId: string,
+  sent: UIMessage[],
+): Promise<{ messages: UIMessage[]; done: string[] } | undefined> {
+  const records = await listMessages(db, threadId);
+  const stored = new Map(
+    records.map(({ id, content }) => [id, { ...(content as object), id } as UIMessage]),
+  );
+  const last = sent.at(-1)!;
+  if (last.role === "assistant") {
+    const before = stored.get(last.id);
+    const waits = before?.parts.some((part) => "state" in part && part.state === WAITS);
+    const isBeingDone = running.has(threadId) && before && !waits;
+    if (isBeingDone || isBehind(last, before)) return undefined;
+  }
+  if (!(await getThread(db, threadId))) await createThread(db, { id: threadId });
+  for (const [i, { id, ...content }] of sent.entries()) {
+    if (stored.has(id)) continue;
+    const parent_id = sent[i - 1]?.id ?? null;
+    await upsertMessage(db, threadId, { id, parent_id, format: "ai-sdk/v6", content });
+  }
+  const done = records
+    .filter(({ parent_id }) => parent_id === last.id)
+    .flatMap(({ content }) => (content as UIMessage).parts)
+    .filter((part) => isToolUIPart(part) && part.state === "output-available" && isActing(part))
+    .filter((part) => !(part as AnyPart).output?.error)
+    .map((part) => {
+      const { input } = part as { input?: unknown };
+      return `${getToolName(part as ToolUIPart)} ${JSON.stringify(input)}`;
+    });
+  const messages = sent.map((message) => {
+    const newer = stored.get(message.id);
+    return newer && isBehind(message, newer) ? newer : message;
+  });
+  return { messages, done };
+}
+
+/**
  * Saves the reply as it's written, every couple of seconds and when it ends, in the format the
  * browser saves it in. The browser saves it too when it's there to; this is for when it isn't.
  * A reply stopped part way is marked `stopped`.
@@ -684,6 +757,8 @@ async function saveReply(
   };
   let latest: UIMessage | undefined;
   let savedAt = Date.now();
+  // Another device sees at once that it's been answered.
+  if (continuing) await save(continuing).catch(() => undefined);
   try {
     for await (const message of readUIMessageStream({ message: continuing, stream })) {
       latest = message;
@@ -724,18 +799,30 @@ const textOf = (message: UIMessage) =>
   message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 function friendlyError(error: unknown, ollamaUrl: string): string {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/ECONNREFUSED|fetch failed|ENOTFOUND|EHOSTUNREACH/i.test(message)) {
+  // Ollama's own words are in the body: "Internal Server Error" alone tells nobody anything.
+  const { message = String(error), responseBody = "" } = (error ?? {}) as {
+    message?: string;
+    responseBody?: string;
+  };
+  const [, ollamaSays] = /"error"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(responseBody) ?? [];
+  const all = `${message} ${responseBody}`;
+  if (/ECONNREFUSED|fetch failed|ENOTFOUND|EHOSTUNREACH/i.test(all)) {
     return `Can't reach Ollama at ${ollamaUrl}. Is it running?`;
   }
-  if (/does not support tools/i.test(message)) {
+  if (/terminated|ECONNRESET|socket hang up|other side closed/i.test(all)) {
+    return "Ollama stopped part way through this answer. Check that it's running, then try again.";
+  }
+  if (/system memory|out of memory|insufficient memory/i.test(all)) {
+    return `There isn't enough free memory for this model. Close what else uses it, or pick a smaller model.${ollamaSays ? ` Ollama says: ${ollamaSays}` : ""}`;
+  }
+  if (/does not support tools/i.test(all)) {
     return "This model can't use tools. Pick a model with the Tools badge, or turn the toolsets off.";
   }
-  if (/does not support (images|vision)|image input/i.test(message)) {
+  if (/does not support (images|vision)|image input/i.test(all)) {
     return "This model can't see images. Pick a model with the Vision badge.";
   }
-  if (/model .* not found|pull/i.test(message)) {
+  if (/model .* not found|pull/i.test(all)) {
     return "That model isn't installed in Ollama any more. Pick another one.";
   }
-  return message;
+  return ollamaSays ? `Ollama couldn't answer: ${ollamaSays}` : message;
 }

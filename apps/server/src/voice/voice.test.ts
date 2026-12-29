@@ -1,4 +1,4 @@
-import { type PhoneAction, saidNo, saidYes } from "@alfred/shared";
+import { type PhoneAction, saidNo, saidYes, TOOL } from "@alfred/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAlfredAgent } from "../agent/alfred";
 import { buildInstructions } from "../agent/instructions";
@@ -55,10 +55,46 @@ async function setup(who: "voice" | "phone" = "voice") {
       needsOk: boolean;
       actions: PhoneAction[];
       answerId?: string;
+      heardNow?: string[];
     };
   };
   return { h, key, say };
 }
+
+describe("on the phone, with the hands full", () => {
+  it("answers when a tool was called in a way it doesn't take", async () => {
+    const { say } = await setup("phone");
+    let asked = 0;
+    setModelOverride(
+      scriptedModel(() =>
+        asked++
+          ? { text: "Who is it for? I need their whole name." }
+          : { toolCalls: [{ toolName: TOOL.phoneText, input: { to: "J", text: "I'm late" } }] },
+      ),
+      [FAKE_MODEL_INFO],
+    );
+    const answer = await say("text J I'm late", "phone-j", { notifications: [] });
+    expect(answer).toMatchObject({ actions: [], needsOk: false });
+  });
+
+  it("takes anything from whoever cut in on a message, and only an answer otherwise", async () => {
+    const { say } = await setup("phone");
+    const offered: string[][] = [];
+    setModelOverride(
+      scriptedModel((_prompt, options) => {
+        offered.push((options.tools ?? []).map(({ name }) => name));
+        return { text: "It's nine." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const readOut = "Sam on WhatsApp: asks where you are. Would you like to answer?";
+    await say("what time is it", "phone-cut", { notifications: [], readOut, cutIn: true });
+    expect(offered[0]!.length).toBeGreaterThan(1);
+    offered.length = 0;
+    await say("what time is it", "phone-other", { notifications: [], readOut });
+    expect(offered[0]).toEqual([TOOL.phoneText]);
+  });
+});
 
 describe("the voice key", () => {
   it("lets Home Assistant in with it and only with it, until it's removed", async () => {
@@ -88,6 +124,24 @@ describe("talking to Alfred through Home Assistant", () => {
       title: "Voice: turn on the lounge lamp",
       status: "archived",
     });
+  });
+
+  it("doesn't say half an answer as if it were a whole one", async () => {
+    const { say } = await setup();
+    let asked = 0;
+    setModelOverride(
+      scriptedModel(() => {
+        if (asked++) throw new Error("terminated");
+        return {
+          text: "The capital of Peru is",
+          toolCalls: [{ toolName: TOOL.useTools, input: { groups: ["home"] } }],
+        };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const { speech, continueConversation } = await say("what is the capital of Peru");
+    expect(speech).toMatch(/^Sorry, I got cut off part way\./);
+    expect(continueConversation).toBe(false);
   });
 
   it("asks out loud before unlocking, and a yes unlocks", async () => {
@@ -180,6 +234,8 @@ describe("talking to Alfred on the phone", () => {
     const read = await say("read my messages", "01JMSG", { notifications });
     // What it's about, and as it was written only when they ask for that.
     expect(read.speech).toBe("Sam Carter on WhatsApp: writes about ready.");
+    // So he doesn't tell of it by himself a moment later.
+    expect(read.heardNow).toEqual([one.key]);
     const exact = await say("read my messages word for word", "01JMSG", { notifications });
     expect(exact.speech).toBe("Sam Carter on WhatsApp: Are you close? Table is ready.");
     expect(seen).toContain("Table is ready");

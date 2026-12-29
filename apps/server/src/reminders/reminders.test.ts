@@ -113,6 +113,21 @@ describe("reminders", () => {
     expect(await listReminders(db)).toEqual([]);
   });
 
+  it("keeps one that couldn't go out, and says when it was for once it does", async () => {
+    const { db } = await setup();
+    await run(remindersAddTool, { text: "Take the antibiotic", at: "2026-12-22T15:00" });
+    setPushSend((async () => {
+      throw new Error("getaddrinfo ENOTFOUND push.example.com");
+    }) as never);
+    await sendDue(db, at("2026-12-22T21:00:05Z"));
+    expect(await listReminders(db)).toHaveLength(1);
+    setPushSend(((_: unknown, payload: string) => pushed.push(JSON.parse(payload))) as never);
+    await sendDue(db, at("2026-12-23T02:30:00Z"));
+    await sendDue(db, at("2026-12-23T02:30:15Z"));
+    expect(pushed.map(({ body }) => body)).toEqual(["Take the antibiotic\nThis was for 3:00 PM."]);
+    expect(await listReminders(db)).toEqual([]);
+  });
+
   it("sends a repeating one once after a week off, then keeps going", async () => {
     const { db } = await setup();
     await run(remindersAddTool, { text: "Vitamins", at: "2026-12-23T08:00", unit: "day" });
