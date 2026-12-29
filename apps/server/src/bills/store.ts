@@ -164,6 +164,10 @@ export function inDays(day: string, today: string): string {
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
 }
 
+/** Its day has passed, and it pays itself. Many send no email about that, only when it fails. */
+const wasCharged = ({ kind, status, autopay, due }: BillRecord, today: string) =>
+  kind === "bill" && status === "due" && Boolean(autopay && due && due < today);
+
 /** A bill in one sentence. */
 function sentence(bill: BillRecord, today: string): string {
   const { amount, currency, every, due, status, paidOn, was, next } = bill;
@@ -174,6 +178,8 @@ function sentence(bill: BillRecord, today: string): string {
   if (bill.kind === "subscription") {
     words.push(`${cost}${every ? ` every ${every}` : ""}`);
     if (when) words.push(bill.trial ? `free trial ends ${when}` : `renews ${when}`);
+  } else if (wasCharged(bill, today)) {
+    words.push(`${cost}, which was to be paid by itself on ${dayWords(due!)}`);
   } else if (status === "due") {
     words.push(`${cost} due${when ? ` ${when}` : ", with no day given"}`);
     if (bill.autopay) words.push("paid by itself");
@@ -212,7 +218,9 @@ export async function listBills(db: Db, today: string): Promise<BillView[]> {
       while (view.kind === "subscription" && view.every && view.due && view.due < today) {
         view.due = after(view.due, view.every);
       }
-      return { ...view, says: sentence(view, today) };
+      const says = sentence(view, today);
+      if (!wasCharged(view, today)) return { ...view, says };
+      return { ...view, status: "paid" as const, paidOn: view.due, due: undefined, says };
     })
     .sort((a, b) => {
       const rank = ({ status }: BillRecord) =>

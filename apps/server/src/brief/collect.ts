@@ -132,8 +132,10 @@ export async function collect(
       if (!(await isOn(SETTING.bills))) return [];
       return (await listBills(db, day))
         .filter(
-          ({ status, trial, due }) =>
-            status === "failed" || ((status === "due" || trial) && due && due <= soon),
+          // One that pays itself needs nobody.
+          ({ status, trial, due, autopay }) =>
+            status === "failed" ||
+            (((status === "due" && !autopay) || trial) && due && due <= soon),
         )
         .map(({ payee, says, status }) => ({
           text: `${payee}: ${says}`,

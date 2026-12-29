@@ -205,6 +205,26 @@ describe("keeping bills", () => {
     expect(later.some((b) => b.ref === "7788")).toBe(false);
   });
 
+  it("doesn't call a bill due that has paid itself", async () => {
+    const { db } = await setup();
+    const bill = { event: "due", kind: "bill", sentOn: "2026-12-10", date: "2026-12-14" } as const;
+    await saveNews(db, news({ ...bill, payee: "Google Fi", amount: 46.06, autopay: true }));
+    await saveNews(db, news({ ...bill, payee: "Water", amount: 50 }));
+    const on = async (day: string) =>
+      Object.fromEntries((await listBills(db, day)).map((b) => [b.payee, b]));
+    expect((await on("2026-12-14"))["Google Fi"]).toMatchObject({ status: "due" });
+    const later = await on("2026-12-28");
+    expect(later["Google Fi"]).toMatchObject({
+      status: "paid",
+      says: "$46.06, which was to be paid by itself on Mon, Dec 14.",
+    });
+    expect(later["Google Fi"]?.due).toBeUndefined();
+    // One the owner has to pay still waits, and one that failed is told.
+    expect(later.Water).toMatchObject({ status: "due" });
+    await saveNews(db, news({ ...bill, event: "failed", payee: "Google Fi", amount: 46.06 }));
+    expect((await on("2026-12-28"))["Google Fi"]).toMatchObject({ status: "failed" });
+  });
+
   it("notifies once, in the morning, of what needs doing and nothing else", async () => {
     const { db } = await setup();
     const sentOn = "2026-12-20";
