@@ -86,7 +86,7 @@ test("gets the owner to their flight, and shows the boarding pass without signal
   await expect(next.getByText("Leave by 3:22 PM")).toBeVisible();
 
   const flight = page.getByRole("region", { name: "AA 41" });
-  await expect(flight.getByText("Delayed 40 minutes")).toBeVisible();
+  await expect(flight.getByText("Delayed 40 min")).toBeVisible();
   await expect(flight.getByText("gate C18")).toBeVisible();
   // The weather at both airports, and what their own forecasts warn of.
   await expect(flight.getByText("Low clouds or fog")).toHaveCount(2);
@@ -191,7 +191,7 @@ test("takes a Google Maps or FlightAware key only when it works", async ({ page 
   }
 });
 
-test("a check-in reminder opens on the flight's day, not today", async ({ page }) => {
+test("a flight tomorrow opens on the flight's day, not today", async ({ page }) => {
   await signIn(page);
   const { id, tomorrow } = await page.evaluate(async () => {
     const day = (days: number) =>
@@ -216,5 +216,10 @@ test("a check-in reminder opens on the flight's day, not today", async ({ page }
     "href",
     /southwest\.com/,
   );
+  // And so does tomorrow's flight on Today.
+  await page.goto("/today");
+  await page.getByRole("link", { name: /WN 604 to Chicago, tomorrow at 5:40 PM/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${id}/today\\?day=${tomorrow}$`));
+  await expect(flight).toBeVisible();
   await page.evaluate((id) => fetch(`/api/trips/${id}`, { method: "DELETE" }), id);
 });

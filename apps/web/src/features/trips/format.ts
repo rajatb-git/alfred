@@ -129,6 +129,13 @@ export const mapUrl = (place: string) =>
 export const timeAt = (iso: string, timeZone?: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone });
 
+/** The day an instant is on in a place, as 2027-06-02. */
+export const dayAt = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleDateString("sv-SE", { timeZone });
+
+export const weekdayAt = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleDateString(undefined, { timeZone, weekday: "long" });
+
 /** "45 min", "2 h" or "2 h 5 min". */
 export function span(minutes: number): string {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];

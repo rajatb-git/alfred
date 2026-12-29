@@ -20,11 +20,17 @@ export function inWords(today: TripToday, trip: TripRecord, zone: string): strin
   const titleOf = (id: string) => trip.bookings.find((b) => b.id === id)?.title ?? "";
   const { next, drive, airport } = today;
   const nextZone = today.flights.find((f) => f.bookingId === next?.bookingId)?.origin?.timezone;
-  const words: string[] = [];
+  const words: string[] = [...(today.warnings ?? [])];
 
   if (!next) words.push("Nothing more to get to that day.");
   else if (today.connection !== undefined) {
-    words.push(`${today.connection} minutes to change planes to ${titleOf(next.bookingId)}.`);
+    if (today.connection > 0) {
+      words.push(`${today.connection} minutes to change planes to ${titleOf(next.bookingId)}.`);
+    }
+  } else if (today.isThere) {
+    words.push(
+      `They're at the airport for ${titleOf(next.bookingId)}, at ${at(next.at, nextZone)}.`,
+    );
   } else {
     if (today.leaveBy) words.push(`Leave by ${at(today.leaveBy, nextZone)}.`);
     const early = today.leadMinutes ? `, ${today.leadMinutes} minutes before it leaves` : "";

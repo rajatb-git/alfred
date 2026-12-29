@@ -7,7 +7,19 @@ import { jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Documents } from "./Documents";
 import { FlightToday } from "./FlightToday";
-import { asDate, clock, daysOf, degrees, entriesFor, isoDay, mapUrl, span, timeAt } from "./format";
+import {
+  asDate,
+  clock,
+  dayAt,
+  daysOf,
+  degrees,
+  entriesFor,
+  isoDay,
+  mapUrl,
+  span,
+  timeAt,
+  weekdayAt,
+} from "./format";
 import { useTripChange, useTripToday } from "./queries";
 import { RideButtons } from "./RideButtons";
 
@@ -21,16 +33,19 @@ function Next({
   booking,
   today,
   zone,
+  day,
   isToday,
 }: {
   trip: TripRecord;
   booking: TripBooking;
   today: TripToday;
   zone?: string;
+  day: string;
   isToday: boolean;
 }) {
   const change = useTripChange();
-  const { drive, leaveBy, beThereBy, leadMinutes = 0, connection, airport } = today;
+  const { drive, leaveBy, beThereBy, leadMinutes = 0, connection, airport, isThere } = today;
+  const { terminal, gate } = today.flights.find((f) => f.bookingId === booking.id)?.status ?? {};
   const leave = leaveBy ?? beThereBy;
   const left = leave ? Math.round((Date.parse(leave) - Date.now()) / 60_000) : 0;
   const place = airport?.airport.code ?? booking.title;
@@ -38,13 +53,28 @@ function Next({
   const leads = [...new Set([...LEADS, leadMinutes])].sort((a, b) => a - b);
   return (
     <section aria-label="Next" className="border-brass/50 bg-brass/10 rounded-2xl border p-5">
-      {connection !== undefined ? (
+      {connection !== undefined || isThere ? (
+        // At the airport it's the gate that counts.
         <>
           <p className="font-display text-foreground text-4xl leading-tight font-medium">
-            {span(connection)} to change planes
+            {connection === undefined
+              ? `You're at ${place}`
+              : connection <= 0
+                ? "No time to change planes"
+                : isThere
+                  ? `${span(connection)} until it leaves`
+                  : `${span(connection)} to change planes`}
           </p>
           <p className="text-foreground mt-1.5 text-lg">
-            {booking.title} leaves at {timeAt(today.next!.at, zone)}.
+            {booking.title} leaves at {timeAt(today.next!.at, zone)}
+            {gate && (
+              <>
+                {" "}
+                from <strong>gate {gate}</strong>
+                {terminal && `, terminal ${terminal}`}
+              </>
+            )}
+            .
           </p>
         </>
       ) : !leave ? (
@@ -67,6 +97,8 @@ function Next({
           >
             {leaveBy ? "Leave by" : "Be there by"}{" "}
             <span className="whitespace-nowrap">{timeAt(leave, zone)}</span>
+            {/* One that's late into the next day is left for then. */}
+            {dayAt(leave, zone) !== day && ` on ${weekdayAt(leave, zone)}`}
           </p>
           <p className="text-foreground mt-1.5 text-lg">
             {booking.title} {booking.kind === "flight" ? "leaves" : "is"} at{" "}
@@ -100,7 +132,7 @@ function Next({
           )}
         </>
       )}
-      {drive && (
+      {drive && !isThere && (
         <div className="mt-4">
           {drive.minutes !== undefined ? (
             <p className="text-foreground text-lg">
@@ -180,14 +212,16 @@ function AirportNow({ now }: { now: TripAirportNow }) {
 
 /** A trip's page for the day itself, to use with one hand and a suitcase in the other. */
 export function TodayPage({ trip }: { trip: TripRecord }) {
-  const days = daysOf(trip);
   const now = isoDay(new Date());
+  const asked = new URLSearchParams(window.location.search).get("day") ?? "";
+  // A flight that's late can leave after the trip's last day.
+  const days = daysOf(trip);
+  if (/^\d{4}-\d\d-\d\d$/.test(asked) && asked > days.at(-1)!) days.push(asked);
   // Before the trip it shows the first day, to get ready, and after it the last.
   // A notification about a flight tomorrow names its day.
-  const [day, setDay] = useState(() => {
-    const asked = new URLSearchParams(window.location.search).get("day") ?? "";
-    return days.includes(asked) ? asked : [now, days[0]!, days.at(-1)!].sort()[1]!;
-  });
+  const [day, setDay] = useState(() =>
+    days.includes(asked) ? asked : [now, days[0]!, days.at(-1)!].sort()[1]!,
+  );
   const query = useTripToday(trip.id, day);
   const today = query.data;
   // The minutes left count down between two looks.
@@ -204,7 +238,11 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
   const booking = (id?: string) => trip.bookings.find((b) => b.id === id);
   const next = booking(today?.next?.bookingId);
   const flights = trip.bookings.filter(
-    (b) => b.kind === "flight" && (b.start.startsWith(day) || (b.end ?? b.start).startsWith(day)),
+    (b) =>
+      b.kind === "flight" &&
+      (today
+        ? today.flights.some((f) => f.bookingId === b.id)
+        : b.start.startsWith(day) || (b.end ?? b.start).startsWith(day)),
   );
   const rest = entriesFor(trip, day).filter(
     (entry) => entry.type === "idea" || entry.booking.kind !== "flight",
@@ -262,16 +300,26 @@ export function TodayPage({ trip }: { trip: TripRecord }) {
       {query.isError && !today && (
         <p className="text-rose">Couldn't load the day: {query.error.message}</p>
       )}
+      {today?.warnings?.map((warning) => (
+        <p
+          key={warning}
+          role="alert"
+          className="border-rose/40 bg-rose/10 text-foreground mb-4 rounded-xl border p-3.5 text-lg"
+        >
+          {warning}
+        </p>
+      ))}
       {today && next && (
         <Next
           trip={trip}
           booking={next}
           today={today}
           zone={today.flights.find((f) => f.bookingId === next.id)?.origin?.timezone}
+          day={day}
           isToday={isToday}
         />
       )}
-      {today && !next && isToday && (
+      {today && !next && isToday && !today.warnings?.length && (
         <p className="text-foreground text-lg">Nothing more to get to today.</p>
       )}
       {today && !next && !isToday && !flights.length && !rest.length && (

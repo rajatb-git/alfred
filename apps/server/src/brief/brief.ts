@@ -36,40 +36,56 @@ function plainOpening(sections: BriefSection[]): string {
   if (urgent) return urgent.text;
   // A medicine at 6 comes before the lunch in the calendar.
   const ahead = sections
-    .filter(({ title }) => title === "Calendar" || title === "To do")
+    .filter(({ title }) => ["Calendar", "Travel", "To do"].includes(title))
     .flatMap(({ lines }) => lines)
     .filter(({ at }) => at && Date.parse(at) > Date.now())
     .sort((a, b) => a.at!.localeCompare(b.at!));
   if (ahead.length) {
     const count = ahead.length === 1 ? "one thing" : `${ahead.length} things`;
-    return `You have ${count} ahead of you today. First, ${ahead[0]!.text}.`;
+    // Of a flight, its time and when to leave. The rest is right below.
+    const first = ahead[0]!.text
+      .split(/(?<=\.) /)
+      .slice(0, 2)
+      .join(" ")
+      .replace(/\.$/, "");
+    return `You have ${count} ahead of you today. First, ${first}.`;
   }
   return sections[0]!.lines[0]!.text;
+}
+
+const factsOf = (sections: BriefSection[]) =>
+  sections
+    .map(({ title, lines }) => `${title}:\n${lines.map(({ text }) => `- ${text}`).join("\n")}`)
+    .join("\n\n");
+
+/** Whether all names and numbers of a sentence are in the day. */
+function isReal(said: string, sections: BriefSection[]): boolean {
+  const known = new Set(
+    factsOf(sections)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu),
+  );
+  // The first word has a capital whatever it is.
+  const claims = said.replace(/^\S+/, "").match(/\p{Lu}[\p{L}\p{N}]+|\p{N}+/gu) ?? [];
+  return claims.every((word) => known.has(word.toLowerCase()));
 }
 
 /** One sentence from the model about the day, kept only if all its names and numbers are real. */
 export async function openingFor(sections: BriefSection[]): Promise<string> {
   const plain = plainOpening(sections);
-  const facts = sections
-    .map(({ title, lines }) => `${title}:\n${lines.map(({ text }) => `- ${text}`).join("\n")}`)
-    .join("\n\n");
   const modelId = sections.length ? await resolveDefaultModelId() : undefined;
   if (!modelId) return plain;
   try {
     const { text } = await generateText({
       model: createChatModel(modelId),
       system: SYSTEM,
-      prompt: facts,
+      prompt: factsOf(sections),
       maxOutputTokens: 200,
       providerOptions: { ollama: { think: false } },
       abortSignal: AbortSignal.timeout(MODEL_PATIENCE_MS),
     });
     const said = text.trim().replace(/^"|"$/g, "").replace(/\s+/g, " ");
-    const known = new Set(facts.toLowerCase().match(/[\p{L}\p{N}]+/gu));
-    // The first word has a capital whatever it is.
-    const claims = said.replace(/^\S+/, "").match(/\p{Lu}[\p{L}\p{N}]+|\p{N}+/gu) ?? [];
-    const isReal = claims.every((word) => known.has(word.toLowerCase()));
-    return said && said.length < 260 && isReal ? said : plain;
+    return said && said.length < 260 && isReal(said, sections) ? said : plain;
   } catch {
     return plain;
   }
@@ -79,9 +95,12 @@ export async function openingFor(sections: BriefSection[]): Promise<string> {
 export async function readBrief(db: Db, timezone: string): Promise<Brief> {
   const saved = (await getSetting<SavedBrief>(db, SETTING.brief)) ?? NO_BRIEF;
   const { day, sections, problems } = await collect(db, timezone);
+  // This morning's sentence, until a flight's time or something else in it has changed.
+  const morning = saved.sentOn === day ? saved.opening : undefined;
+  const isUrgent = sections.some(({ lines }) => lines.some((line) => line.isUrgent));
   return {
     day,
-    opening: (saved.sentOn === day && saved.opening) || plainOpening(sections),
+    opening: morning && !isUrgent && isReal(morning, sections) ? morning : plainOpening(sections),
     sections,
     problems,
     settings: { enabled: saved.enabled, time: saved.time },

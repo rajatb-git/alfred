@@ -2,6 +2,28 @@
 
 What people who tried Alfred ran into, and what became of it. Newest round first.
 
+## December 29, 2026, midday: a day of flying
+
+One tester went through seven trips by hand, from the evening before until the hotel, with delays, a change of planes, a night flight and services that didn't answer. Every "Leave by" was right to the minute, and every time was on the right airport's clock.
+
+### Fixed
+
+| How bad | What happened | Now |
+|---|---|---|
+| 5 | An evening flight from "Chicago", without its airport, showed yesterday's flight: "Landed" | It's the flight of the day it's booked for |
+| 5 | A flight delayed past midnight was gone on the day it left | It's there, with "Leave by" and its day |
+| 5 | A change of planes that couldn't be made said "Time to go", with a drive of 802 miles | It says that they'd land after it has left, from before the first flight |
+| 4 | With FlightAware down, the trip's page forgot a delay the card still knew | Both keep it, and say from when it is |
+| 4 | "Dallas" became Love Field without a question | FlightAware's airport counts, and otherwise he asks. The same for Washington, Cincinnati and Tokyo |
+| 4 | "1 h 5 min to change planes" stayed until departure | Once they've landed it counts down, with the gate |
+| 4 | A green "Nothing in its way" when the flight couldn't be checked | "Alfred can't see whether it's on time" |
+| 4 | Today showed the flight as it was booked, also when it was late or cancelled, and only the trip's page said when to leave | Today and the card have it as it is now, with "Leave by" |
+| 4 | Today's first sentence was the morning's all day, also after a delay (found while fixing the rest) | It goes when something in it has changed, and opens the flight when that's all there is |
+| 4 | Tomorrow's flight on the card opened today's page | It opens its own day |
+| 3 | At the airport in good time: "Time to go", in red | "You're at ORD", with the gate |
+| 3 | "Nothing more to get to today" after landing with the hotel ahead, or for a cancelled flight | The way to the hotel, and that it's cancelled |
+| 3 | No time said whose clock it's on, and a night flight's no day | The card and Today do, when it isn't the phone's clock, and the trip's page has the day |
+
 ## December 29, 2026, morning: talking, and ordinary mistakes
 
 Two testers. One talked to him as in the car or the kitchen, and tried 230 everyday ways to ask for a reminder. The other installed by the guide and made the mistakes everyone makes. The app on a phone couldn't be tested, as the pretend phone didn't start.

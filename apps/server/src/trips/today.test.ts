@@ -19,7 +19,7 @@ import { makePdf, makePng } from "../testing/fixtures";
 import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
 import { setWebOverride } from "../web/override";
-import { airportIn, milesBetween } from "./airports";
+import { airportIn, milesBetween, zoneIn } from "./airports";
 import { checkTrips } from "./check";
 import { tellOfChanges } from "./flight-alerts";
 import { flightNumber } from "./flights";
@@ -303,9 +303,33 @@ describe("getting to the airport", () => {
     // Lands 8:10 PM, leaves 9:55 PM, both on Newark's clock.
     expect(now.connection).toBe(105);
     expect(now.drive).toBeUndefined();
+    // Once they've landed, what's left of it counts down.
+    vi.setSystemTime(new Date("2026-12-23T01:30:00Z"));
+    clearLive();
+    expect(await today()).toMatchObject({ connection: 85, isThere: true });
     // The night flight is still there on the day it lands.
     const after = await today("&day=2026-12-23");
     expect(after.flights.map((f) => f.number)).toEqual(["UA 64"]);
+  });
+
+  it("says so when the first flight lands after the next one has left", async () => {
+    const second: NewBooking = {
+      kind: "flight",
+      title: "UA 64",
+      from: "Newark (EWR)",
+      to: "Lisbon (LIS)",
+      start: "2026-12-22T20:00",
+    };
+    const { today } = await setup([flight, second], { key: false });
+    const missed = "You'd land in EWR after UA 64 has left. Ask the airline for a later one.";
+    // Before the first one leaves, and in the air.
+    expect((await today()).warnings).toEqual([missed]);
+    vi.setSystemTime(new Date("2026-12-23T00:30:00Z"));
+    clearLive();
+    const now = await today();
+    expect(now.warnings).toContain(missed);
+    expect(now.connection).toBeLessThanOrEqual(0);
+    expect(now.drive).toBeUndefined();
   });
 
   it("takes the way to a dinner, and says what's missing for the traffic", async () => {
@@ -452,6 +476,103 @@ describe("the flight itself", () => {
     expect(looks()).toBe(2);
   });
 
+  /** What FlightAware says of a flight, in minutes from its time. */
+  const legAt = (out: string, more: object = {}, late = 0, from = "ORD", to = "EWR") => {
+    const at = (minutes: number) => new Date(Date.parse(out) + minutes * 60_000).toISOString();
+    return {
+      scheduled_out: at(0),
+      estimated_out: at(late),
+      scheduled_in: at(130),
+      estimated_in: at(130 + late),
+      origin: { code_iata: from },
+      destination: { code_iata: to },
+      ...more,
+    };
+  };
+  const statusOf = (...flights: object[]) => web({ "aeroapi.flightaware.com": { flights } });
+
+  it("takes tonight's flight and not yesterday's, also when only the city is known", async () => {
+    statusOf(
+      legAt("2026-12-22T03:30:00Z", { actual_in: "2026-12-22T05:40:00Z" }),
+      legAt("2026-12-23T03:30:00Z", { gate_origin: "B4" }),
+    );
+    const { today } = await setup([
+      { ...flight, from: "Chicago", start: "2026-12-22T21:30", end: undefined },
+    ]);
+    const now = await today();
+    expect(now.flights[0]?.status).toMatchObject({ state: "on-time", gate: "B4" });
+    expect(now.next?.at).toBe("2026-12-23T03:30:00.000Z");
+  });
+
+  it("goes along to the next day when the flight is that late", async () => {
+    // From 5 PM to 7 AM.
+    statusOf(legAt("2026-12-22T23:00:00Z", {}, 14 * 60));
+    const { today, ids } = await setup([flight]);
+    vi.setSystemTime(new Date("2026-12-23T10:00:00Z"));
+    clearLive();
+    const now = await today("&day=2026-12-23");
+    expect(now.next).toEqual({ bookingId: ids[0], at: "2026-12-23T13:00:00.000Z" });
+    expect(now.leaveBy).toBe("2026-12-23T10:12:00.000Z");
+  });
+
+  it("keeps a delay when FlightAware stops answering, and says so", async () => {
+    statusOf(legAt("2026-12-22T23:00:00Z", {}, 120));
+    const { today } = await setup([{ ...flight, from: "Chicago" }]);
+    expect((await today()).next?.at).toBe("2026-12-23T01:00:00.000Z");
+    vi.setSystemTime(new Date("2026-12-22T15:20:00Z"));
+    clearLive();
+    web({ "aeroapi.flightaware.com": "not an answer" });
+    const later = await today();
+    expect(later.next?.at).toBe("2026-12-23T01:00:00.000Z");
+    expect(later.flights[0]).toMatchObject({ isOld: true, origin: { code: "ORD" } });
+    // Within those hours it was to leave, and nobody saw whether it did.
+    vi.setSystemTime(new Date("2026-12-22T19:30:00Z"));
+    clearLive();
+    statusOf(legAt("2026-12-22T23:00:00Z", {}, 120));
+    await today();
+    vi.setSystemTime(new Date("2026-12-23T01:10:00Z"));
+    clearLive();
+    web({ "aeroapi.flightaware.com": "not an answer" });
+    expect((await today()).warnings).toEqual([
+      "UA 1892 was to leave at 7:00 PM. Alfred can't see whether it has.",
+    ]);
+  });
+
+  it("tells of a cancelled one, and has no road to the airport once they're there", async () => {
+    statusOf(legAt("2026-12-22T23:00:00Z", { gate_origin: "C18" }));
+    const { today } = await setup([flight]);
+    const attributes = { friendly_name: OWNER, latitude: 41.975, longitude: -87.9 };
+    const owner = { entity_id: "person.owner", state: "not_home", attributes };
+    setHomeFetch(async () => Response.json([owner]));
+    const there = await today();
+    expect(there).toMatchObject({ isThere: true, warnings: [] });
+    expect(there.leaveBy).toBeUndefined();
+    // Living beside the airport isn't being at it.
+    setHomeFetch(async () => Response.json([{ ...owner, state: "home" }]));
+    expect((await today()).leaveBy).toBeDefined();
+    statusOf(legAt("2026-12-22T23:00:00Z", { cancelled: true }));
+    clearLive();
+    expect((await today()).warnings).toEqual([
+      "UA 1892 is cancelled. Ask the airline for another flight or your money back.",
+    ]);
+  });
+
+  it("shows the hotel once they've landed, however late", async () => {
+    const hotel: NewBooking = {
+      kind: "stay",
+      title: "The Garden Hotel",
+      place: "12 Oak St, Newark",
+      start: "2026-12-22T15:00",
+      end: "2026-12-24",
+    };
+    const { today, ids } = await setup([flight, hotel]);
+    statusOf(legAt("2026-12-22T23:00:00Z", { actual_in: "2026-12-23T01:10:00Z" }));
+    vi.setSystemTime(new Date("2026-12-23T01:30:00Z"));
+    const now = await today();
+    expect(now.next?.bookingId).toBe(ids[1]);
+    expect(now.drive?.minutes).toBe(48);
+  });
+
   it("shows the plane on its way, first to here and then to there", async () => {
     const { today } = await setup([flight]);
     expect((await today()).flights[0]?.plane).toBeUndefined();
@@ -515,6 +636,13 @@ describe("the flight itself", () => {
     expect(airportIn("Chicago, IL, US (ORD)")?.timezone).toBe("America/Chicago");
     expect(airportIn("Lisbon")?.code).toBe("LIS");
     expect(airportIn("London")).toBeUndefined();
+    // DFW is Dallas's too, and nobody asks a Newark flyer about JFK.
+    for (const city of ["Dallas", "Washington, DC", "Cincinnati", "Tokyo"]) {
+      expect(airportIn(city), city).toBeUndefined();
+    }
+    expect(airportIn("Newark")?.code).toBe("EWR");
+    expect(airportIn("San Francisco")?.code).toBe("SFO");
+    expect(zoneIn("Chicago")).toBe("America/Chicago");
     expect(airportIn("Nowhere (XXQ)")).toBeUndefined();
     expect(flightNumber("Flight TP202 to Lisbon")).toEqual({ airline: "TP", number: "202" });
     expect(flightNumber("Flight home")).toBeUndefined();

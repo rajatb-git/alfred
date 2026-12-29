@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 import { addDays, isoDate, localParts, parseIsoDate, parseWhen } from "../lib/zoned-time";
 import { flightNow } from "../trips/flights";
 import { listTrips } from "../trips/store";
-import { faaDelays } from "../trips/today";
+import { faaDelays, tripToday } from "../trips/today";
 import { airportWeather, alertsFor, skyWord } from "../weather/forecast";
 
 const MINUTE_MS = 60_000;
@@ -20,8 +20,8 @@ const AROUND_MS = 2 * HOUR_MS;
 const LONG_DELAY_MINUTES = 60;
 /** Less than this to change planes is a run. */
 const SHORT_CHANGE_MINUTES = 45;
-/** How long a status that was seen still counts when the airline can't be asked. */
-const STATUS_KEPT_MS = 6 * HOUR_MS;
+/** From when it's told when to leave for the airport. */
+const LEAVE_HOURS = 10;
 /** After landing there's still a belt to find. */
 const LANDED_MS = 2 * HOUR_MS;
 
@@ -33,12 +33,11 @@ const NO_KEY = "The airline's own delays need a FlightAware key, in Settings, Co
 const NO_AIRPORT = "Alfred doesn't know both airports yet. The flight's page asks which ones";
 const NO_TIME = "The booking has no time. Add it on the flight's page";
 
-type Status = NonNullable<TripFlight["status"]>;
-/** The last status of each flight, for when FlightAware doesn't answer. */
-const lastSeen = new Map<string, Status>();
-
 type Leg = {
   item: Watched;
+  trip: TripRecord;
+  /** The day it leaves on now. */
+  day: string;
   leaves: number;
   lands: number;
   origin?: string;
@@ -114,18 +113,15 @@ async function watchFlight(
 ): Promise<Leg | null> {
   const now = Date.now();
   const flight = await flightNow(db, booking);
-  const { origin, destination } = flight;
-  const key = `${booking.id} ${booking.title} ${booking.start}`;
-  if (flight.status) lastSeen.set(key, flight.status);
-  const known = lastSeen.get(key);
-  const isFresh = known && now - Date.parse(known.checkedAt) < STATUS_KEPT_MS;
-  const status = flight.status ?? (isFresh ? known : undefined);
-  const isOld = Boolean(status && !flight.status);
+  const { origin, destination, status, isOld = false } = flight;
 
   const startZone = origin?.timezone ?? timezone;
   const endZone = destination?.timezone ?? timezone;
-  const clock = (ms: number, timeZone: string) =>
+  const time = (ms: number, timeZone: string) =>
     new Date(ms).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+  /** With whose clock it is, when that isn't the one on their phone. */
+  const clock = (ms: number, timeZone: string, city?: string) =>
+    `${time(ms, timeZone)}${city && time(ms, timeZone) !== time(ms, timezone) ? ` ${city} time` : ""}`;
   const hasTime = booking.start.includes("T");
   // Without a time, noon: the day is what matters.
   const booked = parseWhen(hasTime ? booking.start : `${booking.start}T12:00`, startZone).ms;
@@ -142,7 +138,7 @@ async function watchFlight(
   });
   const name = day === today ? "Today" : day === tomorrow ? "Tomorrow" : weekday;
   const isTimed = hasTime || Boolean(status);
-  const when = isTimed ? `${name} at ${clock(leaves, startZone)}` : name;
+  const when = isTimed ? `${name} at ${clock(leaves, startZone, origin?.city)}` : name;
   // "Flight to Newark" says where already.
   const where = destination && (flight.number || !/ to /.test(booking.title));
   const title = `${flight.number ?? booking.title}${where ? ` to ${destination.city}` : ""}`;
@@ -152,17 +148,19 @@ async function watchFlight(
       topic: "Flight",
       title,
       when,
-      url: `/trips/${trip.id}/today?day=${booking.start.slice(0, 10)}`,
+      url: `/trips/${trip.id}/today?day=${day}`,
       reasons: [],
       ...rest,
     },
+    trip,
+    day,
     leaves,
     lands,
     origin: origin?.code,
     destination: destination?.code,
   });
 
-  const landsAt = clock(lands, endZone);
+  const landsAt = clock(lands, endZone, destination?.city);
   switch (status?.state) {
     case "cancelled":
       return leg({
@@ -185,7 +183,7 @@ async function watchFlight(
       return leg({ level: "good", says: `Landed at ${landsAt}.${belt}` });
     }
   }
-  if (!flight.status && leaves < now) {
+  if ((!status || isOld) && leaves < now) {
     if (isTimed && now < lands) {
       const says = `It was to leave at ${clock(leaves, startZone)} and land at ${landsAt}. Alfred can't see whether it has.`;
       return leg({ level: "watch", says, note: flight.statusNote ?? NO_KEY });
@@ -201,7 +199,8 @@ async function watchFlight(
   const reasons = [...from.reasons, ...to.reasons];
   if (status?.state === "delayed") {
     const late = Math.round((leaves - Date.parse(status.scheduledOut ?? "")) / MINUTE_MS);
-    reasons.unshift({ text: `${late} minutes late so far`, isBad: late >= LONG_DELAY_MINUTES });
+    const long = late < 100 ? `${late} minutes` : `${Math.round(late / 30) / 2} hours`;
+    reasons.unshift({ text: `${long} late so far`, isBad: late >= LONG_DELAY_MINUTES });
   }
   reasons.sort((a, b) => Number(b.isBad ?? false) - Number(a.isBad ?? false));
 
@@ -240,22 +239,41 @@ async function watchFlight(
     return leg({ ...shared, level: "watch", says });
   }
   // Calm only when there was nothing it couldn't look at.
-  const calm = status && !isOld ? "On time" : "Nothing in its way so far";
-  const skies = seen.length ? `, and no bad weather at ${list(seen, "disjunction")}` : "";
+  const skies = seen.length ? `no bad weather at ${list(seen, "disjunction")}` : "";
+  const calm = !status
+    ? `Alfred can't see whether it's on time.${skies && ` There's ${skies}.`}`
+    : `${isOld ? "Nothing in its way so far" : "On time"}${skies && `, and ${skies}`}.`;
   const but = unknown.length ? ` ${capital(list(unknown))} couldn't be checked just now.` : "";
   return leg({
     ...shared,
     ask: undefined,
-    level: unknown.length || isOld ? "watch" : "good",
-    says: `${calm}${skies}.${but}`,
+    level: unknown.length || isOld || !status ? "watch" : "good",
+    says: `${calm}${but}`,
   });
+}
+
+/** When to leave for the airport, or where to go once they're there. */
+async function wayThere(db: Db, trip: TripRecord, day: string, id: string, timezone: string) {
+  const { next, leaveBy, isThere, connection, flights } = await tripToday(db, trip, day, timezone);
+  if (next?.bookingId !== id || connection !== undefined) return "";
+  const { status, origin } = flights.find((flight) => flight.bookingId === id) ?? {};
+  if (isThere)
+    return `You're at ${origin!.code}${status?.gate ? `, and it's gate ${status.gate}` : ""}.`;
+  if (!leaveBy) return "";
+  const time = new Date(leaveBy).toLocaleTimeString("en-US", {
+    timeZone: origin?.timezone ?? timezone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const isLate = Date.parse(leaveBy) < Date.now();
+  return isLate ? `It's time to go: ${time} was the time to leave.` : `Leave by ${time}.`;
 }
 
 /** The flights of the next two days, until they've landed, and what could go wrong with each. */
 export async function watchFlights(
   db: Db,
   timezone: string,
-): Promise<{ item: Watched; isSoon: boolean }[]> {
+): Promise<{ item: Watched; isSoon: boolean; day: string; leaves: number }[]> {
   const now = Date.now();
   const booked = (await listTrips(db)).flatMap((trip) =>
     trip.bookings.flatMap((booking) => {
@@ -266,6 +284,13 @@ export async function watchFlights(
     }),
   );
   const legs = (await Promise.all(booked)).filter((leg) => leg !== null);
+  for (const { item, leaves, trip, day } of legs) {
+    if (leaves < now || leaves > now + LEAVE_HOURS * HOUR_MS) continue;
+    if (/^Cancelled/.test(item.says ?? "")) continue;
+    const way = await wayThere(db, trip, day, item.id, timezone);
+    if (way) item.says = `${way} ${item.says}`;
+    if (way.startsWith("It's time") && item.level === "good") item.level = "watch";
+  }
   // Off one plane and onto the next: a late first one can miss the second.
   for (const next of legs) {
     const before = legs.find(
@@ -287,5 +312,10 @@ export async function watchFlights(
         : `Only ${minutes} minutes to change planes in ${before.destination}.`,
     };
   }
-  return legs.map(({ item, leaves }) => ({ item, isSoon: leaves < now + 24 * HOUR_MS }));
+  return legs.map(({ item, leaves, day }) => ({
+    item,
+    isSoon: leaves < now + 24 * HOUR_MS,
+    day,
+    leaves,
+  }));
 }

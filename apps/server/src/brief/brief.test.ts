@@ -130,6 +130,16 @@ describe("the morning brief", () => {
     expect((await read()).opening).toMatch(/one thing ahead of you today\. First, 8:15 AM/);
   });
 
+  it("keeps the morning's sentence until something in it has changed", async () => {
+    const said = "Lakeshore Power is due Wed, and that's all.";
+    const { db, read } = await setup(said);
+    at("07:01");
+    await sendBrief(db);
+    expect((await read()).opening).toBe(said);
+    await keepBill(db, { ...(await getBill(db, "b"))!, due: "2026-12-31" });
+    expect((await read()).opening).toMatch(/^Lakeshore Power: \$98\.10 due Thu/);
+  });
+
   it("waits for tomorrow when it's switched on after its time, or the morning has gone", async () => {
     const { db, pushed } = await setup("Hello.");
     at("13:00");

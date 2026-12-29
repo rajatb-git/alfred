@@ -58,6 +58,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
   a quiet day leaves the card with nothing. (Asked to pick the best two, a small model filled it up.)
   Without a model it shows what's urgent or starts within the hour. What was due stays on the day for two
   days and then goes, as not everything that's done sends an email.
+  The card, Today and the trip's page all read a flight through `flightNow` and `tripToday`, so they agree
+  on its delay, its day and when to leave.
   `useFreshStart` opens a new chat after half an hour away.
 - **Time to leave and birthdays** (`brief/leave.ts`, `brief/birthdays.ts`), switched on under
   Today. A location has to look like an address, as Google Maps finds something for any words.
