@@ -51,7 +51,7 @@ What Alfred can do now, what still needs a look from you, and what's known to be
 - **Packages.** Off until you turn it on in Settings, Packages. Reads shipping emails every half hour, answers "What's arriving today?" and notifies you on delivery. The cross beside a package removes a wrong one.
 - **Everyday questions.** Places near you, how long a drive takes, people in your contacts, sums and conversions, the time elsewhere, sports scores, and a shopping list in Google Tasks.
 - **Weather.** Now, by the hour and 10 days ahead, for where you are or any town or airport, with US weather alerts.
-- **Bills.** Off until you turn it on in Settings, Bills. What's due, what you subscribe to and what it comes to in a month.
+- **Bills.** Off until you turn it on in Settings, Bills. What's due, what you subscribe to and what it comes to in a month. Marking one as paid can be undone.
 - **Home.** Everything in Home Assistant, and Alfred can be its voice assistant. You approve by saying yes; anyone near the speaker can.
 - **Proxmox.** What's up, how full the storage is, backups, starting and stopping. Its token could also delete backups, as Proxmox ties that to making them; Alfred has no tool for it.
 - **Portfolio.** The Portfolio Dashboard, and three trading skills (stock analysis, market news, bubble risk).

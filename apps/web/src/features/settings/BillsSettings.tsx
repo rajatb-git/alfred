@@ -18,7 +18,7 @@ export function BillsSettings() {
   const state = useBills();
   const switchId = useId();
   // Not a toast, as those are out of reach while Settings covers the page.
-  const [removed, setRemoved] = useState<BillView | null>(null);
+  const [changed, setChanged] = useState<{ bill: BillView; paid?: boolean } | null>(null);
   const keep = (data: BillsState) => client.setQueryData(queryKeys.bills, data);
   const onError = (error: Error) => toast.error(error.message);
   const check = useMutation({
@@ -37,11 +37,11 @@ export function BillsSettings() {
     onError,
   });
   const change = useMutation({
-    mutationFn: ({ bill, ...body }: { bill: BillView; paid?: true; hidden?: boolean }) =>
+    mutationFn: ({ bill, ...body }: { bill: BillView; paid?: boolean; hidden?: boolean }) =>
       api<BillsState>(`/api/bills/${bill.id}`, jsonBody(body, "PATCH")),
-    onSuccess: (data, { bill, hidden }) => {
+    onSuccess: (data, { bill, paid, hidden }) => {
       keep(data);
-      setRemoved(hidden ? bill : null);
+      setChanged(paid || hidden ? { bill, paid } : null);
     },
     onError,
   });
@@ -157,13 +157,20 @@ export function BillsSettings() {
       {data?.enabled && data.error && !check.isPending && (
         <p className="text-rose mt-3 text-sm">The last look didn't work: {data.error}</p>
       )}
-      {removed && (
+      {changed && (
         <p role="status" className="text-muted-foreground mt-4 text-sm">
-          Removed {removed.payee}. Its next emails won't bring it back.{" "}
+          {changed.paid
+            ? `Marked ${changed.bill.payee} as paid.`
+            : `Removed ${changed.bill.payee}. Its next emails won't bring it back.`}{" "}
           <button
             type="button"
             className="text-foreground underline underline-offset-4"
-            onClick={() => change.mutate({ bill: removed, hidden: false })}
+            onClick={() =>
+              change.mutate({
+                bill: changed.bill,
+                ...(changed.paid ? { paid: false } : { hidden: false }),
+              })
+            }
           >
             Undo
           </button>

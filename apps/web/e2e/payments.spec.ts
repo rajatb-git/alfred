@@ -24,6 +24,11 @@ test("finds bills and subscriptions in the mail, and says what's due", async ({ 
 
   await page.getByRole("button", { name: "Mark Lakeshore Power as paid" }).click();
   await expect(row("Lakeshore Power")).toContainText("£142.36 paid");
+  await expect(page.getByText("Marked Lakeshore Power as paid.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row("Lakeshore Power")).toContainText(/£142\.36 due .* \(in 3 days\)/);
+  await page.getByRole("button", { name: "Mark Lakeshore Power as paid" }).click();
+  await expect(row("Lakeshore Power")).toContainText("£142.36 paid");
   await page.getByRole("button", { name: "Remove Fernhill Radio" }).click();
   await expect(row("Fernhill Radio")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
