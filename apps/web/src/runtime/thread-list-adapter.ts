@@ -7,7 +7,8 @@ import {
 } from "@assistant-ui/react";
 import { createAssistantStream } from "assistant-stream";
 import { useMemo } from "react";
-import { api, jsonBody } from "@/lib/api";
+import { toast } from "sonner";
+import { ApiError, api, jsonBody } from "@/lib/api";
 import { useChatSettings } from "@/stores/chat-settings";
 
 type RemoteThreadMetadata = Awaited<ReturnType<RemoteThreadListAdapter["fetch"]>>;
@@ -136,7 +137,16 @@ export const threadListAdapter: RemoteThreadListAdapter = {
     return { remoteId: thread.id };
   },
   async fetch(remoteId) {
-    return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));
+    try {
+      return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));
+    } catch (error) {
+      // An address or an old notification can name a chat that's gone. A new one opens then.
+      if (error instanceof ApiError && error.status === 404) {
+        window.history.replaceState(window.history.state, "", "/");
+        toast("That chat isn't there any more, so this is a new one.");
+      } else toast.error("Couldn't open that chat. Reload the page to try again.");
+      throw error;
+    }
   },
   rename: (remoteId, title) => patchThread(remoteId, { title }),
   archive: (remoteId) => patchThread(remoteId, { status: "archived" }),
