@@ -167,6 +167,8 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Scheduled prompts.** Daily, weekdays, weekly or hourly; Run now; quiet mode that
   notifies only when something needs the owner.
 - **Infrastructure page and debug panel.** CPU, memory, Alfred's own use, Ollama models.
+- **The phone's back button** closes what covers the page (`hooks/use-back-closes.ts`): the chat list,
+  search, a research answer's sources and hands-free talking. Settings has steps of its own (`settings/route.ts`).
 - **Phone.** Home-screen shortcuts (Talk to Alfred, New chat), Android share target,
   keyboard-safe layout.
 - **Voice.** Alfred as Home Assistant's conversation agent, replacing Google Home:
@@ -234,8 +236,7 @@ Other work:
    try), and Android's own low-power listening if Google opens it to other assistants. Controlling
    any app by reading and tapping the screen was left out on purpose.
 5. **What the check-up finds** on the owner's own model, once they've run it.
-6. **Smaller things seen in the web app** on December 28, not fixed yet: the phone's back button leaves
-   the page when the chat list is open; mail and calendar cards show "14:00" where Today says "2:00 PM";
+6. **Smaller things seen in the web app** on December 28, not fixed yet: mail and calendar cards show "14:00" where Today says "2:00 PM";
    a link to a deleted chat opens an empty one without a word; "Mark as paid" has no undo; the cross
    and the thumbs-down beside bills, returns and emails look alike on a phone.
 

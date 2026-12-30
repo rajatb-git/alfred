@@ -9,6 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useBackCloses } from "@/hooks/use-back-closes";
 import { SiteIcon, staggerItem } from "./parts";
 import { hostOf, plainText } from "./sources";
 
@@ -22,6 +23,7 @@ export function SourcesSheet({
   onOpenChange: (open: boolean) => void;
   result: DeepResearchToolResult;
 }) {
+  useBackCloses(open, () => onOpenChange(false));
   const failed = result.failed ?? [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
