@@ -1,13 +1,13 @@
 import { BUILTIN_TOOLSETS, type ScheduleRecord, type ToolsetId } from "@alfred/shared";
 import type { UIMessage } from "ai";
-import { startReply } from "../chat/route";
+import { isFinished, startReply, wasStopped } from "../chat/route";
 import { newId } from "../lib/ids";
 import { listServers } from "../mcp/store";
 import { decide } from "../notifications/decide";
 import { sendPush } from "../push/push";
 import type { Services } from "../services";
-import { createThread, upsertMessage } from "../threads/store";
-import { dueSchedules, markFailed, markQuiet, markStarted } from "./store";
+import { createThread, getThread, listMessages, upsertMessage } from "../threads/store";
+import { dueSchedules, listSchedules, markFailed, markQuiet, markStarted } from "./store";
 
 const CHECK_EVERY_MS = 30_000;
 const PUSH_LENGTH = 240;
@@ -33,6 +33,16 @@ export function pushText(message: UIMessage | undefined, length = PUSH_LENGTH): 
     .replace(/\s+/g, " ")
     .trim();
   return text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
+}
+
+async function failed(
+  s: Services,
+  { id, name }: ScheduleRecord,
+  chatId: string,
+  error: string,
+): Promise<void> {
+  await markFailed(s.db, id, error);
+  await sendPush(s.db, { title: name, body: `It didn't run: ${error}`, url: `/chat/${chatId}` });
 }
 
 /**
@@ -69,14 +79,7 @@ export async function runSchedule(
     ...BUILTIN_TOOLSETS,
     ...servers.map((server) => `mcp:${server.id}` as const),
   ];
-  const fail = async (error: string) => {
-    await markFailed(s.db, schedule.id, error);
-    await sendPush(s.db, {
-      title: schedule.name,
-      body: `It didn't run: ${error}`,
-      url: `/chat/${chatId}`,
-    });
-  };
+  const fail = (error: string) => failed(s, schedule, chatId, error);
 
   const reply = await startReply(s, {
     id: chatId,
@@ -93,6 +96,13 @@ export async function runSchedule(
     let title = schedule.name;
     let body = pushText(message);
     if (!body) return fail("Alfred didn't write an answer. Check that Ollama is running.");
+    if (!isFinished(message)) {
+      return fail(
+        wasStopped(message)
+          ? "The answer was stopped. The chat has what there is of it."
+          : "The answer got cut off part way. Check that Ollama is running. The chat has what there is of it.",
+      );
+    }
     // A wait for the owner's OK always goes out.
     if (schedule.onlyWhenNeeded && body !== WAITING) {
       const decision = await decide(
@@ -118,15 +128,32 @@ export async function runSchedule(
   return { chatId, done };
 }
 
+/** Tells of runs that were cut off by a restart, as nothing comes of those. */
+export async function tellOfCutOff(s: Services): Promise<void> {
+  for (const schedule of await listSchedules(s.db)) {
+    const { lastChatId, lastError } = schedule;
+    if (!lastChatId || lastError || !(await getThread(s.db, lastChatId))) continue;
+    const answer = (await listMessages(s.db, lastChatId))
+      .map(({ content }) => content as UIMessage)
+      .find(({ role }) => role === "assistant");
+    if (isFinished(answer) || wasStopped(answer)) continue;
+    const error = "Alfred restarted before the answer was done. Press Run now to have it again.";
+    await failed(s, schedule, lastChatId, error);
+  }
+}
+
 let timer: ReturnType<typeof setInterval> | undefined;
 let checking = false;
 
 /** Runs the schedules that are due, one at a time, then checks again every half minute. */
 export function startScheduler(s: Services): void {
+  let hasLooked = false;
   const check = async () => {
     if (checking) return;
     checking = true;
     try {
+      if (!hasLooked) await tellOfCutOff(s);
+      hasLooked = true;
       for (const schedule of await dueSchedules(s.db, new Date())) {
         const { done } = await runSchedule(s, schedule);
         await done;

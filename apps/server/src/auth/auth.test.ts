@@ -3,6 +3,7 @@ import type { AuthStatus } from "@alfred/shared";
 import { describe, expect, it } from "vitest";
 import { createHarness, json, TEST_PASSWORD } from "../testing/harness";
 import { hashPassword, verifyPassword } from "./password";
+import { setPassword } from "./password-store";
 import { LOGIN_MAX_FAILURES } from "./routes";
 import { setupCodePath } from "./setup-code";
 
@@ -40,6 +41,15 @@ describe("auth routes", () => {
       body: JSON.stringify({ password: TEST_PASSWORD }),
     });
     expect(blocked.status).toBe(429);
+  });
+
+  it("lets a new password in at once, after too many wrong ones", async () => {
+    const h = await createHarness();
+    const login = (password: string) => h.anonymous("/api/auth/login", json({ password }));
+    for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await login("wrong password");
+    expect((await login(TEST_PASSWORD)).status).toBe(429);
+    await setPassword(h.services, "another long password");
+    expect((await login("another long password")).status).toBe(200);
   });
 
   it("guards Alfred and Mastra routes, and the cookie unlocks them", async () => {

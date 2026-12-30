@@ -1,8 +1,9 @@
-import type { AlfredMessageMetadata, MessageRecord } from "@alfred/shared";
+import { type AlfredMessageMetadata, ANSWERED_ALREADY, type MessageRecord } from "@alfred/shared";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2Icon, SquareIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useDrafts } from "@/features/composer/drafts";
 import { api } from "@/lib/api";
@@ -51,22 +52,74 @@ export function useWritingElsewhere(): boolean {
 
 /** What browsers say when the connection drops part way, in Chrome, Safari and Firefox. */
 const DROPPED = /network ?error|failed to fetch|load failed|connection was lost|input stream/i;
-export const isDropped = (error: unknown) =>
-  DROPPED.test((error as { message?: string } | undefined)?.message ?? String(error));
+const messageOf = (error: unknown) =>
+  (error as { message?: string } | undefined)?.message ?? String(error);
+export const isDropped = (error: unknown) => DROPPED.test(messageOf(error));
 
-/** Whether the open chat's last reply lost its connection. The server carries on writing it. */
-function useCutOff(): boolean {
-  return useAuiState((s) => {
+/** Shown under a message that found no connection. */
+export const NOT_SENT =
+  "This didn't get to Alfred, as he can't be reached. Check your connection, then try again.";
+
+/** What went wrong with the open chat's last reply. */
+const useLastError = () =>
+  useAuiState((s) => {
     const status = s.thread.messages.at(-1)?.status;
-    return status?.type === "incomplete" && status.reason === "error" && isDropped(status.error);
+    return status?.type === "incomplete" && status.reason === "error"
+      ? messageOf(status.error)
+      : undefined;
   });
+
+/** Whether the open chat's last reply lost its connection. The server may carry on writing it. */
+function useCutOff(): boolean {
+  const error = useLastError();
+  return error !== undefined && (error === NOT_SENT || isDropped(error));
+}
+
+type Parts = { parts?: { toolCallId?: string; state?: string }[] };
+const isWaitingState = (state?: string) =>
+  state === undefined || /^(input-|approval-requested)/.test(state);
+
+/**
+ * Whether what waits for a yes or no here was answered on another device. Looked at every few
+ * seconds while it waits, and when this page is looked at again.
+ */
+function useAnsweredElsewhere(chatId: string | undefined): boolean {
+  const waiting = useAuiState((s) =>
+    s.thread.messages
+      .at(-1)
+      ?.content.flatMap((part) =>
+        part.type === "tool-call" && part.approval && part.approval.approved === undefined
+          ? [part.toolCallId]
+          : [],
+      )
+      .join(),
+  );
+  const { data: stored = [] } = useQuery({
+    queryKey: ["answered", chatId, waiting],
+    queryFn: () =>
+      api<MessageRecord[]>(`/api/threads/${encodeURIComponent(chatId ?? "")}/messages`),
+    enabled: Boolean(chatId && waiting),
+    refetchInterval: 5000,
+    refetchOnWindowFocus: "always",
+  });
+  const parts = stored.flatMap(({ content }) => (content as Parts).parts ?? []);
+  return (
+    Boolean(waiting) &&
+    parts.some(
+      ({ toolCallId, state }) =>
+        toolCallId && waiting!.split(",").includes(toolCallId) && !isWaitingState(state),
+    )
+  );
 }
 
 /** Puts messages that were waiting to send back in the box, ahead of anything typed there. */
 function takeBack(aui: ReturnType<typeof useAui>, chat: string, prompts: string[]) {
   useDrafts.getState().saveWaiting(chat, []);
   const typed = aui.composer().getState().text;
-  aui.composer().setText([...prompts, typed].filter(Boolean).join("\n\n"));
+  const text = [...prompts, typed].filter(Boolean).join("\n\n");
+  // Kept as unsent too, as the box is a new one once the chat has loaded again.
+  useDrafts.getState().save(chat, text);
+  aui.composer().setText(text);
 }
 
 /**
@@ -102,17 +155,37 @@ export function StillWriting() {
       clearInterval(timer);
       queryClient.setQueryData(queryKeys.running, running);
       if (running.includes(chatId)) return;
-      // Only a reply that was finished replaces the error: half of one, after a crash, would hide it.
       const saved = await api<MessageRecord[]>(
         `/api/threads/${encodeURIComponent(chatId)}/messages`,
-      );
-      const last = saved.at(-1)?.content as { metadata?: AlfredMessageMetadata } | undefined;
-      if (last?.metadata?.durationMs) await aui.threads().reloadMainThread();
+      ).catch(() => []);
+      // One that never got there is only on this page, and loading the chat would take it away.
+      const mine = aui
+        .thread()
+        .getState()
+        .messages.findLast(({ role }) => role === "user");
+      if (!saved.some(({ id }) => id === mine?.id)) return;
+      // Only a reply that was finished replaces the error: half of one, after a crash, would hide it.
+      // One that waits for a yes, which didn't get there, has its buttons again.
+      const last = saved.at(-1)?.content as Parts & { metadata?: AlfredMessageMetadata };
+      const waits = last.parts?.some(({ state }) => state === "approval-requested");
+      if (last.metadata?.durationMs || waits) await aui.threads().reloadMainThread();
     };
     const timer = window.setInterval(() => void look(), 3000);
     void look();
     return () => clearInterval(timer);
   }, [aui, chatId, cutOff]);
+
+  // Answered on another device: show what came of it.
+  const isAnswered = useAnsweredElsewhere(chatId);
+  const isLate = useLastError() === ANSWERED_ALREADY;
+  useEffect(() => {
+    if (!chatId || (!isAnswered && !isLate)) return;
+    if (isLate) toast.info(ANSWERED_ALREADY);
+    // The rest of the reply doesn't come to this page.
+    sentHere.delete(chatId);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.running });
+    void aui.threads().reloadMainThread();
+  }, [aui, chatId, isAnswered, isLate]);
 
   // Messages sent while this reply was being written, saved before the page went away.
   const waiting = useDrafts((s) => (chatId ? s.waiting[chatId] : undefined)) ?? [];

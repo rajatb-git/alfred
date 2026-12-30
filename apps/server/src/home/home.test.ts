@@ -251,6 +251,21 @@ describe("the Home Assistant tools", () => {
     expect(odd.error).toMatch(/isn't a service name/);
   });
 
+  it("never says that a device it can't reach did something", async () => {
+    await connected();
+    home.entity("light.lounge_lamp")!.state = "unavailable";
+    const call = (entity_id: string[]) =>
+      run<HomeServiceResult>(homeCallServiceTool, {
+        domain: "light",
+        service: "turn_off",
+        entity_id,
+      });
+    const lamp = await call(["light.lounge_lamp"]);
+    expect(lamp.error).toMatch(/^Home Assistant can't reach .*, so nothing changed there\. Check/);
+    const both = await call(["light.lounge_lamp", "light.kitchen"]);
+    expect(both.error).toContain("The rest is done.");
+  });
+
   it("lists services, with fields for one domain", async () => {
     await connected();
     const all = await run<HomeServicesResult>(homeListServicesTool, {});

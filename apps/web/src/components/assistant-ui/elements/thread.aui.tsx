@@ -1,5 +1,6 @@
 "use client";
 
+import type { AlfredMessageMetadata } from "@alfred/shared";
 import {
   ActionBarMorePrimitive,
   ActionBarPrimitive,
@@ -986,6 +987,7 @@ const AssistantMessage: FC = () => {
         <AuiIf condition={isStoppedReply}>
           <span className="text-muted-foreground me-2 text-xs">Stopped</span>
         </AuiIf>
+        <CutOff />
         <AuiIf condition={isThoughtOnly}>
           <span className="text-muted-foreground me-2 text-xs">No answer came back</span>
         </AuiIf>
@@ -1000,6 +1002,26 @@ const AssistantMessage: FC = () => {
 const isStoppedReply = (s: AssistantState) =>
   (s.message.status?.type === "incomplete" && s.message.status.reason === "cancelled") ||
   (s.message.metadata.custom as { stopped?: boolean } | undefined)?.stopped === true;
+
+/**
+ * Under a reply that ended part way, as when Ollama stopped or Alfred restarted. While the page is
+ * open its error says so; this is for when it's opened again.
+ */
+const CutOff: FC = () => {
+  const isCut = useAuiState((s) => {
+    const { modelId, durationMs, finishReason, stopped } = (s.message.metadata.custom ??
+      {}) as AlfredMessageMetadata;
+    const isWhole = durationMs && finishReason !== "error";
+    return Boolean(s.message.status?.type === "complete" && modelId && !isWhole && !stopped);
+  });
+  const writingElsewhere = useWritingElsewhere();
+  if (!isCut || writingElsewhere) return null;
+  return (
+    <span className="text-rose me-2 text-xs">
+      This answer was cut off. Try again to have all of it.
+    </span>
+  );
+};
 
 /** A finished reply with reasoning and nothing after it: small models do this now and then. */
 const isThoughtOnly = (s: AssistantState) =>

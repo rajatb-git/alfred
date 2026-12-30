@@ -49,6 +49,9 @@ Each line is working, tested, and described for the owner in `docs/status-report
 - **Returns, tax forms and unanswered email** (`returns/`, `tax/`, `replies/`), each read by the
   model and checked in code. They share `google/gmail/watch.ts` for the switch, the half-hourly
   look and its errors.
+- **When a reply doesn't end well** (`chat/route.ts`): `isFinished` tells a whole answer from one that was
+  cut off, for the chat, voice and scheduled prompts. `catchUp` brings what a page sends up to date: messages
+  that never got here are kept, and what another device answered stays answered (`isBehind`).
 - **Today** (`brief/`): `collect.ts` gathers the day without the model, which only writes the
   opening line, kept if every name and number in it is real.
 - **What matters today** (`brief/watch.ts`, `brief/flights.ts`, `features/brief/DayCard.tsx`): the card

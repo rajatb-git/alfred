@@ -25,7 +25,7 @@ test("a link to a deleted chat says it's gone, and opens a new one", async ({ pa
   await page.request.delete(`/api/threads/${address.split("/").at(-1)}`);
 
   await page.goto(address);
-  await expect(page.getByText("That chat isn't there any more")).toHaveCount(1);
+  await expect(page.getByText("Alfred doesn't have that chat")).toHaveCount(1);
   await expect(page).toHaveURL(/\/$/);
   await send(page, "Carry on in a new one");
   await expect(page.getByText("You said: Carry on in a new one.")).toBeVisible();

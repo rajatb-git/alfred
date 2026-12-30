@@ -115,6 +115,45 @@ test("asks before unlocking the door or opening the garage", async ({ page }) =>
   await expect(page.getByText("Front Door is locked.")).toBeVisible();
 });
 
+test("a yes on one device shows on the other, which can't answer again", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await withHome(page);
+  await send(page, "Unlock the front door");
+  const card = { name: /^Unlock Front door$/i };
+  await expect(page.getByRole("region", card).getByText("Locks always wait")).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/thr_/);
+
+  // Pressed without a connection, the button is there again afterwards.
+  await page.context().setOffline(true);
+  const here = page.getByRole("region", card);
+  await here.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(page.getByText(/^This didn't get to Alfred/)).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(here.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
+
+  const other = await browser.newContext({ storageState: await page.context().storageState() });
+  const phone = await other.newPage();
+  await phone.goto(page.url());
+  const there = phone.getByRole("region", card);
+  await there.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(there.getByText("Unlocked Front Door")).toBeVisible();
+
+  await expect(page.getByRole("region", card).getByText("Unlocked Front Door")).toBeVisible();
+  await expect(page.getByText("Front Door is unlocked.")).toBeVisible();
+  await phone.reload();
+  await expect(there.getByText("Unlocked Front Door")).toBeVisible();
+  await other.close();
+  await send(page, "Lock the front door");
+  await page
+    .getByRole("region", { name: /^Lock Front door$/i })
+    .getByRole("button", { name: "Lock", exact: true })
+    .click();
+  await expect(page.getByText("Front Door is locked.")).toBeVisible();
+});
+
 test("asks about two actions in turn, and a message in between leaves the first as done", async ({
   page,
 }) => {

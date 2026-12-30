@@ -8,6 +8,7 @@ import {
 import { createAssistantStream } from "assistant-stream";
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { notCreated } from "@/features/composer/drafts";
 import { ApiError, api, jsonBody } from "@/lib/api";
 import { useChatSettings } from "@/stores/chat-settings";
 
@@ -132,18 +133,22 @@ export const threadListAdapter: RemoteThreadListAdapter = {
     const threads = await api<ThreadRecord[]>("/api/threads");
     return { threads: threads.map(toMetadata) };
   },
+  // With an id from here, a first message without a connection stays on the screen, to try again.
   async initialize() {
-    const thread = await api<ThreadRecord>("/api/threads", jsonBody({}));
-    return { remoteId: thread.id };
+    const random = crypto.getRandomValues(new Uint8Array(20));
+    const id = `thr_${Array.from(random, (byte) => (byte % 36).toString(36)).join("")}`;
+    await api("/api/threads", jsonBody({ id })).catch(() => notCreated.add(id));
+    return { remoteId: id };
   },
   async fetch(remoteId) {
     try {
       return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));
     } catch (error) {
-      // An address or an old notification can name a chat that's gone. A new one opens then.
+      // A deleted chat's address or notification, or a chat that began without a connection and
+      // never got to Alfred. A new one opens then.
       if (error instanceof ApiError && error.status === 404) {
         window.history.replaceState(window.history.state, "", "/");
-        toast("That chat isn't there any more, so this is a new one.");
+        toast("Alfred doesn't have that chat, so this is a new one.");
       } else toast.error("Couldn't open that chat. Reload the page to try again.");
       throw error;
     }

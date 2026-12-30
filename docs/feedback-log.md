@@ -2,6 +2,54 @@
 
 What people who tried Alfred ran into, and what became of it. Newest round first.
 
+## December 29, 2026, afternoon: a week in which things break
+
+One tester lived with Ollama stopping, a revoked Google account, a device out of reach, restarts, no signal, and two devices open at once. Approvals survived a restart, nothing was sent twice, and Google's and iCloud's own messages were clear.
+
+### Fixed
+
+| How bad | What happened                                                                                                   | Now                                                                                                             |
+| ------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 5       | An email sent from the phone turned into "Not sent" once the computer, which still showed the buttons, was used | The computer shows what came of it within seconds, and an older copy can't take a result away                   |
+| 5       | A message sent without a connection was gone once it was back, or at once in a new chat                         | It stays, says that it didn't get to Alfred, and can be sent again. After closing the page it's back in the box |
+| 5       | With one of two Google accounts signed out, Today left out its meetings without a word                          | It says whose calendar or to-dos it couldn't look at                                                            |
+| 5       | A reminder that couldn't go out was deleted, and one that came hours late didn't say so                         | It stays until it has gone out, and says "This was for 3:00 PM"                                                 |
+| 4       | Half an answer looked, sounded and was notified like a whole one after Ollama stopped or Alfred restarted       | The chat says it was cut off, out loud he says so, and a scheduled prompt says that it didn't run               |
+| 4       | "Turned off" for a lamp that's out of reach, and "Locked" for a lock                                            | "Home Assistant can't reach Lounge Lamp, so nothing changed there"                                              |
+| 4       | After an error he went on out of sight, and added one to-do ten times                                           | He stops at an error. The note that tells him to call the tool goes once he has                                 |
+| 4       | "Try again" added the to-do a second time                                                                       | He's told what the last try has done                                                                            |
+| 3       | "Internal Server Error", "Not Found" and raw JSON in the chat                                                   | What Ollama says, in words, such as too little memory. He's back within seconds of Ollama                       |
+| 3       | The Settings list said "2 Google accounts" with one signed out, and nothing of a revoked Home Assistant token   | "1 of 2 Google accounts signed out", and "Home Assistant doesn't answer"                                        |
+| 2       | After too many wrong passwords, a new one from `alfred set-password` had to wait too                            | It works at once                                                                                                |
+| 2       | The card named the chat, "turn off the kitchen light", while the lock was waiting                               | "Should I lock the front door?"                                                                                 |
+
+### Not changed
+
+- No notification comes when Home Assistant's token is revoked. The Settings list says so, and he does when he's asked something about the house.
+
+## December 29, 2026, afternoon: the phone in the kitchen and the pocket
+
+Another tester used the Android app for 45 minutes on a pretend phone, and tried to break the line in which messages wait. It held: five people at once, a busy group, two calls in a row and do not disturb each came out in order, once.
+
+### Fixed
+
+| How bad | What happened                                                                                                      | Now                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 5       | A call right after "yes" cancelled the answer he was just sending, or the directions, and nobody said so           | He stops talking, and does it all the same                                                                          |
+| 4       | "Text J I'm late" got "Alfred can't be reached", as the server failed on a name that's too short                   | He asks who it's for                                                                                                |
+| 4       | A message that a call cut off was never told again                                                                 | It's told again after the call                                                                                      |
+| 4       | "What's the next step?" twenty seconds later had forgotten the recipe                                              | The conversation goes on for ten minutes. Not after a question that needed a yes, so a later yes can't count for it |
+| 3       | He told of a message that he'd just read out, or that was just answered                                            | It counts as heard                                                                                                  |
+| 3       | "What does it say?" or "yes", said while he was still telling it, went without the message                         | He knows which one it was. Cutting in, they can also ask for something else                                         |
+| 3       | One summary that hung kept everyone waiting for three minutes                                                      | After 45 seconds he says who wrote, and goes on                                                                     |
+| 2       | A message that was changed while it was summed up was told as it was before                                        | It's looked at again                                                                                                |
+| 3       | With the phone asleep in a pocket, the wait before he tells of a message could stand still (from reading the code) | It keeps the phone awake for that long                                                                              |
+
+### Not changed
+
+- After a message he told by himself, words he can't make out still end it without a word. Asking again after every message in a noisy car would be worse.
+- Alarms, music, a locked phone and a phone that's really asleep can't be tried on the pretend phone.
+
 ## December 29, 2026, midday: a day of flying
 
 One tester went through seven trips by hand, from the evening before until the hotel, with delays, a change of planes, a night flight and services that didn't answer. Every "Leave by" was right to the minute, and every time was on the right airport's clock.

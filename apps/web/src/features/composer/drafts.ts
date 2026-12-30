@@ -34,6 +34,21 @@ export const useDrafts = create<DraftsState>()(
   ),
 );
 
+/** New chats the server doesn't know of yet, as there was no connection when they began. */
+export const notCreated = new Set<string>();
+
+/** Keeps a message that didn't get to Alfred, so it's back in the box when its chat is opened again. */
+export function keepUnsent(chat: string, text: string) {
+  if (text) useDrafts.getState().save(notCreated.has(chat) ? "new" : chat, text);
+}
+
+/** Once it did get there. */
+export function forgetUnsent(chat: string, text: string) {
+  notCreated.delete(chat);
+  const { drafts, save } = useDrafts.getState();
+  for (const key of ["new", chat]) if (text && drafts[key] === text) save(key, "");
+}
+
 /**
  * Puts a chat's unsent text back in the box when the chat opens, and forgets it once sent.
  * Returns what to call as the owner types.

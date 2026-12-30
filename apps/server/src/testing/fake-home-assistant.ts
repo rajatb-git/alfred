@@ -181,6 +181,8 @@ export function createFakeHomeAssistant(options: { token?: string } = {}) {
     const sameDomain = (e: Entity) =>
       domain === "homeassistant" || domainOf(e.entity_id) === domain;
     const targets = entities.filter((e) => {
+      // The real one skips these without a word.
+      if (e.state === "unavailable") return false;
       if (ids.includes("all")) return sameDomain(e);
       if (ids.length) return ids.includes(e.entity_id);
       if (areas.length) return areas.includes(e.area.toLowerCase()) && sameDomain(e);

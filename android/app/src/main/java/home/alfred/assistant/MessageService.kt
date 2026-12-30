@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -32,6 +33,8 @@ private val OWN_SOUND = setOf(
 /** People often send a few in a row, which are read together. */
 private const val WAIT_MS = 2_500L
 private const val BUSY_MS = 5_000L
+/** Long enough to sum one up and open, with the phone asleep in a pocket. */
+private const val AWAKE_MS = 60_000L
 /** He takes a moment to open, on a slow phone a long one. */
 private const val OPENING_MS = 15_000L
 private const val MOST = 20
@@ -67,6 +70,13 @@ class MessageService : NotificationListenerService() {
     private val waiting = linkedMapOf<String, Long>()
     /** From summing one up until he says it, as the next one mustn't overtake it. */
     private var isTelling = false
+    /** The one he told last, and from when on its messages were new. */
+    private var last: Pair<String, Long>? = null
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alfred:messages")
+            .apply { setReferenceCounted(false) }
+    }
     private var opensUntil = 0L
     private val next = Runnable { tellNext() }
 
@@ -86,6 +96,7 @@ class MessageService : NotificationListenerService() {
 
     override fun onNotificationPosted(posted: StatusBarNotification) {
         if (Prefs(this).readOut == ReadOut.NEVER || !isMessage(posted.notification)) return
+        if (toTell(posted.key) != null) awake.acquire(AWAKE_MS)
         waiting[posted.key] = SystemClock.uptimeMillis() + WAIT_MS
         handler.postDelayed(next, WAIT_MS)
     }
@@ -147,7 +158,28 @@ class MessageService : NotificationListenerService() {
         }
         val filled = Intent().also { RemoteInput.addResultsToIntent(action.remoteInputs, it, answer) }
         action.actionIntent.send(this, 0, filled)
+        heard(listOf(key))
         return true
+    }
+
+    /** They've heard or answered these, up to when they asked, so he doesn't tell of them again. */
+    fun heard(keys: List<String>, until: Long = System.currentTimeMillis()) {
+        for (posted in shown().filter { it.key in keys }) {
+            val newest = linesOf(posted.notification).filter { it.at <= until }.maxOfOrNull { it.at } ?: continue
+            readUntil[posted.key] = maxOf(newest, readUntil[posted.key] ?: 0)
+        }
+    }
+
+    /** The phone rang while he told of one, so he does it again after the call. */
+    fun tellAgain() {
+        val (key, since) = last ?: return
+        readUntil[key] = since
+        // Ahead of what came during the call.
+        val others = waiting - key
+        waiting.clear()
+        waiting[key] = SystemClock.uptimeMillis()
+        waiting += others
+        handler.postDelayed(next, BUSY_MS)
     }
 
     /** The message, while it's still there and may be told of now. */
@@ -185,40 +217,49 @@ class MessageService : NotificationListenerService() {
         tellNext()
     }
 
+    /** What others wrote in a conversation since he last told of it. */
+    private fun freshIn(posted: StatusBarNotification) = linesOf(posted.notification)
+        .filter { it.sender != null && it.at > (readUntil[posted.key] ?: startedAt) }
+
     private fun readOut(key: String) {
         val posted = toTell(key) ?: return
-        val since = readUntil[key] ?: startedAt
-        val fresh = linesOf(posted.notification).filter { it.sender != null && it.at > since }
+        val fresh = freshIn(posted)
         if (fresh.isEmpty()) return
-        val until = fresh.maxOf { it.at }
         isTelling = true
+        awake.acquire(AWAKE_MS)
         val several = fresh.map { it.sender }.distinct().size > 1
         val from = groupOf(posted)?.takeIf { several } ?: fromOf(posted)
         val app = appOf(posted)
         val whoWrote = getString(if (several) R.string.messages_waiting else R.string.message_waiting, from, app)
         val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (isLocked && !Prefs(this).answersLocked) return announce(key, whoWrote, whoWrote, false, until)
+        if (isLocked && !Prefs(this).answersLocked) return announce(key, whoWrote, whoWrote, false, fresh)
         val canReply = replyOf(posted.notification) != null
         thread {
             val gist = gistOf(this, from, fresh.map { if (several) "${it.sender}: ${it.text}" else it.text })
             // Without it he says who wrote, and what they wrote can still be asked for.
             val words = if (gist == null) whoWrote else getString(R.string.new_message, from, app, gist)
             val all = if (canReply) "$words ${getString(R.string.answer_question)}" else words
-            handler.post { announce(key, all, whoWrote, canReply, until) }
+            handler.post { announce(key, all, whoWrote, canReply, fresh) }
         }
     }
 
-    private fun announce(key: String, words: String, whileLocked: String, canReply: Boolean, until: Long) {
+    private fun announce(key: String, words: String, whileLocked: String, canReply: Boolean, fresh: List<Line>) {
         // Summing it up took a while, and they may be in a call by now.
         if (isBusy()) {
-            handler.postDelayed({ announce(key, words, whileLocked, canReply, until) }, BUSY_MS)
+            handler.postDelayed({ announce(key, words, whileLocked, canReply, fresh) }, BUSY_MS)
             return
         }
         isTelling = false
         handler.postDelayed(next, BUSY_MS)
         // Read by now, or do not disturb came on. Then it comes along with the next one from them.
-        if (toTell(key) == null) return
-        readUntil[key] = until
+        val posted = toTell(key) ?: return
+        // Heard or changed meanwhile, it's looked at again. What came after it has its own turn.
+        if (freshIn(posted).take(fresh.size).map { it.text } != fresh.map { it.text }) {
+            waiting[key] = SystemClock.uptimeMillis()
+            return
+        }
+        last = key to (readUntil[key] ?: startedAt)
+        readUntil[key] = fresh.maxOf { it.at }
         opensUntil = SystemClock.uptimeMillis() + OPENING_MS
         AssistantService.readOut(words, whileLocked, canReply)
     }

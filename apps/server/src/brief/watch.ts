@@ -8,6 +8,7 @@ import { allMailClients } from "../icloud/client";
 import { listFacts } from "../memory/store";
 import { createChatModel, resolveDefaultModelId } from "../models/registry";
 import { listTrips } from "../trips/store";
+import { describeAction, waitingParts } from "../voice/routes";
 import { alertsFor } from "../weather/forecast";
 import { collect } from "./collect";
 import { ONLY_AT_SEA, watchFlights } from "./flights";
@@ -35,20 +36,20 @@ async function watchWeather(db: Db): Promise<Watched[]> {
 /** Chats of the last days in which Alfred waits for a yes or no, such as to send an email. */
 async function waitingChats(db: Db): Promise<Watched[]> {
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const rows = await all<{ id: string; title: string | null }>(
+  const rows = await all<{ id: string; title: string | null; content: string }>(
     db,
-    `SELECT t.id, t.title FROM threads t JOIN messages m ON m.thread_id = t.id
+    `SELECT t.id, t.title, m.content FROM threads t JOIN messages m ON m.thread_id = t.id
      WHERE t.id NOT LIKE 'voice-%' AND t.updated_at > ? AND m.content LIKE '%"approval-requested"%'
        AND m.created_at = (SELECT MAX(created_at) FROM messages WHERE thread_id = t.id)
      ORDER BY t.updated_at DESC LIMIT 1`,
     [since],
   );
-  return rows.map(({ id, title }) => ({
+  return rows.map(({ id, title, content }) => ({
     id: `chat ${id}`,
     topic: "Waiting for your OK",
     level: "watch",
-    title: title ?? "A chat",
-    says: "Nothing has been done yet. Alfred waits for your yes or no in this chat.",
+    title: `Should I ${waitingParts(JSON.parse(content)).map(describeAction).join(", and ")}?`,
+    says: `Nothing has been done yet. Alfred waits for your yes or no in ${title ? `“${title}”` : "this chat"}.`,
     reasons: [],
     url: `/chat/${encodeURIComponent(id)}`,
   }));

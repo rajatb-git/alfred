@@ -107,14 +107,15 @@ export function authRoutes(s: Services) {
   });
 
   app.post("/login", async (c) => {
-    const key = clientKey(c, s.config.trustProxy);
+    const hash = await getPasswordHash(s);
+    // Counted for each password, so a new one from `alfred set-password` works at once.
+    const key = `${clientKey(c, s.config.trustProxy)} ${hash}`;
     const gate = limiter.check(key);
     if (!gate.allowed) {
       c.header("Retry-After", String(Math.ceil(gate.retryAfterMs / 1000)));
       return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);
     }
     const body = passwordBody.safeParse(await c.req.json().catch(() => null));
-    const hash = await getPasswordHash(s);
     if (!hash) return c.json({ error: "No password set yet" }, 409);
     if (!body.success || !(await verifyPassword(body.data.password, hash))) {
       limiter.fail(key);
