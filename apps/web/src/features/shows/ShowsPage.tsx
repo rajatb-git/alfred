@@ -6,13 +6,14 @@ import type {
   ShowsState,
   ShowView,
 } from "@alfred/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftIcon,
   CheckIcon,
   ChevronDownIcon,
   HeartIcon,
   type LucideIcon,
+  RefreshCwIcon,
   SearchIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
@@ -367,10 +368,17 @@ function AddShow({ known }: { known: string[] }) {
 /** What they may like, side by side, each with why. */
 function Suggestions() {
   const change = useChange();
-  const { data, error, isPending } = useQuery({
-    queryKey: suggestionsKey,
-    queryFn: () => api<ShowSuggestion[]>("/api/shows/suggestions"),
+  /** Shown already, when they asked for others. */
+  const [skip, setSkip] = useState<string[]>([]);
+  const { data, error, isPending, isFetching } = useQuery({
+    queryKey: [...suggestionsKey, skip],
+    queryFn: () =>
+      api<ShowSuggestion[]>(
+        `/api/shows/suggestions${skip.length ? `?${new URLSearchParams({ skip: skip.join() })}` : ""}`,
+      ),
     staleTime: 10 * 60_000,
+    // The ones before stay until the others are there.
+    placeholderData: keepPreviousData,
   });
   if (error) return <p className="text-rose mt-1.5 text-sm">{error.message}</p>;
   if (isPending) {
@@ -381,7 +389,7 @@ function Suggestions() {
       </p>
     );
   }
-  if (!data.length) {
+  if (!data.length && !skip.length) {
     return (
       <p className="text-muted-foreground mt-1.5 text-sm">
         Add a few you've seen, and say which ones you loved. Then Alfred has something to go by.
@@ -389,57 +397,74 @@ function Suggestions() {
     );
   }
   return (
-    <ul className="scrollbar-thin -mx-4 mt-3 flex snap-x gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
-      {data.map((show) => (
-        <li key={show.id} className="flex w-40 shrink-0 snap-start flex-col text-sm">
-          <Poster show={show} className="w-40" />
-          <p className="font-display text-foreground mt-2 text-lg leading-tight font-medium">
-            {show.title}
-          </p>
-          <p className="text-muted-foreground mt-0.5">{factsOf(show)}</p>
-          <p className="text-foreground/85 mt-1 flex-1">
-            {show.why}
-            {show.services[0] && (
-              <span className={cn(show.isOnTheirs && "text-verdigris")}>
-                {" "}
-                On {show.services[0]}.
-              </span>
-            )}
-          </p>
-          <div className="mt-2 flex flex-col items-start gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={`Want to watch ${show.title}`}
-              disabled={change.isPending}
-              onClick={() =>
-                change.mutate({
-                  path: "",
-                  init: jsonBody({ kind: show.kind, tmdbId: show.tmdbId, status: "want" }),
-                })
-              }
-            >
-              Want to watch
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-muted-foreground"
-              aria-label={`Don't suggest ${show.title}`}
-              disabled={change.isPending}
-              onClick={() =>
-                change.mutate({
-                  path: "/settings",
-                  init: jsonBody({ dismiss: show.id }, "PUT"),
-                })
-              }
-            >
-              Not interested
-            </Button>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      {data.length === 0 && (
+        <p className="text-muted-foreground mt-1.5 text-sm">
+          That's all for now. Rate more of what you've seen, and there's more to go by.
+        </p>
+      )}
+      <ul className="scrollbar-thin -mx-4 mt-3 flex snap-x gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+        {data.map((show) => (
+          <li key={show.id} className="flex w-40 shrink-0 snap-start flex-col text-sm">
+            <Poster show={show} className="w-40" />
+            <p className="font-display text-foreground mt-2 text-lg leading-tight font-medium">
+              {show.title}
+            </p>
+            <p className="text-muted-foreground mt-0.5">{factsOf(show)}</p>
+            <p className="text-foreground/85 mt-1 flex-1">
+              {show.why}
+              {show.services[0] && (
+                <span className={cn(show.isOnTheirs && "text-verdigris")}>
+                  {" "}
+                  On {show.services[0]}.
+                </span>
+              )}
+            </p>
+            <div className="mt-2 flex flex-col items-start gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Want to watch ${show.title}`}
+                disabled={change.isPending}
+                onClick={() =>
+                  change.mutate({
+                    path: "",
+                    init: jsonBody({ kind: show.kind, tmdbId: show.tmdbId, status: "want" }),
+                  })
+                }
+              >
+                Want to watch
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-muted-foreground"
+                aria-label={`Don't suggest ${show.title}`}
+                disabled={change.isPending}
+                onClick={() =>
+                  change.mutate({
+                    path: "/settings",
+                    init: jsonBody({ dismiss: show.id }, "PUT"),
+                  })
+                }
+              >
+                Not interested
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Button
+        size="sm"
+        variant="outline"
+        className="mt-2"
+        disabled={isFetching}
+        onClick={() => setSkip(data.length ? [...skip, ...data.map(({ id }) => id)] : [])}
+      >
+        <RefreshCwIcon className={cn(isFetching && "animate-spin motion-reduce:animate-none")} />
+        {data.length ? "Show me others" : "Start again"}
+      </Button>
+    </>
   );
 }
 

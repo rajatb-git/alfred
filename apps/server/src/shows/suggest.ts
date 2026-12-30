@@ -12,12 +12,13 @@ const DAY_SECONDS = 86_400;
 
 /**
  * What the owner may like, from what others who like the same watch. All worked out here: a model
- * asked for this makes up titles, and gives ones they've seen.
+ * asked for this makes up titles, and gives ones they've seen. Those in `skip` were shown already,
+ * and they'd like others.
  */
-export async function suggestShows(db: Db): Promise<ShowSuggestion[]> {
+export async function suggestShows(db: Db, skip: string[] = []): Promise<ShowSuggestion[]> {
   const { services: theirs, dismissed } = await showSettings(db);
   const shows = (await allShows(db)).map(({ show }) => show);
-  const left = new Set([...shows.map(({ id }) => id), ...dismissed]);
+  const left = new Set([...shows.map(({ id }) => id), ...dismissed, ...skip]);
   const scores = new Map<string, { found: ShowFound; score: number; from: string[] }>();
   // What they want to see says something too, only less.
   const liked = [...shows].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 40);
