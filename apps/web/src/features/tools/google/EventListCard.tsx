@@ -69,7 +69,7 @@ function EventRow({ event, index, now }: { event: CalendarEventView; index: numb
     <motion.li {...staggerItem(index)} className={cn(past && "opacity-55")}>
       <Wrapper
         {...(href ? { href, target: "_blank", rel: "noopener noreferrer" } : {})}
-        className="hover:bg-accent/60 group/event -mx-2 grid grid-cols-[3.25rem_3px_1fr] gap-x-3 rounded-lg px-2 py-1.5 transition-colors"
+        className="hover:bg-accent/60 group/event -mx-2 grid grid-cols-[4rem_3px_1fr] gap-x-3 rounded-lg px-2 py-1.5 transition-colors"
       >
         <span className="pt-px text-xs tabular-nums leading-5">
           <Times span={span} />

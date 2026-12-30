@@ -37,7 +37,7 @@ describe("Google card formatting", () => {
   });
 
   it("dates mail like an inbox does", () => {
-    expect(mailDate(new Date(2026, 11, 21, 9, 14).toISOString(), now)).toBe("09:14");
+    expect(mailDate(new Date(2026, 11, 21, 9, 14).toISOString(), now)).toBe("9:14 AM");
     expect(mailDate(new Date(2026, 11, 20, 9, 14).toISOString(), now)).toBe("Yesterday");
     expect(mailDate(new Date(2026, 11, 17, 9, 14).toISOString(), now)).toBe("Thu");
     expect(mailDate(new Date(2026, 10, 2).toISOString(), now)).toBe("2 Nov");
@@ -73,7 +73,7 @@ describe("Google card formatting", () => {
 
   it("previews event times the way the server will set them", () => {
     const meeting = spanFromArgs("2026-12-22T10:00", undefined, 45)!;
-    expect(spanText(meeting, now)).toBe("Tomorrow, 10:00 to 10:45");
+    expect(spanText(meeting, now)).toBe("Tomorrow, 10:00 AM to 10:45 AM");
     expect(spanLength(meeting)).toBe("45 min");
 
     const trip = spanFromArgs("2026-12-23", "2026-12-25", undefined)!;
@@ -87,15 +87,17 @@ describe("Google card formatting", () => {
 
     // Moving only the start keeps the length, as the server does.
     const review = spanFromArgs("2026-12-22T14:00", "2026-12-22T15:30", undefined)!;
-    expect(spanText(movedSpan(review, "2026-12-23T09:00"), now)).toBe("Wed 23 Dec, 09:00 to 10:30");
+    expect(spanText(movedSpan(review, "2026-12-23T09:00"), now)).toBe(
+      "Wed 23 Dec, 9:00 AM to 10:30 AM",
+    );
     expect(spanText(movedSpan(trip, "2026-12-28"), now)).toBe("Mon 28 Dec to Wed 30 Dec");
     expect(spanText(movedSpan(review, undefined, "2026-12-22T16:00"), now)).toBe(
-      "Tomorrow, 14:00 to 16:00",
+      "Tomorrow, 2:00 PM to 4:00 PM",
     );
     expect(movedSpan(review)).toBe(review);
 
     const late = spanFromArgs("2026-12-21T22:00", "2026-12-22T01:00", undefined)!;
-    expect(spanText(late, now)).toBe("Today 22:00 to Tomorrow 01:00");
+    expect(spanText(late, now)).toBe("Today 10:00 PM to Tomorrow 1:00 AM");
   });
 });
 

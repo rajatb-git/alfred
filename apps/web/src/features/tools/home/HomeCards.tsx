@@ -457,7 +457,7 @@ export const HomeHistoryCard: ToolCallMessagePartComponent<HistoryArgs, HomeHist
 };
 
 const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** home_logbook: what happened, newest first. */
 export const HomeLogbookCard: ToolCallMessagePartComponent<
