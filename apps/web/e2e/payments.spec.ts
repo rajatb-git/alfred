@@ -56,3 +56,16 @@ test("finds bills and subscriptions in the mail, and says what's due", async ({ 
   await find.click();
   await expect(find).not.toBeChecked();
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the button for what he read wrongly says so, and the rows fit", async ({ page }) => {
+    await signIn(page);
+    // The bills that the test before this one found.
+    await page.goto("/settings/bills");
+    const wrong = page.getByRole("button", { name: "That's wrong: Fernhill Radio" });
+    await expect(wrong.getByText("Wrong", { exact: true })).toBeVisible();
+    await expect(wrong).toBeInViewport({ ratio: 1 });
+  });
+});

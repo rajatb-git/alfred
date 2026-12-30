@@ -302,7 +302,7 @@ All of this happens in the app, under Settings:
 - **Home habits:** needs Home Assistant with its logbook, and a token from an administrator. Alfred
   looks through two weeks of what you did yourself, and offers to automate what you do at about the
   same time most days. The automations are ordinary ones in Home Assistant.
-- **When Alfred reads an email wrongly**, press the thumbs-down beside the bill, return, tax form or
+- **When Alfred reads an email wrongly**, press the thumbs-down ("Wrong" on a phone) beside the bill, return, tax form or
   unanswered email. It goes off the list, and stays under **What you said was wrong** on that page,
   where you can undo it or say which part was wrong.
 - **Models, Check-up:** tries a model on about 50 everyday requests and sample emails, on pretend

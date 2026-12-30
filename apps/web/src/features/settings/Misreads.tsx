@@ -39,7 +39,7 @@ export function WrongButton({
     <Button
       variant="ghost"
       size="icon"
-      className="text-muted-foreground size-8 pointer-coarse:size-10"
+      className="text-muted-foreground size-8 pointer-coarse:h-10 pointer-coarse:w-auto pointer-coarse:px-2"
       aria-label={`That's wrong: ${name}`}
       title="That's wrong"
       disabled={report.isPending}
@@ -48,7 +48,11 @@ export function WrongButton({
       {report.isPending ? (
         <LoaderIcon className="animate-spin motion-reduce:animate-none" />
       ) : (
-        <ThumbsDownIcon />
+        <>
+          <ThumbsDownIcon className="pointer-coarse:hidden" />
+          {/* A phone can't hover to read what a button does, and the cross beside it looks alike. */}
+          <span className="hidden pointer-coarse:inline">Wrong</span>
+        </>
       )}
     </Button>
   );
