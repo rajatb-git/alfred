@@ -81,7 +81,7 @@ export const showRoutes: ProtectedRoutes = (app, s) => {
 
   app.get("/api/shows/suggestions", async (c) => {
     try {
-      return c.json(await suggestShows(s.db));
+      return c.json(await suggestShows(s.db, c.req.query("skip")?.split(",")));
     } catch (error) {
       return c.json({ error: (error as Error).message }, 400);
     }

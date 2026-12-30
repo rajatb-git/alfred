@@ -204,6 +204,10 @@ describe("recommendations", () => {
       why: "Because you picked Paper Moons.",
     });
     expect(others).toEqual([]);
+    const more = await h.request("/api/shows/suggestions?skip=series-103,series-9");
+    expect((await more.json()).map(({ title }: { title: string }) => title)).toEqual([
+      "The Clockmaker",
+    ]);
     expect(await suggest({ kind: "film", max_minutes: 90 })).toBeUndefined();
 
     await h.request("/api/shows/settings", {

@@ -43,6 +43,13 @@ test("keeps what they watch, says what's next, and suggests what they may like",
   await expect(page.getByRole("heading", { name: "Up to date" })).toBeVisible();
   await expect(row).toContainText("Season 2, episode 5 comes");
 
+  // Others than these, until there are none left.
+  await expect(page.getByRole("button", { name: "Want to watch Saltmarsh" })).toBeVisible();
+  await page.getByRole("button", { name: "Show me others" }).click();
+  await expect(page.getByText(/^That's all for now/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Want to watch Saltmarsh" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start again" }).click();
+
   // What's suggested goes on the list, or away for good.
   await page.getByRole("button", { name: "Don't suggest The Long Winter" }).click();
   await expect(page.getByRole("button", { name: "Want to watch The Long Winter" })).toHaveCount(0);
