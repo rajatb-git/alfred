@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlarmClockIcon,
   CheckIcon,
+  ClapperboardIcon,
   CpuIcon,
   LogOutIcon,
   LuggageIcon,
@@ -35,7 +36,7 @@ import { useCurrentModel, useModels } from "@/features/models/useModels";
 import { PAGES } from "@/features/settings/pages";
 import { shortDate } from "@/features/settings/parts";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
-import { openBrief, openMoney, openTrips, showChat } from "@/features/trips/route";
+import { openBrief, openMoney, openShows, openTrips, showChat } from "@/features/trips/route";
 import { useBackCloses } from "@/hooks/use-back-closes";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
@@ -279,6 +280,13 @@ export function CommandPalette() {
               >
                 <LuggageIcon />
                 Trips
+              </CommandItem>
+              <CommandItem
+                value="what to watch films movies series tv shows watchlist"
+                onSelect={() => run(openShows)}
+              >
+                <ClapperboardIcon />
+                What to watch
               </CommandItem>
               <CommandItem
                 value="theme light dark appearance"

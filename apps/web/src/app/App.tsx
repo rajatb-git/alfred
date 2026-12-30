@@ -24,6 +24,7 @@ import { MessageTiming } from "@/features/messages/MessageTiming";
 import { useModelFollowsChat } from "@/features/models/useModelFollowsChat";
 import { MoneyPage } from "@/features/money/MoneyPage";
 import { SettingsSheet } from "@/features/settings/SettingsSheet";
+import { ShowsPage } from "@/features/shows/ShowsPage";
 import { DebugPanel } from "@/features/system/DebugPanel";
 import { canTalk } from "@/features/talk/speech";
 import { TalkButton, TalkView } from "@/features/talk/TalkView";
@@ -137,6 +138,8 @@ function Layout() {
                 <BriefPage />
               ) : trips.money ? (
                 <MoneyPage />
+              ) : trips.shows ? (
+                <ShowsPage />
               ) : (
                 <TripsView id={trips.id} today={trips.today} />
               )}

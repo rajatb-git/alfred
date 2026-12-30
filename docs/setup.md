@@ -342,6 +342,12 @@ All of this happens in the app, under Settings:
     adsbdb.com, the flight number or the plane's registration to adsb.lol, and the airport to
     securitywaittimes.com. Where you are and where you're going go to Google. The airports go to Open-Meteo, the US
     National Weather Service and aviationweather.gov for the weather. Your name, confirmation number and boarding passes go nowhere.
+- **Connections, Films and series:** for the page **What to watch**. Make a free account at
+  [TMDB](https://www.themoviedb.org/signup), ask for a key for personal use under
+  [Settings, API](https://www.themoviedb.org/settings/api), and paste the **API Read Access Token**,
+  the long one. Then add a few you've seen on the page, or tell Alfred, and say which ones you loved:
+  that's what his recommendations go by. Pick your streaming services at the bottom of the page.
+  What leaves your server: the titles you look for and what's on your list go to TMDB.
 - **Connections, MCP servers:** any server that speaks MCP over HTTP. Tools that only
   read run straight away; anything else waits for your OK. To change that for one tool,
   open **Choose tool by tool** under the server.
@@ -595,6 +601,10 @@ answered, not the picture.
 - **"Hey Alfred" isn't heard:** the app says whether he's listening. Some phones stop apps to save
   battery; set Alfred assistant's battery use to unrestricted in Android's settings. In a loud car he
   hears his name badly, so use the button.
+- **Nothing happens when you hold the power button.** Restart the phone first: once an assistant has
+  crashed twice in a row, some Android versions don't open it again until then. Then open his app. What
+  it says under **Your phone's assistant** is what to do next. If it goes on, press **Send what
+  happened** at the bottom: it has when he was called, when he ended and why, and never what you said.
 - **He stopped being the assistant.** After a force stop of Alfred or of the phone's speech app, some
   Android versions no longer run him. His app says so: choose another assistant, then him again.
 - **A new version:** Alfred asks GitHub every six hours while a phone is connected, and sends one

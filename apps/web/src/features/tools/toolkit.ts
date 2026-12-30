@@ -52,6 +52,7 @@ import {
 import { RepliesCard } from "./replies/RepliesCards";
 import { ReturnsCard } from "./returns/ReturnsCards";
 import { SKILL_TOOLS, SkillCard } from "./SkillCard";
+import { ShowSuggestCard, ShowsCard, ShowUpdateCard } from "./shows/ShowCards";
 import { SpendingCard, SpendingChangeCard, SpendingCheckCard } from "./spending/SpendingCards";
 import { TaxCard } from "./tax/TaxCards";
 import {
@@ -137,6 +138,9 @@ const toolkit: Toolkit = {
   [TOOL.taxMark]: { type: "backend", display: "standalone", render: TaxCard },
   [TOOL.repliesList]: { type: "backend", display: "standalone", render: RepliesCard },
   [TOOL.repliesDismiss]: { type: "backend", display: "standalone", render: RepliesCard },
+  [TOOL.showsList]: { type: "backend", display: "standalone", render: ShowsCard },
+  [TOOL.showsUpdate]: { type: "backend", display: "standalone", render: ShowUpdateCard },
+  [TOOL.showsSuggest]: { type: "backend", display: "standalone", render: ShowSuggestCard },
   [TOOL.packagesList]: { type: "backend", display: "standalone", render: PackagesCard },
   [TOOL.manualsFind]: { type: "backend", display: "standalone", render: ManualFindCard },
   [TOOL.manualsSave]: { type: "backend", display: "standalone", render: ManualSaveCard },

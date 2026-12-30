@@ -93,6 +93,9 @@ export const TOOL = {
   convertMoney: "sums_money",
   timeIn: "sums_time",
   sports: "sports_scores",
+  showsList: "shows_list",
+  showsUpdate: "shows_update",
+  showsSuggest: "shows_suggest",
 } as const;
 
 /** Data part names streamed by tools (as `data-<name>`). */

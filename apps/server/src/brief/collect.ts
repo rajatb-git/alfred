@@ -14,6 +14,7 @@ import { listReminders } from "../reminders/store";
 import { listWaiting } from "../replies/check";
 import { listReturns } from "../returns/store";
 import { SETTING } from "../settings/store";
+import { listShows } from "../shows/store";
 import { daysOf, dollars, listBanks, reportOf } from "../spending/store";
 import { listAlerts } from "../spending/watch";
 import { listPapers } from "../tax/store";
@@ -203,6 +204,15 @@ export async function collect(
         .filter(({ on }) => on === "me")
         .map(({ says }) => ({ text: says, url: "/settings/replies" }));
     },
+
+    "On tonight": async () =>
+      (await listShows(db, day))
+        .filter(
+          ({ status, waiting, facts: { last } }) =>
+            // The newest one, for those who are waiting for it.
+            status === "watching" && waiting === 1 && last && last.airs >= inDays(-1),
+        )
+        .map(({ title, says }) => ({ text: `${title}. ${says}`, url: "/shows" })),
 
     "Last days to return": async () => {
       if (!(await isOn(SETTING.returns))) return [];

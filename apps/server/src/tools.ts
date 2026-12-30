@@ -5,6 +5,7 @@ import "./uploads/tools";
 import "./weather/tools";
 import "./sums/tools";
 import "./sports/tools";
+import "./shows/tools";
 import "./places/tools";
 import "./phone/tools";
 // These come before the home, or small models take "turn off the homeassistant VM" and "clean my

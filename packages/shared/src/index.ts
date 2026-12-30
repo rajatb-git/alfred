@@ -14,6 +14,7 @@ export * from "./phone";
 export * from "./proxmox";
 export * from "./reminders";
 export * from "./schedules";
+export * from "./shows";
 export * from "./spending";
 export * from "./system";
 export * from "./tool-names";

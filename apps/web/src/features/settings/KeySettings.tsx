@@ -35,6 +35,7 @@ function KeySettings({
   const keep = (data: State) => {
     client.setQueryData(queryKey, data);
     void client.invalidateQueries({ queryKey: queryKeys.trips });
+    void client.invalidateQueries({ queryKey: queryKeys.shows });
   };
   const save = useMutation({
     mutationFn: () => api<State>(path, jsonBody({ key }, "PUT")),
@@ -148,6 +149,25 @@ export function TravelTimeSettings() {
       , and billing. Then make an API key that's limited to those three. Google charges past a free
       monthly amount for drives and places. Alfred only looks when you ask, or about every three
       minutes while a trip's page for the day is open.
+    </KeySettings>
+  );
+}
+
+/** Films and series, for the page with what to watch. */
+export function ShowsSettings() {
+  return (
+    <KeySettings
+      title="Films and series"
+      service="TMDB"
+      summary="New episodes, where to watch, and recommendations"
+      path="/api/shows/key"
+      queryKey={queryKeys.showsKey}
+    >
+      When new episodes and seasons come, which service has them, and what you may like next. Make a
+      free account at <Link href="https://www.themoviedb.org/signup">TMDB</Link>, ask for a key for
+      personal use under <Link href="https://www.themoviedb.org/settings/api">Settings, API</Link>,
+      and copy the API Read Access Token, the long one. TMDB hears which titles Alfred looks up, and
+      nothing else about you.
     </KeySettings>
   );
 }

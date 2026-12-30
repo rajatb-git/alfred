@@ -1,5 +1,6 @@
 import { FetchError } from "../web/http";
 import type { WebOverride } from "../web/override";
+import { fakeTmdb } from "./fake-tmdb";
 
 type FakePage = { url: string; title: string; siteName: string; snippet: string; content: string };
 
@@ -55,7 +56,7 @@ export const fakeWeb: Required<WebOverride> = {
       truncated: false,
     });
     const json = (value: unknown) => answer("application/json", Buffer.from(JSON.stringify(value)));
-    const { hostname, searchParams } = new URL(url);
+    const { hostname, pathname, searchParams } = new URL(url);
     if (hostname === "geocoding-api.open-meteo.com") {
       return json({ results: [{ latitude: 38.7, longitude: -9.1, country: "Portugal" }] });
     }
@@ -179,6 +180,13 @@ export const fakeWeb: Required<WebOverride> = {
       const closed = { displayName: { text: "Basil" }, currentOpeningHours: { openNow: false } };
       return json({ places: openNow ? [thai] : [thai, closed] });
     }
+    if (hostname === "api.themoviedb.org") {
+      if (new Headers(options?.headers).get("authorization") !== "Bearer good-key") {
+        return { ...json({ status_message: "Invalid API key" }), status: 401 };
+      }
+      const found = fakeTmdb(pathname, searchParams.get("query"));
+      return found ? json(found) : { ...json({}), status: 404 };
+    }
     if (hostname === "api.frankfurter.dev") {
       return json({ date: "2026-12-22", rates: { USD: 1.069 } });
     }
@@ -246,6 +254,10 @@ export const fakeWeb: Required<WebOverride> = {
     if (hostname === "upload.wikimedia.org") {
       const { makePng } = await import("./fixtures");
       return answer("image/png", await makePng(1280, 640));
+    }
+    if (hostname === "image.tmdb.org") {
+      const { makePng } = await import("./fixtures");
+      return answer("image/png", await makePng(342, 513));
     }
     // The maker's support site turns programs away, as some do.
     if (hostname === "support.lumo-coffee.example") {
