@@ -75,6 +75,7 @@ class AssistantService : VoiceInteractionService() {
 
     override fun onReady() {
         super.onReady()
+        note(this, "Ready as the phone's assistant")
         if (running != null) return
         running = this
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -109,6 +110,15 @@ class AssistantService : VoiceInteractionService() {
         wakeWord = null
     }
 
+    /**
+     * Android couldn't open a session. By its own code it then keeps the failed one, so that each
+     * later press of the button ends here too, until the phone starts anew. He comes up without it.
+     */
+    override fun onShowSessionFailed(args: Bundle) {
+        note(this, "Android couldn't open him, so he opened himself")
+        startActivity(Intent(this, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtras(args))
+    }
+
     override fun onLaunchVoiceAssistFromKeyguard() = showSession(Bundle(), 0)
 
     /** Starts or stops listening, after anything it depends on has changed. */
@@ -123,8 +133,9 @@ class AssistantService : VoiceInteractionService() {
         if (!listens) return stopForeground(STOP_FOREGROUND_REMOVE)
         try {
             startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } catch (problem: IllegalStateException) {
-            // Android keeps the assistant going without it, only then there's no notification.
+        } catch (problem: RuntimeException) {
+            // Android keeps the assistant going without it, only then there's no notification. It
+            // refuses in more than one way, and crashing here would take the power button along.
             Log.w("Alfred", "Listening without a notification", problem)
         }
         wakeWord = WakeWord(this) { mainExecutor.execute { showSession(Bundle(), LOOK) } }
@@ -202,6 +213,7 @@ class SessionService : VoiceInteractionSessionService() {
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
             handler.removeCallbacksAndMessages(null)
+            note(context, "Called")
             // Opened again over himself, they still mean what was there before.
             if (!TalkActivity.isShowing) Screen.clear()
             val talk = Intent(context, TalkActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over the rest of the screen: the room goes dark, with the lamp's glow where Alfred is. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="270" android:startColor="#ba0b181c" android:centerColor="#cc0e1f25" android:endColor="#f20b181c" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.9"
+                android:gradientRadius="75%p"
+                android:startColor="#38dcb566"
+                android:endColor="#00dcb566" />
+        </shape>
+    </item>
+</layer-list>
