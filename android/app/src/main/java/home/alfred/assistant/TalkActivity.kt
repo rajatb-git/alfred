@@ -2,7 +2,6 @@ package home.alfred.assistant
 
 import android.Manifest
 import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
@@ -24,6 +23,8 @@ import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
@@ -46,6 +47,10 @@ private val EMERGENCY = Regex(
 private const val CLOSES_AFTER_MS = 20_000
 private const val THINKING_MS = 8_000L
 private const val GOES_ON_MS = 10 * 60_000L
+/** An answer with more letters than this is written smaller. */
+private const val LONG = 160
+/** How high the light goes while they say nothing. */
+private const val QUIET = 0.12f
 
 /**
  * A conversation out loud, over whatever is on the screen: it listens, asks Alfred, says his
@@ -92,7 +97,7 @@ class TalkActivity : Activity(), RecognitionListener {
     }
 
     private val beep by lazy { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }
-    private lateinit var pulse: ObjectAnimator
+    private val light by lazy { findViewById<LightView>(R.id.light) }
     /** Quiets the music while they talk, and quiets him for an alarm. */
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(SPEECH)
@@ -131,10 +136,17 @@ class TalkActivity : Activity(), RecognitionListener {
                 else -> listenInstead()
             }
         }
-        pulse = ObjectAnimator.ofFloat(findViewById(R.id.mark), View.ALPHA, 1f, 0.55f).apply {
-            duration = 900
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
+        findViewById<View>(R.id.close).setOnClickListener { finish() }
+        // The backdrop goes under the bars at the edges too, and comes on with him.
+        window.setDecorFitsSystemWindows(false)
+        findViewById<View>(R.id.outside).background.apply {
+            alpha = 0
+            ObjectAnimator.ofInt(this, "alpha", 255).setDuration(320).start()
+        }
+        findViewById<View>(R.id.card).apply {
+            translationY = 72 * resources.displayMetrics.density
+            alpha = 0f
+            animate().translationY(0f).alpha(1f).setDuration(320).setInterpolator(DecelerateInterpolator(2f))
         }
         if (Voice.works) {
             voice = Voice(
@@ -177,6 +189,7 @@ class TalkActivity : Activity(), RecognitionListener {
 
     private fun open() {
         val canHear = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        note(this, "On the screen")
         if (Prefs(this).key == null || !canHear) {
             startActivity(Intent(this, MainActivity::class.java))
             return finish()
@@ -245,11 +258,21 @@ class TalkActivity : Activity(), RecognitionListener {
     private fun show(next: Phase, words: String? = null) {
         phase = next
         findViewById<TextView>(R.id.status).setText(next.status)
-        findViewById<View>(R.id.mark).contentDescription = getString(next.status)
-        if (words != null) findViewById<TextView>(R.id.words).apply { text = words; scrollTo(0, 0) }
         val isBusy = next != Phase.IDLE
-        if (isBusy && next != Phase.SPEAKING) pulse.start() else pulse.cancel()
-        findViewById<View>(R.id.mark).alpha = 1f
+        findViewById<ImageButton>(R.id.mark).apply {
+            contentDescription = getString(next.status)
+            setImageResource(if (isBusy) R.drawable.ic_stop else R.drawable.ic_microphone)
+        }
+        if (words != null) {
+            findViewById<TextView>(R.id.words).apply {
+                text = words
+                textSize = if (words.length > LONG) 22f else 28f
+                scrollTo(0, 0)
+            }
+        }
+        light.isSpeaking = next == Phase.SPEAKING
+        light.level = if (next == Phase.THINKING) 0.3f else if (isBusy) QUIET else 0f
+        light.move(isBusy)
         val audio = getSystemService(AudioManager::class.java)
         if (isBusy) audio.requestAudioFocus(focus) else audio.abandonAudioFocusRequest(focus)
         if (isBusy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -325,7 +348,9 @@ class TalkActivity : Activity(), RecognitionListener {
         results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
     override fun onPartialResults(partial: Bundle?) {
-        if (phase == Phase.LISTENING && textIn(partial).isNotEmpty()) show(phase, textIn(partial))
+        if (phase != Phase.LISTENING || textIn(partial).isEmpty()) return
+        findViewById<View>(R.id.said).visibility = View.GONE
+        show(phase, textIn(partial))
     }
 
     override fun onResults(results: Bundle?) {
@@ -345,7 +370,7 @@ class TalkActivity : Activity(), RecognitionListener {
                 listen()
             }
             else -> {
-                Log.w("Alfred", "Speech recognition failed: $error")
+                note(this, "Speech recognition failed: $error")
                 val isOffline = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
                 complain(getString(if (isOffline) R.string.no_signal else R.string.cannot_hear))
             }
@@ -379,7 +404,13 @@ class TalkActivity : Activity(), RecognitionListener {
             todo += JSONObject().put("do", "call").put("number", number)
             return unlocked(R.string.unlock_emergency) { tell(getString(R.string.press_call)) { act() } }
         }
-        show(Phase.THINKING, text)
+        // It moves up, and leaves the room below to his answer.
+        findViewById<TextView>(R.id.said).apply {
+            this.text = text
+            visibility = View.VISIBLE
+        }
+        findViewById<TextView>(R.id.words).hint = null
+        show(Phase.THINKING, "")
         val isLocked = isLocked()
         val hasCutIn = cutIn
         val askedAt = System.currentTimeMillis()
@@ -543,7 +574,11 @@ class TalkActivity : Activity(), RecognitionListener {
         hasSpoken = true
     }
 
-    override fun onRmsChanged(rmsdB: Float) = Unit
+    /** From about -2 for silence to 10. */
+    override fun onRmsChanged(rmsdB: Float) {
+        if (phase == Phase.LISTENING) light.level = (rmsdB / 10).coerceIn(QUIET, 1f)
+    }
+
     override fun onBufferReceived(buffer: ByteArray?) = Unit
     override fun onEndOfSpeech() = Unit
     override fun onEvent(eventType: Int, params: Bundle?) = Unit

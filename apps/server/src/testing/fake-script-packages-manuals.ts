@@ -4,6 +4,8 @@ import type {
   PackagesListResult,
   RepliesResult,
   ReturnsResult,
+  ShowSuggestResult,
+  ShowUpdateResult,
   SpendingReport,
   TaxResult,
   TripsListResult,
@@ -55,6 +57,17 @@ export function thingsStep(text: string): ScriptStep | undefined {
       ...(reminder[2] ? { unit: "week" } : {}),
     });
   }
+  const watched = /^we finished season (\d) of (.+?), loved it/i.exec(text);
+  if (watched) {
+    const [, season, title] = watched;
+    return call(TOOL.showsUpdate, {
+      title,
+      season: Number(season),
+      status: "watching",
+      rating: "loved",
+    });
+  }
+  if (/\bwatch tonight\b/.test(lower)) return call(TOOL.showsSuggest, {});
   if (/\bwhat time is my flight\b/.test(lower)) return call(TOOL.tripsList, {});
   if (/\bthai food near me\b/.test(lower)) {
     return call(TOOL.placesFind, { query: "Thai food", openNow: true });
@@ -95,12 +108,17 @@ export function thingsStep(text: string): ScriptStep | undefined {
 /** What the fake model says once one of those tools has answered. */
 export function thingsAnswer(toolName: string, value: Record<string, unknown>): string | undefined {
   if (
-    !/^(packages|bills|returns|tax|replies|spending|manuals|reminders|trips|weather)_/.test(
+    !/^(packages|bills|returns|tax|replies|spending|manuals|reminders|trips|weather|shows)_/.test(
       toolName,
     )
   )
     return undefined;
   if (typeof value.error === "string") return `That didn't work: ${value.error}`;
+  if (toolName === TOOL.showsUpdate) return (value as ShowUpdateResult).show?.says ?? "Which one?";
+  if (toolName === TOOL.showsSuggest) {
+    const [first] = (value as ShowSuggestResult).suggestions ?? [];
+    return first ? `${first.title}. ${first.why}` : "Tell me what you loved first.";
+  }
   if (toolName === TOOL.weather) return `${value.now}.`;
   if (toolName === TOOL.spendingReport) return (value as unknown as SpendingReport).says;
   if (toolName === TOOL.billsList) {

@@ -1,5 +1,6 @@
 import { useAuiEvent } from "@assistant-ui/react";
 import {
+  ClapperboardIcon,
   LogOutIcon,
   LuggageIcon,
   PanelLeftCloseIcon,
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/useAuth";
 import { formatShortcut } from "@/features/command/shortcuts";
 import { openSettings } from "@/features/settings/route";
-import { openBrief, openTrips, showChat } from "@/features/trips/route";
+import { openBrief, openShows, openTrips, showChat } from "@/features/trips/route";
 import { useUi } from "@/stores/ui";
 
 export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigate?: () => void }) {
@@ -77,6 +78,18 @@ export function Sidebar({ onHide, onNavigate }: { onHide?: () => void; onNavigat
       >
         <LuggageIcon />
         Trips
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground -mt-2 justify-start"
+        onClick={() => {
+          onNavigate?.();
+          openShows();
+        }}
+      >
+        <ClapperboardIcon />
+        What to watch
       </Button>
       <div className="flex items-center gap-1 border-t border-sidebar-border pt-3">
         <Button

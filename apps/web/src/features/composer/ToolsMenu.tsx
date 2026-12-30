@@ -5,6 +5,7 @@ import {
   BookOpenTextIcon,
   CalculatorIcon,
   CalendarDaysIcon,
+  ClapperboardIcon,
   CloudSunIcon,
   ContactIcon,
   FileTextIcon,
@@ -37,6 +38,7 @@ import {
   useProxmox,
   useReplies,
   useReturns,
+  useShows,
   useSpending,
   useTax,
 } from "@/features/connections/queries";
@@ -111,6 +113,7 @@ export function ToolsMenu() {
   const { data: returns } = useReturns();
   const { data: tax } = useTax();
   const { data: replies } = useReplies();
+  const { data: shows } = useShows();
   const { data: servers = [] } = useMcpServers();
   const model = useCurrentModel();
   const noTools = model ? !model.capabilities.tools : false;
@@ -243,6 +246,15 @@ export function ToolsMenu() {
     builtin("manuals", BookOpenTextIcon, "Manuals", "How to use and look after your things"),
     builtin("reminders", AlarmClockIcon, "Reminders", "Once, or as often as you like"),
     builtin("trips", LuggageIcon, "Trips", "Bookings, plans and trip pages"),
+    builtin(
+      "shows",
+      ClapperboardIcon,
+      "Films and series",
+      "What you watch, and what's next",
+      shows?.connected
+        ? undefined
+        : { label: "Add a TMDB key", open: () => openSettings("connections") },
+    ),
     builtin("memory", BookMarkedIcon, "Memory", "Remember what you tell it"),
     ...servers
       .filter((s) => s.enabled)

@@ -23,6 +23,7 @@ export const BUILTIN_TOOLSETS = [
   "contacts",
   "sums",
   "sports",
+  "shows",
   "files",
   "memory",
 ] as const;

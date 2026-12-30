@@ -38,6 +38,8 @@ export const queryKeys = {
   misreads: ["misreads"] as const,
   spending: ["spending"] as const,
   manuals: ["manuals"] as const,
+  shows: ["shows"] as const,
+  showsKey: ["shows-key"] as const,
   reminders: ["reminders"] as const,
   trips: ["trips"] as const,
   flightStatus: ["flight-status"] as const,

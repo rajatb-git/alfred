@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/room" />
-    <corners android:topLeftRadius="28dp" android:topRightRadius="28dp" />
-</shape>
+<!-- A dim study: dark, with some plum in the corner and a lamp somewhere below. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="315" android:startColor="@color/plum" android:centerColor="@color/jacket" android:endColor="@color/jacket" />
+            <corners android:radius="32dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="1.05"
+                android:gradientRadius="90%p"
+                android:startColor="#30dcb566"
+                android:endColor="#00dcb566" />
+            <stroke android:width="1dp" android:color="@color/edge" />
+            <corners android:radius="32dp" />
+        </shape>
+    </item>
+</layer-list>

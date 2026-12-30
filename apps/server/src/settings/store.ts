@@ -52,6 +52,8 @@ export const SETTING = {
   /** The FlightAware and Google Maps keys, sealed. */
   flightStatus: "trips.flight-status",
   googleMaps: "trips.google-maps",
+  /** The TMDB key, sealed, and how the owner watches films and series. */
+  shows: "shows",
   /** The keys that sign Web Push messages; the private one sealed. */
   pushKeys: "push.keys",
   /** The MQTT broker, the sources Alfred listens to and their rules. */

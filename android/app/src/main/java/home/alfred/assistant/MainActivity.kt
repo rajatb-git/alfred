@@ -113,6 +113,11 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, id -> choose(CHOICES.getValue(id)) }
         }
         findViewById<View>(R.id.android_page).setOnClickListener { openAndroidPage() }
+        findViewById<View>(R.id.trouble).setOnClickListener {
+            val report = whatHappened(this, findViewById<TextView>(R.id.assistant).text.toString())
+            val sent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+            startActivity(Intent.createChooser(sent, getString(R.string.trouble_button)))
+        }
         findViewById<View>(R.id.newest).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.apk))))
         }
@@ -182,6 +187,8 @@ class MainActivity : Activity() {
         hears.visibility = if (prefs.listen == Listen.NEVER) View.GONE else View.VISIBLE
         hears.text = ""
         hears.postDelayed({
+            // Just chosen, he takes a moment to run.
+            refresh()
             hears.setText(
                 when {
                     AssistantService.isListening -> R.string.hears_now
@@ -246,7 +253,9 @@ class MainActivity : Activity() {
         val canRead = notifications.isNotificationListenerAccessGranted(messageService)
         val isChosen = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
         // Older Androids can stop running an assistant that's still chosen, after a force stop.
-        val isAssistant = VoiceInteractionService.isActiveService(this, ComponentName(this, AssistantService::class.java))
+        // Newer ones do so after he has crashed twice, and only look as if he's running.
+        val isAssistant = AssistantService.isRunning &&
+            VoiceInteractionService.isActiveService(this, ComponentName(this, AssistantService::class.java))
         val missing = listOfNotNull(
             R.string.to_connect.takeIf { address == null },
             R.string.to_hear.takeIf { !canHear },
@@ -269,6 +278,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.assistant)
             .setText(
                 when {
+                    isAssistant && powerButtonOpensOther(this) == true -> R.string.button_opens_other
                     isAssistant -> R.string.assistant_on
                     isChosen -> R.string.assistant_stopped
                     else -> R.string.assistant_off

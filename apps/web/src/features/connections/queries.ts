@@ -10,6 +10,7 @@ import type {
   ProxmoxRecord,
   RepliesState,
   ReturnsState,
+  ShowsState,
   SpendingState,
   TaxState,
 } from "@alfred/shared";
@@ -152,6 +153,19 @@ export function useReplies() {
   return useQuery({
     queryKey: queryKeys.replies,
     queryFn: () => api<RepliesState>("/api/replies"),
+    staleTime: 60_000,
+  });
+}
+
+/** The films and series the owner watches. Says where they are, for the right services and days. */
+export function useShows() {
+  const { region } = new Intl.Locale(navigator.language);
+  return useQuery({
+    queryKey: queryKeys.shows,
+    queryFn: () =>
+      api<ShowsState>(
+        `/api/shows?${new URLSearchParams({ timezone: browserTimezone(), ...(region && { region }) })}`,
+      ),
     staleTime: 60_000,
   });
 }

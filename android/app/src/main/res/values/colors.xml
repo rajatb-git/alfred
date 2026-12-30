@@ -5,4 +5,9 @@
     <color name="shirt">#f6ecd6</color>
     <color name="quiet">#a8b5b2</color>
     <color name="brass">#dcb566</color>
+    <!-- The light, and what's in the dark behind it. -->
+    <color name="ember">#e08f5f</color>
+    <color name="verdigris">#5fb3a1</color>
+    <color name="plum">#241f3d</color>
+    <color name="edge">#33f6ecd6</color>
 </resources>

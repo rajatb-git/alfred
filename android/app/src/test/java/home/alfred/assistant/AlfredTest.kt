@@ -901,6 +901,20 @@ class AlfredTest {
     }
 
     @Test
+    fun keepsWhatHappenedForWhenHeDoesntComeUpAndNothingThatWasSaid() {
+        answer("Good evening.")
+        open()
+        hear("a secret about Sam")
+        waitFor(R.id.words, "Good evening.")
+        assertEquals("a secret about Sam", talk.get().findViewById<TextView>(R.id.said).text.toString())
+        repeat(250) { note(app, "Called") }
+        val told = whatHappened(app, "Alfred is your assistant.")
+        assertTrue(told, told.contains("Alfred is your assistant.") && told.contains("Called"))
+        assertEquals(200, told.substringAfter("What he did:\n").lines().size)
+        assertFalse(told.contains("secret") || told.contains("evening"))
+    }
+
+    @Test
     fun listensOnlyWhenItsWanted() {
         fun listens(listen: Listen, screen: Boolean = false, charging: Boolean = false, car: Boolean = false) =
             shouldListen(listen, screen, charging, car)

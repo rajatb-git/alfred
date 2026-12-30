@@ -45,7 +45,7 @@ import { useFocusOnClose } from "@/hooks/use-focus-on-close";
 import { api, jsonBody } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HomeAssistantSettings } from "./HomeAssistantSettings";
-import { FlightStatusSettings, TravelTimeSettings } from "./KeySettings";
+import { FlightStatusSettings, ShowsSettings, TravelTimeSettings } from "./KeySettings";
 import { PhoneSettings } from "./PhoneSettings";
 import { ProxmoxSettings } from "./ProxmoxSettings";
 import { Field, FormButtons, More, PageHeading, Section } from "./parts";
@@ -600,6 +600,7 @@ export function ConnectionsSettings() {
         <ProxmoxSettings />
         <TravelTimeSettings />
         <FlightStatusSettings />
+        <ShowsSettings />
       </div>
 
       <Section title="MCP servers">

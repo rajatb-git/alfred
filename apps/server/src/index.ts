@@ -20,6 +20,7 @@ import { lookForReturns } from "./returns/check";
 import { ROUTES } from "./routes";
 import { startScheduler } from "./schedules/run";
 import { SETTING } from "./settings/store";
+import { startShows } from "./shows/check";
 import { startSpending } from "./spending/sync";
 import { lookForTaxPapers } from "./tax/check";
 import { startTrips } from "./trips/check";
@@ -92,6 +93,8 @@ startMoney(services.db);
 startSpending(services.db);
 // Booking emails for trips, travel coming up, and the weather there.
 startTrips(services.db);
+// New episodes and seasons of what the owner watches, once there's a TMDB key.
+startShows(services.db);
 // New versions of the phone app, while a phone is connected.
 startPhoneUpdates(services.db);
 

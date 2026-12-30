@@ -112,6 +112,12 @@ Each line is working, tested, and described for the owner in `docs/status-report
   sherpa-onnx's keyword model with no training; on synthetic voices it was heard 95% of the time in
   quiet, 76% with some noise and 30% with loud noise, with no false alarms in two hours of read
   speech. The phone's low-power listening chip is closed to apps like this one, so listening costs battery.
+  The conversation is `talk.xml`: a card over a backdrop, with what they said above his answer, and
+  `LightView`, which follows the voice. `Trouble.kt` keeps when he was called and when he ended and why, for
+  "When he doesn't come up" in the app. On December 30 the owner's power button stopped waking him, and why
+  isn't known yet. On an emulator the button went on working after an update and after single crashes. By
+  Android's own code a session that fails to open stays stuck until a restart, so he then opens without one
+  (`onShowSessionFailed`, Android 14 and later).
   Each request says which build of the app it's from (`X-App-Build`), kept with the phone's key.
   `phone/updates.ts` compares it with the newest release on GitHub and tells of each version once.
   1.17, the first one published, sends no build, so a phone that sends none counts as that.
@@ -151,6 +157,13 @@ Each line is working, tested, and described for the owner in `docs/status-report
   (`trips/flight-alerts.ts`), and a day before, that check-in is open (`tellOfTravel` in
   `trips/check.ts`). The service worker keeps the page for when there's no signal. Airlines offer
   passengers no open interface for check-in, bags or passes, so those are links.
+- **Films and series** (`shows/`, the page at `/shows`): what the owner watches, where they are, what's
+  next and what they may like. The facts come from TMDB with a key of the owner's own, where to watch from
+  JustWatch through it. `store.ts` counts episodes and says where they are, in code, as small models count
+  badly. `check.ts` looks once a day from 5 in the afternoon, and each piece of news has a name (`newsOf`)
+  that's kept once told. Someone who's behind on a series isn't told of each new episode. `suggest.ts` goes by
+  what others who like the same watch, weighed by what the owner loved: a model asked for this made up titles.
+  When two have the same name he asks which. Posters go through Alfred, so TMDB doesn't see the browser.
 - **MCP.** Any MCP server over HTTP, with OAuth sign-in. Portfolio Dashboard preset. A long list, such
   as a sheet of trades, is one card with one approval (`mcp/run-many.ts`). A brokerage's file goes to Portfolio Dashboard's
   own importer whole (`mcp/import-file.ts`).

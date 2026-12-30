@@ -298,6 +298,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // The days of the week a reminder comes on, as "1,2,3,5", when it isn't all of them.
   ["ALTER TABLE reminders ADD COLUMN days TEXT"],
+  // The films and series the owner watches, and the news of each they've been told.
+  [`CREATE TABLE shows (id TEXT PRIMARY KEY, show TEXT NOT NULL, told TEXT NOT NULL)`],
 ];
 
 export async function migrate(db: Db): Promise<number> {

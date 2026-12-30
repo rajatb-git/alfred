@@ -11,8 +11,11 @@
     <style name="Alfred.Over">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:backgroundDimAmount">0.5</item>
+        <!-- The backdrop in talk.xml does that. -->
+        <item name="android:backgroundDimEnabled">false</item>
+        <!-- Where the phone can, what's behind him goes out of focus. -->
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">24dp</item>
         <item name="android:windowNoTitle">true</item>
     </style>
     <style name="Heading">

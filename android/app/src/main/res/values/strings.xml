@@ -83,9 +83,13 @@
     <string name="allow">Allow</string>
     <string name="assistant">Your phone\'s assistant</string>
     <string name="assistant_off">Choose Alfred as the digital assistant app, and he answers the power button or the swipe from a corner in place of Gemini.</string>
-    <string name="assistant_stopped">Android has stopped running Alfred, though he\'s still chosen. Choose another assistant app, then Alfred again.</string>
+    <string name="assistant_stopped">Android has stopped running Alfred, though he\'s still chosen. Restart the phone, or choose another assistant app and then Alfred again.</string>
     <string name="assistant_on">Alfred is your assistant. If holding the power button opens something else, set that button to the digital assistant in Android\'s settings.</string>
+    <string name="button_opens_other">Alfred is your assistant, but holding the power button opens something else. In Android\'s settings, search for “power button” and set it to the digital assistant.</string>
     <string name="choose">Choose</string>
+    <string name="trouble">When he doesn\'t come up</string>
+    <string name="trouble_note">Restarting the phone usually brings him back. What happened is kept here: when he was called, when he ended and why. Never what you said. Send it to yourself, and give it to whoever looks into it.</string>
+    <string name="trouble_button">Send what happened</string>
     <string name="calls">Calls and texts</string>
     <string name="calls_off">Allow both, and Alfred calls and texts for you. Without it he opens the call or the text, and you press the button.</string>
     <string name="calls_on">Alfred calls and texts for you. He reads each text back and waits for your yes.</string>

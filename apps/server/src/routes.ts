@@ -23,6 +23,7 @@ import { reminderRoutes } from "./reminders/routes";
 import { replyRoutes } from "./replies/routes";
 import { returnRoutes } from "./returns/routes";
 import { scheduleRoutes } from "./schedules/routes";
+import { showRoutes } from "./shows/routes";
 import { spendingRoutes } from "./spending/routes";
 import { systemRoutes } from "./system/routes";
 import { taxRoutes } from "./tax/routes";
@@ -57,6 +58,7 @@ export const ROUTES: ProtectedRoutes[] = [
   billRoutes,
   spendingRoutes,
   manualRoutes,
+  showRoutes,
   mcpRoutes,
   sessionRoutes,
   pushRoutes,
