@@ -15,6 +15,22 @@ test("each chat has its own address, which opens it again", async ({ page }) => 
   await expect(page.getByText("You said: Find this chat again by its address.")).toBeVisible();
 });
 
+test("a link to a deleted chat says it's gone, and opens a new one", async ({ page }) => {
+  await signIn(page);
+  await send(page, "Gone before the link is opened");
+  await expect(page.getByText("You said: Gone before the link is opened.")).toBeVisible();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  const address = page.url();
+  await page.goto("/");
+  await page.request.delete(`/api/threads/${address.split("/").at(-1)}`);
+
+  await page.goto(address);
+  await expect(page.getByText("Alfred doesn't have that chat")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/$/);
+  await send(page, "Carry on in a new one");
+  await expect(page.getByText("You said: Carry on in a new one.")).toBeVisible();
+});
+
 test("opens on a new chat after a while away, and where it was before that", async ({ page }) => {
   await signIn(page);
   await send(page, "Left open when the phone went away");

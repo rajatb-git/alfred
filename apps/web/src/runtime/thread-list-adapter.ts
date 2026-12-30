@@ -7,8 +7,9 @@ import {
 } from "@assistant-ui/react";
 import { createAssistantStream } from "assistant-stream";
 import { useMemo } from "react";
+import { toast } from "sonner";
 import { notCreated } from "@/features/composer/drafts";
-import { api, jsonBody } from "@/lib/api";
+import { ApiError, api, jsonBody } from "@/lib/api";
 import { useChatSettings } from "@/stores/chat-settings";
 
 type RemoteThreadMetadata = Awaited<ReturnType<RemoteThreadListAdapter["fetch"]>>;
@@ -140,7 +141,17 @@ export const threadListAdapter: RemoteThreadListAdapter = {
     return { remoteId: id };
   },
   async fetch(remoteId) {
-    return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));
+    try {
+      return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));
+    } catch (error) {
+      // A deleted chat's address or notification, or a chat that began without a connection and
+      // never got to Alfred. A new one opens then.
+      if (error instanceof ApiError && error.status === 404) {
+        window.history.replaceState(window.history.state, "", "/");
+        toast("Alfred doesn't have that chat, so this is a new one.");
+      } else toast.error("Couldn't open that chat. Reload the page to try again.");
+      throw error;
+    }
   },
   rename: (remoteId, title) => patchThread(remoteId, { title }),
   archive: (remoteId) => patchThread(remoteId, { status: "archived" }),

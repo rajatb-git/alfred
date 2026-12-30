@@ -24,6 +24,11 @@ test("finds bills and subscriptions in the mail, and says what's due", async ({ 
 
   await page.getByRole("button", { name: "Mark Lakeshore Power as paid" }).click();
   await expect(row("Lakeshore Power")).toContainText("£142.36 paid");
+  await expect(page.getByText("Marked Lakeshore Power as paid.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row("Lakeshore Power")).toContainText(/£142\.36 due .* \(in 3 days\)/);
+  await page.getByRole("button", { name: "Mark Lakeshore Power as paid" }).click();
+  await expect(row("Lakeshore Power")).toContainText("£142.36 paid");
   await page.getByRole("button", { name: "Remove Fernhill Radio" }).click();
   await expect(row("Fernhill Radio")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -50,4 +55,17 @@ test("finds bills and subscriptions in the mail, and says what's due", async ({ 
   await page.goto("/settings/bills");
   await find.click();
   await expect(find).not.toBeChecked();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the button for what he read wrongly says so, and the rows fit", async ({ page }) => {
+    await signIn(page);
+    // The bills that the test before this one found.
+    await page.goto("/settings/bills");
+    const wrong = page.getByRole("button", { name: "That's wrong: Fernhill Radio" });
+    await expect(wrong.getByText("Wrong", { exact: true })).toBeVisible();
+    await expect(wrong).toBeInViewport({ ratio: 1 });
+  });
 });

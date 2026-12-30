@@ -17,6 +17,8 @@ export type BillRecord = {
   trial?: boolean;
   status: "due" | "paid" | "failed" | "cancelled";
   paidOn?: string;
+  /** How it stood before the owner said that it's paid, for Undo. */
+  beforePaid?: Pick<BillRecord, "status" | "due" | "paidOn">;
   /** How many payments the emails have told of. */
   payments: number;
   /** What a subscription cost before its price went up. */

@@ -322,5 +322,23 @@ describe("from the mail to the list", () => {
     const undo = { ...json({ hidden: false }), method: "PATCH" };
     const back = await (await h.request(`/api/bills/${radio!.id}`, undo)).json();
     expect(back.bills).toHaveLength(2);
+
+    // Marking it as paid can be undone too, until its next email says how it stands.
+    const setPaid = async (paid: boolean) => {
+      const patch = { ...json({ paid }), method: "PATCH" };
+      const { bills } = await (await h.request(`/api/bills/${power!.id}`, patch)).json();
+      return bills.find((bill: { id: string }) => bill.id === power!.id);
+    };
+    await setPaid(true);
+    const undone = await setPaid(false);
+    expect(undone).toMatchObject({ status: "due", due: power!.due });
+    expect(undone.paidOn).toBeUndefined();
+    await setPaid(true);
+    const { payee, kind, ref, currency, sender } = power!;
+    const said = { payee, kind, ref, currency, sender, account: HOME, threadId: "t" };
+    const updatedAt = new Date().toISOString();
+    const sentOn = updatedAt.slice(0, 10);
+    await saveNews(db, { ...said, event: "paid", amount: 142.36, sentOn, updatedAt });
+    expect((await setPaid(false)).status).toBe("paid");
   });
 });

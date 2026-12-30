@@ -48,11 +48,6 @@ export function daysFromToday(date: Date, now = new Date()): number {
   return Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / DAY);
 }
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 const weekdayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
 const dayMonthFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
@@ -61,7 +56,9 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
-export const timeOf = (date: Date) => timeFormat.format(date);
+/** The time as the browser writes it, like the rest of Alfred: "2:00 PM", or "14:00". */
+export const timeOf = (date: Date) =>
+  date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** "Wed". */
 export const weekdayOf = (date: Date) => weekdayFormat.format(date);
@@ -220,7 +217,7 @@ export function movedSpan(before: Span, start?: string, end?: string): Span {
   return spanFromArgs(start ?? kept, end, undefined) ?? before;
 }
 
-/** "Tue 22 Dec, 10:00 to 11:00", "Today, all day", "Mon 21 Dec to Wed 23 Dec". */
+/** "Tue 22 Dec, 10:00 AM to 11:00 AM", "Today, all day", "Mon 21 Dec to Wed 23 Dec". */
 export function spanText(span: Span, now = new Date()): string {
   const first = dayLabel(span.start, now);
   if (span.allDay) {

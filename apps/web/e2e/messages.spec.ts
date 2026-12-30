@@ -202,6 +202,25 @@ test.describe("on a phone", () => {
     await expect(composer(page)).toBeVisible();
   });
 
+  test("the back button closes the chat list and stays on the chat", async ({ page }) => {
+    await signIn(page);
+    await send(page, "Stay here when I go back");
+    await expect(page.getByText("You said: Stay here when I go back.")).toBeVisible();
+    const address = page.url();
+    // The browser takes Escape for the phone's back button. The list closes on that key by itself,
+    // so it's kept from the page here.
+    await page.evaluate(() =>
+      window.addEventListener("keydown", (event) => event.stopImmediatePropagation(), true),
+    );
+    await page.getByRole("button", { name: "Open chats" }).click();
+    const list = page.getByRole("dialog", { name: "Chats" });
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    expect(page.url()).toBe(address);
+    await expect(page.getByText("You said: Stay here when I go back.")).toBeVisible();
+  });
+
   test("a chat opens at its last message", async ({ page }) => {
     await signIn(page);
     await send(page, "A slow first answer for the phone");

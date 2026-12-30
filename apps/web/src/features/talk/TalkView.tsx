@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AlfredMark } from "@/components/alfred/AlfredMark";
 import { Button } from "@/components/ui/button";
 import { focusComposerEnd } from "@/features/composer/ComposerPopovers";
+import { useBackCloses } from "@/hooks/use-back-closes";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 import { type TalkPhase, useTalk } from "./use-talk";
@@ -39,6 +40,7 @@ export function TalkView() {
     setTalking(false);
     focusComposerEnd();
   }, [setTalking]);
+  useBackCloses(true, close);
   const { phase, heard, saying, problem, listen, pause } = useTalk(close);
   const view = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLButtonElement>(null);

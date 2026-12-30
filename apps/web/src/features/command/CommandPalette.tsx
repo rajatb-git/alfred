@@ -36,6 +36,7 @@ import { PAGES } from "@/features/settings/pages";
 import { shortDate } from "@/features/settings/parts";
 import { openSettings, SETTINGS_SECTIONS } from "@/features/settings/route";
 import { openBrief, openMoney, openTrips, showChat } from "@/features/trips/route";
+import { useBackCloses } from "@/hooks/use-back-closes";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
 import { switchTheme, useAppearance } from "@/stores/appearance";
@@ -97,6 +98,7 @@ export function CommandPalette() {
     setQuery("");
     window.setTimeout(action, 0);
   };
+  useBackCloses(open, () => run(() => {}));
 
   return (
     <Dialog

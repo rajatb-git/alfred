@@ -51,7 +51,11 @@ export const markPaid = (db: Db, bill: BillRecord, today: string) =>
     status: "paid",
     paidOn: today,
     due: bill.kind === "bill" ? undefined : bill.due,
+    beforePaid: bill.beforePaid ?? { status: bill.status, due: bill.due, paidOn: bill.paidOn },
   });
+
+export const undoPaid = (db: Db, bill: BillRecord) =>
+  keepBill(db, { ...bill, paidOn: undefined, ...bill.beforePaid, beforePaid: undefined });
 
 export async function getBill(db: Db, id: string): Promise<BillRecord | undefined> {
   const row = await one<{ bill: string }>(db, "SELECT bill FROM bills WHERE id = ?", [id]);
@@ -91,6 +95,8 @@ export async function saveNews(
   if (known) bill.payee = known.payee;
   if (event === "price") bill.amount = known?.amount;
   bill.isFirst = !known;
+  // What the email says counts from here, so there's nothing to go back to.
+  bill.beforePaid = undefined;
 
   let tell: string | undefined;
   const isDearer =
@@ -213,7 +219,8 @@ export async function listBills(db: Db, today: string): Promise<BillView[]> {
   });
   return shown
     .map((bill) => {
-      const view = { ...bill };
+      // How it stood before would only confuse the model.
+      const view = { ...bill, beforePaid: undefined };
       // Not every renewal sends an email.
       while (view.kind === "subscription" && view.every && view.due && view.due < today) {
         view.due = after(view.due, view.every);

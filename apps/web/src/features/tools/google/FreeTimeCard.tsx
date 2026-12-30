@@ -15,8 +15,9 @@ const hhmm = (text: string) => {
   const [h = 0, m = 0] = text.split(":").map(Number);
   return h * 60 + m;
 };
-const clock = (minutes: number) =>
-  `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+/** A whole hour over the tracks, kept short as they stand close together: "2 PM". */
+const hourOf = (minutes: number) =>
+  new Date(2000, 0, 1, 0, minutes).toLocaleTimeString(undefined, { hour: "numeric" });
 
 type Day = { date: Date; slots: { slot: FreeSlot; from: number; to: number }[] };
 
@@ -130,10 +131,10 @@ export const FreeTimeCard: ToolCallMessagePartComponent<Args, FreeTimeResult> = 
                 {ticks.map((m) => (
                   <span
                     key={m}
-                    className="absolute -translate-x-1/2 tabular-nums first:translate-x-0 last:-translate-x-full"
+                    className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums first:translate-x-0 last:-translate-x-full"
                     style={{ left: `${place(m)}%` }}
                   >
-                    {clock(m)}
+                    {hourOf(m)}
                   </span>
                 ))}
               </div>

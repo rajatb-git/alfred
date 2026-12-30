@@ -7,10 +7,10 @@ import { allMailClients } from "../icloud/client";
 import { todayIn } from "../manuals/upkeep";
 import { getSetting, SETTING, setSetting } from "../settings/store";
 import { type BillSettings, checkBills } from "./check";
-import { getBill, keepBill, listBills, markPaid, totalOf } from "./store";
+import { getBill, keepBill, listBills, markPaid, totalOf, undoPaid } from "./store";
 
 const saveSchema = z.object({ enabled: z.boolean(), timezone: z.string().max(80) });
-const changeSchema = z.object({ paid: z.literal(true).optional(), hidden: z.boolean().optional() });
+const changeSchema = z.object({ paid: z.boolean().optional(), hidden: z.boolean().optional() });
 
 async function state(db: Db): Promise<BillsState> {
   const settings = await getSetting<BillSettings>(db, SETTING.bills);
@@ -63,6 +63,8 @@ export const billRoutes: ProtectedRoutes = (app, s) => {
     const { paid, hidden } = parsed.data;
     const settings = await getSetting<BillSettings>(s.db, SETTING.bills);
     if (paid) await markPaid(s.db, bill, todayIn(settings?.timezone ?? "UTC"));
+    // Another email since, or another tap, leaves nothing to undo.
+    else if (paid === false && bill.beforePaid) await undoPaid(s.db, bill);
     else if (hidden !== undefined) await keepBill(s.db, { ...bill, hidden });
     return c.json(await state(s.db));
   });

@@ -33,6 +33,7 @@ import { showChat, useTripsRoute } from "@/features/trips/route";
 import { TripsView } from "@/features/trips/TripsView";
 import { SuggestionIcon } from "@/features/welcome/SuggestionIcon";
 import { Welcome } from "@/features/welcome/Welcome";
+import { useBackCloses } from "@/hooks/use-back-closes";
 import { AlfredRuntimeProvider } from "@/runtime/AlfredRuntimeProvider";
 import { useAppearanceStore, useApplyAppearance } from "@/stores/appearance";
 import { useUi } from "@/stores/ui";
@@ -64,6 +65,7 @@ function Layout() {
   const isTalking = useUi((st) => st.isTalking);
   const trips = useTripsRoute();
   const working = useAuiState((s) => s.thread.isRunning);
+  useBackCloses(open, () => setOpen(false));
   useShortcuts();
   useModelFollowsChat();
   useLaunchAction();

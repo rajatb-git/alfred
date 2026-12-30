@@ -115,7 +115,7 @@ test("adds to the calendar after approval, and books from free time", async ({ p
     .getByRole("button", { name: /Book it\.$/ })
     .first()
     .click();
-  await expect(composer(page)).toHaveValue(/^Book .+ at \d\d:\d\d$/);
+  await expect(composer(page)).toHaveValue(/^Book .+ at \d{1,2}:\d\d\s[AP]M$/);
 });
 
 test("keeps the to-do list, and deletes a to-do only after approval", async ({ page }) => {
