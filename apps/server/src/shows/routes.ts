@@ -20,7 +20,7 @@ const addSchema = z.object({
 const changeSchema = z.object({
   status: z.enum(SHOW_STATUSES).optional(),
   rating: z.enum(SHOW_RATINGS).optional(),
-  seen: z.object({ season: z.number().int(), episode: z.number().int().optional() }).optional(),
+  seen: z.object({ season: z.number().int(), episode: z.number().int().optional() }).nullish(),
   /** They saw the episode that's next. */
   sawNext: z.literal(true).optional(),
 });

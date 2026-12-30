@@ -52,22 +52,30 @@ const suggestionsKey = [...queryKeys.shows, "suggestions"];
 type Change = {
   status?: ShowStatus;
   rating?: ShowRating;
-  seen?: { season: number; episode?: number };
+  /** Null when they haven't seen any of it. */
+  seen?: { season: number; episode?: number } | null;
   sawNext?: true;
 };
+type Request = { path: string; init: RequestInit };
 
 /** Changes one of them, or adds or removes it, and keeps the list that comes back. */
 function useChange() {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ path, init }: { path: string; init: RequestInit }) =>
+  const change = useMutation({
+    mutationFn: ({ path, init }: Request & { undo?: Request & { says: string } }) =>
       api<ShowsState>(`/api/shows${path}`, init),
-    onSuccess: (state) => {
+    onSuccess: (state, { undo }) => {
       client.setQueryData(queryKeys.shows, state);
       void client.invalidateQueries({ queryKey: suggestionsKey });
+      if (!undo) return;
+      toast(undo.says, {
+        duration: 10_000,
+        action: { label: "Undo", onClick: () => change.mutate(undo) },
+      });
     },
     onError: (error) => toast.error(error.message),
   });
+  return change;
 }
 
 const factsOf = ({
@@ -120,14 +128,30 @@ function ShowRow({ show }: { show: ShowView }) {
   const { seen, upNext, facts } = show;
   const [season, setSeason] = useState("");
   const [episode, setEpisode] = useState("");
-  const patch = (body: Change) =>
-    change.mutate({ path: `/${show.id}`, init: jsonBody(body, "PATCH") });
+  const path = `/${show.id}`;
+  /** With what it says when it's done, it can be undone, as a wrong tap takes the title elsewhere. */
+  const patch = (body: Change, says?: string) =>
+    change.mutate({
+      path,
+      init: jsonBody(body, "PATCH"),
+      undo: says
+        ? { says, path, init: jsonBody({ status: show.status, seen: seen ?? null }, "PATCH") }
+        : undefined,
+    });
+  const move = (status: ShowStatus) =>
+    patch(
+      { status },
+      `Moved ${show.title} to ${STATUSES.find((one) => one.status === status)?.name}`,
+    );
   const place = (event: FormEvent) => {
     event.preventDefault();
-    patch({
-      status: "watching",
-      seen: { season: Number(season), ...(episode && { episode: Number(episode) }) },
-    });
+    patch(
+      {
+        status: "watching",
+        seen: { season: Number(season), ...(episode && { episode: Number(episode) }) },
+      },
+      `Changed where you are with ${show.title}`,
+    );
   };
   return (
     <li className="border-border/70 border-b py-3.5 last:border-b-0">
@@ -159,7 +183,9 @@ function ShowRow({ show }: { show: ShowView }) {
                 size="sm"
                 variant="outline"
                 disabled={change.isPending}
-                onClick={() => patch({ sawNext: true })}
+                onClick={() =>
+                  patch({ sawNext: true }, `Seen episode ${upNext.episode} of ${show.title}`)
+                }
               >
                 <CheckIcon />
                 Seen episode {upNext.episode}
@@ -170,7 +196,7 @@ function ShowRow({ show }: { show: ShowView }) {
                 size="sm"
                 variant="outline"
                 disabled={change.isPending}
-                onClick={() => patch({ status: show.kind === "film" ? "watched" : "watching" })}
+                onClick={() => move(show.kind === "film" ? "watched" : "watching")}
               >
                 <CheckIcon />
                 {show.kind === "film" ? "Seen it" : "Started it"}
@@ -178,6 +204,17 @@ function ShowRow({ show }: { show: ShowView }) {
             )}
             {show.status === "watched" && !show.rating && (
               <Rate show={show} onRate={(rating) => patch({ rating })} />
+            )}
+            {show.status === "watched" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-muted-foreground"
+                disabled={change.isPending}
+                onClick={() => move("want")}
+              >
+                Haven't seen it
+              </Button>
             )}
           </div>
         </div>
@@ -201,7 +238,7 @@ function ShowRow({ show }: { show: ShowView }) {
                   variant={show.status === status ? "secondary" : "ghost"}
                   aria-pressed={show.status === status}
                   disabled={change.isPending}
-                  onClick={() => patch({ status })}
+                  onClick={() => move(status)}
                 >
                   {name}
                 </Button>
@@ -288,9 +325,17 @@ function AddShow({ known }: { known: string[] }) {
     enabled: query.length > 1,
     staleTime: 5 * 60_000,
   });
-  const add = ({ kind, tmdbId }: ShowFound, status: ShowStatus) =>
+  const add = ({ kind, tmdbId, title }: ShowFound, status: ShowStatus) =>
     change.mutate(
-      { path: "", init: jsonBody({ kind, tmdbId, status }) },
+      {
+        path: "",
+        init: jsonBody({ kind, tmdbId, status }),
+        undo: {
+          says: `Added ${title} to ${STATUSES.find((one) => one.status === status)?.name}`,
+          path: `/${kind}-${tmdbId}`,
+          init: { method: "DELETE" },
+        },
+      },
       { onSuccess: () => setText("") },
     );
   const isShown = query.length > 1 && text.trim().length > 1;
