@@ -88,6 +88,17 @@ describe("where the owner is with a series", () => {
     expect(error).toMatch(/^The Long Winter has 3 seasons\./);
   });
 
+  it("goes back to where they were after a wrong tap", async () => {
+    await update({ title: "Harbour Lights", status: "watching" });
+    await patch("series-101", { sawNext: true });
+    const fresh = await patch("series-101", { status: "watching", seen: null });
+    expect(fresh.shows[0]).toMatchObject({ status: "watching", waiting: 12 });
+    await patch("series-101", { status: "watching", seen: { season: 1, episode: 3 } });
+    await patch("series-101", { status: "watched" });
+    const undo = { status: "watching", seen: { season: 1, episode: 3 } };
+    expect((await patch("series-101", undo)).shows[0]).toMatchObject({ ...undo, waiting: 9 });
+  });
+
   it("asks which one, and writes nothing down until it's known", async () => {
     const unsure = await update({ title: "Nightfall", status: "want" });
     expect(unsure.choices?.map(({ year }) => year)).toEqual([2018, 1996]);

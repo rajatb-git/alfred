@@ -70,6 +70,22 @@ test("keeps what they watch, says what's next, and suggests what they may like",
   await film.getByRole("button", { name: "Loved it" }).first().click();
   await expect(page.getByText("Because you loved Paper Moons.")).toBeVisible();
 
+  // Pressed by mistake: undone at once, or put right later.
+  await search.fill("northbound");
+  await page.getByRole("button", { name: /^Want to watch: Northbound/ }).click();
+  const unseen = rowOf("Northbound");
+  // The old row takes a moment to slide out.
+  const says = (text: string) => expect(unseen.filter({ hasText: text })).toHaveCount(1);
+  await unseen.getByRole("button", { name: "Seen it", exact: true }).click();
+  await says("You've seen it.");
+  const said = page.getByRole("listitem").filter({ hasText: "Moved Northbound to Seen" });
+  await said.getByRole("button", { name: "Undo" }).click();
+  await says("It comes out");
+  await expect(unseen).toHaveCount(1);
+  await unseen.getByRole("button", { name: "Seen it", exact: true }).click();
+  await unseen.getByRole("button", { name: "Haven't seen it" }).click();
+  await says("It comes out");
+
   await page.goto("/");
   await send(page, "We finished season 1 of The Long Winter, loved it");
   const card = page.getByRole("region", { name: "Written down" });

@@ -156,8 +156,11 @@ export async function listShows(db: Db, today: string): Promise<ShowView[]> {
 export type ShowChange = {
   status?: ShowStatus;
   rating?: ShowRating;
-  /** The last episode they've seen. Without an episode, it's all of that season that's out. */
-  seen?: { season: number; episode?: number };
+  /**
+   * The last episode they've seen. Without an episode, it's all of that season that's out, and null
+   * when they haven't seen any.
+   */
+  seen?: { season: number; episode?: number } | null;
 };
 
 /**
@@ -199,10 +202,10 @@ export async function changeShow(
       // "I finished season 2" with a third one out isn't the end of it.
       if (status !== "stopped") status = waitingOf({ ...show, seen }) ? "watching" : status;
       if (status === "want") status = "watching";
+    } else if (change.seen === null || change.status === "want") {
+      seen = undefined;
     } else if (change.status === "watched" && facts.last) {
       seen = { season: facts.last.season, episode: facts.last.episode };
-    } else if (change.status === "want") {
-      seen = undefined;
     }
     const isAllSeen = seen && !waitingOf({ ...show, seen });
     if (isAllSeen && facts.over && !facts.next && status === "watching") status = "watched";
