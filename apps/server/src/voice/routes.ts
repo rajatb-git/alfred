@@ -21,12 +21,14 @@ import type { ProtectedRoutes } from "../app";
 import {
   claimsToAct,
   isActing,
+  isFinished,
   isRequest,
   OWNS_UP,
   PLEASANTRY,
   REMEMBER,
   startReply,
   stopReply,
+  wasStopped,
   withoutClaims,
 } from "../chat/route";
 import { idsIn } from "../home/approval";
@@ -89,6 +91,8 @@ const turnBody = z.object({
   // From the phone: its notifications, and what he read out by himself, which this answers.
   notifications: z.array(phoneNotificationSchema).max(20).optional(),
   readOut: z.string().max(4000).optional(),
+  // They pressed the button or said his name while he told it, so it's them and nobody else.
+  cutIn: z.boolean().optional(),
   screen: phoneScreenSchema.optional(),
   canSeeScreen: z.boolean().optional(),
   isLocked: z.boolean().optional(),
@@ -127,7 +131,7 @@ type ToolPart = {
   approval?: { id: string; approved?: boolean; reason?: string };
 };
 
-const waitingParts = (message: UIMessage | undefined) =>
+export const waitingParts = (message: UIMessage | undefined) =>
   message?.role === "assistant"
     ? (message.parts as ToolPart[]).filter((part) => part.state === "approval-requested")
     : [];
@@ -211,6 +215,8 @@ function saidIn(message: UIMessage): UIMessage["parts"] {
 }
 
 const NO_ANSWER = "Sorry, I didn't get an answer. Check that Ollama is running.";
+const CUT_OFF =
+  "Sorry, I got cut off part way. What I did before that is in the chat. Check that Ollama is running, and ask me again.";
 
 /** The reply as Home Assistant should speak it, and whether to listen again for an answer. */
 function spokenReply(
@@ -338,7 +344,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
   app.post("/turn", async (c) => {
     const parsed = turnBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid voice request" }, 400);
-    const { text, conversationId, readOut, isLocked, lastAnswer, ...phone } = parsed.data;
+    const { text, conversationId, readOut, cutIn, isLocked, lastAnswer, ...phone } = parsed.data;
     const timezone = safeTimezone(parsed.data.timezone);
     const onPhone = c.get("onPhone");
     const chatId = `voice-${conversationId}`;
@@ -508,7 +514,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
         note,
         heard,
         ...phone,
-        ...(readOut && { onlyTools: [TOOL.phoneText] }),
+        ...(readOut && !cutIn && { onlyTools: [TOOL.phoneText] }),
       },
     );
     if ("error" in reply) {
@@ -522,7 +528,11 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     void reply.stream.cancel();
     const message = await reply.saved;
     const length = onPhone ? PHONE_LENGTH : SPOKEN_LENGTH;
-    const { speech, continueConversation } = spokenReply(message, length);
+    // Half an answer sounds like a whole one. One that's stopped was stopped by them.
+    const isCut = message && !isFinished(message) && !wasStopped(message);
+    const { speech, continueConversation } = isCut
+      ? { speech: CUT_OFF, continueConversation: false }
+      : spokenReply(message, length);
     const before = await beforeAsking(s, message, timezone, phone.notifications, heard);
     const needsOk = waitingParts(message).length > 0;
     if (needsOk) readBack.set(chatId, before);
@@ -532,6 +542,7 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
     // someone wrote to them, stays as it is.
     const isPlain =
       speech !== NO_ANSWER &&
+      !isCut &&
       !needsOk &&
       !readOut &&
       !isRequest(text) &&
@@ -627,11 +638,18 @@ export function voiceRoutes(s: Services): Hono<{ Variables: { onPhone: boolean }
       answer.continueConversation = answer.speech.replace(PLEASANTRY, "").trimEnd().endsWith("?");
     }
     // "Please say which Sam" is a question too.
-    if (results.some(({ error }) => error?.includes("Ask "))) answer.continueConversation = true;
+    // Called in a way the tool doesn't take, its error isn't text.
+    if (results.some(({ error }) => typeof error === "string" && error.includes("Ask "))) {
+      answer.continueConversation = true;
+    }
     // Not when it turned out to claim something, and was put right.
     if (isPlain && answer.speech === speech) tellPlainly();
+    // The messages they've heard now, so he doesn't tell of them again by himself.
+    const heardNow = (phone.notifications ?? [])
+      .filter(({ from, group, app }) => answer.speech.includes(`${group ?? from} on ${app}: `))
+      .map(({ key }) => key);
     // The phone has to be unlocked before a yes counts.
-    return c.json({ ...answer, needsOk, actions: [...actions.values()], answerId });
+    return c.json({ ...answer, needsOk, actions: [...actions.values()], answerId, heardNow });
   });
 
   return app;

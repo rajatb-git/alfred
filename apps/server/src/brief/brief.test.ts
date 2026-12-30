@@ -2,6 +2,10 @@ import type { Brief } from "@alfred/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBill, keepBill } from "../bills/store";
 import { run } from "../db/client";
+import { clearAccessTokens } from "../google/client";
+import { setConsentOverride } from "../google/consent-override";
+import { setGoogleFetch } from "../google/http";
+import { googleRoutes } from "../google/routes";
 import { setMcpFetch } from "../mcp/http";
 import { mcpRoutes } from "../mcp/routes";
 import { setModelOverride } from "../models/registry";
@@ -11,6 +15,7 @@ import { pushRoutes } from "../push/routes";
 import { addReminder } from "../reminders/store";
 import { saveReturn } from "../returns/store";
 import { getSetting, SETTING, setSetting } from "../settings/store";
+import { installFakeGoogle } from "../testing/fake-google-world";
 import { createFakeMcpServer } from "../testing/fake-mcp-server";
 import { createHarness, json } from "../testing/harness";
 import { FAKE_MODEL_INFO, scriptedModel } from "../testing/mock-model";
@@ -115,6 +120,32 @@ describe("the morning brief", () => {
       "Streamly",
       "Water",
     ]);
+  });
+
+  it("says whose calendar it couldn't look at, also when the other one answers", async () => {
+    vi.useRealTimers();
+    const h = await createHarness({ routes: [briefRoutes, googleRoutes] });
+    const { google } = installFakeGoogle(h.services.config);
+    for (let i = 0; i < 2; i++) {
+      const { url } = await (await h.request("/api/google/connect")).json();
+      await h.request(url);
+    }
+    const read = async () => (await (await h.request("/api/brief")).json()) as Brief;
+    expect((await read()).problems).toEqual([]);
+    google.revoke("alex@lumen-studio.example");
+    clearAccessTokens();
+    const { problems, sections } = await read();
+    for (const title of ["Calendar", "To do"]) {
+      expect(problems).toContainEqual(
+        expect.stringMatching(
+          new RegExp(`^${title} couldn't be looked at for alex@lumen-studio.example\\. .*Google`),
+        ),
+      );
+    }
+    // What the other account has is still there.
+    expect(sections.map(({ title }) => title)).toContain("Calendar");
+    setGoogleFetch(null);
+    setConsentOverride(null);
   });
 
   it("opens with what comes first, in the calendar or not", async () => {

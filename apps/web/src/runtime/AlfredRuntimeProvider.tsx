@@ -10,11 +10,14 @@ import {
 import { isToolUIPart, type UIMessage } from "ai";
 import { type ReactNode, useMemo } from "react";
 import { useChatAddress } from "@/features/chats/address";
-import { stopReply } from "@/features/chats/running";
+import { NOT_SENT, stopReply } from "@/features/chats/running";
+import { forgetUnsent, keepUnsent } from "@/features/composer/drafts";
 import { useHomeAssistant } from "@/features/connections/queries";
 import { useGoogleAccounts } from "@/features/tools/google/parts";
 import { alfredToolkit } from "@/features/tools/toolkit";
 import { welcomeSuggestions } from "@/features/welcome/suggestions";
+import { SESSION_ENDED_EVENT } from "@/lib/api";
+import { queryClient, queryKeys } from "@/lib/query";
 import { chatRequestExtras } from "@/stores/chat-settings";
 import { AlfredAttachmentAdapter } from "./attachment-adapter";
 import { createFeedbackAdapter } from "./feedback-adapter";
@@ -28,29 +31,45 @@ const supportsDictation = () =>
 const supportsSpeech = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
 /**
- * The server keeps writing a reply when the page goes away, so a reload doesn't lose it. Pressing
- * stop is different: when the request is cancelled, this tells the server to stop too.
+ * Sends a message. The server keeps writing a reply when the page goes away, so a reload doesn't
+ * lose it. Pressing stop is different: when the request is cancelled, this tells the server to stop
+ * too. What didn't get there is kept as unsent text, for when this page is closed.
  */
-const fetchStoppingOnCancel: typeof fetch = (input, init) => {
-  const chatId = chatIdOfRequest(init?.body);
-  init?.signal?.addEventListener(
-    "abort",
-    () => {
-      if (chatId) void stopReply(chatId);
-    },
-    { once: true },
-  );
-  return fetch(input, init);
-};
-
-function chatIdOfRequest(body: BodyInit | null | undefined): string | undefined {
-  if (typeof body !== "string") return undefined;
+const sendMessage: typeof fetch = async (input, init) => {
+  const { id: chatId, messages = [] } = JSON.parse(String(init?.body)) as {
+    id: string;
+    messages?: UIMessage[];
+  };
+  init?.signal?.addEventListener("abort", () => void stopReply(chatId), { once: true });
+  const last = messages.at(-1);
+  const text =
+    last?.role === "user" ? last.parts.map((p) => (p.type === "text" ? p.text : "")) : [];
+  let response: Response;
   try {
-    return (JSON.parse(body) as { id?: string }).id;
-  } catch {
-    return undefined;
+    response = await fetch(input, init);
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
+    keepUnsent(chatId, text.join(""));
+    // Nothing is being written for it, whatever was the last thing heard.
+    queryClient.setQueryData<string[]>(queryKeys.running, (ids) =>
+      ids?.filter((id) => id !== chatId),
+    );
+    throw new Error(NOT_SENT);
   }
-}
+  if (response.status === 401) {
+    keepUnsent(chatId, text.join(""));
+    window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+  } else forgetUnsent(chatId, text.join(""));
+  if (response.ok) return response;
+  // The chat shows an error's text as it comes, so not as JSON.
+  const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+  return new Response(
+    error ?? `Alfred couldn't take this message (${response.status}). Try again.`,
+    {
+      status: response.status,
+    },
+  );
+};
 
 /**
  * Sends the owner's answer as soon as no card waits for one. The AI SDK's own check also waits for
@@ -71,7 +90,7 @@ function useAlfredChatRuntime() {
         api: "/api/chat",
         credentials: "same-origin",
         body: () => chatRequestExtras(),
-        fetch: fetchStoppingOnCancel,
+        fetch: sendMessage,
       }),
     [],
   );

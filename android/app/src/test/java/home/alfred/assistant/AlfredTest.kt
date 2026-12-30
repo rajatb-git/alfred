@@ -46,6 +46,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -678,6 +679,57 @@ class AlfredTest {
         ShadowLooper.idleMainLooper()
         assertTrue(talk.get().isFinishing)
         assertTrue(shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).isStopped)
+    }
+
+    @Test
+    fun doesWhatHeSaidEvenWhenThePhoneRingsInTheMiddleOfIt() {
+        val sam = message(1, "Sam", "Are you close?")
+        listener(sam)
+        answer(
+            "Sending your answer to Sam.",
+            """"continueConversation":false,"needsOk":false,"actions":[{"do":"reply","key":"${sam.key}","name":"Sam","text":"Five minutes"}]""",
+        )
+        open()
+        waitFor(R.id.status, "Listening")
+        // While the phone's voice is still at it.
+        val speaking = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        hear("tell Sam five minutes")
+        val until = System.currentTimeMillis() + 5_000
+        val words = talk.get().findViewById<TextView>(R.id.words)
+        while (!words.text.startsWith("Sending") && System.currentTimeMillis() < until) {
+            Thread.sleep(10)
+            ShadowLooper.runMainLooperOneTask()
+        }
+        assertTrue(shadowOf(app).broadcastIntents.none { it.action == REPLIED })
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_RINGTONE
+        ShadowLooper.idleMainLooper()
+        assertEquals("Sending your answer to Sam.", speaking.lastSpokenText.toString())
+        assertEquals(1, shadowOf(app).broadcastIntents.count { it.action == REPLIED })
+        assertTrue(talk.get().isFinishing)
+    }
+
+    @Test
+    fun goesOnFromWhatWasSaidBeforeUnlessThatWasAQuestionForAYes() {
+        answer("First the onions, then the garlic.")
+        answer("Then the garlic.")
+        answer("Should I unlock it?", """"continueConversation":true,"needsOk":true,"actions":[]""")
+        answer("It's nine.")
+        for (said in listOf("how do I start?", "what's the next step?", "unlock the door", "yes what time is it")) {
+            open()
+            waitFor(R.id.status, "Listening")
+            val before = asked.size
+            hear(said)
+            val until = System.currentTimeMillis() + 5_000
+            while (asked.size == before && System.currentTimeMillis() < until) Thread.sleep(20)
+            Thread.sleep(200)
+            ShadowLooper.runMainLooperOneTask()
+            ShadowLooper.idleMainLooper()
+            talk.pause().stop().destroy()
+        }
+        val chats = asked.map { it.getString("conversationId") }
+        assertEquals(chats[0], chats[1])
+        assertEquals(chats[1], chats[2])
+        assertNotEquals(chats[2], chats[3])
     }
 
     @Test

@@ -16,7 +16,11 @@ test("opening from a shortcut puts the cursor in the message box", async ({ page
   await expect(composer(page)).toBeFocused();
   await expect(page).toHaveURL(/\/$/);
 
-  // Talk to Alfred starts listening where the browser can; the box is ready either way.
+  // Talk to Alfred starts listening where the browser can. Where it can't, the box is ready.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "webkitSpeechRecognition");
+    Reflect.deleteProperty(window, "SpeechRecognition");
+  });
   await page.goto("/?talk");
   await expect(composer(page)).toBeFocused();
   await expect(page).toHaveURL(/\/$/);

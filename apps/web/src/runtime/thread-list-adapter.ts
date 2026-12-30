@@ -7,6 +7,7 @@ import {
 } from "@assistant-ui/react";
 import { createAssistantStream } from "assistant-stream";
 import { useMemo } from "react";
+import { notCreated } from "@/features/composer/drafts";
 import { api, jsonBody } from "@/lib/api";
 import { useChatSettings } from "@/stores/chat-settings";
 
@@ -131,9 +132,12 @@ export const threadListAdapter: RemoteThreadListAdapter = {
     const threads = await api<ThreadRecord[]>("/api/threads");
     return { threads: threads.map(toMetadata) };
   },
+  // With an id from here, a first message without a connection stays on the screen, to try again.
   async initialize() {
-    const thread = await api<ThreadRecord>("/api/threads", jsonBody({}));
-    return { remoteId: thread.id };
+    const random = crypto.getRandomValues(new Uint8Array(20));
+    const id = `thr_${Array.from(random, (byte) => (byte % 36).toString(36)).join("")}`;
+    await api("/api/threads", jsonBody({ id })).catch(() => notCreated.add(id));
+    return { remoteId: id };
   },
   async fetch(remoteId) {
     return toMetadata(await api<ThreadRecord>(`/api/threads/${encodeURIComponent(remoteId)}`));

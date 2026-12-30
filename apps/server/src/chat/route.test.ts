@@ -17,8 +17,9 @@ import {
 import { readChunks, toAssistantMessage, userMessage } from "../testing/stream";
 import { threadRoutes } from "../threads/routes";
 import { getThread, listMessages } from "../threads/store";
+import "../memory/tools";
 import "../web/tools";
-import { chatRoutes, neverSilent } from "./route";
+import { chatRoutes, isFinished, neverSilent } from "./route";
 
 const sendSpy = vi.fn(async ({ to }: { to: string }) => ({ sent: true, to }));
 
@@ -105,6 +106,27 @@ describe("POST /api/chat", () => {
     expect(String(row!.error)).toMatch(/fetch failed[\s\S]*Caused by: Error: connect ECONNREFUSED/);
   });
 
+  it("passes on what Ollama says is wrong, in words that help", async () => {
+    const h = await setup();
+    const says = async (message: string, body: object) => {
+      setModelOverride(
+        scriptedModel(() => {
+          throw Object.assign(new Error(message), { responseBody: JSON.stringify(body) });
+        }),
+        [FAKE_MODEL_INFO],
+      );
+      const chunks = await readChunks(await h.request("/api/chat", chat([userMessage("hello")])));
+      return JSON.stringify(chunks.find(({ type }) => type === "error"));
+    };
+    const memory = "model requires more system memory (18 GiB) than is available (9 GiB)";
+    expect(await says("Internal Server Error", { error: memory })).toMatch(
+      /isn't enough free memory for this model.*18 GiB/,
+    );
+    expect(await says("Not Found", { error: "model 'gemma9' not found" })).toMatch(
+      /isn't installed in Ollama any more/,
+    );
+  });
+
   it("reports timing, the run's usage, and the context the last step filled", async () => {
     setModelOverride(
       scriptedModel((prompt) =>
@@ -185,6 +207,116 @@ describe("POST /api/chat", () => {
     const third = await h.request("/api/chat", chat([user, approved]));
     await third.text();
     expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what was sent from one device, whatever another that still shows the question does", async () => {
+    const prompts: string[] = [];
+    setModelOverride(
+      scriptedModel((prompt) => {
+        prompts.push(JSON.stringify(prompt));
+        return lastIsToolResult(prompt)
+          ? { text: "Sent it." }
+          : lastUserText(prompt).includes("thanks")
+            ? { text: "Any time." }
+            : { toolCalls: [{ toolName: "test_send", input: { to: "sam@example.com" } }] };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const user = userMessage("send a note to sam");
+    const asks = await toAssistantMessage(
+      await readChunks(await h.request("/api/chat", chat([user]))),
+    );
+    const answer = (approved: boolean) =>
+      ({
+        ...asks,
+        parts: asks.parts.map((part) =>
+          "approval" in part
+            ? { ...part, state: "approval-responded", approval: { ...part.approval, approved } }
+            : part,
+        ),
+      }) as UIMessage;
+    const states = async () =>
+      (await listMessages(h.services.db, "thread-1"))
+        .flatMap(({ content }) => (content as UIMessage).parts)
+        .flatMap((part) => ("state" in part && "toolCallId" in part ? [part.state] : []));
+    await readChunks(await h.request("/api/chat", chat([user, answer(true)])));
+    await vi.waitFor(async () => expect(await states()).toEqual(["output-available"]));
+
+    // The computer still shows the buttons.
+    for (const approved of [true, false]) {
+      const late = await h.request("/api/chat", chat([user, answer(approved)]));
+      expect(late.status).toBe(409);
+      expect((await late.json()).error).toMatch(/answered this already/);
+    }
+    const { id, ...content } = answer(false);
+    const record = { id, parent_id: user.id, format: "ai-sdk/v6", content };
+    await h.request("/api/threads/thread-1/messages", json(record));
+    expect(await states()).toEqual(["output-available"]);
+    // Writing on from there, he's told that it was sent.
+    const movedOn = {
+      ...asks,
+      parts: asks.parts.map((part) =>
+        "approval" in part ? { ...part, state: "output-error", errorText: "Not answered" } : part,
+      ),
+    } as UIMessage;
+    await readChunks(
+      await h.request("/api/chat", chat([user, movedOn, userMessage("thanks", "u_thanks")])),
+    );
+    expect(prompts.at(-1)).toContain('"sent":true');
+    expect(prompts.at(-1)).not.toContain("Not answered");
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps messages that never got here when they were written", async () => {
+    setModelOverride(
+      scriptedModel(() => ({ text: "Here." })),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const sent = [userMessage("are you there?", "u_1"), userMessage("hello?", "u_2")];
+    await readChunks(await h.request("/api/chat", chat(sent)));
+    await vi.waitFor(async () => {
+      const saved = await listMessages(h.services.db, "thread-1");
+      expect(saved.slice(0, 2).map(({ id, parent_id }) => [id, parent_id])).toEqual([
+        ["u_1", null],
+        ["u_2", "u_1"],
+      ]);
+      expect(saved[2]?.parent_id).toBe("u_2");
+    });
+  });
+
+  it("knows half an answer from a whole one, and what an earlier try has done", async () => {
+    const prompts: string[] = [];
+    let isDown = true;
+    setModelOverride(
+      scriptedModel((prompt) => {
+        prompts.push(JSON.stringify(prompt.at(-1)));
+        if (!lastIsToolResult(prompt)) {
+          return { toolCalls: [{ toolName: TOOL.remember, input: { fact: "Likes tea" } }] };
+        }
+        if (isDown) throw new Error("terminated");
+        return { text: "Noted." };
+      }),
+      [FAKE_MODEL_INFO],
+    );
+    const h = await setup();
+    const user = userMessage("I like tea, you know");
+    const chunks = await readChunks(await h.request("/api/chat", chat([user])));
+    expect(JSON.stringify(chunks)).toContain("Ollama stopped part way");
+    const replies = async () =>
+      (await listMessages(h.services.db, "thread-1"))
+        .map(({ content }) => content as UIMessage)
+        .filter(({ role }) => role === "assistant");
+    await vi.waitFor(async () => expect(await replies()).toHaveLength(1));
+    expect(isFinished((await replies())[0])).toBe(false);
+
+    isDown = false;
+    const again = chat([user], { trigger: "regenerate-message" });
+    const before = prompts.length;
+    await readChunks(await h.request("/api/chat", again));
+    expect(prompts[before]).toContain('don\'t do them again: remember {\\"fact\\":\\"Likes tea');
+    await vi.waitFor(async () => expect(isFinished((await replies())[1])).toBe(true));
   });
 
   it("tells the model when the owner declines, with their reason, and doesn't run the tool", async () => {

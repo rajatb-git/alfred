@@ -9,6 +9,8 @@ import { fetchShow, fetchTags, isEmbeddingOnly, toModelInfo } from "./ollama";
 type ModelList = { reachable: boolean; models: ModelInfo[]; error?: string };
 
 const CACHE_MS = 30_000;
+/** Ollama may be back any moment. */
+const UNREACHABLE_CACHE_MS = 3_000;
 let cache: { at: number; url: string; value: ModelList } | undefined;
 let override: LanguageModelV4 | ((modelId: string) => LanguageModelV4) | null = null;
 let overrideModels: ModelInfo[] | null = null;
@@ -60,7 +62,8 @@ export async function listModels(
   if (overrideModels) return { reachable: true, models: overrideModels };
   const { config } = services();
   const now = Date.now();
-  if (!options.fresh && cache && cache.url === config.ollamaUrl && now - cache.at < CACHE_MS) {
+  const keeps = cache?.value.reachable === false ? UNREACHABLE_CACHE_MS : CACHE_MS;
+  if (!options.fresh && cache && cache.url === config.ollamaUrl && now - cache.at < keeps) {
     return cache.value;
   }
   let value: ModelList;
